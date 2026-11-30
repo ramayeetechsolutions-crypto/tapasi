@@ -206,7 +206,7 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
         <!-- Statistics Row -->
         <div class="row g-2 mb-3">
             <?php
-            $counts = [['Total', "SELECT COUNT(*) FROM services_master", 'bg-primary'],['Active', "SELECT COUNT(*) FROM services_master WHERE is_active=1", 'bg-success'],['Categories',"SELECT COUNT(DISTINCT service_id) FROM client_services WHERE is_active=1", 'bg-warning']
+            $counts = [['Total', "SELECT COUNT(*) FROM services_master", 'bg-primary'],['Active', "SELECT COUNT(*) FROM services_master WHERE is_active=1", 'bg-success'],['Categories',"SELECT COUNT(DISTINCT category) FROM services_master WHERE category != ''", 'bg-warning']
             ];
             foreach($counts as $c): $val = @$mysqli->query($c[1])->fetch_row()[0] ?? 0; ?>
             <div class="col-md-4">

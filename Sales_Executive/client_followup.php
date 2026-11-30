@@ -105,6 +105,8 @@ if ($checkCol && $checkCol->num_rows === 0) {
 $followup_pm_filter = "(pm.is_followup = 1 OR pm.id IN (SELECT DISTINCT client_id FROM client_followup_history))";
 $total_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE $followup_pm_filter")->fetch_row()[0] ?? 0;
 $active_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE pm.status='Active' AND $followup_pm_filter")->fetch_row()[0] ?? 0;
+$inactive_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE (pm.status='Inactive' OR pm.status='inactive') AND $followup_pm_filter")->fetch_row()[0] ?? 0;
+$passive_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE (pm.status='Passive' OR pm.status='passive') AND $followup_pm_filter")->fetch_row()[0] ?? 0;
 $today = date('Y-m-d');
 $followup_today = $mysqli->query("SELECT COUNT(*) FROM client_followup_history WHERE followup_date = '$today'")->fetch_row()[0] ?? 0;
 $overdue_followups = $mysqli->query("SELECT COUNT(DISTINCT client_id) FROM client_followup_history WHERE next_followup_date < '$today' AND next_followup_date IS NOT NULL")->fetch_row()[0] ?? 0;
@@ -351,9 +353,17 @@ if ($res_countries) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $filter_country = trim($_GET['country'] ?? '');
-$filter_status = trim($_GET['status'] ?? '');
+$filter_remarks = trim($_GET['remarks'] ?? '');
+$filter_status = trim($_GET['status'] ?? ($_GET['client_status'] ?? ''));
 $sort = $_GET['sort'] ?? 'last_followup';
 $current_date = date('Y-m-d');
+
+// Support legacy parameter where remarks was passed in 'status'
+$known_remarks = ['Interested', 'Call Back Later', 'Not Pickup', 'Voice Message', 'Not Interested'];
+if (empty($filter_remarks) && in_array($filter_status, $known_remarks, true)) {
+    $filter_remarks = $filter_status;
+    $filter_status = '';
+}
 
 $sql = "SELECT pm.*, 
         pm.status as client_status,
@@ -384,18 +394,24 @@ if ($filter_country !== '') {
     $where_conds[] = "pm.country = '$c_esc'";
 }
 
-// Status Filter
-if ($filter_status !== '') {
-    $status_esc = $mysqli->real_escape_string($filter_status);
+// Remarks Filter
+if ($filter_remarks !== '') {
+    $remarks_esc = $mysqli->real_escape_string($filter_remarks);
     $where_conds[] = "pm.id IN (
         SELECT client_id FROM client_followup_history 
-        WHERE followup_status = '$status_esc'
+        WHERE followup_status = '$remarks_esc'
         AND (client_id, followup_date) IN (
             SELECT client_id, MAX(followup_date) 
             FROM client_followup_history 
             GROUP BY client_id
         )
     )";
+}
+
+// Status Filter (Active, Passive, Inactive)
+if ($filter_status !== '') {
+    $status_esc = $mysqli->real_escape_string($filter_status);
+    $where_conds[] = "LOWER(pm.status) = LOWER('$status_esc')";
 }
 
 if (!empty($where_conds)) {
@@ -434,10 +450,12 @@ $publishers = $mysqli->query($sql);
 
     <!-- DASHBOARD STATS -->
     <div class="row mb-4">
-        <div class="col-md-3"><div class="card stat-card bg-primary text-white p-3 shadow-sm rounded-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
-        <div class="col-md-3"><div class="card stat-card bg-success text-white p-3 shadow-sm rounded-3"><h5><?= $active_publishers ?></h5>Active</div></div>
-        <div class="col-md-3"><div class="card stat-card bg-info text-white p-3 shadow-sm rounded-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
-        <div class="col-md-3"><div class="card stat-card bg-danger text-white p-3 shadow-sm rounded-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
+        <div class="col-md-2"><div class="card bg-primary text-white p-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
+        <div class="col-md-2"><div class="card bg-success text-white p-3"><h5><?= $active_publishers ?></h5>Active</div></div>
+        <div class="col-md-2"><div class="card bg-secondary text-white p-3"><h5><?= $inactive_publishers ?></h5>Inactive</div></div>
+        <div class="col-md-2"><div class="card text-white p-3" style="background-color:#fd7e14;"><h5><?= $passive_publishers ?></h5>Passive</div></div>
+        <div class="col-md-2"><div class="card bg-info text-white p-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
+        <div class="col-md-2"><div class="card bg-danger text-white p-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
     </div>
 
     <?php if (!empty($_GET['msg'])): ?>
@@ -462,23 +480,24 @@ $publishers = $mysqli->query($sql);
                 </div>
 
                 <div class="col-md-2">
-                    <select name="status" class="form-select">
+                    <select name="remarks" class="form-select">
                         <option value="">Sort by Remarks</option>
-                        <option value="Interested" <?= $filter_status === 'Interested' ? 'selected' : '' ?>>Interested</option>
-                        <option value="Call Back Later" <?= $filter_status === 'Call Back Later' ? 'selected' : '' ?>>Call Back Later</option>
-                        <option value="Not Pickup" <?= $filter_status === 'Not Pickup' ? 'selected' : '' ?>>Not Pickup</option>
-                        <option value="Voice Message" <?= $filter_status === 'Voice Message' ? 'selected' : '' ?>>Voice Message</option>
-                        <option value="Not Interested" <?= $filter_status === 'Not Interested' ? 'selected' : '' ?>>Not Interested</option>
+                        <option value="Interested" <?= $filter_remarks === 'Interested' ? 'selected' : '' ?>>Interested</option>
+                        <option value="Call Back Later" <?= $filter_remarks === 'Call Back Later' ? 'selected' : '' ?>>Call Back Later</option>
+                        <option value="Not Pickup" <?= $filter_remarks === 'Not Pickup' ? 'selected' : '' ?>>Not Pickup</option>
+                        <option value="Voice Message" <?= $filter_remarks === 'Voice Message' ? 'selected' : '' ?>>Voice Message</option>
+                        <option value="Not Interested" <?= $filter_remarks === 'Not Interested' ? 'selected' : '' ?>>Not Interested</option>
                     </select>
                 </div>
 
-                <!--div class="col-md-2">
-                    <select name="sort" class="form-select">
-                        <option value="last_followup" <?= $sort==='last_followup'?'selected':'' ?>>Sort by Last Action</option>
-                        <option value="publisher_name" <?= $sort==='publisher_name'?'selected':'' ?>>Sort by Name</option>
-                        <option value="last_status" <?= $sort==='last_status'?'selected':'' ?>>Sort by Status</option>
+                <div class="col-md-2">
+                    <select name="status" class="form-select">
+                        <option value="">Sort by Status</option>
+                        <option value="Active" <?= strcasecmp($filter_status, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                        <option value="Passive" <?= strcasecmp($filter_status, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
+                        <option value="Inactive" <?= strcasecmp($filter_status, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
                     </select>
-                </div-->
+                </div>
                 
                 <div class="col-md-3 d-flex gap-2">
                     <button type="submit" class="btn btn-primary flex-grow-1"><i class="fas fa-filter me-1"></i>Apply Filters</button>

@@ -516,9 +516,9 @@ if ($currencyResult) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
-$sortable =['client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'remarks', 'nda', 'date'];
-if (!in_array($sort, $sortable, true)) $sort = 'created_date';
+$sort = $_GET['sort'] ?? 'default';
+$sortable =['default','client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'remarks', 'nda', 'date'];
+if (!in_array($sort, $sortable, true)) $sort = 'default';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
@@ -542,7 +542,27 @@ if ($cond) {
     $sql .= " AND " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'default') {
+    $sql .= " ORDER BY
+        CAST(NULLIF(cm.date, '') AS UNSIGNED) DESC,
+        CASE
+            WHEN LOWER(TRIM(cm.country)) = 'india-tn' AND UPPER(TRIM(cm.currency)) = 'INR' THEN 1
+            WHEN LOWER(TRIM(cm.country)) = 'india' AND UPPER(TRIM(cm.currency)) = 'INR' THEN 2
+            WHEN UPPER(TRIM(cm.currency)) = 'USD' THEN 3
+            WHEN UPPER(TRIM(cm.currency)) IN ('EURO', 'EUR') THEN 4
+            ELSE 5
+        END ASC,
+        CASE
+            WHEN LOWER(TRIM(cm.status)) = 'active' THEN 1
+            WHEN LOWER(TRIM(cm.status)) = 'inactive' THEN 2
+            WHEN LOWER(TRIM(cm.status)) = 'passive' THEN 3
+            ELSE 4
+        END ASC,
+        cm.client_name ASC,
+        cm.client_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 $clients = false;
 $error = '';
@@ -976,7 +996,7 @@ require 'header.php';
                     <select name="sort" class="form-select form-select-sm">
                         
                         <?php foreach($sortable as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>>Sort by <?= ucwords(str_replace('_',' ',$s)) ?></option>
+                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= $s === 'default' ? 'Default Order (YOJ / Currency / Status)' : 'Sort by ' . ucwords(str_replace('_',' ',$s)) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -989,7 +1009,11 @@ require 'header.php';
     </div>
 
     <!-- Table Container -->
-    <div class="card">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-header-grey d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+            <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Client List</h6>
+            <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $clients ? $clients->num_rows : 0 ?></span>
+        </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="clientTable">

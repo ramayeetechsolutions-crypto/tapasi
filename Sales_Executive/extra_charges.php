@@ -342,7 +342,7 @@ if ($searchQuery !== '') {
         ec.client_name LIKE '%$q_esc%' OR 
         ec.sales_incharge LIKE '%$q_esc%' OR 
         ec.particular LIKE '%$q_esc%' OR 
-        ec.process LIKE '%$q_esc%' OR 
+        (ec.process = '$q_esc' OR ec.process LIKE '$q_esc+%' OR ec.process LIKE '%+$q_esc' OR ec.process LIKE '%+$q_esc+%') OR 
         ec.article_details LIKE '%$q_esc%' OR 
         ec.remarks LIKE '%$q_esc%' OR 
         ec.send_confirm_team LIKE '%$q_esc%' OR 
@@ -354,7 +354,7 @@ $sql = "SELECT ec.*, cm.country, cm.currency
         FROM extra_charges ec 
         LEFT JOIN client_master cm ON ec.client_id = cm.client_id 
         WHERE $whereClause
-        ORDER BY ec.id DESC";
+        ORDER BY ec.send_date_client DESC, ec.id DESC";
 $result = $mysqli->query($sql);
 
 require 'header.php'; 
