@@ -324,7 +324,7 @@ h6.text-white,
     border-left: none !important;
 }
 
-.dashboard-header > .page-title-container {
+.dashboard-header>.page-title-container {
     margin-bottom: 20px !important;
 }
 
@@ -1557,6 +1557,7 @@ body>main,
     margin-top: 0 !important;
     padding-top: 5px !important;
 }
+
 .container.mt-1,
 .container-fluid.mt-1,
 .container.mt-2,
@@ -2640,39 +2641,39 @@ td.sticky-assign-col-last {
 }
 
 /* Main Team Table Hover - strictly apply to direct td of team-leader-row only */
-#teamTable > tbody > tr.team-leader-row:hover > td,
-#teamTable tbody tr.team-leader-row:hover > td,
-.team-leader-row:hover > td {
+#teamTable>tbody>tr.team-leader-row:hover>td,
+#teamTable tbody tr.team-leader-row:hover>td,
+.team-leader-row:hover>td {
     background-color: #c4cbd3 !important;
     cursor: pointer !important;
     transition: background-color 0.15s ease !important;
 }
 
 /* Child Row (Expanded details container) - Prevent container row from highlighting */
-#teamTable > tbody > tr:not(.team-leader-row),
-#teamTable > tbody > tr:not(.team-leader-row) > td,
-#teamTable > tbody > tr:not(.team-leader-row):hover,
-#teamTable > tbody > tr:not(.team-leader-row):hover > td,
-#teamTable > tbody > tr.child,
-#teamTable > tbody > tr.child > td,
-#teamTable > tbody > tr.child:hover,
-#teamTable > tbody > tr.child:hover > td,
+#teamTable>tbody>tr:not(.team-leader-row),
+#teamTable>tbody>tr:not(.team-leader-row)>td,
+#teamTable>tbody>tr:not(.team-leader-row):hover,
+#teamTable>tbody>tr:not(.team-leader-row):hover>td,
+#teamTable>tbody>tr.child,
+#teamTable>tbody>tr.child>td,
+#teamTable>tbody>tr.child:hover,
+#teamTable>tbody>tr.child:hover>td,
 #teamTable tbody tr.child,
-#teamTable tbody tr.child > td,
+#teamTable tbody tr.child>td,
 #teamTable tbody tr.child:hover,
-#teamTable tbody tr.child:hover > td,
-#teamTable tbody tr.shown + tr,
-#teamTable tbody tr.shown + tr > td,
-#teamTable tbody tr.shown + tr:hover,
-#teamTable tbody tr.shown + tr:hover > td,
-#teamTable tbody tr.dt-hasChild + tr,
-#teamTable tbody tr.dt-hasChild + tr > td,
-#teamTable tbody tr.dt-hasChild + tr:hover,
-#teamTable tbody tr.dt-hasChild + tr:hover > td,
+#teamTable tbody tr.child:hover>td,
+#teamTable tbody tr.shown+tr,
+#teamTable tbody tr.shown+tr>td,
+#teamTable tbody tr.shown+tr:hover,
+#teamTable tbody tr.shown+tr:hover>td,
+#teamTable tbody tr.dt-hasChild+tr,
+#teamTable tbody tr.dt-hasChild+tr>td,
+#teamTable tbody tr.dt-hasChild+tr:hover,
+#teamTable tbody tr.dt-hasChild+tr:hover>td,
 tr.child,
-tr.child > td,
+tr.child>td,
 tr.child:hover,
-tr.child:hover > td {
+tr.child:hover>td {
     background-color: transparent !important;
     background: transparent !important;
     cursor: default !important;
@@ -2817,15 +2818,15 @@ table.inner-table tbody tr {
 
 /* Inner Table Line-by-Line Hover - ONLY the specific hovered tr changes color */
 .inner-table tbody tr:hover td,
-.inner-table tbody tr:hover > td,
+.inner-table tbody tr:hover>td,
 table.inner-table tbody tr:hover td,
-table.inner-table tbody tr:hover > td,
+table.inner-table tbody tr:hover>td,
 #teamTable .inner-table tbody tr:hover td,
-#teamTable .inner-table tbody tr:hover > td,
+#teamTable .inner-table tbody tr:hover>td,
 .table.inner-table tbody tr:hover td,
-.table.inner-table tbody tr:hover > td,
+.table.inner-table tbody tr:hover>td,
 .executives-list .inner-table tbody tr:hover td,
-.executives-list .inner-table tbody tr:hover > td {
+.executives-list .inner-table tbody tr:hover>td {
     background-color: #c4cbd3 !important;
     background: #c4cbd3 !important;
     color: #212529 !important;
@@ -3424,6 +3425,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
 .details-table tr:nth-child(odd) {
     background-color: #ffffff !important;
 }
+
 .details-table tbody tr:nth-child(odd) .field-name,
 .details-table tr:nth-child(odd) .field-name,
 .details-table tbody tr:nth-child(odd) th,
@@ -3433,6 +3435,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
     color: #1e293b !important;
     font-weight: 700 !important;
 }
+
 .details-table tbody tr:nth-child(odd) .field-value,
 .details-table tr:nth-child(odd) .field-value {
     background-color: #ffffff !important;
@@ -3444,6 +3447,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
 .details-table tr:nth-child(even) {
     background-color: #f4f6f9 !important;
 }
+
 .details-table tbody tr:nth-child(even) .field-name,
 .details-table tr:nth-child(even) .field-name,
 .details-table tbody tr:nth-child(even) th,
@@ -3453,6 +3457,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
     color: #1e293b !important;
     font-weight: 700 !important;
 }
+
 .details-table tbody tr:nth-child(even) .field-value,
 .details-table tr:nth-child(even) .field-value {
     background-color: #f8fafc !important;
@@ -3464,6 +3469,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
 .details-table tr:hover {
     background-color: #eef6fc !important;
 }
+
 .details-table tbody tr:hover td.field-name,
 .details-table tr:hover td.field-name,
 .details-table tbody tr:hover .field-name,
@@ -3475,6 +3481,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
     color: #0f172a !important;
     font-weight: 700 !important;
 }
+
 .details-table tbody tr:hover td.field-value,
 .details-table tr:hover td.field-value,
 .details-table tbody tr:hover .field-value,
@@ -3499,9 +3506,9 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
 }
 
 /* Allow Grid Columns (e.g. col-lg-4, col-lg-8 in System Details) to Stretch 100% */
-.row > [class*="col"] > .card:has(> .card-body > .details-table),
-.row > [class*="col"] > .card:has(> .card-body > .table-responsive > .details-table),
-.row > [class*="col"] > .card:has(.details-table) {
+.row>[class*="col"]>.card:has(> .card-body > .details-table),
+.row>[class*="col"]>.card:has(> .card-body > .table-responsive > .details-table),
+.row>[class*="col"]>.card:has(.details-table) {
     max-width: 100% !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
@@ -3530,6 +3537,7 @@ body.it-module .table:not(.details-table).table-striped tbody tr:nth-of-type(eve
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06) !important;
     transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
+
 .details-table .image-preview:hover {
     border-color: #0d6efd !important;
     transform: scale(1.05) !important;
@@ -3685,10 +3693,10 @@ a.btn-edit-details:hover,
    ========================================================================= */
 
 /* --- 1. ADD, IMPORT, EXPORT & NEW REQUEST BUTTONS: SOLID GREEN (#198754) --- */
-.btn-success,
-.btn-outline-success,
-a.btn-success,
-button.btn-success,
+.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)),
+.btn-outline-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)),
+a.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)),
+button.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)),
 .btn-add,
 .btn-add-new,
 .add-btn,
@@ -3797,10 +3805,10 @@ a[onclick*="export" i],
 }
 
 /* Hover State for Add, Import, Export: Darker Green (#157347) */
-.btn-success:hover,
-.btn-outline-success:hover,
-a.btn-success:hover,
-button.btn-success:hover,
+.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover,
+.btn-outline-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover,
+a.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover,
+button.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover,
 .btn-add:hover,
 .btn-add-new:hover,
 .add-btn:hover,
@@ -3910,15 +3918,15 @@ a[href*="ap_jobs.php?mode=add"]:hover {
 }
 
 /* Ensure ALL text & icons inside any green background or button are 100% WHITE */
-html body .btn-success,
-html body .btn-success *,
-html body .btn-success i,
-html body .btn-success span,
-html body .btn-success:hover *,
-html body .btn-success:hover i,
-html body .btn-success:hover span,
-html body .btn-outline-success:hover,
-html body .btn-outline-success:hover *,
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)),
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)) *,
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)) i,
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)) span,
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover *,
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover i,
+html body .btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover span,
+html body .btn-outline-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover,
+html body .btn-outline-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.fa-undo)):hover *,
 html body .bg-success,
 html body .bg-success *,
 html body .bg-success i,
@@ -4393,43 +4401,239 @@ a[href*="delete"]:hover *,
     color: #ffffff !important;
 }
 
-/* Explicitly remove outer box, border, and shadow from Edit and Delete buttons across all tables & pages */
-table .btn-warning:has(.fa-edit),
-table .btn-warning:has(.fa-pen),
-table .btn-warning:has(.bi-pencil),
-table .btn-warning[title*="Edit" i],
-table .btn-danger:has(.fa-trash),
-table .btn-danger:has(.fa-trash-alt),
-table .btn-danger:has(.bi-trash),
-table .btn-danger[title*="Delete" i],
-table .btn-edit,
-table .btn-delete,
-table .btn-outline-warning:has(.fa-edit),
-table .btn-outline-primary:has(.fa-edit),
-table .btn-outline-danger:has(.fa-trash),
-table .btn-outline-danger:has(.fa-trash-alt),
-table .btn:has(.fa-edit),
-table .btn:has(.fa-trash),
-table .btn:has(.fa-trash-alt),
-table .btn[title*="Edit" i],
-table .btn[title*="Delete" i],
-.btn-group .btn-warning:has(.fa-edit),
-.btn-group .btn-danger:has(.fa-trash),
-.btn-group .btn-edit,
-.btn-group .btn-delete,
-.btn-group .btn-outline-warning:has(.fa-edit),
-.btn-group .btn-outline-primary:has(.fa-edit),
-.btn-group .btn-outline-danger:has(.fa-trash),
-.btn-group .btn-outline-danger:has(.fa-trash-alt),
-.btn-group .btn:has(.fa-edit),
-.btn-group .btn:has(.fa-trash),
-.btn-group .btn:has(.fa-trash-alt) {
+/* Explicitly remove outer box, border, and shadow from Edit and Delete buttons across all tables & pages (in non-hover state) */
+table .btn-warning:has(.fa-edit):not(:hover),
+table .btn-warning:has(.fa-pen):not(:hover),
+table .btn-warning:has(.bi-pencil):not(:hover),
+table .btn-warning[title*="Edit" i]:not(:hover),
+table .btn-danger:has(.fa-trash):not(:hover),
+table .btn-danger:has(.fa-trash-alt):not(:hover),
+table .btn-danger:has(.bi-trash):not(:hover),
+table .btn-danger[title*="Delete" i]:not(:hover),
+table .btn-edit:not(:hover),
+table .btn-delete:not(:hover),
+table .btn-outline-warning:has(.fa-edit):not(:hover),
+table .btn-outline-primary:has(.fa-edit):not(:hover),
+table .btn-outline-danger:has(.fa-trash):not(:hover),
+table .btn-outline-danger:has(.fa-trash-alt):not(:hover),
+table .btn:has(.fa-edit):not(:hover),
+table .btn:has(.fa-trash):not(:hover),
+table .btn:has(.fa-trash-alt):not(:hover),
+table .btn[title*="Edit" i]:not(:hover),
+table .btn[title*="Delete" i]:not(:hover),
+.btn-group .btn-warning:has(.fa-edit):not(:hover),
+.btn-group .btn-danger:has(.fa-trash):not(:hover),
+.btn-group .btn-edit:not(:hover),
+.btn-group .btn-delete:not(:hover),
+.btn-group .btn-outline-warning:has(.fa-edit):not(:hover),
+.btn-group .btn-outline-primary:has(.fa-edit):not(:hover),
+.btn-group .btn-outline-danger:has(.fa-trash):not(:hover),
+.btn-group .btn-outline-danger:has(.fa-trash-alt):not(:hover),
+.btn-group .btn:has(.fa-edit):not(:hover),
+.btn-group .btn:has(.fa-trash):not(:hover),
+.btn-group .btn:has(.fa-trash-alt):not(:hover),
+table .btn-success:has(.fa-undo):not(:hover),
+table .btn-success:has(.fa-rotate-left):not(:hover),
+table .btn-success:has(.fa-history):not(:hover),
+table .btn-success:has(.fa-redo):not(:hover),
+table .btn-success[title*="Reactivate" i]:not(:hover),
+table .btn-success[title*="Restore" i]:not(:hover),
+table .btn-outline-success:has(.fa-undo):not(:hover),
+table .btn-outline-success[title*="Reactivate" i]:not(:hover),
+table .btn:has(.fa-undo):not(:hover),
+table .btn[title*="Reactivate" i]:not(:hover),
+table .btn[title*="Restore" i]:not(:hover),
+table .btn-reactivate:not(:hover),
+.btn-reactivate:not(:hover),
+.reactivate-btn:not(:hover),
+button.btn-reactivate:not(:hover),
+a.btn-reactivate:not(:hover),
+button[title*="Reactivate" i]:not(:hover),
+form:has([name="action"][value="reactivate"]) button:not(:hover),
+form:has([name="action"][value="reactivate"]) .btn:not(:hover),
+.btn-group .btn-success:has(.fa-undo):not(:hover),
+.btn-group .btn-success[title*="Reactivate" i]:not(:hover),
+.btn-group .btn-reactivate:not(:hover),
+.sticky-actions-col .btn-reactivate:not(:hover),
+.sticky-actions-col button[title*="Reactivate" i]:not(:hover),
+.sticky-actions-col .btn:has(.fa-undo):not(:hover) {
     border: none !important;
     border-color: transparent !important;
     box-shadow: none !important;
     outline: none !important;
     background-color: transparent !important;
     background: transparent !important;
+    color: #198754 !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+/* Ensure Reactivate / Undo icon in tables is green by default in non-hover state */
+table .btn-success:has(.fa-undo):not(:hover),
+table .btn-success:has(.fa-undo):not(:hover) *,
+table .btn-success:has(.fa-rotate-left):not(:hover) *,
+table .btn-success:has(.fa-history):not(:hover) *,
+table .btn-success:has(.fa-redo):not(:hover) *,
+table .btn-success[title*="Reactivate" i]:not(:hover) *,
+table .btn-success[title*="Restore" i]:not(:hover) *,
+table .btn-outline-success:has(.fa-undo):not(:hover) *,
+table .btn-outline-success[title*="Reactivate" i]:not(:hover) *,
+table .btn:has(.fa-undo):not(:hover) *,
+table .btn[title*="Reactivate" i]:not(:hover) *,
+table .btn[title*="Restore" i]:not(:hover) *,
+table .btn-reactivate:not(:hover) *,
+.btn-reactivate:not(:hover) *,
+.reactivate-btn:not(:hover) *,
+button.btn-reactivate:not(:hover) *,
+a.btn-reactivate:not(:hover) *,
+button[title*="Reactivate" i]:not(:hover) *,
+form:has([name="action"][value="reactivate"]) button:not(:hover) *,
+form:has([name="action"][value="reactivate"]) .btn:not(:hover) *,
+.btn-group .btn-success:has(.fa-undo):not(:hover) *,
+.btn-group .btn-success[title*="Reactivate" i]:not(:hover) *,
+.btn-group .btn-reactivate:not(:hover) *,
+.sticky-actions-col .btn-reactivate:not(:hover) *,
+.sticky-actions-col button[title*="Reactivate" i]:not(:hover) *,
+.sticky-actions-col .btn:has(.fa-undo):not(:hover) * {
+    color: #198754 !important;
+}
+
+/* Explicit Table & Button-Group Action Buttons Hover Styles */
+table .btn-danger:has(.fa-trash):hover,
+table .btn-danger:has(.fa-trash-alt):hover,
+table .btn-danger:has(.bi-trash):hover,
+table .btn-outline-danger:has(.fa-trash):hover,
+table .btn-outline-danger:has(.fa-trash-alt):hover,
+table .btn:has(.fa-trash):hover,
+table .btn:has(.fa-trash-alt):hover,
+table .btn[title*="Delete" i]:hover,
+table a[href*="delete"]:hover,
+table a[href*="delete_id"]:hover,
+.btn-group .btn-danger:has(.fa-trash):hover,
+.btn-group .btn-outline-danger:has(.fa-trash):hover,
+.btn-group .btn-outline-danger:has(.fa-trash-alt):hover,
+.btn-group .btn:has(.fa-trash):hover,
+.btn-group .btn:has(.fa-trash-alt):hover,
+.btn-group a[href*="delete"]:hover,
+.btn-group a[href*="delete_id"]:hover {
+    background-color: #dc3545 !important;
+    background: #dc3545 !important;
+    border-color: #dc3545 !important;
+    border-radius: 4px !important;
+    box-shadow: 0 2px 6px rgba(220, 53, 69, 0.3) !important;
+}
+
+table .btn-danger:has(.fa-trash):hover *,
+table .btn-danger:has(.fa-trash-alt):hover *,
+table .btn-danger:has(.bi-trash):hover *,
+table .btn-outline-danger:has(.fa-trash):hover *,
+table .btn-outline-danger:has(.fa-trash-alt):hover *,
+table .btn:has(.fa-trash):hover *,
+table .btn:has(.fa-trash-alt):hover *,
+table .btn[title*="Delete" i]:hover *,
+table a[href*="delete"]:hover *,
+table a[href*="delete_id"]:hover *,
+.btn-group .btn-danger:has(.fa-trash):hover *,
+.btn-group .btn-outline-danger:has(.fa-trash):hover *,
+.btn-group .btn-outline-danger:has(.fa-trash-alt):hover *,
+.btn-group .btn:has(.fa-trash):hover *,
+.btn-group .btn:has(.fa-trash-alt):hover *,
+.btn-group a[href*="delete"]:hover *,
+.btn-group a[href*="delete_id"]:hover * {
+    color: #ffffff !important;
+}
+
+/* Reactivate / Undo Action Buttons Hover: Green Background appears (#198754) with White Icon */
+table .btn-success:has(.fa-undo):hover,
+table .btn-success:has(.fa-rotate-left):hover,
+table .btn-success:has(.fa-history):hover,
+table .btn-success:has(.fa-redo):hover,
+table .btn-success[title*="Reactivate" i]:hover,
+table .btn-success[title*="Restore" i]:hover,
+table .btn-outline-success:has(.fa-undo):hover,
+table .btn-outline-success[title*="Reactivate" i]:hover,
+table .btn:has(.fa-undo):hover,
+table .btn[title*="Reactivate" i]:hover,
+table .btn[title*="Restore" i]:hover,
+table .btn-reactivate:hover,
+.btn-reactivate:hover,
+.reactivate-btn:hover,
+button.btn-reactivate:hover,
+a.btn-reactivate:hover,
+button[title*="Reactivate" i]:hover,
+form:has([name="action"][value="reactivate"]) button:hover,
+form:has([name="action"][value="reactivate"]) .btn:hover,
+.btn-group .btn-success:has(.fa-undo):hover,
+.btn-group .btn-success[title*="Reactivate" i]:hover,
+.btn-group .btn-reactivate:hover,
+.sticky-actions-col .btn-reactivate:hover,
+.sticky-actions-col button[title*="Reactivate" i]:hover,
+.sticky-actions-col .btn:has(.fa-undo):hover {
+    background-color: #198754 !important;
+    background: #198754 !important;
+    border-color: #198754 !important;
+    border-radius: 4px !important;
+    box-shadow: 0 2px 6px rgba(25, 135, 84, 0.3) !important;
+    color: #ffffff !important;
+}
+
+table .btn-success:has(.fa-undo):hover *,
+table .btn-success:has(.fa-rotate-left):hover *,
+table .btn-success:has(.fa-history):hover *,
+table .btn-success:has(.fa-redo):hover *,
+table .btn-success[title*="Reactivate" i]:hover *,
+table .btn-success[title*="Restore" i]:hover *,
+table .btn-outline-success:has(.fa-undo):hover *,
+table .btn-outline-success[title*="Reactivate" i]:hover *,
+table .btn:has(.fa-undo):hover *,
+table .btn[title*="Reactivate" i]:hover *,
+table .btn[title*="Restore" i]:hover *,
+table .btn-reactivate:hover *,
+.btn-reactivate:hover *,
+.reactivate-btn:hover *,
+button.btn-reactivate:hover *,
+a.btn-reactivate:hover *,
+button[title*="Reactivate" i]:hover *,
+form:has([name="action"][value="reactivate"]) button:hover *,
+form:has([name="action"][value="reactivate"]) .btn:hover *,
+.btn-group .btn-success:has(.fa-undo):hover *,
+.btn-group .btn-success[title*="Reactivate" i]:hover *,
+.btn-group .btn-reactivate:hover *,
+.sticky-actions-col .btn-reactivate:hover *,
+.sticky-actions-col button[title*="Reactivate" i]:hover *,
+.sticky-actions-col .btn:has(.fa-undo):hover * {
+    color: #ffffff !important;
+}
+
+table .btn-outline-primary:has(.fa-edit):hover,
+table .btn-outline-info:has(.fa-edit):hover,
+table .btn:has(.fa-edit):hover,
+table .btn[title*="Edit" i]:hover,
+table a[href*="edit"]:hover,
+table a[href*="edit_id"]:hover,
+.btn-group .btn-outline-primary:has(.fa-edit):hover,
+.btn-group .btn-outline-info:has(.fa-edit):hover,
+.btn-group .btn:has(.fa-edit):hover,
+.btn-group a[href*="edit"]:hover,
+.btn-group a[href*="edit_id"]:hover {
+    background-color: #0d6efd !important;
+    background: #0d6efd !important;
+    border-color: #0d6efd !important;
+    border-radius: 4px !important;
+    box-shadow: 0 2px 6px rgba(13, 110, 253, 0.3) !important;
+}
+
+table .btn-outline-primary:has(.fa-edit):hover *,
+table .btn-outline-info:has(.fa-edit):hover *,
+table .btn:has(.fa-edit):hover *,
+table .btn[title*="Edit" i]:hover *,
+table a[href*="edit"]:hover *,
+table a[href*="edit_id"]:hover *,
+.btn-group .btn-outline-primary:has(.fa-edit):hover *,
+.btn-group .btn-outline-info:has(.fa-edit):hover *,
+.btn-group .btn:has(.fa-edit):hover *,
+.btn-group a[href*="edit"]:hover *,
+.btn-group a[href*="edit_id"]:hover * {
+    color: #ffffff !important;
 }
 
 /* Ensure Edit and Delete action icons always stay in the exact same row without breaking or wrapping */
@@ -4546,4 +4750,217 @@ body .btn-outline-secondary:not(.page-title-container *):not(.page-header *):not
 body .btn-outline-secondary:not(.page-title-container *):not(.page-header *):not(.user-header *):not(.header-card *):active *,
 body .btn-outline-secondary:not(.page-title-container *):not(.page-header *):not(.user-header *):not(.header-card *):focus * {
     color: #ffffff !important;
+}
+
+/* =========================================================================
+   SALES LOGIN - STAT & DASHBOARD CARDS BOUNCE & COLOR STYLES
+   Adds individual spring-bounce animation ONLY to stat/dashboard cards:
+   - NDA Performance Dashboard individual cards
+   - Follow Up stat cards in Client Management module
+   - Services Master stat cards in Master module
+   - Main Client Dashboard stat cards
+   Standard table and form container cards do NOT bounce.
+   ========================================================================= */
+
+@keyframes salesCardBounce {
+    0% {
+        transform: translateY(0);
+    }
+
+    30% {
+        transform: translateY(-8px);
+    }
+
+    55% {
+        transform: translateY(-2px);
+    }
+
+    75% {
+        transform: translateY(-5px);
+    }
+
+    100% {
+        transform: translateY(-4px);
+    }
+}
+
+/* Base transition & cursor for specific stat & dashboard cards in Sales */
+body.sales-module .stats-card,
+body.sales-module .stat-card,
+body.sales-module .nda-stat-card,
+body.sales-module .kpi-card,
+body.sales-module .stats-container>div,
+body.sales-module [class*="stat-card"],
+body.sales-module [class*="stats-card"],
+body.sales-module .card.stat-card,
+body.sales-module .card.stats-card,
+body.sales-module .col-md-3>.card[class*="bg-"].text-white,
+body.sales-module .col-md-4>.card[class*="bg-"].text-white,
+body.sales-module .col-md-2>.card[class*="bg-"].text-white,
+.sales-module .stats-card,
+.sales-module .stat-card,
+.sales-module .nda-stat-card,
+.sales-module .kpi-card,
+.sales-module .stats-container>div,
+.sales-module [class*="stat-card"],
+.sales-module [class*="stats-card"],
+.sales-module .card.stat-card,
+.sales-module .card.stats-card,
+.sales-module .col-md-3>.card[class*="bg-"].text-white,
+.sales-module .col-md-4>.card[class*="bg-"].text-white,
+.sales-module .col-md-2>.card[class*="bg-"].text-white {
+    position: relative;
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important;
+    will-change: transform, box-shadow;
+    cursor: pointer;
+}
+
+/* Individual Card Bounce on Hover for Stat/Dashboard Cards ONLY */
+body.sales-module .stats-card:hover,
+body.sales-module .stat-card:hover,
+body.sales-module .nda-stat-card:hover,
+body.sales-module .kpi-card:hover,
+body.sales-module .stats-container>div:hover,
+body.sales-module [class*="stat-card"]:hover,
+body.sales-module [class*="stats-card"]:hover,
+body.sales-module .card.stat-card:hover,
+body.sales-module .card.stats-card:hover,
+body.sales-module .col-md-3>.card[class*="bg-"].text-white:hover,
+body.sales-module .col-md-4>.card[class*="bg-"].text-white:hover,
+body.sales-module .col-md-2>.card[class*="bg-"].text-white:hover,
+.sales-module .stats-card:hover,
+.sales-module .stat-card:hover,
+.sales-module .nda-stat-card:hover,
+.sales-module .kpi-card:hover,
+.sales-module .stats-container>div:hover,
+.sales-module [class*="stat-card"]:hover,
+.sales-module [class*="stats-card"]:hover,
+.sales-module .card.stat-card:hover,
+.sales-module .card.stats-card:hover,
+.sales-module .col-md-3>.card[class*="bg-"].text-white:hover,
+.sales-module .col-md-4>.card[class*="bg-"].text-white:hover,
+.sales-module .col-md-2>.card[class*="bg-"].text-white:hover {
+    animation: salesCardBounce 0.45s ease-in-out forwards !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16) !important;
+    z-index: 2;
+}
+
+/* Anti-jitter hit area extension during upward animation */
+body.sales-module .stats-card:hover::after,
+body.sales-module .stat-card:hover::after,
+body.sales-module .nda-stat-card:hover::after,
+body.sales-module .kpi-card:hover::after,
+body.sales-module .stats-container>div:hover::after,
+body.sales-module [class*="stat-card"]:hover::after,
+body.sales-module [class*="stats-card"]:hover::after,
+body.sales-module .card.stat-card:hover::after,
+body.sales-module .card.stats-card:hover::after,
+body.sales-module .col-md-3>.card[class*="bg-"].text-white:hover::after,
+body.sales-module .col-md-4>.card[class*="bg-"].text-white:hover::after,
+body.sales-module .col-md-2>.card[class*="bg-"].text-white:hover::after,
+.sales-module .stats-card:hover::after,
+.sales-module .stat-card:hover::after,
+.sales-module .nda-stat-card:hover::after,
+.sales-module .kpi-card:hover::after,
+.sales-module .stats-container>div:hover::after,
+.sales-module [class*="stat-card"]:hover::after,
+.sales-module [class*="stats-card"]:hover::after,
+.sales-module .card.stat-card:hover::after,
+.sales-module .card.stats-card:hover::after,
+.sales-module .col-md-3>.card[class*="bg-"].text-white:hover::after,
+.sales-module .col-md-4>.card[class*="bg-"].text-white:hover::after,
+.sales-module .col-md-2>.card[class*="bg-"].text-white:hover::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: -10px;
+    pointer-events: auto;
+    z-index: -1;
+}
+
+/* Sales Main Dashboard - Stat Cards Color Backgrounds */
+body.sales-module .stat-card.total {
+    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%) !important;
+    color: #ffffff !important;
+    border-left: none !important;
+}
+
+body.sales-module .stat-card.active {
+    background: linear-gradient(135deg, #198754 0%, #157347 100%) !important;
+    color: #ffffff !important;
+    border-left: none !important;
+}
+
+body.sales-module .stat-card.passive {
+    background: linear-gradient(135deg, #fd7e14 0%, #e8590c 100%) !important;
+    color: #ffffff !important;
+    border-left: none !important;
+}
+
+body.sales-module .stat-card.inactive {
+    background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%) !important;
+    color: #ffffff !important;
+    border-left: none !important;
+}
+
+body.sales-module .stat-card.total *,
+body.sales-module .stat-card.active *,
+body.sales-module .stat-card.passive *,
+body.sales-module .stat-card.inactive * {
+    color: #ffffff !important;
+}
+
+body.sales-module .stat-card.total .progress,
+body.sales-module .stat-card.active .progress,
+body.sales-module .stat-card.passive .progress,
+body.sales-module .stat-card.inactive .progress {
+    background-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+body.sales-module .stat-card.total .progress-bar,
+body.sales-module .stat-card.active .progress-bar,
+body.sales-module .stat-card.passive .progress-bar,
+body.sales-module .stat-card.inactive .progress-bar {
+    background-color: #ffffff !important;
+}
+
+/* Brighten and enforce pure solid white (#ffffff) on all stat/dashboard card text, numbers & icons */
+body.sales-module .stat-card.text-white *,
+body.sales-module .stats-card.text-white *,
+body.sales-module .nda-stat-card.text-white *,
+body.sales-module .stat-card[style*="background"] *,
+body.sales-module .stats-card[style*="background"] *,
+body.sales-module .nda-stat-card[style*="background"] *,
+body.sales-module .card.stat-card[class*="bg-"] *,
+body.sales-module .card.stats-card[class*="bg-"] *,
+body.sales-module .nda-stat-card *,
+.sales-module .stat-card.text-white *,
+.sales-module .stats-card.text-white *,
+.sales-module .nda-stat-card.text-white *,
+.sales-module .stat-card[style*="background"] *,
+.sales-module .stats-card[style*="background"] *,
+.sales-module .nda-stat-card[style*="background"] *,
+.sales-module .card.stat-card[class*="bg-"] *,
+.sales-module .card.stats-card[class*="bg-"] *,
+.sales-module .nda-stat-card * {
+    color: #ffffff !important;
+    text-shadow: none !important;
+}
+
+body.sales-module .stat-card.text-white small,
+body.sales-module .stats-card.text-white small,
+body.sales-module .nda-stat-card.text-white small,
+body.sales-module .stat-card[style*="background"] small,
+body.sales-module .stats-card[style*="background"] small,
+body.sales-module .nda-stat-card[style*="background"] small,
+.sales-module .stat-card.text-white small,
+.sales-module .stats-card.text-white small,
+.sales-module .nda-stat-card.text-white small,
+.sales-module .stat-card[style*="background"] small,
+.sales-module .stats-card[style*="background"] small,
+.sales-module .nda-stat-card[style*="background"] small {
+    color: #ffffff !important;
+    opacity: 0.95 !important;
 }

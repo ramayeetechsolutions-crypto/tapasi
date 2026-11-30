@@ -434,10 +434,10 @@ $publishers = $mysqli->query($sql);
 
     <!-- DASHBOARD STATS -->
     <div class="row mb-4">
-        <div class="col-md-3"><div class="card bg-primary text-white p-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
-        <div class="col-md-3"><div class="card bg-success text-white p-3"><h5><?= $active_publishers ?></h5>Active</div></div>
-        <div class="col-md-3"><div class="card bg-info text-white p-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
-        <div class="col-md-3"><div class="card bg-danger text-white p-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
+        <div class="col-md-3"><div class="card stat-card bg-primary text-white p-3 shadow-sm rounded-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
+        <div class="col-md-3"><div class="card stat-card bg-success text-white p-3 shadow-sm rounded-3"><h5><?= $active_publishers ?></h5>Active</div></div>
+        <div class="col-md-3"><div class="card stat-card bg-info text-white p-3 shadow-sm rounded-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
+        <div class="col-md-3"><div class="card stat-card bg-danger text-white p-3 shadow-sm rounded-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
     </div>
 
     <?php if (!empty($_GET['msg'])): ?>

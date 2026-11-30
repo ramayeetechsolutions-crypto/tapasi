@@ -186,8 +186,8 @@ require 'header.php';
                                     <td class="text-success fw-bold">$<?= number_format($row['amt_annually']) ?></td>
                                     <td>
                                         <div class="btn-group">
-                                            <a href="?edit_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-info p-1"><i class="fas fa-edit"></i></a>
-                                            <a href="?delete_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-danger p-1" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></a>
+                                            <a href="?edit_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-primary p-1" title="Edit"><i class="fas fa-edit"></i></a>
+                                            <a href="?delete_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-danger p-1" title="Delete" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></a>
                                         </div>
                                     </td>
                                 </tr>

@@ -443,6 +443,7 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
 </head>
 
 <body class="sales-module">
+    <script>if(document.body && !document.body.classList.contains('sales-module')){ document.body.classList.add('sales-module'); }</script>
     <header>
         <div class="header-container">
 
