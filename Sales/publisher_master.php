@@ -496,7 +496,7 @@ if (!empty($cond)) {
     $sql .= " AND " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY id ASC";
+$sql .= " ORDER BY id DESC";
 
 // Execute query
 if (!empty($types)) {

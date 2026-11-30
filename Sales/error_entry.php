@@ -310,6 +310,7 @@ $filter_department = trim($_GET['department'] ?? '');
 $filter_error_type = trim($_GET['error_type'] ?? '');
 $filter_yn = trim($_GET['yn'] ?? '');
 $filter_error_made_by = trim($_GET['error_made_by'] ?? '');
+$filter_error_taken_by = trim($_GET['error_taken_by'] ?? '');
 $filter_from_month = trim($_GET['from_month'] ?? '');
 $filter_to_month = trim($_GET['to_month'] ?? '');
 
@@ -363,6 +364,12 @@ if ($filter_error_made_by !== '') {
     $types .= 's';
 }
 
+if ($filter_error_taken_by !== '') {
+    $cond[] = "error_taken_by = ?";
+    $params[] = $filter_error_taken_by;
+    $types .= 's';
+}
+
 if ($filter_from_month !== '') {
     $cond[] = "DATE_FORMAT(error_date, '%Y-%m') >= ?";
     $params[] = $filter_from_month;
@@ -393,6 +400,7 @@ if (!empty($types)) {
 // Get unique values for filter dropdowns
 $unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' ORDER BY client_name");
 $unique_made_by = $mysqli->query("SELECT DISTINCT error_made_by FROM error_log WHERE error_made_by != '' ORDER BY error_made_by");
+$unique_taken_by = $mysqli->query("SELECT DISTINCT error_taken_by FROM error_log WHERE error_taken_by != '' ORDER BY error_taken_by");
 $unique_months = $mysqli->query("SELECT DISTINCT DATE_FORMAT(error_date, '%Y-%m') as ym, DATE_FORMAT(error_date, '%M (%Y)') as label FROM error_log WHERE error_date IS NOT NULL AND YEAR(error_date) > 0 ORDER BY ym DESC");
 
 if (!$entries) $entries = false;
@@ -805,6 +813,15 @@ if (!$entries) $entries = false;
                             <option value="">Sort by Error Made By</option>
                             <?php if($unique_made_by && $unique_made_by->num_rows > 0): $unique_made_by->data_seek(0); while($mb = $unique_made_by->fetch_assoc()): ?>
                                 <option value="<?= h($mb['error_made_by']) ?>" <?= $filter_error_made_by === $mb['error_made_by'] ? 'selected' : '' ?>><?= h($mb['error_made_by']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <select name="error_taken_by" class="form-select form-select-sm">
+                            <option value="">Sort by Error Taken By</option>
+                            <?php if($unique_taken_by && $unique_taken_by->num_rows > 0): $unique_taken_by->data_seek(0); while($tb = $unique_taken_by->fetch_assoc()): ?>
+                                <option value="<?= h($tb['error_taken_by']) ?>" <?= $filter_error_taken_by === $tb['error_taken_by'] ? 'selected' : '' ?>><?= h($tb['error_taken_by']) ?></option>
                             <?php endwhile; endif; ?>
                         </select>
                     </div>

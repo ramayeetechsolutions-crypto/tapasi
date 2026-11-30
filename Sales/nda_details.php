@@ -603,6 +603,7 @@ if ($res_countries) {
 $q = trim($_GET['q'] ?? '');
 $filter_nda = $_GET['nda_status'] ?? '';
 $filter_country = trim($_GET['country'] ?? '');
+$filter_prev_status = trim($_GET['previous_status'] ?? '');
 $filter_status = $_GET['client_status'] ?? '';
 $from_year = $_GET['from_year'] ?? '';
 $to_year = $_GET['to_year'] ?? '';
@@ -697,7 +698,15 @@ if ($filter_country !== '') {
     $types .= "s";
 }
 
-// 7. Client Status Filter (Active / Inactive)
+// 7. Previous Status Filter
+if ($filter_prev_status !== '') {
+    $cond[] = "((nd.previous_status IS NOT NULL AND nd.previous_status != '' AND LOWER(nd.previous_status) = LOWER(?)) OR ((nd.previous_status IS NULL OR nd.previous_status = '') AND LOWER(cm.previous_status) = LOWER(?)))";
+    $params[] = $filter_prev_status;
+    $params[] = $filter_prev_status;
+    $types .= "ss";
+}
+
+// 8. Client Status Filter (Active / Inactive)
 if ($filter_status === 'Active' || $filter_status === 'Inactive') {
     $cond[] = "$status_expr = ?";
     $params[] = $filter_status;
@@ -1013,7 +1022,16 @@ require 'header.php';
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small">Previous Status</label>
-                        <input type="text" name="previous_status" id="previous_status_input" class="form-control form-control-sm" value="<?= h($editClient['previous_status'] ?? '') ?>" placeholder="Enter previous status">
+                        <?php $prevVal = trim($editClient['previous_status'] ?? ''); ?>
+                        <select name="previous_status" id="previous_status_input" class="form-select form-select-sm">
+                            <option value="">-- Select Previous Status --</option>
+                            <option value="Active" <?= strcasecmp($prevVal, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                            <option value="Passive" <?= strcasecmp($prevVal, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
+                            <option value="Partially Active" <?= strcasecmp($prevVal, 'Partially Active') === 0 ? 'selected' : '' ?>>Partially Active</option>
+                            <?php if ($prevVal !== '' && !in_array(strtolower($prevVal), ['active', 'passive', 'partially active'], true)): ?>
+                                <option value="<?= h($prevVal) ?>" selected><?= h($prevVal) ?></option>
+                            <?php endif; ?>
+                        </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small">Current Status</label>
@@ -1138,6 +1156,16 @@ require 'header.php';
                     </select>
                 </div>
                 
+                <!-- Previous Status Filter -->
+                <div class="col-xl-2 col-lg-3 col-md-4">
+                    <select name="previous_status" class="form-select form-select-sm">
+                        <option value="">Filter by Previous Status</option>
+                        <option value="Active" <?= strcasecmp($filter_prev_status, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                        <option value="Passive" <?= strcasecmp($filter_prev_status, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
+                        <option value="Partially Active" <?= strcasecmp($filter_prev_status, 'Partially Active') === 0 ? 'selected' : '' ?>>Partially Active</option>
+                    </select>
+                </div>
+
                 <!-- Client Status (Active / Inactive) -->
                 <div class="col-xl-2 col-lg-3 col-md-4">
                     <select name="client_status" class="form-select form-select-sm">
