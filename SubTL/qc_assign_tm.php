@@ -18,7 +18,8 @@ $check_columns = [
     'qc_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
     'assigned_to_qc_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
     'qc_fqa_start_time' => "TIME NULL DEFAULT NULL",
-    'qc_fqa_end_time' => "TIME NULL DEFAULT NULL"
+    'qc_fqa_end_time' => "TIME NULL DEFAULT NULL",
+    'is_moved' => "TINYINT(1) NOT NULL DEFAULT 0"
 ];
 foreach ($check_columns as $col => $definition) {
     $check = $mysqli->query("SHOW COLUMNS FROM qc LIKE '$col'");
