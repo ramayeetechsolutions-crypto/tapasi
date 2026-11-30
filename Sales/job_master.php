@@ -262,6 +262,10 @@ $jobs = $mysqli->query($sql);
 
     <!-- Table Card -->
     <div class="card fade-in">
+        <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important;">
+            <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Recorded Jobs</h6>
+            <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $jobs ? $jobs->num_rows : 0 ?></span>
+        </div>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>

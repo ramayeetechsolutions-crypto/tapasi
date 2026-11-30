@@ -989,7 +989,11 @@ require 'header.php';
     </div>
 
     <!-- Table Container -->
-    <div class="card">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-header-grey d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+            <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Client List</h6>
+            <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $clients ? $clients->num_rows : 0 ?></span>
+        </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="clientTable">

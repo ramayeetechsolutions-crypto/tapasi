@@ -280,8 +280,9 @@ require 'header.php';
 
     <!-- 4. STEP: DATA GRID -->
     <div class="card shadow">
-      <div class="card-header bg-white py-3">
-          <h5 class="mb-0 fw-bold text-dark"><i class="fas fa-table me-2"></i>Active Service Connections</h5>
+      <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+          <h5 class="mb-0 fw-bold text-white"><i class="fas fa-table me-2"></i>Active Service Connections</h5>
+          <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $services_list ? $services_list->num_rows : 0 ?></span>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
