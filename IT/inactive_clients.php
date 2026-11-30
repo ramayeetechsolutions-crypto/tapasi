@@ -713,7 +713,7 @@ require 'header.php';
                                               onsubmit="return confirm('Reactivate this client? This will change status back to Active.')">
                                             <input type="hidden" name="action" value="reactivate">
                                             <input type="hidden" name="client_id" value="<?= (int)$row['client_id'] ?>">
-                                            <button type="submit" class="btn btn-success btn-sm" style="padding: 2px 7px; border-radius: 4px; font-size: 12px;" title="Reactivate">
+                                            <button type="submit" class="btn btn-outline-success btn-sm btn-reactivate" style="padding: 2px 7px; border-radius: 4px; font-size: 12px;" title="Reactivate">
                                                 <i class="fas fa-undo"></i>
                                             </button>
                                         </form>

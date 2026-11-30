@@ -374,7 +374,8 @@ $calcPages = ['math_charges.php', 'sales_calculation.php'];
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
 </head>
 
-<body>
+<body class="sales-module">
+    <script>if(document.body && !document.body.classList.contains('sales-module')){ document.body.classList.add('sales-module'); }</script>
     <header>
         <div class="header-container">
 
