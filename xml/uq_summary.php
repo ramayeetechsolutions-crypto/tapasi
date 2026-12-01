@@ -177,6 +177,8 @@ $month_label      = date('F Y', strtotime($month_start_date));
 $prev_month_ts    = strtotime("-1 month", strtotime($month_start_date));
 $prev_year        = (int)date('Y', $prev_month_ts);
 $prev_month       = (int)date('m', $prev_month_ts);
+$prev_month_start = sprintf('%04d-%02d-01', $prev_year, $prev_month);
+$prev_month_end   = date('Y-m-t', strtotime($prev_month_start));
 $next_month_ts    = strtotime("+1 month", strtotime($month_start_date));
 $next_year        = (int)date('Y', $next_month_ts);
 $next_month       = (int)date('m', $next_month_ts);
@@ -329,9 +331,9 @@ foreach ($all_jobs as $job) {
         $comp_dt = $comp['date'];
 
         // 1. DYNAMIC OPENING BACKLOG CALCULATION (for other months)
-        // Subtasks received prior to current month that were Inprocess or Need to assign, and not completed before current month
-        if (!empty($rec_day) && $rec_day < $month_start_date) {
-            $is_inprocess_or_assign = in_array($status, ['inprocess', 'need to assign', 'need assign', 'pending']);
+        // Last month's sum of Inprocess + Need to Assign (including empty/'-' status), excluding subtasks already completed before current month
+        if (!empty($rec_day) && $rec_day >= $prev_month_start && $rec_day <= $prev_month_end) {
+            $is_inprocess_or_assign = in_array($status, ['inprocess', 'in progress', 'need to assign', 'need assign', 'pending', '', '-'], true);
             $completed_before_month = ($is_comp && !empty($comp_dt) && $comp_dt < $month_start_date);
             if ($is_inprocess_or_assign && !$completed_before_month) {
                 if (!($selected_year == 2026 && $selected_month == 11)) {
