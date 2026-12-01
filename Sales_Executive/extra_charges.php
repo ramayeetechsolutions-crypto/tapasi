@@ -360,7 +360,7 @@ $sql = "SELECT ec.*, cm.country, cm.currency
         FROM extra_charges ec 
         LEFT JOIN client_master cm ON ec.client_id = cm.client_id 
         WHERE $whereClause
-        ORDER BY ec.send_date_client DESC, ec.id DESC";
+        ORDER BY ec.id DESC";
 $result = $mysqli->query($sql);
 
 require 'header.php'; 

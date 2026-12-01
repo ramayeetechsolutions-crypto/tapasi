@@ -1304,10 +1304,15 @@ require 'header.php';
                             <td class="text-center border-end"><?= !empty($row['country']) ? h($row['country']) : '-' ?></td>
                             <td class="text-center border-end"><?= !empty($row['previous_status']) ? h($row['previous_status']) : '-' ?></td>
                             <td class="text-center border-end">
-                                <span class="badge bg-<?= strtolower($row['client_status'] ?? '') == 'active' ? 'success' : 'secondary' ?>"><?= h($row['client_status'] ?? 'Unknown') ?></span>
+                                <?php
+                                    $cs_lower = strtolower($row['client_status'] ?? '');
+                                    $cs_badge = $cs_lower === 'active' ? 'bg-success' : ($cs_lower === 'inactive' ? 'bg-danger' : ($cs_lower === 'passive' ? '' : 'bg-secondary'));
+                                    $cs_style = $cs_lower === 'passive' ? 'style="background-color: #fd7e14; color: #fff;"' : '';
+                                ?>
+                                <span class="badge <?= $cs_badge ?>" <?= $cs_style ?>><?= h($row['client_status'] ?? 'Unknown') ?></span>
                             </td>
                             <td class="text-center border-end">
-                                <span class="badge bg-<?= strtolower($row['nda_status']) === 'yes' ? 'success' : 'light text-dark border' ?>"><?= strtolower($row['nda_status']) === 'yes' ? 'Signed' : 'No' ?></span>
+                                <span class="badge bg-<?= strtolower($row['nda_status']) === 'yes' ? 'success' : 'secondary' ?>"><?= strtolower($row['nda_status']) === 'yes' ? 'Signed' : 'No' ?></span>
                             </td>
                             <td class="text-center border-end">
                                 <?= strtolower($row['revision_amount_status']) === 'yes' ? '<span class="text-warning fw-bold"><i class="fas fa-check"></i></span>' : '<span class="text-muted">-</span>' ?>
