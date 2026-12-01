@@ -382,9 +382,9 @@ require 'header.php';
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
     .main-content {
-        padding: 4px 3% 20px 3%;
+        padding: 20px 3%;
         margin: 0 auto;
-        margin-top: 0;
+        margin-top: 70px;
     }
 
     /* Ash Page Header Banner (Matching Navbar Color) */
@@ -545,10 +545,10 @@ require 'header.php';
             
             <div class="col-md-auto d-flex align-items-end gap-2">
                 <button type="submit" class="btn btn-primary btn-sm px-3">
-                    <i class="fas fa-filter me-1"></i> Apply Filters
+                    <i class="fas fa-filter me-1"></i> Filter
                 </button>
-                <a href="target_assignment.php" class="btn btn-outline-secondary btn-sm px-3">
-                    <i class="fas fa-undo me-1"></i> Reset
+                <a href="target_assignment.php" class="btn btn-secondary btn-sm px-3">
+                    <i class="fas fa-times me-1"></i> Clear
                 </a>
             </div>
         </form>

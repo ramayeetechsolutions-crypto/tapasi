@@ -39,28 +39,6 @@ if (!function_exists('redirect_with')) {
     }
 }
 
-if (!function_exists('calculateFiscalWeek')) {
-    function calculateFiscalWeek($dateStr) {
-        if (!$dateStr) return '';
-        try {
-            $d = new DateTime($dateStr);
-            $year = (int)$d->format('Y');
-            $month = (int)$d->format('m');
-            $fiscalStart = ($month < 4) ? new DateTime(($year - 1) . '-04-01') : new DateTime($year . '-04-01');
-            if ($d < $fiscalStart) return 'Week 1';
-            $cur = clone $fiscalStart;
-            $sundays = 0;
-            while ($cur < $d) {
-                if ($cur->format('w') == 0) $sundays++;
-                $cur->modify('+1 day');
-            }
-            return 'Week ' . (1 + $sundays);
-        } catch (Exception $e) {
-            return 'Week 1';
-        }
-    }
-}
-
 // Dropdown data
 $employees = $mysqli->query("SELECT employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name ASC");
 $clients = $mysqli->query("SELECT DISTINCT client_name FROM client_master WHERE status = 'Active' AND client_name IS NOT NULL AND client_name != '' ORDER BY client_name");
@@ -263,12 +241,12 @@ $filter_client      = trim($_GET['client'] ?? $_GET['client_name'] ?? '');
 $filter_article     = trim($_GET['article'] ?? '');
 $filter_employee    = trim($_GET['team'] ?? $_GET['employee'] ?? '');
 $filter_status      = trim($_GET['status'] ?? '');
-$filter_sort        = trim($_GET['sort'] ?? 'error_date');
+$filter_sort        = trim($_GET['sort'] ?? 'id');
 
-// Build SQL query on error_log table (DESCENDING order, all error logs including IT, Sales, and Production)
+// Build SQL query on error_log table (DESCENDING order, strictly IT section errors)
 $sql = "SELECT id, week, error_date, team, department, error_taken_by, internal_external, client_name, article, error_type, error_subtype, yn, error_made_by, reason, error_photo, status, created_date 
         FROM error_log";
-$cond = [];
+$cond = ["(team = 'IT' OR department = 'IT')"];
 $params = [];
 $types = '';
 
@@ -298,13 +276,10 @@ if ($filter_article !== '') {
 }
 
 if ($filter_employee !== '') {
-    $cond[] = "(error_made_by = ? OR error_taken_by = ? OR error_made_by LIKE ? OR error_taken_by LIKE ?)";
-    $like = "%$filter_employee%";
+    $cond[] = "(error_made_by = ? OR error_taken_by = ?)";
     $params[] = $filter_employee;
     $params[] = $filter_employee;
-    $params[] = $like;
-    $params[] = $like;
-    $types .= 'ssss';
+    $types .= 'ss';
 }
 
 if ($filter_status !== '') {
@@ -317,17 +292,15 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-// Default sort is Date DESCENDING
+// Default sort is DESCENDING
 if ($filter_sort === 'week') {
-    $sql .= " ORDER BY week DESC, error_date DESC";
+    $sql .= " ORDER BY week DESC";
 } elseif ($filter_sort === 'client') {
-    $sql .= " ORDER BY client_name ASC, error_date DESC";
-} elseif ($filter_sort === 'id') {
-    $sql .= " ORDER BY id DESC";
+    $sql .= " ORDER BY client_name ASC";
 } elseif ($filter_sort === 'created_date') {
-    $sql .= " ORDER BY created_date DESC, error_date DESC";
+    $sql .= " ORDER BY created_date DESC";
 } else {
-    $sql .= " ORDER BY error_date DESC, id DESC";
+    $sql .= " ORDER BY id DESC";
 }
 
 if (!empty($types)) {
@@ -339,18 +312,13 @@ if (!empty($types)) {
     $entries = $mysqli->query($sql);
 }
 
-// Fetch unique filter values across all error logs (IT, Sales, Production)
-$unique_weeks = $mysqli->query("SELECT DISTINCT week FROM error_log WHERE week != '' ORDER BY week DESC");
-$unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' ORDER BY client_name ASC");
-$unique_articles = $mysqli->query("SELECT DISTINCT article FROM error_log WHERE article != '' ORDER BY article ASC");
-// Fetch all employees/names present in error_log so dropdown matches table data
-$all_employees = $mysqli->query("SELECT DISTINCT name FROM (
-    SELECT error_made_by AS name FROM error_log WHERE error_made_by != '' AND error_made_by IS NOT NULL
-    UNION
-    SELECT error_taken_by AS name FROM error_log WHERE error_taken_by != '' AND error_taken_by IS NOT NULL
-) AS emps ORDER BY name ASC");
+// Fetch unique filter values for IT errors
+$unique_weeks = $mysqli->query("SELECT DISTINCT week FROM error_log WHERE week != '' AND (team = 'IT' OR department = 'IT') ORDER BY week DESC");
+$unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' AND (team = 'IT' OR department = 'IT') ORDER BY client_name ASC");
+$unique_articles = $mysqli->query("SELECT DISTINCT article FROM error_log WHERE article != '' AND (team = 'IT' OR department = 'IT') ORDER BY article ASC");
+$all_employees = $mysqli->query("SELECT employee_name AS name FROM employee_master WHERE status = 'Active' AND team_id = 8 ORDER BY employee_name ASC");
 if (!$all_employees || $all_employees->num_rows === 0) {
-    $all_employees = $mysqli->query("SELECT employee_name AS name FROM employee_master WHERE status = 'Active' ORDER BY employee_name ASC");
+    $all_employees = $mysqli->query("SELECT DISTINCT error_made_by AS name FROM error_log WHERE error_made_by != '' AND (team = 'IT' OR department = 'IT') ORDER BY error_made_by ASC");
 }
 ?>
 <!DOCTYPE html>
@@ -492,7 +460,7 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                             <div class="mb-3">
                                 <label for="week" class="form-label">Week <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="week" name="week" 
-                                       value="<?= h($editEntry['week'] ?? ($mode === 'add' ? calculateFiscalWeek(date('Y-m-d')) : '')) ?>" 
+                                       value="<?= h($editEntry['week'] ?? '') ?>" 
                                        placeholder="e.g., Week 1, Jan-2024" required>
                             </div>
                         </div>
@@ -500,7 +468,7 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                             <div class="mb-3">
                                 <label for="date" class="form-label">Date</label>
                                 <input type="date" class="form-control" id="date" name="error_date" 
-                                       value="<?= h($editEntry['error_date'] ?? ($mode === 'add' ? date('Y-m-d') : '')) ?>">
+                                       value="<?= h($editEntry['error_date'] ?? '') ?>">
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -715,18 +683,18 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                     </div>
                     <div class="col-md-1">
                         <select name="sort" class="form-select form-control-sm">
-                            <option value="error_date" <?= ($filter_sort === 'error_date' || $filter_sort === 'date') ? 'selected' : '' ?>>Date (DESC)</option>
                             <option value="id" <?= $filter_sort === 'id' ? 'selected' : '' ?>>ID (DESC)</option>
+                            <option value="created_date" <?= $filter_sort === 'created_date' ? 'selected' : '' ?>>Date</option>
                             <option value="week" <?= $filter_sort === 'week' ? 'selected' : '' ?>>Week</option>
                             <option value="client" <?= $filter_sort === 'client' ? 'selected' : '' ?>>Client</option>
                         </select>
                     </div>
                     <div class="col-md-12 mt-2">
                         <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="error_entry_team.php" class="btn btn-outline-secondary btn-sm me-2">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="error_entry_team.php" class="btn btn-secondary btn-sm me-2">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                         <span class="text-muted">
                             <i class="fas fa-info-circle me-1"></i>
@@ -746,9 +714,9 @@ if (!$all_employees || $all_employees->num_rows === 0) {
             <div class="modal-dialog">
                 <div class="modal-content">
                     <form action="error_entry_team.php" method="post" enctype="multipart/form-data">
-                        <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
-                            <h5 class="modal-title text-white" id="importExcelModalLabel"><i class="fas fa-file-import me-2"></i>Import Excel File</h5>
-                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="importExcelModalLabel"><i class="fas fa-file-import me-2"></i>Import Excel File</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body">
                             <input type="hidden" name="action" value="import">
@@ -794,10 +762,9 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                         </thead>
                         <tbody>
                             <?php if ($entries && $entries->num_rows > 0): ?>
-                                <?php $counter = 1; ?>
                                 <?php while ($row = $entries->fetch_assoc()): ?>
                                 <tr>
-                                    <td class="fw-bold"><?= $counter++ ?></td>
+                                    <td class="fw-bold"><?= (int)$row['id'] ?></td>
                                     <td><span class="badge bg-primary"><?= h($row['week']) ?></span></td>
                                     <td><small class="text-muted"><?= h(formatDate($row['error_date'])) ?></small></td>
                                     <td><?= !empty($row['team']) ? '<span class="badge bg-secondary">' . h($row['team']) . '</span>' : '—' ?></td>
@@ -828,13 +795,8 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                                     
                                     <!-- Photo Column -->
                                     <td class="text-center export-remove">
-                                        <?php if (!empty($row['error_photo'])): 
-                                            $photo_src = 'uploads/error_photos/' . $row['error_photo'];
-                                            if (!file_exists(__DIR__ . '/' . $photo_src) && file_exists(dirname(__DIR__) . '/Sales/' . $photo_src)) {
-                                                $photo_src = '../Sales/' . $photo_src;
-                                            }
-                                        ?>
-                                            <a href="<?= h($photo_src) ?>" target="_blank" class="btn btn-sm btn-outline-info" title="View Image">
+                                        <?php if (!empty($row['error_photo'])): ?>
+                                            <a href="uploads/error_photos/<?= h($row['error_photo']) ?>" target="_blank" class="btn btn-sm btn-outline-info" title="View Image">
                                                 <i class="fas fa-image"></i>
                                             </a>
                                         <?php else: ?>
@@ -879,55 +841,8 @@ if (!$all_employees || $all_employees->num_rows === 0) {
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
-        function updateWeekFromDate() {
-            const dateInput = document.getElementById('date') || document.getElementById('error_date');
-            const weekInput = document.getElementById('week');
-            if (!dateInput || !weekInput) return;
-            
-            const dateVal = dateInput.value;
-            if (dateVal) {
-                const parts = dateVal.split('-');
-                if (parts.length === 3) {
-                    const y = parseInt(parts[0], 10);
-                    const m = parseInt(parts[1], 10);
-                    const d = parseInt(parts[2], 10);
-                    
-                    let fiscalStartYear = (m < 4) ? y - 1 : y;
-                    const fiscalStart = new Date(fiscalStartYear, 3, 1);
-                    const targetDate = new Date(y, m - 1, d);
-                    
-                    if (targetDate < fiscalStart) {
-                        weekInput.value = 'Week 1';
-                        return;
-                    }
-                    
-                    let sundays = 0;
-                    let cur = new Date(fiscalStart);
-                    while (cur < targetDate) {
-                        if (cur.getDay() === 0) {
-                            sundays++;
-                        }
-                        cur.setDate(cur.getDate() + 1);
-                    }
-                    
-                    const weekNo = 1 + sundays;
-                    weekInput.value = 'Week ' + weekNo;
-                }
-            }
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
             $('.select2').select2({ width: '100%', allowClear: true });
-
-            const dateEl = document.getElementById('date') || document.getElementById('error_date');
-            const weekEl = document.getElementById('week');
-            if (dateEl) {
-                dateEl.addEventListener('change', updateWeekFromDate);
-                dateEl.addEventListener('input', updateWeekFromDate);
-                if (dateEl.value && (!weekEl || !weekEl.value.trim())) {
-                    updateWeekFromDate();
-                }
-            }
         });
 
         // Export Table to Excel (SheetJS)

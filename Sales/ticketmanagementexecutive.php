@@ -201,40 +201,32 @@ if ($sortOrder !== 'ASC' && $sortOrder !== 'DESC') {
 // 1. Tickets created by current user
 // 2. Tickets created by employees where current user is their reporting manager
 $sql = "SELECT c.* FROM tbl_complaints c 
-        WHERE (c.created_by = ? 
+        WHERE c.created_by = ? 
         OR c.created_by IN (
             SELECT employee_name 
             FROM employee_master 
             WHERE reporting_manager = ?
-        ))";
+        )";
 
 $params = [$current_user_name, $current_user_name];
 $types = 'ss';
 
 if ($q !== '') {
-    $sql .= " AND (c.id LIKE ? OR c.created_by LIKE ? OR c.department LIKE ? OR c.system_no LIKE ? OR c.cabin LIKE ? OR c.issues LIKE ? OR c.complaint_type LIKE ? OR c.severity LIKE ? OR c.assigned_to LIKE ?)";
+    $sql .= " AND (c.created_by LIKE ? OR c.issues LIKE ? OR c.cabin LIKE ? OR c.system_no LIKE ?)";
     $like = "%$q%";
-    for ($i = 0; $i < 9; $i++) {
-        $params[] = $like;
-    }
-    $types .= str_repeat('s', 9);
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $params[] = $like;
+    $types .= 'ssss';
 }
 
 if ($statusFilter !== '') {
-    if ($statusFilter === 'Pending') {
-        $sql .= " AND (c.status = 'Pending' OR (c.status != 'Closed' AND c.status != 'Reviewed' AND c.status != 'Long Pending') OR c.status IS NULL)";
-    } else {
-        $sql .= " AND c.status = ?";
-        $params[] = $statusFilter;
-        $types .= 's';
-    }
+    $sql .= " AND c.status = ?";
+    $params[] = $statusFilter;
+    $types .= 's';
 }
-
-if ($sortBy === 'complaint_date') {
-    $sql .= " ORDER BY c.complaint_date $sortOrder, c.id $sortOrder";
-} else {
-    $sql .= " ORDER BY c.$sortBy $sortOrder, c.complaint_date DESC, c.id DESC";
-}
+$sql .= " ORDER BY c.$sortBy $sortOrder";
 
 // Execute query with error checking
 $stmt = $mysqli->prepare($sql);
@@ -666,24 +658,24 @@ if ($current_user_name) {
         
         <div class="row mb-3">
             <div class="col-md-4">
-                <div class="card stat-card stats-card total p-3 text-white shadow-sm rounded-3 border-0" style="background: #0d6efd !important; color: #ffffff !important;">
-                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $totalTickets ?></h3>
-                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Total Tickets</p>
-                    <small style="color: #ffffff !important; opacity: 0.95;">Your tickets + team members</small>
+                <div class="card stats-card total">
+                    <h3><?= $totalTickets ?></h3>
+                    <p class="mb-0">Total Tickets</p>
+                    <small class="text-muted">Your tickets + team members</small>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="card stat-card stats-card pending p-3 text-white shadow-sm rounded-3 border-0" style="background: #fd7e14 !important; color: #ffffff !important;">
-                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $pendingTickets ?></h3>
-                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Pending Tickets</p>
-                    <small style="color: #ffffff !important; opacity: 0.95;">Awaiting resolution</small>
+                <div class="card stats-card pending">
+                    <h3><?= $pendingTickets ?></h3>
+                    <p class="mb-0">Pending Tickets</p>
+                    <small class="text-muted">Awaiting resolution</small>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="card stat-card stats-card closed p-3 text-white shadow-sm rounded-3 border-0" style="background: #198754 !important; color: #ffffff !important;">
-                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $closedTickets ?></h3>
-                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Closed Tickets</p>
-                    <small style="color: #ffffff !important; opacity: 0.95;">Resolved tickets</small>
+                <div class="card stats-card closed">
+                    <h3><?= $closedTickets ?></h3>
+                    <p class="mb-0">Closed Tickets</p>
+                    <small class="text-muted">Resolved tickets</small>
                 </div>
             </div>
         </div>
@@ -692,14 +684,12 @@ if ($current_user_name) {
             <div class="card-body">
                 <form method="get" class="row g-3">
                     <div class="col-md-3">
-                        <input type="text" name="q" class="form-control" placeholder="Search by ID, name, team, system, issue..." value="<?= h($q) ?>">
+                        <input type="text" name="q" class="form-control" placeholder="Search by issue, system, or cabin..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
                         <select name="status" class="form-select">
                             <option value="">All Status</option>
                             <option value="Pending" <?= $statusFilter === 'Pending' ? 'selected' : '' ?>>Pending</option>
-                            <option value="Reviewed" <?= $statusFilter === 'Reviewed' ? 'selected' : '' ?>>Reviewed</option>
-                            <option value="Long Pending" <?= $statusFilter === 'Long Pending' ? 'selected' : '' ?>>Long Pending</option>
                             <option value="Closed" <?= $statusFilter === 'Closed' ? 'selected' : '' ?>>Closed</option>
                         </select>
                     </div>
@@ -717,9 +707,9 @@ if ($current_user_name) {
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Oldest First</option>
                         </select>
                     </div>
-                    <div class="col-md-2 d-flex align-items-center">
-                        <button type="submit" class="btn btn-primary btn-sm me-2"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <a href="ticketmanagementexecutive.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-search me-1"></i> Search</button>
+                        <a href="ticketmanagementexecutive.php" class="btn btn-secondary ms-2"><i class="fas fa-times"></i></a>
                     </div>
                 </form>
             </div>
@@ -787,26 +777,30 @@ if ($current_user_name) {
                                     <td>
                                         <?php if($row['status'] === 'Closed'): ?>
                                             <span class="badge bg-success">Closed</span>
-                                        <?php elseif($row['status'] === 'Long Pending'): ?>
-                                            <span class="badge bg-danger">Long Pending</span>
-                                        <?php elseif($row['status'] === 'Reviewed'): ?>
-                                            <span class="badge bg-info text-dark">Reviewed</span>
                                         <?php else: ?>
                                             <span class="badge bg-warning">Pending</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <form method="post" style="display:inline;">
-                                                <input type="hidden" name="action" value="delete">
-                                                <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
-                                                    <i class="fas fa-trash"></i>
+                                            <?php if($isOwnTicket): ?>
+                                                <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                                <?php if($row['status'] === 'Pending'): ?>
+                                                <form method="post" style="display:inline;">
+                                                    <input type="hidden" name="action" value="delete">
+                                                    <input type="hidden" name="id" value="<?= $row['id'] ?>">
+                                                    <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <button class="btn btn-outline-secondary" title="View Only (Team Member Ticket)" disabled>
+                                                    <i class="fas fa-eye"></i>
                                                 </button>
-                                            </form>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>

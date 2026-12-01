@@ -491,38 +491,6 @@ if (!$entries) {
         .table td {
             vertical-align: middle;
         }
-        /* Sticky Actions Column */
-        .table thead th.sticky-actions-col,
-        .table th.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 10 !important;
-            background-color: #6c757d !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.15) !important;
-            white-space: nowrap;
-        }
-        .table tbody tr:nth-child(odd) td.sticky-actions-col,
-        .table tr:nth-child(odd) td.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 5 !important;
-            background-color: #f8f9fa !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
-            white-space: nowrap;
-        }
-        .table tbody tr:nth-child(even) td.sticky-actions-col,
-        .table tr:nth-child(even) td.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 5 !important;
-            background-color: #ffffff !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
-            white-space: nowrap;
-        }
-        .table-hover tbody tr:hover td.sticky-actions-col,
-        .table tbody tr:hover td.sticky-actions-col {
-            background-color: #e8f4fd !important;
-        }
         .card {
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
             border: 1px solid rgba(0, 0, 0, 0.125);
@@ -877,10 +845,10 @@ if (!$entries) {
                     </div>
                     <div class="col-md-12 mt-2">
                         <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="error_entry_internal.php" class="btn btn-outline-secondary btn-sm me-2">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="error_entry_internal.php" class="btn btn-secondary btn-sm me-2">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                         <span class="text-muted">
                             <i class="fas fa-info-circle me-1"></i>
@@ -912,7 +880,7 @@ if (!$entries) {
                                 <th width="120">Error Taken By</th>
                                 <th width="120">Reason for Errors</th>
                                 <th width="120">Created Date</th>
-                                <th width="150" class="text-center sticky-actions-col">Actions</th>
+                                <th width="150" class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -955,7 +923,7 @@ if (!$entries) {
                                     <td>
                                         <small class="text-muted"><?= h(formatDate($row['created_date'])) ?></small>
                                     </td>
-                                    <td class="text-center sticky-actions-col">
+                                    <td class="text-center">
                                         <div class="btn-group btn-group-sm" role="group">
                                             <a href="error_entry_internal.php?mode=edit&id=<?= (int)$row['id'] ?>" 
                                                class="btn btn-warning" title="Edit Entry">
@@ -1000,11 +968,11 @@ if (!$entries) {
     <div class="modal fade" id="importModal" tabindex="-1">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
-                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
-                    <h5 class="modal-title fw-bold text-white">
-                        <i class="fas fa-file-excel me-2 text-white"></i>Import Entries from File
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title fw-bold">
+                        <i class="fas fa-file-excel me-2"></i>Import Entries from File
                     </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 
                 <form action="" method="post" enctype="multipart/form-data">

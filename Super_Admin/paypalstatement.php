@@ -275,10 +275,10 @@ foreach($paypal_transactions as $transaction) {
                 </div>
                 <div class="col-md-12 mt-2">
                     <button type="submit" class="btn btn-primary btn-sm me-1">
-                        <i class="fas fa-filter me-1"></i> Apply Filters
+                        <i class="bi bi-search"></i> Search
                     </button>
-                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-undo me-1"></i> Reset
+                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-secondary btn-sm">
+                        <i class="bi bi-arrow-clockwise"></i> Clear
                     </a>
                 </div>
             </form>

@@ -22,7 +22,7 @@ function ensure_publisher_master_schema($mysqli) {
         `designation` varchar(255) DEFAULT NULL,
         `link` varchar(500) DEFAULT NULL,
         `code` varchar(50) DEFAULT NULL,
-        `status` varchar(50) DEFAULT 'Active',
+        `status` enum('active','inactive') DEFAULT 'active',
         `created_at` datetime DEFAULT NULL,
         `created_ip` varchar(45) DEFAULT NULL,
         `updated_at` datetime DEFAULT NULL,
@@ -33,26 +33,13 @@ function ensure_publisher_master_schema($mysqli) {
 
     $requiredColumns = [
         'name' => "VARCHAR(255) DEFAULT NULL AFTER `id`",
-        'year' => "VARCHAR(100) DEFAULT NULL AFTER `name`",
-        'is_followup' => "TINYINT(1) DEFAULT 0 AFTER `status`"
+        'year' => "VARCHAR(50) DEFAULT NULL AFTER `name`"
     ];
 
     foreach ($requiredColumns as $col => $definition) {
         $checkCol = $mysqli->query("SHOW COLUMNS FROM `publisher_master` LIKE '$col'");
         if ($checkCol && $checkCol->num_rows === 0) {
             $mysqli->query("ALTER TABLE `publisher_master` ADD COLUMN `$col` $definition");
-        } else {
-            if ($col === 'year') {
-                $mysqli->query("ALTER TABLE `publisher_master` MODIFY COLUMN `year` VARCHAR(100) DEFAULT NULL");
-            }
-        }
-    }
-
-    // Ensure status column is VARCHAR(50) to support Active, Passive, Inactive and '-'
-    $checkStatus = $mysqli->query("SHOW COLUMNS FROM `publisher_master` LIKE 'status'");
-    if ($checkStatus && ($sRow = $checkStatus->fetch_assoc())) {
-        if (stripos($sRow['Type'], 'enum') !== false) {
-            $mysqli->query("ALTER TABLE `publisher_master` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
         }
     }
 }
@@ -120,13 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $status_raw = strtolower(trim((string)($r[10] ?? 'active'))); 
                 
                 // Validate status
-                if ($status_raw === 'inactive') {
-                    $status = 'Inactive';
-                } elseif ($status_raw === 'passive') {
-                    $status = 'Passive';
-                } else {
-                    $status = 'Active';
-                }
+                $status = ($status_raw === 'inactive') ? 'inactive' : 'active';
 
                 if (empty($publisher_name)) {
                     $errors[] = "Row " . ($k + 1) . ": Publisher Name is required";
@@ -235,10 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $contact_person = trim($_POST['contact_person'] ?? '');
         $designation = trim($_POST['designation'] ?? '');
         $link = trim($_POST['link'] ?? '');
-        $status = trim($_POST['status'] ?? '');
-        if ($status === '-') {
-            $status = '';
-        }
+        $status = $_POST['status'] ?? 'active';
         
         // Basic validation
         if ($publisher_name === '') {
@@ -322,31 +300,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if ($action === 'move_to_followup') {
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $stmt = $mysqli->prepare("SELECT publisher_name FROM publisher_master WHERE id = ?");
-            $stmt->bind_param("i", $id);
-            $stmt->execute();
-            $result = $stmt->get_result();
-            if ($pub = $result->fetch_assoc()) {
-                $stmt->close();
-                $pname = $pub['publisher_name'];
-                
-                // Mark publisher as moved to follow-up without adding dummy history logs
-                $upd = $mysqli->prepare("UPDATE publisher_master SET is_followup = 1, updated_at = NOW() WHERE id = ?");
-                $upd->bind_param("i", $id);
-                $upd->execute();
-                $upd->close();
-                
-                header("Location: client_followup.php?highlight=" . $id . "&msg=" . urlencode("Publisher '{$pname}' moved to Follow-up successfully.") . "&type=success");
-                exit;
-            }
-            $stmt->close();
-        }
-        redirect_with(['msg' => 'Publisher not found.', 'type' => 'danger']);
-    }
-
     if ($action === 'move_to_client') {
         $id = (int)($_POST['id'] ?? 0);
         
@@ -360,50 +313,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($pub = $result->fetch_assoc()) {
                 $stmt->close();
                 
-                $client_name = !empty($pub['publisher_name']) ? $pub['publisher_name'] : (!empty($pub['name']) ? $pub['name'] : 'Client ' . $pub['id']);
-                $company_name = !empty($pub['publisher_name']) ? $pub['publisher_name'] : $client_name;
-                
                 // 2. Check if client already exists in client_master
                 $check = $mysqli->prepare("SELECT client_id FROM client_master WHERE client_name = ? OR company_name = ?");
-                $check->bind_param("ss", $client_name, $company_name);
+                $check->bind_param("ss", $pub['publisher_name'], $pub['publisher_name']);
                 $check->execute();
                 $check->store_result();
                 
                 if ($check->num_rows > 0) {
                     $check->close();
-                    redirect_with(['msg' => "Client '{$client_name}' already exists in Client Master.", 'type' => 'warning']);
+                    redirect_with(['msg' => "Client '{$pub['publisher_name']}' already exists in Client Master.", 'type' => 'warning']);
                 }
                 $check->close();
                 
-                // 3. Insert into client_master (including required non-null fields: template, tds_percentage, igst)
-                $remarks_text = !empty($pub['designation']) ? "Designation: " . $pub['designation'] : '';
-                $country = trim($pub['country'] ?? '');
-                $currency = (strcasecmp($country, 'India') === 0 || strcasecmp($country, 'ind') === 0 || empty($country)) ? 'INR' : 'USD';
-
+                // 3. Insert into client_master
                 $insert = $mysqli->prepare("INSERT INTO client_master 
-                    (client_name, company_name, contact_person, email, phone, country, currency, link, remarks, template, tds_percentage, igst, status, created_date) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 'Active', NOW())");
+                    (client_name, company_name, contact_person, designation, email, phone, country, website, link, status, created_date) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', NOW())");
                 
-                $contact_person = $pub['contact_person'] ?? '';
-                $email = $pub['email'] ?? '';
-                $phone = $pub['contact_no'] ?? '';
-                $link = $pub['link'] ?? '';
-
                 $insert->bind_param("sssssssss", 
-                    $client_name,
-                    $company_name,
-                    $contact_person,
-                    $email,
-                    $phone,
-                    $country,
-                    $currency,
-                    $link,
-                    $remarks_text
+                    $pub['publisher_name'],  // Maps to client_name
+                    $pub['publisher_name'],  // Maps to company_name
+                    $pub['contact_person'],  // Maps to contact_person
+                    $pub['designation'],     // Maps to designation
+                    $pub['email'],           // Maps to email
+                    $pub['contact_no'],      // Maps to phone
+                    $pub['country'],         // Maps to country
+                    $pub['link'],            // Maps to website
+                    $pub['link']             // Maps to link
                 );
                 
                 if ($insert->execute()) {
-                    // Do not delete from publisher_master (record remains in Data Collection)
-                    redirect_with(['msg' => "Publisher '{$client_name}' successfully copied to Client Master.", 'type' => 'success']);
+                    // Optional: If you want to automatically DELETE from publisher_master after moving, uncomment below:
+                    /*
+                    $del = $mysqli->prepare("DELETE FROM publisher_master WHERE id = ?");
+                    $del->bind_param("i", $id);
+                    $del->execute();
+                    $del->close();
+                    */
+                    
+                    redirect_with(['msg' => "Publisher '{$pub['publisher_name']}' successfully copied to Client Master.", 'type' => 'success']);
                 } else {
                     redirect_with(['msg' => 'Error moving to Client Master: ' . $insert->error, 'type' => 'danger']);
                 }
@@ -496,7 +444,7 @@ if (!empty($cond)) {
     $sql .= " AND " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY id DESC";
+$sql .= " ORDER BY created_at DESC";
 
 // Execute query
 if (!empty($types)) {
@@ -510,8 +458,8 @@ if (!empty($types)) {
 
 // Get statistics
 $totalPublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_master")->fetch_assoc()['cnt'];
-$activePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_master WHERE status = 'Active' OR status = 'active'")->fetch_assoc()['cnt'];
-$inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_master WHERE status = 'Inactive' OR status = 'inactive'")->fetch_assoc()['cnt'];
+$activePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_master WHERE status = 'active'")->fetch_assoc()['cnt'];
+$inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_master WHERE status = 'inactive'")->fetch_assoc()['cnt'];
 ?>
 
 <!DOCTYPE html>
@@ -542,29 +490,6 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
         .table td {
             vertical-align: middle;
             font-size: 13px;
-        }
-        /* Hardware-accelerated fast rendering for 800+ rows */
-        .table tbody tr {
-            content-visibility: auto;
-            contain-intrinsic-size: 0 42px;
-        }
-        /* Sticky Actions Column */
-        .table th.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 10 !important;
-            background-color: #6c757d !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.15) !important;
-        }
-        .table td.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 5 !important;
-            background-color: #ffffff !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
-        }
-        .table tbody tr:hover td.sticky-actions-col {
-            background-color: #f8fafc !important;
         }
         .card {
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
@@ -717,10 +642,8 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
                             <div class="mb-3">
                                 <label for="status" class="form-label">Status</label>
                                 <select class="form-select" id="status" name="status">
-                                    <option value="" <?= (empty($editPublisher['status'])) ? 'selected' : '' ?>>-</option>
-                                    <option value="Active" <?= ($editPublisher && strcasecmp($editPublisher['status'], 'Active') === 0) ? 'selected' : '' ?>>Active</option>
-                                    <option value="Passive" <?= ($editPublisher && strcasecmp($editPublisher['status'], 'Passive') === 0) ? 'selected' : '' ?>>Passive</option>
-                                    <option value="Inactive" <?= ($editPublisher && strcasecmp($editPublisher['status'], 'Inactive') === 0) ? 'selected' : '' ?>>Inactive</option>
+                                    <option value="active" <?= ($editPublisher && $editPublisher['status'] == 'active') ? 'selected' : '' ?>>Active</option>
+                                    <option value="inactive" <?= ($editPublisher && $editPublisher['status'] == 'inactive') ? 'selected' : '' ?>>Inactive</option>
                                 </select>
                             </div>
                         </div>
@@ -792,17 +715,16 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
                     <div class="col-md-4">
                         <select name="status" class="form-select form-select-sm">
                             <option value="">Sort by Status</option>
-                            <option value="Active" <?= strcasecmp($fstatus, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
-                            <option value="Passive" <?= strcasecmp($fstatus, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
-                            <option value="Inactive" <?= strcasecmp($fstatus, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
+                            <option value="active" <?= $fstatus === 'active' ? 'selected' : '' ?>>Active</option>
+                            <option value="inactive" <?= $fstatus === 'inactive' ? 'selected' : '' ?>>Inactive</option>
                         </select>
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Filter
                         </button>
-                        <a href="publisher_master.php" class="btn btn-outline-secondary btn-sm">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="publisher_master.php" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                     </div>
                 </form>
@@ -827,7 +749,7 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
                                 <th>Designation</th>
                                 <th>Link</th>
                                 <th>Status</th>
-                                <th width="120" class="text-center sticky-actions-col">Actions</th>
+                                <th width="120" class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -870,24 +792,12 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
                                     </td>
                                     <td>
                                         <?php 
-                                        $dispStatus = !empty($row['status']) ? trim($row['status']) : '';
-                                        if (!empty($dispStatus) && $dispStatus !== '-') {
-                                            $st = ucfirst(strtolower($dispStatus));
-                                            if ($st === 'Active') {
-                                                echo '<span class="badge bg-success">Active</span>';
-                                            } elseif ($st === 'Passive') {
-                                                echo '<span class="badge" style="background-color: #fd7e14 !important; color: #ffffff !important;">Passive</span>';
-                                            } elseif ($st === 'Inactive') {
-                                                echo '<span class="badge bg-danger">Inactive</span>';
-                                            } else {
-                                                echo '<span class="badge bg-secondary">' . htmlspecialchars($st) . '</span>';
-                                            }
-                                        } else {
-                                            echo '-';
-                                        }
+                                        $statusClass = ($row['status'] == 'active') ? 'bg-success' : 'bg-secondary';
+                                        $statusText = ($row['status'] == 'active') ? 'Active' : 'Inactive';
                                         ?>
+                                        <span class="badge <?= $statusClass ?>"><?= $statusText ?></span>
                                     </td>
-                                    <td class="text-center sticky-actions-col">
+                                    <td class="text-center">
                                         <div class="btn-group btn-group-sm" role="group">
                                             <!-- Edit Button -->
                                             <a href="publisher_master.php?mode=edit&id=<?= (int)$row['id'] ?>" 
@@ -895,13 +805,13 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
                                                 <i class="fas fa-edit"></i>
                                             </a>
                                             
-                                            <!-- Move to Follow-up Button -->
+                                            <!-- Move to Client Button -->
                                             <form method="post" style="display:inline;" 
-                                                  onsubmit="return confirm('Are you sure you want to move publisher <?= h(addslashes($row['publisher_name'])) ?> to Follow-up?')">
-                                                <input type="hidden" name="action" value="move_to_followup">
+                                                  onsubmit="return confirm('Are you sure you want to move publisher <?= h($row['publisher_name']) ?> to the Client Master?')">
+                                                <input type="hidden" name="action" value="move_to_client">
                                                 <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-                                                <button type="submit" class="btn btn-info text-white" title="Move to Follow-up">
-                                                    <i class="fas fa-bullhorn"></i>
+                                                <button type="submit" class="btn btn-info text-white" title="Move to Client">
+                                                    <i class="fas fa-user-tie"></i>
                                                 </button>
                                             </form>
 
@@ -945,7 +855,7 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
     <div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
+                <div class="modal-header bg-info text-white">
                     <h5 class="modal-title" id="importModalLabel">
                         <i class="fas fa-file-import me-2"></i>Import Publishers from Excel
                     </h5>

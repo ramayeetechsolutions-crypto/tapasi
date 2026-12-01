@@ -152,35 +152,22 @@ $q = $_GET['q'] ?? '';
 $cat_f = $_GET['category_filter'] ?? '';
 $status_f = $_GET['status_filter'] ?? ''; // New variable for Status filter
 
-$where_sql = "(service_name LIKE ? OR category LIKE ?)";
+$sql = "SELECT * FROM services_master WHERE (service_name LIKE ? OR category LIKE ?)";
 
 if ($cat_f !== '') {
-    $where_sql .= " AND category='" . $mysqli->real_escape_string($cat_f) . "'";
+    $sql .= " AND category='" . $mysqli->real_escape_string($cat_f) . "'";
 }
 if ($status_f !== '') {
-    $where_sql .= " AND is_active='" . (int)$status_f . "'";
+    $sql .= " AND is_active='" . (int)$status_f . "'";
 }
 
-$sql = "SELECT * FROM services_master WHERE $where_sql ORDER BY category, service_name";
+$sql .= " ORDER BY category, service_name";
 
 $stmt = $mysqli->prepare($sql);
 $term = "%$q%";
 $stmt->bind_param("ss", $term, $term);
 $stmt->execute();
 $services = $stmt->get_result();
-
-// Dynamic Dashboard Statistics (reflecting active filters)
-$stats_sql = "SELECT 
-                COUNT(*) as total_cnt,
-                COUNT(CASE WHEN is_active = 1 THEN 1 END) as active_cnt,
-                COUNT(CASE WHEN is_active = 0 THEN 1 END) as inactive_cnt,
-                COUNT(DISTINCT CASE WHEN category != '' THEN category END) as cat_cnt
-              FROM services_master WHERE $where_sql";
-$stmt_stats = $mysqli->prepare($stats_sql);
-$stmt_stats->bind_param("ss", $term, $term);
-$stmt_stats->execute();
-$stats_row = $stmt_stats->get_result()->fetch_assoc();
-$stmt_stats->close();
 
 $categories =[];
 $res = $mysqli->query("SELECT DISTINCT category FROM services_master WHERE category != '' ORDER BY category");
@@ -219,16 +206,12 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
         <!-- Statistics Row -->
         <div class="row g-2 mb-3">
             <?php
-            $counts = [
-                ['Total', (int)($stats_row['total_cnt'] ?? 0), 'bg-primary'],
-                ['Active', (int)($stats_row['active_cnt'] ?? 0), 'bg-success'],
-                ['Inactive', (int)($stats_row['inactive_cnt'] ?? 0), 'bg-danger text-white'],
-                ['Categories', (int)($stats_row['cat_cnt'] ?? 0), 'bg-warning text-white']
+            $counts = [['Total', "SELECT COUNT(*) FROM services_master", 'bg-primary'],['Active', "SELECT COUNT(*) FROM services_master WHERE is_active=1", 'bg-success'],['Categories',"SELECT COUNT(DISTINCT service_id) FROM client_services WHERE is_active=1", 'bg-warning']
             ];
-            foreach($counts as $c): ?>
-            <div class="col-md-3">
-                <div class="stats-card <?= $c[2] ?> text-white">
-                    <h4 class="mb-0"><?= $c[1] ?></h4>
+            foreach($counts as $c): $val = @$mysqli->query($c[1])->fetch_row()[0] ?? 0; ?>
+            <div class="col-md-4">
+                <div class="stats-card <?= $c[2] ?>">
+                    <h4 class="mb-0"><?= $val ?></h4>
                     <small><?= $c[0] ?></small>
                 </div>
             </div>
@@ -260,12 +243,11 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
                         </select>
                     </div>
                     
-                    <div class="col-md-2 d-flex gap-1">
-                        <button type="submit" class="btn btn-sm btn-primary flex-grow-1"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <a href="services_master.php" class="btn btn-sm btn-outline-secondary flex-grow-1"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <div class="col-md-1">
+                        <button class="btn btn-sm btn-primary w-100">Filter</button>
                     </div>
                     
-                    <div class="col-md-3 text-end">
+                    <div class="col-md-4 text-end">
                         <button type="button" class="btn btn-warning btn-sm me-1 text-dark" data-bs-toggle="modal" data-bs-target="#importModal">
                             <i class="fas fa-file-excel"></i> Import Excel
                         </button>
@@ -317,7 +299,7 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
     <div class="modal fade" id="serviceModal" tabindex="-1">
         <div class="modal-dialog">
             <form method="post" class="modal-content">
-                <div class="modal-header py-2 text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
+                <div class="modal-header py-2 bg-dark text-white">
                     <h6 class="modal-title" id="mTitle">Add Service</h6>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
@@ -352,9 +334,9 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
     <div class="modal fade" id="importModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
-                    <h5 class="modal-title text-white">Import Services from Excel</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title">Import Services from Excel</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form method="post" enctype="multipart/form-data">
                     <input type="hidden" name="action" value="import_excel">

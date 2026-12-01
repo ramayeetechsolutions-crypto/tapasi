@@ -152,12 +152,11 @@ require 'header.php';
 <?php endif; ?>
 
 <?php if($mode==='add'||$mode==='edit'): ?>
-<div class="mx-auto" style="max-width:650px;">
-<div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+<div class="page-title-container">
   <h5 class="mb-0 text-white"><?= $mode==='edit'?'Edit Client':'Add Client' ?></h5>
-  <a href="client_master.php" class="btn btn-sm btn-secondary" style="margin-left: auto !important;">Back</a>
+  <a href="client_master.php" class="btn btn-sm btn-secondary">Back</a>
 </div>
-<div class="card mb-3">
+<div class="card mb-3 mx-auto" style="max-width:650px;">
   <div class="card-body">
     <form method="post" autocomplete="off">
       <input type="hidden" name="action" value="<?= $mode==='edit'?'edit':'add' ?>">
@@ -200,7 +199,6 @@ require 'header.php';
     </form>
   </div>
 </div>
-</div>
 
 <?php else: ?>
 
@@ -230,7 +228,7 @@ require 'header.php';
     <option value="desc" <?= $dir==='desc'?'selected':'' ?>>Desc</option>
   </select>
   <button id="applyFilter" class="btn btn-sm btn-primary"><i class="fa fa-search"></i></button>
-  <button id="clearFilter" class="btn btn-sm btn-outline-secondary"><i class="fas fa-undo me-1"></i> Reset</button>
+  <button id="clearFilter" class="btn btn-sm btn-outline-dark"><i class="fa fa-times"></i> Clear</button>
 </div>
 
 <!-- Client Table -->

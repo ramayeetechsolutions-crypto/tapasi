@@ -376,10 +376,10 @@ $totalAmount = $mysqli->query("SELECT SUM(amount) as total FROM tbl_battery")->f
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="battery.php" class="btn btn-outline-secondary ms-2">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="battery.php" class="btn btn-secondary ms-2">
+                            <i class="fas fa-times"></i>
                         </a>
                     </div>
                 </form>

@@ -246,52 +246,25 @@ require 'header.php';
         .stats-card.card-content { background: #dcfce7; }
         .stats-card.card-images { background: #fae8ff; }
         .stats-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; background: rgba(255,255,255,0.7); }
-                /* Grid Table Styles - Matching xml/xml_unique_start.php */
-        .table th,
         .table thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border: 1px solid #dee2e6 !important;
-            font-weight: 600;
-            font-size: 12.5px;
+            background-color: #707981 !important; 
+            color: white !important;
+            font-weight: bold;
+            font-size: 0.85rem;
             text-transform: uppercase;
             letter-spacing: 0.025em;
-            padding: 8px 10px;
-            white-space: nowrap;
+            padding: 0.8rem 0.5rem;
+            border: 1px solid #5a6268 !important;
             text-align: center;
             vertical-align: middle;
+            white-space: nowrap;
         }
-        
-        .table td,
         .table tbody td {
+            padding: 0.5rem 0.4rem;
+            font-size: 0.82rem;
             vertical-align: middle;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            color: #334155;
-            border: 1px solid #dee2e6 !important;
-            text-align: center;
-            white-space: nowrap;
-        }
-        
-        /* Visible Zebra Striping matching xml/xml_unique_start.php */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
+            border: 1px solid #cbd5e1;
+            background: white;
         }
         .tm-badge {
             display: inline-flex;
@@ -431,14 +404,14 @@ require 'header.php';
         <!-- Main Format Table (Exact Format from Image 2) -->
         <div class="bg-white rounded-3 border overflow-hidden shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover table-bordered mb-0 table-sticky-assign" style="min-width: 1700px; border-collapse: separate; border-spacing: 0;">
+                <table class="table table-hover table-bordered mb-0" style="min-width: 1700px;">
                     <thead>
                         <tr>
-                            <th>FQA Comp. Date</th>
-                            <th>LE Comp. Date</th>
-                            <th>Rec. Date</th>
+                            <th>FQA Completed Date</th>
+                            <th>LE Completed Date</th>
+                            <th>Recevied Date</th>
                             <th>Issue</th>
-                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
+                            <th>Articles</th>
                             <th>Word Count</th>
                             <th style="min-width: 180px;">LE Assignment</th>
                             <th style="min-width: 180px;">FQA Assignment</th>

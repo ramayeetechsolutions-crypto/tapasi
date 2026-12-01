@@ -173,36 +173,11 @@ if (!empty($current_user) && !isset($unique_team_members[$current_user])) {
     $unique_team_members[$current_user] = $logged_in_name;
 }
 
-// Only TS/QC team members for Employee filter dropdown
-$ts_filter_members = [];
-$res_ts_emps = $mysqli->query("SELECT em.employee_username, em.employee_name 
-                               FROM employee_master em 
-                               WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
-                                 AND em.status = 'Active' 
-                                 AND (
-                                     FIND_IN_SET('3', em.process) 
-                                     OR FIND_IN_SET('20', em.process) 
-                                     OR FIND_IN_SET('68', em.process) 
-                                     OR FIND_IN_SET('67', em.process) 
-                                     OR FIND_IN_SET('9', em.process) 
-                                     OR em.process = 'TS' 
-                                     OR em.team_id = 5
-                                 ) 
-                                 AND em.employee_username != 'TPS026' 
-                               ORDER BY em.employee_name ASC");
-if ($res_ts_emps) {
-    while ($row_ts = $res_ts_emps->fetch_assoc()) {
-        $ts_filter_members[$row_ts['employee_username']] = $row_ts['employee_name'];
-    }
-}
-
 $team_condition = "j.assigned_to = ?";
 if (!empty($team_users)) {
     $team_list = implode(',', $team_users);
     $team_condition = "(j.assigned_to = ? OR j.assigned_to = ? OR j.assigned_to LIKE '%Bragadeeshwaran%' OR pag.assigned_to_pag IN ($team_list) OR pag.assigned_to_img IN ($team_list) OR j.assigned_to IN ($team_list) OR j.assigned_pag IN ($team_list))";
 }
-// FIX: Show jobs that have 'PAG' or 'TS' in their process name
-$where[] = "(jm.job_name LIKE '%PAG%' OR jm.job_name LIKE '%TS%')";
 
 // WHERE conditions - Show jobs for the team
 $where = [$team_condition];
@@ -211,14 +186,7 @@ $types  = 'ss';
 
 // Always restrict TS Report to only TS / PAG processes
 $where[] = "jm.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML')";
-// If job has CE or LE stages, only show in TS Report once LE is completed and moved to TS, or TS has already been assigned/started
-$where[] = "(
-    (jm.job_name NOT LIKE '%CE%' AND jm.job_name NOT LIKE '%LE%') 
-    OR le.status_button = 'Moved' 
-    OR (pag.status IS NOT NULL AND pag.status NOT IN ('Need to Assign', 'Pending', '')) 
-    OR (pag.assigned_to_pag IS NOT NULL AND pag.assigned_to_pag != '')
-    OR (pag.assigned_to_img IS NOT NULL AND pag.assigned_to_img != '')
-)";
+
 
 // Search query filter
 if ($q) {
@@ -506,122 +474,18 @@ require 'header.php';
     background-color: #0d6efd !important;
     color: #ffffff !important;
 }
-        /* Grid Table Styles - Matching xml/xml_unique_start.php (Single 1px #dee2e6 lines) */
-        .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-        }
-        .table th,
-        .table thead th,
-        .table-sticky-assign thead th,
-        #jobTable th,
-        #jobTable thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border-top: 1px solid #dee2e6 !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-right: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            font-weight: 600;
-            font-size: 11px !important;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-            padding: 6px 8px !important;
-            white-space: nowrap;
-            text-align: center;
-            vertical-align: middle;
-            box-shadow: none !important;
-        }
-        .table th:first-child,
-        .table thead th:first-child,
-        .table-sticky-assign thead th:first-child,
-        #jobTable thead th:first-child {
-            border-left: 1px solid #dee2e6 !important;
-        }
-        
-        .table td,
-        .table tbody td,
-        .table-sticky-assign tbody td,
-        #jobTable td,
-        #jobTable tbody td {
-            vertical-align: middle !important;
-            padding: 4px 6px !important;
-            font-size: 10px !important;
-            color: #334155 !important;
-            border-top: none !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-right: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            text-align: center;
-            white-space: nowrap;
-            line-height: 1.25 !important;
-        }
-        .table td:first-child,
-        .table tbody td:first-child,
-        .table-sticky-assign tbody td:first-child,
-        #jobTable tbody td:first-child {
-            border-left: 1px solid #dee2e6 !important;
-        }
-
-        #jobTable tbody td * {
-            font-size: 10px !important;
-        }
-
-        #jobTable tbody td small {
-            font-size: 9px !important;
-            line-height: 1.1 !important;
-        }
-
-        .table th.sticky-assign-col-last,
-        .table thead th.sticky-assign-col-last,
-        .table td.sticky-assign-col-last,
-        .table tbody td.sticky-assign-col-last,
-        .sticky-assign-col-last {
-            border-right: 1px solid #dee2e6 !important;
-        }
-        
-        .table> :not(caption)>*>*,
-        .table-sticky-assign> :not(caption)>*>*,
-        .table-striped>tbody>tr:nth-of-type(odd)>*,
-        .table-striped>tbody>tr:nth-of-type(even)>* {
-            --bs-table-accent-bg: transparent !important;
-            box-shadow: none !important;
-        }
-
-        /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
-        .table tbody tr:nth-child(even) td,
-        .table-sticky-assign tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td,
-        .table-sticky-assign tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td,
-        .table-sticky-assign tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell,
-        .table-sticky-assign tbody tr:hover td.sticky-assign-col,
-        .table-sticky-assign tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
-        }
-
-        .table .badge,
-        .table-sticky-assign .badge,
-        #jobTable .badge {
-            padding: 2px 6px !important;
-            font-size: 10px !important;
-            border-radius: 4px !important;
-            font-weight: 600 !important;
-        }
+table td { vertical-align: middle; padding: 6px 8px; white-space: nowrap; font-size: 0.9rem; }
+.table thead th {
+    background-color: #707981 !important;
+    font-weight: bold;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    color: white !important;
+    padding: 0.8rem 0.5rem;
+    border: 1px solid #5a6268 !important;
+    white-space: nowrap;
+}
 
 /* --- Vibrant Color Scheme --- */
 .status-in-progress {
@@ -675,7 +539,7 @@ table td {
 .card-total { background: linear-gradient(45deg, #667eea, #764ba2); }
 .card-completed { background: linear-gradient(45deg, #11998e, #38ef7d); }
 .card-progress { background: linear-gradient(45deg, #ff8c00, #ff2d00); }
-.card-pending { background: linear-gradient(45deg, #0d6efd, #0b5ed7); }
+.card-pending { background: linear-gradient(45deg, #f46b45, #eea849); }
 
 .dashboard-card .count {
     font-size: 2rem;
@@ -708,21 +572,21 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     $st = trim((string)$status);
     if (empty($st) || $st === 'Need to Assign') $st = 'Need to Assign';
     
-    if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'W-Complete') === 0 || strcasecmp($st, 'ID_Complete') === 0 || strcasecmp($st, 'Done') === 0) {
-        $badge = '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Completed</span>';
+    if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'W-Complete') === 0 || strcasecmp($st, 'ID_Complete') === 0) {
+        $badge = '<span class="badge" style="background-color: #28a745; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
-        $badge = '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Need to Assign</span>';
+        $badge = '<span class="badge" style="background-color: #0d6efd; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Need to Assign</span>';
     } elseif (strcasecmp($st, 'Pending') === 0) {
-        $badge = '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Pending</span>';
+        $badge = '<span class="badge" style="background-color: #ffc107; color: black; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Pending</span>';
     } else {
-        $label = (strcasecmp($st, 'In Progress') === 0 || strcasecmp($st, 'W-In process') === 0 || strcasecmp($st, 'WIP') === 0) ? 'In Progress' : h($st);
-        $badge = '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">' . $label . '</span>';
+        $label = (strcasecmp($st, 'In Progress') === 0 || strcasecmp($st, 'W-In process') === 0) ? 'In Progress' : h($st);
+        $badge = '<span class="badge" style="background-color: #fd7e14; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">' . $label . '</span>';
     }
     
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
         $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
-        return $badge . '<br><small style="color: #6c757d; font-size: 9px !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
+        return $badge . '<br><small style="color: #6c757d; font-size: 10px; font-weight: 600; display: block; margin-top: 4px; white-space: nowrap;">' . $display . '</small>';
     }
     return $badge;
 }
@@ -809,7 +673,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                     <label class="form-label small mb-1">Employee</label>
                     <select name="filter_emp" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
-                        <?php foreach ($ts_filter_members as $uname => $ename): ?>
+                        <?php foreach ($unique_team_members as $uname => $ename): ?>
                             <option value="<?= h($uname) ?>" <?= $filter_emp === $uname ? 'selected' : '' ?>>
                                 <?= h($ename) ?> (<?= h($uname) ?>)
                             </option>
@@ -848,10 +712,10 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                 <div class="col-md-2">
                     <label class="form-label small mb-1 d-block">&nbsp;</label>
                     <button class="btn btn-primary btn-sm" type="submit">
-                        <i class="fas fa-filter me-1"></i> Apply Filters
+                        <i class="fas fa-search"></i> Filter
                     </button>
                     <a href="jobmgmt_pag.php" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-undo me-1"></i> Reset
+                        <i class="fas fa-times"></i> Clear
                     </a>
                 </div>
             </form>
@@ -862,15 +726,15 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:650px; overflow:auto;">
-                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" id="jobTable" style="min-width: 2000px; border-collapse: separate; border-spacing: 0;">
-                    <thead>
+                <table class="table table-striped table-bordered" id="jobTable">
+                    <thead class="table-light">
                         <tr>
-                            <th>LE Moved Dt</th>
-                            <th>CE Moved Dt</th>
-                            <th>Rec. Date</th>
+                            <th>LE moved Date</th>
+                            <th>CE moved Date</th>
+                            <th>Received Date</th>
                             <th>Client</th>
                             <th>Journals</th>
-                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
+                            <th>Articles</th>
                             <th>EQN</th>
                             <th>Pages</th>
                             <th>Images</th>
@@ -902,13 +766,13 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?= !empty($row['created_at']) ? formatDateOnly(substr($row['created_at'], 0, 10), 'd-m-Y') : '—' ?></td>
                             <td><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>
                             <td><?= h($row['journal_issue']) ?></td>
-                            <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['article'] ?? '') ?>"><?= h($row['article']) ?></td>
+                            <td><?= h($row['article']) ?></td>
                             <td><?= h($row['eq'] ?? '0') ?></td>
                             <td><?= h($row['pages'] ?? '0') ?></td>
                             <td><?= h($row['images'] ?? '0') ?></td>
                             <td>
                                 <?php if (!empty($row['remarks'])): ?>
-                                    <span class="badge bg-light text-dark border" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;"><?= h($row['remarks']) ?></span>
+                                    <span class="badge bg-light text-dark border"><?= h($row['remarks']) ?></span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
@@ -933,7 +797,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                     }
                                 ?>
                             </td>
-                            <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
+                            <td><span class="badge bg-secondary"><?= h($row['process']) ?></span></td>
                             <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
                             <td><?= getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map) ?></td>
                             
@@ -1009,7 +873,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
                             <td>
                                 <?php if(!empty($row['path'])): ?>
-                                    <span class="badge <?= (strtoupper($row['path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">
+                                    <span class="badge <?= (strtoupper($row['path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>">
                                         <?= h($row['path']) ?>
                                     </span>
                                 <?php else: ?>
@@ -1018,7 +882,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             </td>
                             <td>
                                 <?php if(!empty($row['priority'])): ?>
-                                    <span class="badge <?= ($row['priority'] === 'Urgent') ? 'bg-danger' : 'bg-warning text-dark' ?>" style="<?= ($row['priority'] === 'Urgent') ? 'background-color: #dc3545 !important; color: #ffffff !important;' : 'background-color: #ffc107 !important; color: #212529 !important;' ?> padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">
+                                    <span class="badge <?= ($row['priority'] === 'Urgent') ? 'bg-danger' : 'bg-warning text-dark' ?>">
                                         <?= h($row['priority']) ?>
                                     </span>
                                 <?php else: ?>
@@ -1033,7 +897,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 $bg = $pag_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                             ?>
                             <td>
-                                <span class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
+                                <span class="badge <?= $bg ?>"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
                             </td>
                         </tr>
                         <?php endforeach; else: ?>

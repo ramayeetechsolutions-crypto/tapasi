@@ -348,8 +348,7 @@ LEFT JOIN
 LEFT JOIN 
     designation_master d ON e.designation_id = d.designation_id 
 WHERE 
-    (e.reporting_manager = '$emp_username' OR e.employee_username = '$emp_username' OR e.user_role_id = 9 OR t.team_name = 'Sales' OR e.team_id = 9 OR e.user_role_id = 10 OR t.team_name = 'IT')
-    AND e.employee_username NOT IN ('TPS019', 'TPS024')"; // Hides K.Sivapriya and S. Devibala
+    (e.reporting_manager = '$emp_username' OR e.employee_username = '$emp_username' OR e.user_role_id = 9 OR t.team_name = 'Sales' OR e.team_id = 9 OR e.user_role_id = 10 OR t.team_name = 'IT')";
         
 $cond=[];$params=[];$types='';
 
@@ -469,25 +468,8 @@ require 'header.php';
         box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
     }
     .table {
-        border-collapse: separate !important;
-        border-spacing: 0 !important;
-    }
-    .table tbody td,
-    table tbody td {
-        vertical-align: middle !important;
-        border-bottom: 1px solid #dee2e6 !important;
-    }
-    .table tbody tr:nth-child(even) td,
-    table tbody tr:nth-child(even) td {
-        background-color: #f2f4f6 !important;
-    }
-    .table tbody tr:nth-child(odd) td,
-    table tbody tr:nth-child(odd) td {
-        background-color: #ffffff !important;
-    }
-    .table tbody tr:hover td,
-    table tbody tr:hover td {
-        background-color: #e9ecef !important;
+        border-collapse: separate;
+        border-spacing: 0;
     }
     .card, .card-body, .table-responsive, .table-container {
         overflow: visible !important;
@@ -516,7 +498,6 @@ require 'header.php';
         <?php if ($mode === 'edit'): ?>
         
         <!-- Edit Form -->
-        <div class="mx-auto" style="max-width:1200px;">
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-top: 0 !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <div>
                 <h1 class="mb-0" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
@@ -531,7 +512,7 @@ require 'header.php';
             </div>
         </div>
 
-        <div class="card p-4">
+        <div class="card p-4 mx-auto" style="max-width:1200px;">
             <form method="post" class="row g-3" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="employee_id" value="<?= $editRow['employee_id'] ?>">
@@ -634,8 +615,6 @@ require 'header.php';
             </form>
         </div>
 
-        </div>
-
         <?php else: ?>
 
         <!-- View Mode -->
@@ -646,9 +625,9 @@ require 'header.php';
                 </h1>
             </div>
             <div>
-                <a href="employee_add.php" class="btn btn-success btn-header-action text-white">
-                    <i class="fas fa-plus-circle text-white"></i>
-                    <span class="text-white">Add Employee</span>
+                <a href="employee_add.php" class="btn btn-header-action">
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Add Employee</span>
                 </a>
             </div>
         </div>
@@ -685,10 +664,10 @@ require 'header.php';
                     </div> -->
                     <div class="col-md-auto d-flex gap-2">
                         <button type="submit" class="btn btn-primary btn-sm text-nowrap">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="employee_master.php" class="btn btn-outline-secondary btn-sm text-nowrap">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="employee_master.php" class="btn btn-secondary btn-sm text-nowrap">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                     </div>
                 </form>

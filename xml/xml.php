@@ -26,47 +26,12 @@ $show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] == '
 
 // Handle filter parameters
 $search = trim($_GET['search'] ?? '');
-$filter_client = trim($_GET['client'] ?? '');
-$filter_process = trim($_GET['process'] ?? '');
-$filter_processes = (array)($_GET['processes'] ?? []);
-if (!empty($filter_process) && empty($filter_processes)) {
-    $filter_processes = [$filter_process];
-}
-$filter_processes = array_filter(array_map('trim', $filter_processes));
-
-$process_btn_text = '';
-if (!empty($filter_processes)) {
-    if (count($filter_processes) <= 2) {
-        $process_btn_text = implode(', ', $filter_processes);
-    } else {
-        $process_btn_text = count($filter_processes) . ' Processes Selected';
-    }
-}
-
-$filter_job_status = trim($_GET['job_status'] ?? '');
-$filter_month = trim($_GET['month'] ?? '');
-$filter_date_from = trim($_GET['date_from'] ?? '');
-$filter_date_to = trim($_GET['date_to'] ?? '');
-$filter_tat = strtolower(trim($_GET['tat'] ?? ''));
-$filter_missed_tat = strtolower(trim($_GET['missed_tat'] ?? ''));
-$sort = trim($_GET['sort'] ?? 'job_date');
-
-// Fetch clients specifically for this page (XML jobs) - dynamic dropdown
-$page_clients = [];
-$cl_q = "SELECT DISTINCT COALESCE(NULLIF(c.team_client_name, ''), c.client_name) AS display_client, c.client_name, c.team_client_name 
-         FROM jobs j 
-         JOIN client_master c ON j.client_id = c.client_id 
-         JOIN job_master jm ON j.process_id = jm.job_id 
-         WHERE jm.job_name LIKE '%XML%' 
-         ORDER BY display_client ASC";
-$cl_res = $mysqli->query($cl_q);
-if ($cl_res) {
-    while ($cl_row = $cl_res->fetch_assoc()) {
-        if (!empty($cl_row['display_client'])) {
-            $page_clients[] = $cl_row;
-        }
-    }
-}
+$overall = trim($_GET['overall'] ?? '');
+$billed = trim($_GET['billed'] ?? '');
+$xml = trim($_GET['xml'] ?? '');
+$html = trim($_GET['html'] ?? '');
+$scielo = trim($_GET['scielo'] ?? '');
+$pubmed = trim($_GET['pubmed'] ?? '');
 
 // ==========================================
 // AJAX HANDLERS
@@ -108,9 +73,7 @@ function handleFullUpdateRequest() {
 
     // If date is entered, force Despatched status and Green status
     if (!empty($despatched_date)) {
-        if ($job_status !== 'Rework/Correction') {
-            $job_status = 'Despatched';
-        }
+        $job_status = 'Despatched';
         $status = 'Completed'; 
     }
     
@@ -131,7 +94,7 @@ function handleFullUpdateRequest() {
         }
         $stmt->close();
         
-        $check = $mysqli->prepare("SELECT Image_user, Table_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, Scielo_user, ebsco_user, pubmed_user, biblat_user, doaj_user, QC_user FROM unique_xml_jobs WHERE id = ?");
+        $check = $mysqli->prepare("SELECT Image_user, Table_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, Scielo_user, ebsco_user, pubmed_user, biblat_user, doaj_user, QC_user FROM unique_xml_jobs WHERE id = ?");
         $check->bind_param("i", $record_id);
         $check->execute();
         $res = $check->get_result()->fetch_assoc();
@@ -152,19 +115,13 @@ function handleFullUpdateRequest() {
         }
 
         if ($all_done && $has_valid_task) {
-            $curr_check = $mysqli->query("SELECT job_status FROM unique_xml_jobs WHERE id = $record_id");
-            $curr_job_status = ($curr_check && $row_c = $curr_check->fetch_assoc()) ? trim((string)$row_c['job_status']) : '';
-
-            if ($curr_job_status === 'Rework/Correction' || $curr_job_status === 'Sample') {
-                $mysqli->query("UPDATE unique_xml_jobs SET status = 'Completed', despatched_date = IF(despatched_date IS NULL OR despatched_date < '2000-01-01', NOW(), despatched_date), updated_at = NOW() WHERE id = $record_id");
-            } else {
-                $mysqli->query("UPDATE unique_xml_jobs SET status = 'Completed', job_status = 'Despatched', updated_at = NOW() WHERE id = $record_id");
-            }
+            
+            $mysqli->query("UPDATE unique_xml_jobs SET status = 'Completed', job_status = 'Despatched', updated_at = NOW() WHERE id = $record_id");
             $status = 'Completed'; 
         }
         // ----------------------------------------------------------------------------------------------------
 
-        if ($status === 'Completed' && ($curr_job_status ?? '') !== 'Rework/Correction' && ($curr_job_status ?? '') !== 'Sample') {
+        if ($status === 'Completed') {
             $stmt = $mysqli->prepare("SELECT job_id FROM unique_xml_jobs WHERE id = ?");
             $stmt->bind_param("i", $record_id);
             $stmt->execute();
@@ -198,20 +155,10 @@ function handleAssignToMeRequest() {
     try {
         $assign_value = $username . '/' . date('d-m');
         
-        $stat_check = $mysqli->query("SELECT job_status FROM unique_xml_jobs WHERE id = $record_id");
-        $curr_stat = ($stat_check && $sc_row = $stat_check->fetch_assoc()) ? trim((string)$sc_row['job_status']) : '';
-
-        if ($curr_stat === 'Rework/Correction') {
-            $query = "UPDATE unique_xml_jobs SET 
-                      $field = ?, updated_at = NOW(),
-                      status = 'Inprocess'
-                      WHERE id = ?";
-        } else {
-            $query = "UPDATE unique_xml_jobs SET 
-                      $field = ?, updated_at = NOW(),
-                      status = 'Inprocess', job_status = 'Inprocess'
-                      WHERE id = ?";
-        }
+        $query = "UPDATE unique_xml_jobs SET 
+                  $field = ?, updated_at = NOW(),
+                  status = 'Inprocess', job_status = 'Inprocess'
+                  WHERE id = ?";
         
         $stmt = $mysqli->prepare($query);
         $stmt->bind_param("si", $assign_value, $record_id);
@@ -265,8 +212,11 @@ function handleCompleteRequest() {
     else if ($field === 'jats_user') $targetNum = $row_data['jats'] ?? '';
     else if ($field === 'clockss_user') $targetNum = $row_data['clockss'] ?? '';
     else if ($field === 'HTML_user') $targetNum = $row_data['html'] ?? '';
-    else if ($field === 'new_html_user') $targetNum = $row_data['new_html'] ?? '';
-    else if ($field === 'direct_html_user') $targetNum = $row_data['direct_html'] ?? '';
+    else if ($field === 'new_html_user') {
+        $new = trim((string)($row_data['new_html'] ?? ''));
+        $direct = trim((string)($row_data['direct_html'] ?? ''));
+        $targetNum = ($new !== '' && $new !== '-') ? $new : $direct;
+    }
     else if ($field === 'Scielo_user') $targetNum = $row_data['scielo'] ?? '';
     else if ($field === 'ebsco_user') $targetNum = $row_data['ebsco'] ?? '';
     else if ($field === 'pubmed_user') $targetNum = $row_data['pubmed'] ?? '';
@@ -296,7 +246,7 @@ function handleCompleteRequest() {
         $stmt->execute();
         $stmt->close();
         
-        $check = $mysqli->prepare("SELECT Image_user, Table_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, Scielo_user, ebsco_user, pubmed_user, biblat_user, doaj_user, QC_user FROM unique_xml_jobs WHERE id = ?");
+        $check = $mysqli->prepare("SELECT Image_user, Table_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, Scielo_user, ebsco_user, pubmed_user, biblat_user, doaj_user, QC_user FROM unique_xml_jobs WHERE id = ?");
         $check->bind_param("i", $record_id);
         $check->execute();
         $res = $check->get_result()->fetch_assoc();
@@ -310,18 +260,10 @@ function handleCompleteRequest() {
         }
 
         if ($all_done) {
-            $stat_check = $mysqli->query("SELECT job_status FROM unique_xml_jobs WHERE id = $record_id");
-            $curr_stat = ($stat_check && $sc_row = $stat_check->fetch_assoc()) ? trim((string)$sc_row['job_status']) : '';
-
-            if ($curr_stat === 'Rework/Correction' || $curr_stat === 'Sample') {
-                $mysqli->query("UPDATE unique_xml_jobs SET status = 'Completed', despatched_date = IF(despatched_date IS NULL OR despatched_date < '2000-01-01', NOW(), despatched_date), updated_at = NOW() WHERE id = $record_id");
-                $response['message'] = 'All tasks completed! Row is now Green.';
-            } else {
-                // FIX: Mark as Despatched so color turns GREEN
-                $mysqli->query("UPDATE unique_xml_jobs SET status = 'Completed', job_status = 'Despatched', updated_at = NOW() WHERE id = $record_id");
-                if ($xml_job_id) updateJobsTableForXMLCompletion($xml_job_id, $username);
-                $response['message'] = 'All tasks completed! Row is now Green.';
-            }
+            // FIX: Mark as Despatched so color turns GREEN
+            $mysqli->query("UPDATE unique_xml_jobs SET status = 'Completed', job_status = 'Despatched', updated_at = NOW() WHERE id = $record_id");
+            if ($xml_job_id) updateJobsTableForXMLCompletion($xml_job_id, $username);
+            $response['message'] = 'All tasks completed! Row is now Green.';
         } else {
             $response['message'] = 'Task saved successfully.';
         }
@@ -365,21 +307,12 @@ function fetchData() {
 
     $show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] == '1';
     $search = trim($_GET['search'] ?? '');
-    $filter_client = trim($_GET['client'] ?? '');
-    $filter_process = trim($_GET['process'] ?? '');
-    $filter_processes = (array)($_GET['processes'] ?? []);
-    if (!empty($filter_process) && empty($filter_processes)) {
-        $filter_processes = [$filter_process];
-    }
-    $filter_processes = array_filter(array_map('trim', $filter_processes));
-
-    $filter_job_status = trim($_GET['job_status'] ?? '');
-    $filter_month = trim($_GET['month'] ?? '');
-    $filter_date_from = trim($_GET['date_from'] ?? '');
-    $filter_date_to = trim($_GET['date_to'] ?? '');
-    $filter_tat = strtolower(trim($_GET['tat'] ?? ''));
-    $filter_missed_tat = strtolower(trim($_GET['missed_tat'] ?? ''));
-    $sort = trim($_GET['sort'] ?? 'job_date');
+    $overall = trim($_GET['overall'] ?? '');
+    $billed = trim($_GET['billed'] ?? '');
+    $xml = trim($_GET['xml'] ?? '');
+    $html = trim($_GET['html'] ?? '');
+    $scielo = trim($_GET['scielo'] ?? '');
+    $pubmed = trim($_GET['pubmed'] ?? '');
 
     $base_query = "SELECT u.*, j.assigned_xml as jobs_assigned_xml, j.process_id, j.job_date, j.mail_subject, j.word_count as jobs_word_count, 
                    COALESCE(NULLIF(c.team_client_name, ''), NULLIF(c.client_name, ''), NULLIF(u.journal_name_client, ''), '-') as client_name, 
@@ -389,128 +322,148 @@ function fetchData() {
                    LEFT JOIN client_master c ON j.client_id = c.client_id 
                    WHERE 1=1";
 
-    $params = [];
+    $params =[];
     $types = '';
     
-    // Completely remove 'Despatched' jobs from this page so they move to the Upload Page unless Completed / Despatched is explicitly filtered or toggle is ON
-    if (!$show_completed && $filter_job_status !== 'Despatched' && $filter_job_status !== 'Completed') {
+    // Completely remove 'Despatched' jobs from this page so they move to the Upload Page unless Completed is filtered
+    if ($overall !== 'Completed') {
         $base_query .= " AND (u.job_status IS NULL OR u.job_status != 'Despatched')";
-        $base_query .= " AND (u.status IS NULL OR u.status != 'Completed')";
+    }
+    
+    if (!$show_completed && $overall !== 'Completed') { 
+        $base_query .= " AND (u.status IS NULL OR u.status != 'Completed')"; 
     }
 
     if (!empty($search)) {
         $base_query .= " AND (c.client_name LIKE ? OR c.team_client_name LIKE ? OR u.journal_name_client LIKE ? OR j.journal_issue LIKE ? OR u.issue LIKE ? OR u.job_id LIKE ? OR u.id LIKE ?)";
-        $params = array_merge($params, ["%$search%", "%$search%", "%$search%", "%$search%", "%$search%", "%$search%", "%$search%"]);
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
+        $params[] = "%$search%";
         $types .= 'sssssss';
     }
-
-    if (!empty($filter_client)) {
-        $base_query .= " AND (c.client_name = ? OR c.team_client_name = ?)";
-        $params[] = $filter_client;
-        $params[] = $filter_client;
-        $types .= 'ss';
-    }
-
-    $process_col_map = [
-        'nlm' => 'u.nlm',
-        'jats' => 'u.jats',
-        'clockss' => 'u.clockss',
-        'scielo' => 'u.scielo',
-        'ebsco' => 'u.ebsco',
-        'pubmed' => 'u.pubmed',
-        'biblat' => 'u.biblat',
-        'doaj' => 'u.doaj',
-        'html' => 'u.html',
-        'new_html' => 'u.new_html',
-        'direct_html' => 'u.direct_html',
-        'new html' => 'u.new_html',
-        'direct html' => 'u.direct_html'
-    ];
-    if (!empty($filter_processes)) {
-        $proc_or = [];
-        foreach ($filter_processes as $fp) {
-            $clean_proc = strtolower(trim($fp));
-            if (isset($process_col_map[$clean_proc])) {
-                $pcol = $process_col_map[$clean_proc];
-                $proc_or[] = "($pcol IS NOT NULL AND $pcol != '' AND $pcol != '-' AND $pcol != '0')";
-            }
-        }
-        if (!empty($proc_or)) {
-            $base_query .= " AND (" . implode(" OR ", $proc_or) . ")";
-        }
-    }
-
-    if (!empty($filter_job_status)) {
-        $unassigned_tasks = "(
-            (u.nlm_user IS NULL OR u.nlm_user = '' OR u.nlm_user = '-' OR u.nlm_user = 'N/A' OR u.nlm_user = 'NA') AND
-            (u.jats_user IS NULL OR u.jats_user = '' OR u.jats_user = '-' OR u.jats_user = 'N/A' OR u.jats_user = 'NA') AND
-            (u.clockss_user IS NULL OR u.clockss_user = '' OR u.clockss_user = '-' OR u.clockss_user = 'N/A' OR u.clockss_user = 'NA') AND
-            (u.HTML_user IS NULL OR u.HTML_user = '' OR u.HTML_user = '-' OR u.HTML_user = 'N/A' OR u.HTML_user = 'NA') AND
-            (u.new_html_user IS NULL OR u.new_html_user = '' OR u.new_html_user = '-' OR u.new_html_user = 'N/A' OR u.new_html_user = 'NA') AND
-            (u.direct_html_user IS NULL OR u.direct_html_user = '' OR u.direct_html_user = '-' OR u.direct_html_user = 'N/A' OR u.direct_html_user = 'NA') AND
-            (u.Scielo_user IS NULL OR u.Scielo_user = '' OR u.Scielo_user = '-' OR u.Scielo_user = 'N/A' OR u.Scielo_user = 'NA') AND
-            (u.ebsco_user IS NULL OR u.ebsco_user = '' OR u.ebsco_user = '-' OR u.ebsco_user = 'N/A' OR u.ebsco_user = 'NA') AND
-            (u.pubmed_user IS NULL OR u.pubmed_user = '' OR u.pubmed_user = '-' OR u.pubmed_user = 'N/A' OR u.pubmed_user = 'NA') AND
-            (u.biblat_user IS NULL OR u.biblat_user = '' OR u.biblat_user = '-' OR u.biblat_user = 'N/A' OR u.biblat_user = 'NA') AND
-            (u.doaj_user IS NULL OR u.doaj_user = '' OR u.doaj_user = '-' OR u.doaj_user = 'N/A' OR u.doaj_user = 'NA') AND
-            (u.Image_user IS NULL OR u.Image_user = '' OR u.Image_user = '-' OR u.Image_user = 'N/A' OR u.Image_user = 'NA') AND
-            (u.Table_user IS NULL OR u.Table_user = '' OR u.Table_user = '-' OR u.Table_user = 'N/A' OR u.Table_user = 'NA') AND
-            (u.WPContent_user IS NULL OR u.WPContent_user = '' OR u.WPContent_user = '-' OR u.WPContent_user = 'N/A' OR u.WPContent_user = 'NA') AND
-            (u.QC_user IS NULL OR u.QC_user = '' OR u.QC_user = '-' OR u.QC_user = 'N/A' OR u.QC_user = 'NA')
-        )";
-
-        if (strcasecmp($filter_job_status, 'Need to assign') === 0 || strcasecmp($filter_job_status, 'Need to Assign') === 0) {
-            $base_query .= " AND (u.job_status = 'Need to Assign' OR u.job_status = 'Need to assign' OR u.job_status IS NULL OR u.job_status = '' OR u.job_status = '-' OR ($unassigned_tasks AND (u.job_status != 'Despatched' AND u.job_status != 'Rework/Correction' AND u.job_status != 'Sample')))";
-        } elseif (strcasecmp($filter_job_status, 'Inprocess') === 0) {
-            $base_query .= " AND ((u.job_status = 'Inprocess' OR u.job_status = 'In Progress' OR u.status = 'Inprocess' OR u.status = 'In Progress') AND NOT $unassigned_tasks)";
-        } else {
-            $base_query .= " AND (u.job_status = ? OR u.status = ?)";
-            $params[] = $filter_job_status;
-            $params[] = $filter_job_status;
-            $types .= "ss";
+    if (!empty($overall)) {
+        if ($overall === 'Need to Assign') {
+            $base_query .= " AND (u.job_status IS NULL OR (u.job_status != 'Inprocess' AND u.job_status != 'Despatched'))";
+            $base_query .= " AND (u.status IS NULL OR (u.status != 'Inprocess' AND u.status != 'Completed'))";
+            $base_query .= " AND (
+                (u.Image_user IS NULL OR u.Image_user = '' OR u.Image_user = '-' OR u.Image_user = 'N/A' OR u.Image_user = 'NA')
+                AND (u.Table_user IS NULL OR u.Table_user = '' OR u.Table_user = '-' OR u.Table_user = 'N/A' OR u.Table_user = 'NA')
+                AND (u.WPContent_user IS NULL OR u.WPContent_user = '' OR u.WPContent_user = '-' OR u.WPContent_user = 'N/A' OR u.WPContent_user = 'NA')
+                AND (u.nlm_user IS NULL OR u.nlm_user = '' OR u.nlm_user = '-' OR u.nlm_user = 'N/A' OR u.nlm_user = 'NA')
+                AND (u.jats_user IS NULL OR u.jats_user = '' OR u.jats_user = '-' OR u.jats_user = 'N/A' OR u.jats_user = 'NA')
+                AND (u.clockss_user IS NULL OR u.clockss_user = '' OR u.clockss_user = '-' OR u.clockss_user = 'N/A' OR u.clockss_user = 'NA')
+                AND (u.HTML_user IS NULL OR u.HTML_user = '' OR u.HTML_user = '-' OR u.HTML_user = 'N/A' OR u.HTML_user = 'NA')
+                AND (u.new_html_user IS NULL OR u.new_html_user = '' OR u.new_html_user = '-' OR u.new_html_user = 'N/A' OR u.new_html_user = 'NA')
+                AND (u.Scielo_user IS NULL OR u.Scielo_user = '' OR u.Scielo_user = '-' OR u.Scielo_user = 'N/A' OR u.Scielo_user = 'NA')
+                AND (u.ebsco_user IS NULL OR u.ebsco_user = '' OR u.ebsco_user = '-' OR u.ebsco_user = 'N/A' OR u.ebsco_user = 'NA')
+                AND (u.pubmed_user IS NULL OR u.pubmed_user = '' OR u.pubmed_user = '-' OR u.pubmed_user = 'N/A' OR u.pubmed_user = 'NA')
+                AND (u.biblat_user IS NULL OR u.biblat_user = '' OR u.biblat_user = '-' OR u.biblat_user = 'N/A' OR u.biblat_user = 'NA')
+                AND (u.doaj_user IS NULL OR u.doaj_user = '' OR u.doaj_user = '-' OR u.doaj_user = 'N/A' OR u.doaj_user = 'NA')
+                AND (u.QC_user IS NULL OR u.QC_user = '' OR u.QC_user = '-' OR u.QC_user = 'N/A' OR u.QC_user = 'NA')
+            )";
+        } elseif ($overall === 'In Progress') {
+            $base_query .= " AND (
+                u.status = 'Inprocess' 
+                OR u.job_status = 'Inprocess' 
+                OR u.status = 'In Progress' 
+                OR u.job_status = 'In Progress'
+                OR (u.Table_user IS NOT NULL AND u.Table_user != '' AND u.Table_user != '-' AND u.Table_user != 'N/A' AND u.Table_user != 'NA')
+                OR (u.WPContent_user IS NOT NULL AND u.WPContent_user != '' AND u.WPContent_user != '-' AND u.WPContent_user != 'N/A' AND u.WPContent_user != 'NA')
+                OR (u.Image_user IS NOT NULL AND u.Image_user != '' AND u.Image_user != '-' AND u.Image_user != 'N/A' AND u.Image_user != 'NA')
+                OR (u.nlm_user IS NOT NULL AND u.nlm_user != '' AND u.nlm_user != '-' AND u.nlm_user != 'N/A' AND u.nlm_user != 'NA')
+                OR (u.jats_user IS NOT NULL AND u.jats_user != '' AND u.jats_user != '-' AND u.jats_user != 'N/A' AND u.jats_user != 'NA')
+                OR (u.clockss_user IS NOT NULL AND u.clockss_user != '' AND u.clockss_user != '-' AND u.clockss_user != 'N/A' AND u.clockss_user != 'NA')
+                OR (u.HTML_user IS NOT NULL AND u.HTML_user != '' AND u.HTML_user != '-' AND u.HTML_user != 'N/A' AND u.HTML_user != 'NA')
+                OR (u.new_html_user IS NOT NULL AND u.new_html_user != '' AND u.new_html_user != '-' AND u.new_html_user != 'N/A' AND u.new_html_user != 'NA')
+                OR (u.Scielo_user IS NOT NULL AND u.Scielo_user != '' AND u.Scielo_user != '-' AND u.Scielo_user != 'N/A' AND u.Scielo_user != 'NA')
+                OR (u.ebsco_user IS NOT NULL AND u.ebsco_user != '' AND u.ebsco_user != '-' AND u.ebsco_user != 'N/A' AND u.ebsco_user != 'NA')
+                OR (u.pubmed_user IS NOT NULL AND u.pubmed_user != '' AND u.pubmed_user != '-' AND u.pubmed_user != 'N/A' AND u.pubmed_user != 'NA')
+                OR (u.biblat_user IS NOT NULL AND u.biblat_user != '' AND u.biblat_user != '-' AND u.biblat_user != 'N/A' AND u.biblat_user != 'NA')
+                OR (u.doaj_user IS NOT NULL AND u.doaj_user != '' AND u.doaj_user != '-' AND u.doaj_user != 'N/A' AND u.doaj_user != 'NA')
+                OR (u.QC_user IS NOT NULL AND u.QC_user != '' AND u.QC_user != '-' AND u.QC_user != 'N/A' AND u.QC_user != 'NA')
+            ) AND (u.job_status IS NULL OR u.job_status != 'Despatched') AND (u.status IS NULL OR u.status != 'Completed')";
+        } elseif ($overall === 'Completed') {
+            $base_query .= " AND (u.status = 'Completed' OR u.job_status = 'Despatched')";
         }
     }
-
-    // Month filter (1 to 12)
-    if (!empty($filter_month)) {
-        $base_query .= " AND MONTH(COALESCE(u.rec_date, j.job_date)) = ?";
-        $params[] = (int)$filter_month;
-        $types .= "i";
+    if (!empty($billed)) {
+        if ($billed === 'Yes') {
+            $base_query .= " AND u.Billed = 'Yes'";
+        } elseif ($billed === 'No') {
+            $base_query .= " AND (u.Billed = 'No' OR u.Billed IS NULL OR u.Billed = '' OR u.Billed != 'Yes')";
+        }
     }
-
-    if (!empty($filter_date_from)) {
-        $base_query .= " AND j.job_date >= ?";
-        $params[] = $filter_date_from;
-        $types .= "s";
+    if (!empty($xml)) {
+        if ($xml === 'Done') {
+            $base_query .= " AND (u.nlm_user LIKE '%✓%' OR u.jats_user LIKE '%✓%')";
+        } elseif ($xml === 'In Progress') {
+            $base_query .= " AND (
+                (u.nlm_user IS NOT NULL AND u.nlm_user != '' AND u.nlm_user != '-' AND u.nlm_user != 'N/A' AND u.nlm_user != 'NA' AND u.nlm_user NOT LIKE '%✓%')
+                OR (u.jats_user IS NOT NULL AND u.jats_user != '' AND u.jats_user != '-' AND u.jats_user != 'N/A' AND u.jats_user != 'NA' AND u.jats_user NOT LIKE '%✓%')
+            )";
+        } elseif ($xml === 'Pending') {
+            $base_query .= " AND (
+                ( (u.nlm IS NOT NULL AND u.nlm != '' AND u.nlm != '-' AND u.nlm != '0') AND (u.nlm_user IS NULL OR u.nlm_user = '' OR u.nlm_user = '-' OR u.nlm_user NOT LIKE '%✓%') )
+                OR ( (u.jats IS NOT NULL AND u.jats != '' AND u.jats != '-' AND u.jats != '0') AND (u.jats_user IS NULL OR u.jats_user = '' OR u.jats_user = '-' OR u.jats_user NOT LIKE '%✓%') )
+            )";
+        }
     }
-    if (!empty($filter_date_to)) {
-        $base_query .= " AND j.job_date <= ?";
-        $params[] = $filter_date_to . ' 23:59:59';
-        $types .= "s";
+    if (!empty($html)) {
+        if ($html === 'Done') {
+            $base_query .= " AND (u.HTML_user LIKE '%✓%' OR u.new_html_user LIKE '%✓%' OR u.direct_html_user LIKE '%✓%')";
+        } elseif ($html === 'In Progress') {
+            $base_query .= " AND (
+                (u.HTML_user IS NOT NULL AND u.HTML_user != '' AND u.HTML_user != '-' AND u.HTML_user != 'N/A' AND u.HTML_user != 'NA' AND u.HTML_user NOT LIKE '%✓%')
+                OR (u.new_html_user IS NOT NULL AND u.new_html_user != '' AND u.new_html_user != '-' AND u.new_html_user != 'N/A' AND u.new_html_user != 'NA' AND u.new_html_user NOT LIKE '%✓%')
+                OR (u.direct_html_user IS NOT NULL AND u.direct_html_user != '' AND u.direct_html_user != '-' AND u.direct_html_user != 'N/A' AND u.direct_html_user != 'NA' AND u.direct_html_user NOT LIKE '%✓%')
+            )";
+        } elseif ($html === 'Pending') {
+            $base_query .= " AND (
+                ( (u.html IS NOT NULL AND u.html != '' AND u.html != '-' AND u.html != '0') AND (u.HTML_user IS NULL OR u.HTML_user = '' OR u.HTML_user = '-' OR u.HTML_user NOT LIKE '%✓%') )
+                OR ( (u.new_html IS NOT NULL AND u.new_html != '' AND u.new_html != '-' AND u.new_html != '0') AND (u.new_html_user IS NULL OR u.new_html_user = '' OR u.new_html_user = '-' OR u.new_html_user NOT LIKE '%✓%') )
+                OR ( (u.direct_html IS NOT NULL AND u.direct_html != '' AND u.direct_html != '-' AND u.direct_html != '0') AND (u.direct_html_user IS NULL OR u.direct_html_user = '' OR u.direct_html_user = '-' OR u.direct_html_user NOT LIKE '%✓%') )
+            )";
+        }
     }
-
-    // Missed TAT Sort & Filter (Ascending / Descending directly by missed days count)
-    if ($filter_missed_tat === 'asc' || $filter_missed_tat === 'desc') {
-        $base_query .= " AND ((u.tat_to_client IS NOT NULL AND u.tat_to_client < CURDATE() AND (u.job_status != 'Despatched' OR u.job_status IS NULL)) OR LOWER(TRIM(u.missed_tat)) = 'yes')";
-        $order_query = " ORDER BY DATEDIFF(CURDATE(), u.tat_to_client) " . strtoupper($filter_missed_tat);
+    if (!empty($scielo)) {
+        if ($scielo === 'Done') {
+            $base_query .= " AND (u.Scielo_user LIKE '%✓%' OR u.ebsco_user LIKE '%✓%')";
+        } elseif ($scielo === 'In Progress') {
+            $base_query .= " AND (
+                (u.Scielo_user IS NOT NULL AND u.Scielo_user != '' AND u.Scielo_user != '-' AND u.Scielo_user != 'N/A' AND u.Scielo_user != 'NA' AND u.Scielo_user NOT LIKE '%✓%')
+                OR (u.ebsco_user IS NOT NULL AND u.ebsco_user != '' AND u.ebsco_user != '-' AND u.ebsco_user != 'N/A' AND u.ebsco_user != 'NA' AND u.ebsco_user NOT LIKE '%✓%')
+            )";
+        } elseif ($scielo === 'Pending') {
+            $base_query .= " AND (
+                ( (u.scielo IS NOT NULL AND u.scielo != '' AND u.scielo != '-' AND u.scielo != '0') AND (u.Scielo_user IS NULL OR u.Scielo_user = '' OR u.Scielo_user = '-' OR u.Scielo_user NOT LIKE '%✓%') )
+                OR ( (u.ebsco IS NOT NULL AND u.ebsco != '' AND u.ebsco != '-' AND u.ebsco != '0') AND (u.ebsco_user IS NULL OR u.ebsco_user = '' OR u.ebsco_user = '-' OR u.ebsco_user NOT LIKE '%✓%') )
+            )";
+        }
     }
-    // TAT Sort (Ascending / Descending by date)
-    elseif ($filter_tat === 'asc' || $filter_tat === 'desc') {
-        $order_query = " ORDER BY (CASE WHEN u.tat_to_client IS NULL THEN 1 ELSE 0 END) ASC, u.tat_to_client " . strtoupper($filter_tat);
+    if (!empty($pubmed)) {
+        if ($pubmed === 'Done') {
+            $base_query .= " AND (u.pubmed_user LIKE '%✓%' OR u.biblat_user LIKE '%✓%' OR u.doaj_user LIKE '%✓%')";
+        } elseif ($pubmed === 'In Progress') {
+            $base_query .= " AND (
+                (u.pubmed_user IS NOT NULL AND u.pubmed_user != '' AND u.pubmed_user != '-' AND u.pubmed_user != 'N/A' AND u.pubmed_user != 'NA' AND u.pubmed_user NOT LIKE '%✓%')
+                OR (u.biblat_user IS NOT NULL AND u.biblat_user != '' AND u.biblat_user != '-' AND u.biblat_user != 'N/A' AND u.biblat_user != 'NA' AND u.biblat_user NOT LIKE '%✓%')
+                OR (u.doaj_user IS NOT NULL AND u.doaj_user != '' AND u.doaj_user != '-' AND u.doaj_user != 'N/A' AND u.doaj_user != 'NA' AND u.doaj_user NOT LIKE '%✓%')
+            )";
+        } elseif ($pubmed === 'Pending') {
+            $base_query .= " AND (
+                ( (u.pubmed IS NOT NULL AND u.pubmed != '' AND u.pubmed != '-' AND u.pubmed != '0') AND (u.pubmed_user IS NULL OR u.pubmed_user = '' OR u.pubmed_user = '-' OR u.pubmed_user NOT LIKE '%✓%') )
+                OR ( (u.biblat IS NOT NULL AND u.biblat != '' AND u.biblat != '-' AND u.biblat != '0') AND (u.biblat_user IS NULL OR u.biblat_user = '' OR u.biblat_user = '-' OR u.biblat_user NOT LIKE '%✓%') )
+                OR ( (u.doaj IS NOT NULL AND u.doaj != '' AND u.doaj != '-' AND u.doaj != '0') AND (u.doaj_user IS NULL OR u.doaj_user = '' OR u.doaj_user = '-' OR u.doaj_user NOT LIKE '%✓%') )
+            )";
+        }
     }
-    elseif (!empty($sort)) {
-        $sort_map = [
-            'job_id' => 'u.job_id',
-            'job_date' => 'j.job_date',
-            'client_name' => 'COALESCE(NULLIF(c.team_client_name, ""), c.client_name)',
-            'tat_to_client' => 'u.tat_to_client',
-            'rec_date' => 'u.rec_date'
-        ];
-        $col = $sort_map[$sort] ?? 'j.job_date';
-        $order_query = " ORDER BY $col DESC, u.job_id DESC";
-    } else {
-        $order_query = " ORDER BY j.job_date DESC, u.job_id DESC";
-    }
+    
+    // --- CHANGED CODE: Matching the sorting order exactly with UQ Process ---
+    $order_query = " ORDER BY j.job_date DESC, u.job_id DESC";
     $full_query = $base_query . $order_query;
     
     if (!empty($params)) {
@@ -544,8 +497,7 @@ function fetchData() {
             $jats_na = ($safe_trim($row['jats'])==='' || $safe_trim($row['jats'])==='-');
             $clockss_na = ($safe_trim($row['clockss'])==='' || $safe_trim($row['clockss'])==='-');
             $html_na = ($safe_trim($row['html'])==='' || $safe_trim($row['html'])==='-');
-            $nhtml_na = ($safe_trim($row['new_html'])==='' || $safe_trim($row['new_html'])==='-');
-            $dhtml_na = ($safe_trim($row['direct_html'])==='' || $safe_trim($row['direct_html'])==='-');
+            $nhtml_na = (($safe_trim($row['new_html'])==='' || $safe_trim($row['new_html'])==='-') && ($safe_trim($row['direct_html'])==='' || $safe_trim($row['direct_html'])==='-'));
             $scielo_na = ($safe_trim($row['scielo'])==='' || $safe_trim($row['scielo'])==='-');
             $ebsco_na = ($safe_trim($row['ebsco'])==='' || $safe_trim($row['ebsco'])==='-');
             $pubmed_na = ($safe_trim($row['pubmed'])==='' || $safe_trim($row['pubmed'])==='-');
@@ -559,7 +511,6 @@ function fetchData() {
             if ($clockss_na && $safe_trim($row['clockss_user']) === '') $row['clockss_user'] = 'N/A';
             if ($html_na && $safe_trim($row['HTML_user']) === '') $row['HTML_user'] = 'N/A';
             if ($nhtml_na && $safe_trim($row['new_html_user']) === '') $row['new_html_user'] = 'N/A';
-            if ($dhtml_na && $safe_trim($row['direct_html_user']) === '') $row['direct_html_user'] = 'N/A';
             if ($scielo_na && $safe_trim($row['Scielo_user']) === '') $row['Scielo_user'] = 'N/A';
             if ($ebsco_na && $safe_trim($row['ebsco_user']) === '') $row['ebsco_user'] = 'N/A';
             if ($pubmed_na && $safe_trim($row['pubmed_user']) === '') $row['pubmed_user'] = 'N/A';
@@ -567,7 +518,7 @@ function fetchData() {
             if ($doaj_na && $safe_trim($row['doaj_user']) === '') $row['doaj_user'] = 'N/A';
 
             // --- Swap ID with FULL Name for Task Columns ---
-            $cols_to_map = ['Image_user', 'Table_user', 'WPContent_user', 'nlm_user', 'jats_user', 'clockss_user', 'HTML_user', 'new_html_user', 'direct_html_user', 'Scielo_user', 'ebsco_user', 'pubmed_user', 'biblat_user', 'doaj_user', 'QC_user'];
+            $cols_to_map = ['Image_user', 'Table_user', 'WPContent_user', 'nlm_user', 'jats_user', 'clockss_user', 'HTML_user', 'new_html_user', 'Scielo_user', 'ebsco_user', 'pubmed_user', 'biblat_user', 'doaj_user', 'QC_user'];
                 foreach ($cols_to_map as $c) {
                     $val = trim((string)$row[$c]);
                     $row[$c . '_raw'] = $val;   // <-- NEW LINE (raw username store panna)
@@ -660,13 +611,9 @@ function fetchData() {
             width: 100% !important;
         }
 
-        table.dataTable thead {
-            position: static !important;
-        }
-
         table.dataTable thead th { 
             position: sticky !important;
-            top: 0 !important;
+            top: 0;
             z-index: 20 !important;
             background-color: var(--header-bg) !important; 
             color: #ffffff !important; 
@@ -714,22 +661,22 @@ function fetchData() {
 
         /* 5. Sticky Columns for Unassigned Jobs with Exact Widths (No Gaps, No Overlap) */
         table.dataTable thead th:nth-child(1), table.dataTable tbody td:nth-child(1) {
-            position: sticky !important; left: 0 !important;
+            position: sticky !important; left: 0;
             width: 45px !important; min-width: 45px !important; max-width: 45px !important;
             box-sizing: border-box !important;
         }
         table.dataTable thead th:nth-child(2), table.dataTable tbody td:nth-child(2) {
-            position: sticky !important; left: 45px !important;
+            position: sticky !important; left: 45px;
             width: 140px !important; min-width: 140px !important; max-width: 140px !important;
             box-sizing: border-box !important;
         }
         table.dataTable thead th:nth-child(3), table.dataTable tbody td:nth-child(3) {
-            position: sticky !important; left: 185px !important;
+            position: sticky !important; left: 185px;
             width: 135px !important; min-width: 135px !important; max-width: 135px !important;
             box-sizing: border-box !important;
         }
         table.dataTable thead th:nth-child(4), table.dataTable tbody td:nth-child(4) {
-            position: sticky !important; left: 320px !important;
+            position: sticky !important; left: 320px;
             width: 140px !important; min-width: 140px !important; max-width: 140px !important;
             border-right: 1px solid #dee2e6 !important;
             box-sizing: border-box !important;
@@ -746,11 +693,8 @@ function fetchData() {
 
         /* Apply z-index only to the first 4 headers */
         table.dataTable thead th:nth-child(-n+4) {
-            position: sticky !important;
-            top: 0 !important;
-            z-index: 120 !important;
+            z-index: 30 !important;
             background-color: var(--header-bg) !important;
-            color: #ffffff !important;
         }
 
         /* 6. Process Raw Numbers and Badges */
@@ -762,26 +706,6 @@ function fetchData() {
         .status-inprocess { background-color: #fd7e14 !important; color: white !important; border-radius: 12px; padding: 3px 10px; font-weight: 700; font-size: 10px; }
         .status-despatched { background-color: #198754 !important; color: white !important; border-radius: 12px; padding: 3px 10px; font-weight: 700; font-size: 10px; }
         
-        /* Ensure Assign button text inside blue unassigned cells is always visible in blue */
-        .btn-assign-task,
-        .btn-assign-task *,
-        html body [style*="#0d6efd"] .btn-assign-task,
-        html body [style*="#0d6efd"] .btn-assign-task * {
-            color: #0d6efd !important;
-            font-weight: 700 !important;
-        }
-        .btn-assign-task:hover,
-        .btn-assign-task:hover * {
-            color: #0b5ed7 !important;
-            background-color: #f8f9fa !important;
-        }
-
-        /* Darker table line divider after Missed TAT column (using table's slate gray, not black) */
-        .border-missed-tat,
-        table.dataTable thead th.border-missed-tat,
-        table.dataTable tbody td.border-missed-tat {
-            border-right: 2px solid #6c757d !important;
-        }
 
         .form-control, .form-select, .input-group-text, .btn-sm {
             font-size: 12.5px !important;
@@ -790,27 +714,9 @@ function fetchData() {
 
         .table-scroll-container {
             max-height: calc(100vh - 380px);
-            overflow-x: auto !important;
-            overflow-y: auto !important;
+            overflow: auto;
             position: relative;
             border-top: 1px solid #dee2e6;
-            scrollbar-color: #6c757d #f1f1f1 !important;
-            scrollbar-width: thin !important;
-        }
-        .table-scroll-container::-webkit-scrollbar {
-            width: 10px !important;
-            height: 10px !important;
-        }
-        .table-scroll-container::-webkit-scrollbar-track {
-            background: #f1f1f1 !important;
-            border-radius: 4px;
-        }
-        .table-scroll-container::-webkit-scrollbar-thumb {
-            background: #6c757d !important;
-            border-radius: 4px;
-        }
-        .table-scroll-container::-webkit-scrollbar-thumb:hover {
-            background: #5a6268 !important;
         }
     </style>
 
@@ -839,116 +745,26 @@ function fetchData() {
             
             <!-- Filter Bar -->
             <div class="card-body bg-white border-bottom p-3">
-                <form method="get" class="row g-2 align-items-end">
+                <form method="get" class="row g-2 align-items-center">
                     <?php if($show_completed): ?> <input type="hidden" name="show_completed" value="1"> <?php endif; ?>
                     
                     <div class="col-md-2">
-                        <input type="text" name="search" placeholder="Sort by ID/Client/Article" value="<?= h($search) ?>" class="form-control">
-                    </div>
-                    <div class="col-md-2">
-                        <select name="client" class="form-select">
-                            <option value="">Sort by Client</option>
-                            <?php foreach ($page_clients as $pc): 
-                                $c_name = $pc['display_client'];
-                            ?>
-                                <option value="<?= h($c_name) ?>" <?= ($filter_client === $c_name) ? 'selected' : '' ?>><?= h($c_name) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="dropdown w-100" id="procDropdownWrap" style="position: relative;">
-                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
-                                    type="button" id="processDropdownBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" 
-                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 8px; cursor: pointer;">
-                                <span id="processDropdownText" class="text-truncate me-1">
-                                    <?= !empty($process_btn_text) ? h($process_btn_text) : 'Sort by Process' ?>
-                                </span>
-                                <i class="fas fa-chevron-down text-muted" style="font-size: 10px;"></i>
-                            </button>
-                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="processDropdownMenu" aria-labelledby="processDropdownBtn" style="max-height: 280px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
-                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
-                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT PROCESSES</span>
-                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearProcessesLink" style="font-size: 11px;">Clear</a>
-                                </li>
-                                <?php 
-                                $available_processes = ['NLM', 'JATS', 'Clockss', 'Scielo', 'EBSCO', 'PubMed', 'Biblat', 'DOAJ', 'HTML', 'New HTML', 'Direct HTML'];
-                                $selected_processes_lower = array_map('strtolower', $filter_processes);
-                                foreach ($available_processes as $p_opt): 
-                                    $p_checked = in_array(strtolower($p_opt), $selected_processes_lower);
-                                ?>
-                                <li class="px-2 py-1">
-                                    <div class="form-check">
-                                        <input class="form-check-input process-check-item" type="checkbox" name="processes[]" value="<?= h($p_opt) ?>" id="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" <?= $p_checked ? 'checked' : '' ?>>
-                                        <label class="form-check-label w-100" for="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" style="cursor: pointer;">
-                                            <?= h($p_opt) ?>
-                                        </label>
-                                    </div>
-                                </li>
-                                <?php endforeach; ?>
-                            </ul>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <select name="job_status" class="form-select">
-                            <option value="">Filter by Job Status</option>
-                            <option value="Need to assign" <?= strcasecmp($filter_job_status, 'Need to assign') === 0 ? 'selected' : '' ?>>Need to assign</option>
-                            <option value="Query" <?= strcasecmp($filter_job_status, 'Query') === 0 ? 'selected' : '' ?>>Query</option>
-                            <option value="Rework/Correction" <?= strcasecmp($filter_job_status, 'Rework/Correction') === 0 ? 'selected' : '' ?>>Rework/Correction</option>
-                            <option value="Sample" <?= strcasecmp($filter_job_status, 'Sample') === 0 ? 'selected' : '' ?>>Sample</option>
-                            <option value="Hold" <?= strcasecmp($filter_job_status, 'Hold') === 0 ? 'selected' : '' ?>>Hold</option>
-                            <option value="Inprocess" <?= strcasecmp($filter_job_status, 'Inprocess') === 0 ? 'selected' : '' ?>>Inprocess</option>
-                            <option value="Despatched" <?= strcasecmp($filter_job_status, 'Despatched') === 0 ? 'selected' : '' ?>>Despatched</option>
-                            <option value="PNR" <?= strcasecmp($filter_job_status, 'PNR') === 0 ? 'selected' : '' ?>>PNR</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <select name="month" class="form-select">
-                            <option value="">Filter by Month</option>
-                            <?php 
-                            $months_list = [
-                                '1' => 'January', '2' => 'February', '3' => 'March', '4' => 'April',
-                                '5' => 'May', '6' => 'June', '7' => 'July', '8' => 'August',
-                                '9' => 'September', '10' => 'October', '11' => 'November', '12' => 'December'
-                            ];
-                            foreach ($months_list as $mnum => $mname):
-                            ?>
-                                <option value="<?= $mnum ?>" <?= $filter_month === (string)$mnum ? 'selected' : '' ?>><?= $mname ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-
-                    <div class="col-md-3">
                         <div class="input-group input-group-sm">
-                            <input type="date" name="date_from" value="<?= h($filter_date_from) ?>" class="form-control" title="Date From">
-                            <input type="date" name="date_to" value="<?= h($filter_date_to) ?>" class="form-control" title="Date To">
+                            <span class="input-group-text bg-white text-muted border-end-0"><i class="bi bi-search"></i></span>
+                            <input type="text" name="search" value="<?= h($search) ?>" placeholder="Search ID / Journal..." class="form-control border-start-0 ps-0">
                         </div>
                     </div>
-                    <div class="col-md-2">
-                        <select name="tat" class="form-select">
-                            <option value="">Sort by TAT</option>
-                            <option value="asc" <?= $filter_tat === 'asc' ? 'selected' : '' ?>>Ascending</option>
-                            <option value="desc" <?= $filter_tat === 'desc' ? 'selected' : '' ?>>Descending</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <select name="missed_tat" class="form-select">
-                            <option value="">Missed TAT</option>
-                            <option value="asc" <?= $filter_missed_tat === 'asc' ? 'selected' : '' ?>>Ascending</option>
-                            <option value="desc" <?= $filter_missed_tat === 'desc' ? 'selected' : '' ?>>Descending</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <select name="sort" class="form-select"> 
-                            <option value="job_date" <?= $sort === 'job_date' ? 'selected' : '' ?>>Sort by Job Date</option>
-                            <option value="job_id" <?= $sort === 'job_id' ? 'selected' : '' ?>>Sort by Job ID</option>
-                            <option value="client_name" <?= $sort === 'client_name' ? 'selected' : '' ?>>Sort by Client</option>
-                            <option value="tat_to_client" <?= $sort === 'tat_to_client' ? 'selected' : '' ?>>Sort by TAT Date</option>
-                            <option value="rec_date" <?= $sort === 'rec_date' ? 'selected' : '' ?>>Sort by Rec Date</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3 d-flex gap-1">
-                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <a href="xml.php<?= $show_completed ? '?show_completed=1' : '' ?>" class="btn btn-outline-secondary btn-sm" title="Reset Filters"><i class="fas fa-undo me-1"></i> Reset</a>
+                    
+                    <div class="col"><select name="overall" class="form-select form-select-sm"><option value="">Overall Status</option><option value="Need to Assign" <?= $overall === 'Need to Assign' ? 'selected' : '' ?>>Need to Assign</option><option value="In Progress" <?= $overall === 'In Progress' ? 'selected' : '' ?>>In Progress</option><option value="Completed" <?= $overall === 'Completed' ? 'selected' : '' ?>>Completed</option></select></div>
+                    <div class="col"><select name="billed" class="form-select form-select-sm"><option value="">Billing</option><option value="Yes" <?= $billed === 'Yes' ? 'selected' : '' ?>>Billed</option><option value="No" <?= $billed === 'No' ? 'selected' : '' ?>>Unbilled</option></select></div>
+                    <div class="col"><select name="xml" class="form-select form-select-sm"><option value="">NLM/JATS</option><option value="Pending" <?= $xml === 'Pending' ? 'selected' : '' ?>>Pending</option><option value="In Progress" <?= $xml === 'In Progress' ? 'selected' : '' ?>>In Progress</option><option value="Done" <?= $xml === 'Done' ? 'selected' : '' ?>>Done</option></select></div>
+                    <div class="col"><select name="html" class="form-select form-select-sm"><option value="">HTML</option><option value="Pending" <?= $html === 'Pending' ? 'selected' : '' ?>>Pending</option><option value="In Progress" <?= $html === 'In Progress' ? 'selected' : '' ?>>In Progress</option><option value="Done" <?= $html === 'Done' ? 'selected' : '' ?>>Done</option></select></div>
+                    <div class="col"><select name="scielo" class="form-select form-select-sm"><option value="">SciELO</option><option value="Pending" <?= $scielo === 'Pending' ? 'selected' : '' ?>>Pending</option><option value="In Progress" <?= $scielo === 'In Progress' ? 'selected' : '' ?>>In Progress</option><option value="Done" <?= $scielo === 'Done' ? 'selected' : '' ?>>Done</option></select></div>
+                    <div class="col"><select name="pubmed" class="form-select form-select-sm"><option value="">PubMed</option><option value="Pending" <?= $pubmed === 'Pending' ? 'selected' : '' ?>>Pending</option><option value="In Progress" <?= $pubmed === 'In Progress' ? 'selected' : '' ?>>In Progress</option><option value="Done" <?= $pubmed === 'Done' ? 'selected' : '' ?>>Done</option></select></div>
+
+                    <div class="col-auto d-flex gap-1">
+                        <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm">Filter</button>
+                        <a href="?" class="btn btn-light btn-sm border px-2 text-muted" title="Clear Filters"><i class="bi bi-arrow-counterclockwise"></i></a>
                     </div>
                 </form>
             </div>
@@ -976,7 +792,7 @@ function fetchData() {
                             <th>Direct HTML</th>
                             <th>Job Status</th>
                             <th>TAT</th>
-                            <th class="border-missed-tat">Missed TAT</th>
+                            <th>Missed TAT</th>
                             <th>Img Inst.</th>
                             <!-- Task Columns -->
                             <th>Image</th>
@@ -986,8 +802,7 @@ function fetchData() {
                             <th>JATS</th>
                             <th>Clockss</th>
                             <th>HTML</th>
-                            <th>New HTML</th>
-                            <th>Direct HTML</th>
+                            <th>New HTML/Direct HTML</th>
                             <th>Scielo</th>
                             <th>EBSCO</th>
                             <th>PubMed</th>
@@ -1038,45 +853,7 @@ function fetchData() {
         window.location.search = params.toString();
     }
 
-    function updateProcessButtonText() {
-        let checked = [];
-        $('.process-check-item:checked').each(function() {
-            checked.push($(this).val());
-        });
-        if (checked.length === 0) {
-            $('#processDropdownText').text('Sort by Process');
-        } else if (checked.length <= 2) {
-            $('#processDropdownText').text(checked.join(', '));
-        } else {
-            $('#processDropdownText').text(checked.length + ' Processes Selected');
-        }
-    }
-
     $(document).ready(function() {
-        $('#processDropdownBtn').on('click', function(e) {
-            e.stopPropagation();
-            $('#processDropdownMenu').toggleClass('show');
-            $(this).attr('aria-expanded', $('#processDropdownMenu').hasClass('show'));
-        });
-        $('#processDropdownMenu').on('click', function(e) {
-            e.stopPropagation();
-        });
-        $(document).on('click', function(e) {
-            if (!$(e.target).closest('#procDropdownWrap').length) {
-                $('#processDropdownMenu').removeClass('show');
-                $('#processDropdownBtn').attr('aria-expanded', 'false');
-            }
-        });
-
-        $(document).on('change', '.process-check-item', function() {
-            updateProcessButtonText();
-        });
-        $('#clearProcessesLink').on('click', function(e) {
-            e.preventDefault();
-            $('.process-check-item').prop('checked', false);
-            updateProcessButtonText();
-        });
-
         let ajaxParams = new URLSearchParams(window.location.search);
         ajaxParams.set('fetch', 'data');
         let ajaxUrl = '?' + ajaxParams.toString();
@@ -1134,11 +911,7 @@ function fetchData() {
                     render: function(data, type, row) {
                         let statusText = data;
                         
-                        if (data === 'Rework/Correction') {
-                            return `<span class="badge" style="background-color: #6f42c1; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Rework/Correction</span>`;
-                        }
-
-                        let tasks = [row.Image_user, row.Table_user, row.WPContent_user, row.nlm_user, row.jats_user, row.clockss_user, row.HTML_user, row.new_html_user, row.direct_html_user, row.Scielo_user, row.ebsco_user, row.pubmed_user, row.biblat_user, row.doaj_user, row.QC_user];
+                        let tasks = [row.Image_user, row.Table_user, row.WPContent_user, row.nlm_user, row.jats_user, row.clockss_user, row.HTML_user, row.new_html_user, row.Scielo_user, row.ebsco_user, row.pubmed_user, row.biblat_user, row.doaj_user, row.QC_user];
                         let isAssigned = false;
                         
                         for(let i=0; i<tasks.length; i++) {
@@ -1174,7 +947,6 @@ function fetchData() {
                 },
                 { 
                     data: null, 
-                    className: 'border-missed-tat',
                     render: function(data, type, row) {
                         if (!row.tat_to_client) return '<span class="text-muted">-</span>';
                         
@@ -1202,7 +974,7 @@ function fetchData() {
                 ...[
                     { field: 'Image_user' }, { field: 'Table_user' }, { field: 'WPContent_user' },
                     { field: 'nlm_user' }, { field: 'jats_user' }, { field: 'clockss_user' },
-                    { field: 'HTML_user' }, { field: 'new_html_user' }, { field: 'direct_html_user' },
+                    { field: 'HTML_user' }, { field: 'new_html_user' }, 
                     { field: 'Scielo_user' }, { field: 'ebsco_user' }, 
                     { field: 'pubmed_user' }, { field: 'biblat_user' }, { field: 'doaj_user' },
                     { field: 'QC_user' }
@@ -1221,8 +993,11 @@ function fetchData() {
                             } else if (val.includes('✓')) {
                                 // Completed State (Full Green Cell)
                                 $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
+                            } else if (val.indexOf('/') === -1) {
+                                // NEW: TL assigned, TM innum click pannala -> Blue
+                                $(td).attr('style', 'background-color: #0d6efd !important; color: #ffffff !important; vertical-align: middle !important;');
                             } else {
-                                // Assigned to member State (Full Orange Cell)
+                                // In-Process State (Full Orange Cell)
                                 $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
                             }
                         },
@@ -1237,9 +1012,9 @@ function fetchData() {
 
                             // 2. Step 1: Initial Unassigned State -> Show [ Assign ] Button (White Button on Blue Cell)
                             if (!val || val === '-' || val === '') {
-                                return `<button type="button" class="btn btn-sm btn-assign-task rounded-pill px-3 py-0 shadow-sm" 
-                                            style="font-size:11px; height:24px; line-height:22px; color: #0d6efd !important; background-color: #ffffff !important; font-weight: 700; border: none;" 
-                                            onclick="assignTask(${row.id}, '${f}')"><span style="color: #0d6efd !important; font-weight: 700;">Assign</span></button>`;
+                                return `<button type="button" class="btn btn-light btn-sm rounded-pill px-3 py-0 shadow-sm" 
+                                            style="font-size:11px; height:24px; line-height:22px; color: #0d6efd; font-weight: 700; border: none;" 
+                                            onclick="assignTask(${row.id}, '${f}')">Assign</button>`;
                             }
 
                             // 3. Step 3: Completed State -> Plain white text with Icon (Cell is already Green)
@@ -1249,9 +1024,20 @@ function fetchData() {
                                         </span>`;
                             }
 
+                            // NEW: TL assigned (no '/' yet) -> show name on Blue cell, TM click panna Orange aagum
+                            if (val.indexOf('/') === -1) {
+                                let rawUser = row[f + '_raw'] || '';
+                                if (rawUser === currentUser) {
+                                    return `<button type="button" class="btn btn-light btn-sm rounded-pill px-3 py-0 shadow-sm" 
+                                                style="font-size:11px; height:24px; line-height:22px; color: #0d6efd; font-weight: 700; border: none;" 
+                                                onclick="assignTask(${row.id}, '${f}')">${val}</button>`;
+                                }
+                                return `<span style="color:#fff; font-weight:700; font-size:11px;">${val}</span>`;
+                            }
+
                             // 4. Step 2: Assigned In-Progress -> White text, input, and white check button (Cell is Orange)
                             let p = val.split('/');
-                            let user = p[0] || val || currentUser;
+                            let user = p[0] || currentUser;
                             let seq = p[2] ? p[2].replace('✓', '').trim() : '';
 
                             return `<div class="d-flex align-items-center justify-content-center gap-1">

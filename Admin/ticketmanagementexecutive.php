@@ -366,31 +366,26 @@ if ($current_user_name) {
         }
 
         /* Sticky Table Header */
-        .table-responsive {
-            max-height: 70vh !important;
-            overflow-y: auto !important;
-            overflow-x: auto !important;
-            position: relative !important;
-            -webkit-overflow-scrolling: touch;
-        }
         .table thead th, .table th { 
-            position: sticky !important;
-            top: 0 !important;
-            z-index: 100 !important;
+            position: sticky;
+            top: 70px;
+            z-index: 900;
             background-color: var(--ash, #6c757d) !important; 
             color: white !important; 
-            border: 1px solid #5a6268 !important; 
+            border: 1px solid #6c757d !important; 
             font-size: 11px; 
             font-weight: bold;
             text-transform: uppercase;
             white-space: nowrap; 
             padding: 8px 5px; 
-            box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.25) !important;
-            background-clip: padding-box !important;
+            box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
         }
         .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .card, .card-body, .table-responsive, .table-container {
+            overflow: visible !important;
         }
         .card-header {
             background-color: var(--ash, #6c757d) !important;
@@ -475,9 +470,9 @@ if ($current_user_name) {
         <?php if($mode === 'add' || $mode === 'edit'): ?>
 
         <!-- Add/Edit Form -->
-        <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
-            <h4 class="mb-0 text-white"><i class="fas fa-ticket-alt me-2" style="color: #ffffff !important;"></i><?= $mode === 'edit' ? 'Edit Ticket' : 'Create New Ticket' ?></h4>
-            <a href="ticketmanagementexecutive.php" class="btn btn-light btn-sm fw-semibold" style="margin-left: auto !important;">
+        <div class="page-title-container">
+            <h4 class="mb-0 text-white"><i class="fas fa-ticket-alt me-2"></i><?= $mode === 'edit' ? 'Edit Ticket' : 'Create New Ticket' ?></h4>
+            <a href="ticketmanagementexecutive.php" class="btn btn-light btn-sm fw-semibold">
                 <i class="fas fa-arrow-left me-1"></i> Back to List
             </a>
         </div>
@@ -649,9 +644,9 @@ if ($current_user_name) {
         <?php else: ?>
 
         <!-- View Mode - IT Ticket Management -->
-        <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
-            <h4 class="mb-0 text-white"><i class="fas fa-ticket-alt me-2" style="color: #ffffff !important;"></i>System Complaints</h4>
-            <div class="d-flex align-items-center gap-2" style="margin-left: auto !important;">
+        <div class="page-title-container">
+            <h4 class="mb-0 text-white"><i class="fas fa-ticket-alt me-2"></i>System Complaints</h4>
+            <div class="d-flex align-items-center gap-2">
                 <?php if($current_user_name): ?>
                 <span class="badge bg-light text-dark">Viewing: <?= h($current_user_name) ?>'s Team</span>
                 <?php endif; ?>
@@ -698,7 +693,7 @@ if ($current_user_name) {
                             <option value="Closed" <?= $statusFilter === 'Closed' ? 'selected' : '' ?>>Closed</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <select name="sort_by" class="form-select">
                             <option value="complaint_date" <?= $sortBy === 'complaint_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="severity" <?= $sortBy === 'severity' ? 'selected' : '' ?>>Sort by Severity</option>
@@ -712,9 +707,9 @@ if ($current_user_name) {
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Oldest First</option>
                         </select>
                     </div>
-                    <div class="col-md-3 d-flex align-items-center gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <a href="ticketmanagementexecutive.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-search me-1"></i> Search</button>
+                        <a href="ticketmanagementexecutive.php" class="btn btn-secondary ms-2"><i class="fas fa-times"></i></a>
                     </div>
                 </form>
             </div>
@@ -788,16 +783,24 @@ if ($current_user_name) {
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <form method="post" style="display:inline;">
-                                                <input type="hidden" name="action" value="delete">
-                                                <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
-                                                    <i class="fas fa-trash"></i>
+                                            <?php if($isOwnTicket): ?>
+                                                <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                                <?php if($row['status'] === 'Pending'): ?>
+                                                <form method="post" style="display:inline;">
+                                                    <input type="hidden" name="action" value="delete">
+                                                    <input type="hidden" name="id" value="<?= $row['id'] ?>">
+                                                    <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <button class="btn btn-outline-secondary" title="View Only (Team Member Ticket)" disabled>
+                                                    <i class="fas fa-eye"></i>
                                                 </button>
-                                            </form>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>

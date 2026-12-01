@@ -717,10 +717,10 @@ unset($_SESSION['form_data']);
                     </div>
                     <div class="col-md-12 mt-2">
                         <button type="submit" class="btn btn-primary me-2">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="client_message.php" class="btn btn-outline-secondary">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="client_message.php" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                     </div>
                 </form>
