@@ -77,6 +77,69 @@ if (!function_exists('calculateFiscalWeekNumber')) {
     }
 }
 
+if (!function_exists('calculateWorkingDays')) {
+    function calculateWorkingDays($start_date, $end_date) {
+        if (empty($start_date) || empty($end_date)) return 1;
+
+        // 1. Annual Fixed-Date Holidays (every year on the same date):
+        $annual_holidays = [
+            '01-01', // New Year
+            '01-15', // Pongal
+            '01-16', // Thiruvalluvar Day
+            '01-26', // Republic Day
+            '05-01', // Labour Day
+            '08-15', // Independence Day
+            '10-02', // Gandhi Jayanti
+        ];
+        $annual_map = array_flip($annual_holidays);
+
+        // 2. Variable/Floating Holidays by Year (Ayudha Pooja & Diwali):
+        $floating_holidays = [
+            // 2026
+            '2026-10-19', // Ayudha Pooja
+            '2026-11-07', // Diwali
+            '2026-11-08', // Diwali (Sunday)
+            // 2027
+            '2027-10-09', // Ayudha Pooja
+            '2027-10-29', // Diwali
+            '2027-10-30', // Diwali
+            // 2028
+            '2028-09-28', // Ayudha Pooja
+            '2028-10-17', // Diwali
+            // 2029
+            '2029-10-16', // Ayudha Pooja
+            '2029-11-05', // Diwali
+            // 2030
+            '2030-10-06', // Ayudha Pooja
+            '2030-10-26', // Diwali
+        ];
+        $floating_map = array_flip($floating_holidays);
+
+        $start_dt = new DateTime($start_date);
+        $end_dt = new DateTime($end_date);
+
+        if ($start_dt > $end_dt) {
+            return 1;
+        }
+
+        $working_days = 0;
+        $cur = clone $start_dt;
+        while ($cur <= $end_dt) {
+            $day_of_week = (int)$cur->format('w'); // 0 = Sunday
+            $ymd = $cur->format('Y-m-d');
+            $md = $cur->format('m-d');
+
+            // Skip Sundays (0), annual fixed holidays, and floating holidays
+            if ($day_of_week !== 0 && !isset($annual_map[$md]) && !isset($floating_map[$ymd])) {
+                $working_days++;
+            }
+            $cur->modify('+1 day');
+        }
+
+        return max(1, $working_days);
+    }
+}
+
 // Get current team leader's team_id
 $team_leader_team = null;
 $team_leader_name = ''; // Added to store TL name
@@ -457,7 +520,7 @@ if ($pw_achieved_res) {
 
 $sts = strtotime($start_date);
 $ets = strtotime($end_date);
-$num_days = max(1, floor(($ets - $sts) / 86400) + 1);
+$num_days = calculateWorkingDays($start_date, $end_date);
 
 // 5. Process data and calculations
 $performance_data = [];
@@ -484,9 +547,9 @@ foreach ($employees_res as $emp) {
     }
     $emp['process_display_name'] = !empty($mapped_names) ? implode(', ', array_unique($mapped_names)) : 'Unassigned';
             
-            // Used employee_id instead of username to fetch the mapped target correctly
+            // Target Pages = Daily Target Limit * Working Days (excluding Sundays & Holidays)
             $emp_id = $emp['employee_id'];
-            $emp['target_pages'] = $employee_targets[$emp_id] ?? 0;
+            $emp['target_pages'] = ($employee_targets[$emp_id] ?? 0) * $num_days;
             
             $emp['achieved_pages'] = $employee_achieved[$emp_id] ?? 0;
 

@@ -248,6 +248,24 @@ $opening_backlog   = 0;
 $total_input_month  = 0;
 $total_output_month = 0;
 
+$process_opening = [
+    'xml'         => 0,
+    'pubmed'      => 0,
+    'html'        => 0,
+    'direct_html' => 0
+];
+
+// Baseline Opening Backlog as specified in UQ Summary (e.g. November 2026 starting from October closing backlog)
+if ($selected_year == 2026 && $selected_month == 11) {
+    $process_opening = [
+        'xml'         => 55,
+        'pubmed'      => 10,
+        'html'        => 0,
+        'direct_html' => 12
+    ];
+    $opening_backlog = array_sum($process_opening); // 77
+}
+
 $process_totals = [
     'xml'         => ['in' => 0, 'out' => 0],
     'pubmed'      => ['in' => 0, 'out' => 0],
@@ -270,6 +288,11 @@ foreach ($all_jobs as $job) {
 
     $status  = strtolower(trim((string)($job['job_status'] ?? '')));
     $qc_user = trim((string)($job['QC_user'] ?? ''));
+
+    // Strictly exclude Rework/Correction and Sample jobs from UQ Summary
+    if ($status === 'rework/correction' || $status === 'sample' || $status === 'rework' || $status === 'correction') {
+        continue;
+    }
 
     // Define all 4 categories and their respective subtasks
     $subtasks = [
@@ -305,12 +328,16 @@ foreach ($all_jobs as $job) {
         $is_comp = $comp['is_completed'];
         $comp_dt = $comp['date'];
 
-        // 1. OPENING BACKLOG CALCULATION
-        // Any subtask received prior to current month that was NOT completed prior to month start
+        // 1. DYNAMIC OPENING BACKLOG CALCULATION (for other months)
+        // Subtasks received prior to current month that were Inprocess or Need to assign, and not completed before current month
         if (!empty($rec_day) && $rec_day < $month_start_date) {
+            $is_inprocess_or_assign = in_array($status, ['inprocess', 'need to assign', 'need assign', 'pending']);
             $completed_before_month = ($is_comp && !empty($comp_dt) && $comp_dt < $month_start_date);
-            if (!$completed_before_month) {
-                $opening_backlog += $qty;
+            if ($is_inprocess_or_assign && !$completed_before_month) {
+                if (!($selected_year == 2026 && $selected_month == 11)) {
+                    $opening_backlog += $qty;
+                    $process_opening[$cat] += $qty;
+                }
             }
         }
 
@@ -336,11 +363,25 @@ foreach ($all_jobs as $job) {
     }
 }
 
-// Calculate Day-by-Day Running Closing Backlog
-$running_backlog = $opening_backlog;
+// Calculate Day-by-Day Running Closing Backlog & Category-wise Cumulative Pending
+$running_backlog     = $opening_backlog;
+$running_xml         = $process_opening['xml'];
+$running_pubmed      = $process_opening['pubmed'];
+$running_html        = $process_opening['html'];
+$running_direct_html = $process_opening['direct_html'];
+
 foreach ($daily_data as $dt_str => &$day_row) {
-    $running_backlog = $running_backlog + $day_row['total_in'] - $day_row['total_out'];
-    $day_row['closing_backlog'] = $running_backlog;
+    $running_backlog     = $running_backlog + $day_row['total_in'] - $day_row['total_out'];
+    $running_xml         = $running_xml + $day_row['xml_in'] - $day_row['xml_out'];
+    $running_pubmed      = $running_pubmed + $day_row['pubmed_in'] - $day_row['pubmed_out'];
+    $running_html        = $running_html + $day_row['html_in'] - $day_row['html_out'];
+    $running_direct_html = $running_direct_html + $day_row['direct_html_in'] - $day_row['direct_html_out'];
+
+    $day_row['closing_backlog']     = $running_backlog;
+    $day_row['xml_pending']         = $running_xml;
+    $day_row['pubmed_pending']      = $running_pubmed;
+    $day_row['html_pending']        = $running_html;
+    $day_row['direct_html_pending'] = $running_direct_html;
 }
 unset($day_row);
 
@@ -802,12 +843,12 @@ $monthly_achievement = $total_output_month;
             <ul class="nav nav-pills nav-pills-custom" id="summaryTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="tab-sheet-btn" data-bs-toggle="pill" data-bs-target="#tab-sheet" type="button" role="tab">
-                        <i class="fas fa-table me-1"></i> Production Sheet
+                        <i class="fas fa-table me-1"></i> Daily Input & Output Summary
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="tab-daily-btn" data-bs-toggle="pill" data-bs-target="#tab-daily" type="button" role="tab">
-                        <i class="fas fa-calculator me-1"></i> Daily Production Summary
+                        <i class="fas fa-calculator me-1"></i> Overall Production Summary
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -832,6 +873,7 @@ $monthly_achievement = $total_output_month;
                             </h6>
                             <span class="text-muted" style="font-size: 11px;">
                                 Opening backlog: <strong class="text-danger"><?= number_format($opening_backlog) ?></strong>
+                                <span class="ms-1 text-secondary">(XML: <?= number_format($process_opening['xml']) ?>, PubMed: <?= number_format($process_opening['pubmed']) ?>, HTML: <?= number_format($process_opening['html']) ?>, Direct HTML: <?= number_format($process_opening['direct_html']) ?>)</span>
                             </span>
                         </div>
                         <div>
@@ -921,10 +963,10 @@ $monthly_achievement = $total_output_month;
                                         continue;
                                     }
 
-                                    $xml_pending         = $day_info['xml_in'] - $day_info['xml_out'];
-                                    $pubmed_pending      = $day_info['pubmed_in'] - $day_info['pubmed_out'];
-                                    $html_pending        = $day_info['html_in'] - $day_info['html_out'];
-                                    $direct_html_pending = $day_info['direct_html_in'] - $day_info['direct_html_out'];
+                                    $xml_pending         = $day_info['xml_pending'];
+                                    $pubmed_pending      = $day_info['pubmed_pending'];
+                                    $html_pending        = $day_info['html_pending'];
+                                    $direct_html_pending = $day_info['direct_html_pending'];
 
                                     $has_xml_act    = ($day_info['xml_in'] > 0 || $day_info['xml_out'] > 0);
                                     $has_pubmed_act = ($day_info['pubmed_in'] > 0 || $day_info['pubmed_out'] > 0);
@@ -976,10 +1018,10 @@ $monthly_achievement = $total_output_month;
                                     // Check if end of week (Saturday or last day of month)
                                     if ($is_week_end):
                                         $curr_fiscal_w         = calculateFiscalWeekNumber($dt);
-                                        $w_xml_pending         = $week_totals['xml_in'] - $week_totals['xml_out'];
-                                        $w_pubmed_pending      = $week_totals['pubmed_in'] - $week_totals['pubmed_out'];
-                                        $w_html_pending        = $week_totals['html_in'] - $week_totals['html_out'];
-                                        $w_direct_html_pending = $week_totals['direct_html_in'] - $week_totals['direct_html_out'];
+                                        $w_xml_pending         = $day_info['xml_pending'];
+                                        $w_pubmed_pending      = $day_info['pubmed_pending'];
+                                        $w_html_pending        = $day_info['html_pending'];
+                                        $w_direct_html_pending = $day_info['direct_html_pending'];
 
                                         $w_has_xml    = ($week_totals['xml_in'] > 0 || $week_totals['xml_out'] > 0);
                                         $w_has_pubmed = ($week_totals['pubmed_in'] > 0 || $week_totals['pubmed_out'] > 0);
@@ -1022,10 +1064,10 @@ $monthly_achievement = $total_output_month;
                                     endif;
                                 endforeach;
 
-                                $g_xml_pending         = $grand_totals['xml_in'] - $grand_totals['xml_out'];
-                                $g_pubmed_pending      = $grand_totals['pubmed_in'] - $grand_totals['pubmed_out'];
-                                $g_html_pending        = $grand_totals['html_in'] - $grand_totals['html_out'];
-                                $g_direct_html_pending = $grand_totals['direct_html_in'] - $grand_totals['direct_html_out'];
+                                $g_xml_pending         = $running_xml;
+                                $g_pubmed_pending      = $running_pubmed;
+                                $g_html_pending        = $running_html;
+                                $g_direct_html_pending = $running_direct_html;
 
                                 $g_has_xml    = ($grand_totals['xml_in'] > 0 || $grand_totals['xml_out'] > 0);
                                 $g_has_pubmed = ($grand_totals['pubmed_in'] > 0 || $grand_totals['pubmed_out'] > 0);
@@ -1072,7 +1114,7 @@ $monthly_achievement = $total_output_month;
                         <div class="table-card shadow-sm border">
                             <div class="table-card-header bg-light">
                                 <h6 class="fw-bold mb-0 text-dark">
-                                    <i class="fas fa-calendar-day text-secondary me-2"></i> Daily Production Summary
+                                    <i class="fas fa-calendar-day text-secondary me-2"></i> Overall Production Summary
                                 </h6>
                             </div>
 
@@ -1193,31 +1235,31 @@ $monthly_achievement = $total_output_month;
                                             <td class="text-start ps-3 fw-bold">XML</td>
                                             <td><?= number_format($process_totals['xml']['in']) ?></td>
                                             <td class="text-success fw-bold"><?= number_format($process_totals['xml']['out']) ?></td>
-                                            <td class="fw-bold"><?= number_format($process_totals['xml']['in'] - $process_totals['xml']['out']) ?></td>
+                                            <td class="fw-bold"><?= number_format($process_opening['xml'] + $process_totals['xml']['in'] - $process_totals['xml']['out']) ?></td>
                                         </tr>
                                         <tr>
                                             <td class="text-start ps-3 fw-bold">PubMed / Biblat / DOAJ</td>
                                             <td><?= number_format($process_totals['pubmed']['in']) ?></td>
                                             <td class="text-success fw-bold"><?= number_format($process_totals['pubmed']['out']) ?></td>
-                                            <td class="fw-bold"><?= number_format($process_totals['pubmed']['in'] - $process_totals['pubmed']['out']) ?></td>
+                                            <td class="fw-bold"><?= number_format($process_opening['pubmed'] + $process_totals['pubmed']['in'] - $process_totals['pubmed']['out']) ?></td>
                                         </tr>
                                         <tr>
                                             <td class="text-start ps-3 fw-bold">HTML</td>
                                             <td><?= number_format($process_totals['html']['in']) ?></td>
                                             <td class="text-success fw-bold"><?= number_format($process_totals['html']['out']) ?></td>
-                                            <td class="fw-bold"><?= number_format($process_totals['html']['in'] - $process_totals['html']['out']) ?></td>
+                                            <td class="fw-bold"><?= number_format($process_opening['html'] + $process_totals['html']['in'] - $process_totals['html']['out']) ?></td>
                                         </tr>
                                         <tr>
                                             <td class="text-start ps-3 fw-bold">Direct HTML</td>
                                             <td><?= number_format($process_totals['direct_html']['in']) ?></td>
                                             <td class="text-success fw-bold"><?= number_format($process_totals['direct_html']['out']) ?></td>
-                                            <td class="fw-bold"><?= number_format($process_totals['direct_html']['in'] - $process_totals['direct_html']['out']) ?></td>
+                                            <td class="fw-bold"><?= number_format($process_opening['direct_html'] + $process_totals['direct_html']['in'] - $process_totals['direct_html']['out']) ?></td>
                                         </tr>
                                         <tr class="table-light fw-bold fs-6">
                                             <td class="text-start ps-3 text-dark">Team Total</td>
                                             <td><?= number_format($total_input_month) ?></td>
                                             <td class="text-success"><?= number_format($total_output_month) ?></td>
-                                            <td class="text-danger"><?= number_format($total_input_month - $total_output_month) ?></td>
+                                            <td class="text-danger"><?= number_format($closing_backlog) ?></td>
                                         </tr>
                                     </tbody>
                                 </table>
