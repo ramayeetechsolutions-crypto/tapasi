@@ -598,7 +598,7 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
         }
         .stat-total { background: linear-gradient(135deg, #3498db, #2980b9); }
         .stat-active { background: linear-gradient(135deg, #27ae60, #229954); }
-        .stat-inactive { background: linear-gradient(135deg, #95a5a6, #7f8c8d); }
+        .stat-inactive { background: linear-gradient(135deg, #dc3545, #b02a37); }
         .btn-group-sm > .btn {
             padding: 0.25rem 0.5rem;
         }

@@ -452,7 +452,7 @@ $publishers = $mysqli->query($sql);
     <div class="row mb-4">
         <div class="col-md-2"><div class="card bg-primary text-white p-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
         <div class="col-md-2"><div class="card bg-success text-white p-3"><h5><?= $active_publishers ?></h5>Active</div></div>
-        <div class="col-md-2"><div class="card bg-secondary text-white p-3"><h5><?= $inactive_publishers ?></h5>Inactive</div></div>
+        <div class="col-md-2"><div class="card bg-danger text-white p-3"><h5><?= $inactive_publishers ?></h5>Inactive</div></div>
         <div class="col-md-2"><div class="card text-white p-3" style="background-color:#fd7e14;"><h5><?= $passive_publishers ?></h5>Passive</div></div>
         <div class="col-md-2"><div class="card bg-info text-white p-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
         <div class="col-md-2"><div class="card bg-danger text-white p-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>

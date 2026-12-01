@@ -625,18 +625,7 @@ $sortMap =[
 ];
 $orderBy = $sortMap[$sort];
 
-// Status is calculated from the signed year (To Year)
-$ref_year = 0;
-if ($to_year !== '' && is_numeric($to_year)) {
-    $ref_year = (int)$to_year;
-} elseif ($from_year !== '' && is_numeric($from_year)) {
-    $ref_year = (int)date('Y');
-}
-if ($ref_year > 0) {
-    $status_expr = "IF(EXISTS(SELECT 1 FROM nda_details y WHERE y.client_id = cm.client_id AND COALESCE(NULLIF(y.signed_year, ''), YEAR(y.signed_date)) = $ref_year), 'Active', 'Inactive')";
-} else {
-    $status_expr = "cm.status";
-}
+$status_expr = "cm.status";
 
 $sql = "SELECT 
             nd.id as nda_id, cm.client_id, cm.client_name, cm.company_name, cm.email, cm.phone, cm.country, $status_expr as client_status,
@@ -1026,9 +1015,10 @@ require 'header.php';
                         <select name="previous_status" id="previous_status_input" class="form-select form-select-sm">
                             <option value="">-- Select Previous Status --</option>
                             <option value="Active" <?= strcasecmp($prevVal, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                            <option value="Inactive" <?= strcasecmp($prevVal, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
                             <option value="Passive" <?= strcasecmp($prevVal, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
                             <option value="Partially Active" <?= strcasecmp($prevVal, 'Partially Active') === 0 ? 'selected' : '' ?>>Partially Active</option>
-                            <?php if ($prevVal !== '' && !in_array(strtolower($prevVal), ['active', 'passive', 'partially active'], true)): ?>
+                            <?php if ($prevVal !== '' && !in_array(strtolower($prevVal), ['active', 'inactive', 'passive', 'partially active'], true)): ?>
                                 <option value="<?= h($prevVal) ?>" selected><?= h($prevVal) ?></option>
                             <?php endif; ?>
                         </select>
@@ -1161,6 +1151,7 @@ require 'header.php';
                     <select name="previous_status" class="form-select form-select-sm">
                         <option value="">Filter by Previous Status</option>
                         <option value="Active" <?= strcasecmp($filter_prev_status, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                        <option value="Inactive" <?= strcasecmp($filter_prev_status, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
                         <option value="Passive" <?= strcasecmp($filter_prev_status, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
                         <option value="Partially Active" <?= strcasecmp($filter_prev_status, 'Partially Active') === 0 ? 'selected' : '' ?>>Partially Active</option>
                     </select>
