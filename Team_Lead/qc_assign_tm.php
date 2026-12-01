@@ -14,7 +14,12 @@ require 'db.php';
 $check_columns = [
     'qc_start_time' => "TIME NULL DEFAULT NULL",
     'qc_end_time' => "TIME NULL DEFAULT NULL",
-    'priority' => "VARCHAR(50) NULL DEFAULT NULL"
+    'priority' => "VARCHAR(50) NULL DEFAULT NULL",
+    'qc_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+    'assigned_to_qc_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
+    'qc_fqa_start_time' => "TIME NULL DEFAULT NULL",
+    'qc_fqa_end_time' => "TIME NULL DEFAULT NULL",
+    'is_moved' => "TINYINT(1) NOT NULL DEFAULT 0"
 ];
 foreach ($check_columns as $col => $definition) {
     $check = $mysqli->query("SHOW COLUMNS FROM qc LIKE '$col'");
@@ -32,11 +37,46 @@ if ($emp_filter_res) {
     }
 }
 
+// Only TS/QC team members for filter section dropdowns
+$ts_filter_tms = [];
+$res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
+                                FROM employee_master em 
+                                WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
+                                  AND em.status = 'Active' 
+                                  AND (
+                                      FIND_IN_SET('3', em.process) 
+                                      OR FIND_IN_SET('20', em.process) 
+                                      OR FIND_IN_SET('68', em.process) 
+                                      OR FIND_IN_SET('67', em.process) 
+                                      OR FIND_IN_SET('9', em.process) 
+                                      OR em.process = 'TS' 
+                                      OR em.team_id = 5
+                                  ) 
+                                  AND em.employee_username != 'TPS026' 
+                                ORDER BY em.employee_name ASC");
+if ($res_ts_filter) {
+    while ($ts_row = $res_ts_filter->fetch_assoc()) {
+        $ts_filter_tms[] = $ts_row;
+    }
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
     $qc_id = (int)$_POST['qc_id'];
+    $type = $_POST['type'] ?? 'qc';
     $new_status = trim($_POST['status']);
+
+    if ($type === 'qc_fqa') {
+        $stmt = $mysqli->prepare("UPDATE qc SET qc_fqa_status = ?, last_updated = NOW() WHERE id = ?");
+        $stmt->bind_param("si", $new_status, $qc_id);
+        if ($stmt->execute()) {
+            echo json_encode(['success' => true, 'status' => $new_status]);
+        } else {
+            echo json_encode(['success' => false, 'message' => $mysqli->error]);
+        }
+        exit;
+    }
 
     // Fetch current times
     $get_stat = $mysqli->prepare("SELECT job_id, assigned_to_qc, qc_start_time, qc_end_time FROM qc WHERE id = ?");
@@ -60,26 +100,47 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $stmt->bind_param("si", $new_status, $qc_id);
     
     if ($stmt->execute()) {
-        
-        // When completed, sync to qc_crx so it appears in QC-CRX Assign page
-        if ($new_status === 'Completed' && !empty($curr_data['job_id'])) {
-            $jid = (int)$curr_data['job_id'];
-            $chk_crx = $mysqli->query("SELECT id FROM qc_crx WHERE job_id = $jid");
-            if ($chk_crx && $chk_crx->num_rows > 0) {
-                $stmt_crx = $mysqli->prepare("UPDATE qc_crx SET status = 'Completed', assigned_to_qc = ?, qc_start_time = ?, qc_end_time = ?, qc_date = NOW(), last_updated = NOW() WHERE job_id = ?");
-                $stmt_crx->bind_param("sssi", $curr_data['assigned_to_qc'], $curr_data['qc_start_time'], $curr_data['qc_end_time'], $jid);
-                $stmt_crx->execute();
-                $stmt_crx->close();
-            } else {
-                $stmt_crx = $mysqli->prepare("INSERT INTO qc_crx (job_id, status, assigned_to_qc, qc_start_time, qc_end_time, qc_date, created_at, last_updated) VALUES (?, 'Completed', ?, ?, ?, NOW(), NOW(), NOW())");
-                $stmt_crx->bind_param("isss", $jid, $curr_data['assigned_to_qc'], $curr_data['qc_start_time'], $curr_data['qc_end_time']);
-                $stmt_crx->execute();
-                $stmt_crx->close();
-            }
-        }
+        // Do not automatically sync to qc_crx on Completed - only sync when Move button is clicked
         echo json_encode(['success' => true, 'status' => $new_status]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
+    }
+    exit;
+}
+
+// --- START: Move to QC CRX AJAX ---
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_to_qc_crx') {
+    header('Content-Type: application/json');
+    $qc_id = (int)$_POST['qc_id'];
+    $job_id = isset($_POST['job_id']) ? (int)$_POST['job_id'] : 0;
+    
+    $q_res = $mysqli->query("SELECT * FROM qc WHERE id = $qc_id");
+    if ($q_row = $q_res->fetch_assoc()) {
+        $jid = (int)($job_id > 0 ? $job_id : $q_row['job_id']);
+        
+        // Sync / insert into qc_crx
+        $chk_crx = $mysqli->query("SELECT id FROM qc_crx WHERE job_id = $jid");
+        if ($chk_crx && $chk_crx->num_rows > 0) {
+            $stmt_crx = $mysqli->prepare("UPDATE qc_crx SET status = 'Completed', assigned_to_qc = ?, qc_start_time = ?, qc_end_time = ?, qc_date = NOW(), last_updated = NOW() WHERE job_id = ?");
+            $stmt_crx->bind_param("sssi", $q_row['assigned_to_qc'], $q_row['qc_start_time'], $q_row['qc_end_time'], $jid);
+            $stmt_crx->execute();
+            $stmt_crx->close();
+        } else {
+            $stmt_crx = $mysqli->prepare("INSERT INTO qc_crx (job_id, status, assigned_to_qc, qc_start_time, qc_end_time, qc_date, created_at, last_updated) VALUES (?, 'Completed', ?, ?, ?, NOW(), NOW(), NOW())");
+            $stmt_crx->bind_param("isss", $jid, $q_row['assigned_to_qc'], $q_row['qc_start_time'], $q_row['qc_end_time']);
+            $stmt_crx->execute();
+            $stmt_crx->close();
+        }
+        
+        // Mark qc as moved
+        $mysqli->query("UPDATE qc SET is_moved = 1, last_updated = NOW() WHERE id = $qc_id");
+        if ($jid > 0) {
+            $mysqli->query("UPDATE qc SET is_moved = 1, last_updated = NOW() WHERE job_id = $jid");
+        }
+        
+        echo json_encode(['success' => true]);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'QC record not found.']);
     }
     exit;
 }
@@ -91,8 +152,25 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['qc_start_time', 'qc_end_time', 'dispatch_date', 'upload_by', 'path', 'priority'];
+    $allowed_fields = ['qc_start_time', 'qc_end_time', 'dispatch_date', 'upload_by', 'path', 'priority', 'qc_fqa_status', 'assigned_to_qc_fqa', 'qc_fqa_start_time', 'qc_fqa_end_time'];
     if (in_array($field, $allowed_fields)) {
+        if ($field === 'assigned_to_qc_fqa' && !$is_tl_or_subtl && $val !== '') {
+            $chk_stmt = $mysqli->prepare("SELECT assigned_to_qc_fqa FROM qc WHERE id = ?");
+            $chk_stmt->bind_param("i", $qc_id);
+            $chk_stmt->execute();
+            $chk_res = $chk_stmt->get_result()->fetch_assoc();
+            $chk_stmt->close();
+            
+            $existing_val = $chk_res['assigned_to_qc_fqa'] ?? '';
+            if (!empty($existing_val)) {
+                echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to reassign members.']);
+                exit;
+            }
+            if ($val !== $current_username) {
+                echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to assign to other members.']);
+                exit;
+            }
+        }
         if ($val === '') {
             $stmt = $mysqli->prepare("UPDATE qc SET $field = NULL, last_updated = NOW() WHERE id = ?");
             $stmt->bind_param("i", $qc_id);
@@ -216,6 +294,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     
     $qc_id = (int)$_POST['qc_id'];
     $job_id = (int)$_POST['job_id'];
+    $type = $_POST['type'] ?? 'qc'; // 'qc' or 'qc_fqa'
     $assigned_to = trim($_POST['assigned_to']);
     
     $response = ['success' => false, 'message' => ''];
@@ -225,15 +304,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             throw new Exception('Please select a TM');
         }
         
+        $field = ($type === 'qc_fqa') ? 'assigned_to_qc_fqa' : 'assigned_to_qc';
+        $status_col = ($type === 'qc_fqa') ? 'qc_fqa_status' : 'status';
+        $new_substatus = ($type === 'qc_fqa') ? 'FQA in progress' : 'In Progress';
+
         // Permission check: Executives can only self-assign to unassigned jobs. Only SubTL/TL can assign others or reassign.
         if (!$is_tl_or_subtl) {
-            $chk_stmt = $mysqli->prepare("SELECT assigned_to_qc FROM qc WHERE id = ?");
+            $chk_stmt = $mysqli->prepare("SELECT $field FROM qc WHERE id = ?");
             $chk_stmt->bind_param("i", $qc_id);
             $chk_stmt->execute();
             $chk_res = $chk_stmt->get_result()->fetch_assoc();
             $chk_stmt->close();
             
-            $existing_assigned = $chk_res['assigned_to_qc'] ?? '';
+            $existing_assigned = $chk_res[$field] ?? '';
             
             if (!empty($existing_assigned)) {
                 throw new Exception('Only SubTL and Team Lead have access to reassign members.');
@@ -256,14 +339,12 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         if ($check_result->num_rows == 0) {
             throw new Exception('QC record not found');
         }
-        
-        $qc_data = $check_result->fetch_assoc();
         $check_stmt->close();
         
         // Update qc table
         $update_qc = "UPDATE qc SET 
-                      assigned_to_qc = ?,
-                      status = 'In Progress',
+                      $field = ?,
+                      $status_col = '$new_substatus',
                       last_updated = NOW()
                       WHERE id = ?";
         
@@ -275,11 +356,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         $stmt->bind_param("si", $assigned_to, $qc_id);
         
         if (!$stmt->execute()) {
-            throw new Exception('Error updating QC: ' . $stmt->error);
-        }
-        
-        if ($stmt->affected_rows === 0) {
-            throw new Exception('No changes made to QC record');
+            throw new Exception('Error updating Assignment: ' . $stmt->error);
         }
         
         $stmt->close();
@@ -319,13 +396,13 @@ $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC'
 // 2. Process must involve PAG or LE or TS
 // 3. THE CRITICAL CONDITION: PAG phase OR LE phase must be 'Completed'
 $where_conditions = [
-    "qc.status != 'Completed'", 
+    "COALESCE(qc.is_moved, 0) = 0", 
     "qc.status != 'Done'",
     "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'CE+TS', 'CE+TS+XML', 'TS', 'TS+XML', 'LE', 'CE+LE', 'CE+LE+XML', 'CE+PAG+LE')",
     "(
-        EXISTS (SELECT 1 FROM pag WHERE pag.job_id = qc.job_id AND (pag.status = 'Completed' OR pag.status = 'Done'))
+        ((p.job_name LIKE '%PAG%' OR p.job_name LIKE '%TS%') AND EXISTS (SELECT 1 FROM pag WHERE pag.job_id = qc.job_id AND (pag.status = 'Completed' OR pag.status = 'Done')))
         OR 
-        EXISTS (SELECT 1 FROM le WHERE le.job_id = qc.job_id AND le.status IN ('Completed', 'Done', 'LE-QC Done', 'LE & LE-QC Done'))
+        (p.job_name NOT LIKE '%PAG%' AND p.job_name NOT LIKE '%TS%' AND EXISTS (SELECT 1 FROM le WHERE le.job_id = qc.job_id AND le.status IN ('Completed', 'Done', 'LE-QC Done', 'LE & LE-QC Done')))
     )"
 ];
 $params = [];
@@ -399,7 +476,7 @@ $qc_query = "SELECT qc.*,
                     pag.created_at as pag_received_date,
                     pag.done_by as pag_table_done_by,
                     pag.assigned_to_pag as pag_assigned_to,
-                    pag.eq, pag.pages, pag.images, pag.tables_count, pag.status as pag_status,
+                    pag.eq, pag.pages, pag.images, pag.tables_count, pag.table_status, pag.assigned_to_table, pag.assigned_to_table_fqa, pag.status as pag_status,
                     qc.rtat, qc.atat,
                     (SELECT upload_by FROM job_uploads WHERE job_id = j.job_id ORDER BY id DESC LIMIT 1) as job_upload_by,
                     (SELECT upload_date FROM job_uploads WHERE job_id = j.job_id ORDER BY id DESC LIMIT 1) as upload_date,
@@ -426,7 +503,7 @@ $qc_result = $stmt->get_result();
 $stmt->close();
 
 // Get unique statuses for filter dropdown
-$status_query = "SELECT DISTINCT status FROM qc WHERE status != 'Completed' AND status != 'Done' ORDER BY status";
+$status_query = "SELECT DISTINCT status FROM qc WHERE COALESCE(is_moved, 0) = 0 AND status != 'Done' ORDER BY status";
 $status_result = $mysqli->query($status_query);
 
 // Get count statistics (Using same conditions for accuracy)
@@ -484,10 +561,124 @@ require 'header.php';
         .filter-section { background: white; border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem; border: 1px solid #e2e8f0; }
         .table-container { background: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
         .table { margin-bottom: 0; }
-        .table thead th { background-color: #707981 !important; color: white !important; font-weight: bold; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.025em; padding: 0.8rem 0.5rem; border: 1px solid #5a6268 !important; white-space: nowrap; }
-        .table tbody td { padding: 0.6rem 0.4rem; font-size: 0.75rem; color: #334155; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
-        .table tbody tr:hover { background-color: #f8fafc; }
-        .table tbody tr.assigned { background-color: #fdf2f8; }
+        /* Grid Table Styles - Matching xml/xml_unique_start.php (Single 1px #dee2e6 lines) */
+        .table {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+        }
+        .table th,
+        .table thead th,
+        .table-sticky-assign thead th {
+            background-color: #5e6b77 !important; 
+            color: #ffffff !important;
+            border-top: 1px solid #dee2e6 !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-left: none !important;
+            font-weight: 600;
+            font-size: 11px !important;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+            padding: 6px 8px !important;
+            white-space: nowrap;
+            text-align: center;
+            vertical-align: middle;
+            box-shadow: none !important;
+        }
+        .table th:first-child,
+        .table thead th:first-child,
+        .table-sticky-assign thead th:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+        
+        .table td,
+        .table tbody td,
+        .table-sticky-assign tbody td {
+            vertical-align: middle !important;
+            padding: 4px 6px !important;
+            font-size: 10px !important;
+            color: #334155 !important;
+            border-top: none !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-left: none !important;
+            text-align: center;
+            white-space: nowrap;
+            line-height: 1.25 !important;
+        }
+        .table td:first-child,
+        .table tbody td:first-child,
+        .table-sticky-assign tbody td:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+
+        .table tbody td *,
+        .table-sticky-assign tbody td * {
+            font-size: 10px !important;
+        }
+
+        .table tbody td small,
+        .table-sticky-assign tbody td small {
+            font-size: 9px !important;
+            line-height: 1.1 !important;
+        }
+
+        .table .badge,
+        .table-sticky-assign .badge {
+            font-size: 10px !important;
+            padding: 2px 6px !important;
+            font-weight: 600 !important;
+            border-radius: 4px !important;
+        }
+
+        .table th.sticky-assign-col-last,
+        .table thead th.sticky-assign-col-last,
+        .table td.sticky-assign-col-last,
+        .table tbody td.sticky-assign-col-last,
+        .sticky-assign-col-last {
+            border-right: 1px solid #dee2e6 !important;
+        }
+        
+        .table> :not(caption)>*>*,
+        .table-sticky-assign> :not(caption)>*>*,
+        .table-striped>tbody>tr:nth-of-type(odd)>*,
+        .table-striped>tbody>tr:nth-of-type(even)>* {
+            --bs-table-accent-bg: transparent !important;
+            box-shadow: none !important;
+        }
+
+        /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
+        .table tbody tr:nth-child(even) td,
+        .table-sticky-assign tbody tr:nth-child(even) td {
+            background-color: #f2f4f6 !important;
+        }
+        
+        .table tbody tr:nth-child(odd) td,
+        .table-sticky-assign tbody tr:nth-child(odd) td {
+            background-color: #ffffff !important;
+        }
+        
+        /* Full Row Hover Effect matching xml/xml_unique_start.php */
+        .table tbody tr:hover td,
+        .table-sticky-assign tbody tr:hover td {
+            background-color: #c4cbd3 !important;
+            cursor: pointer;
+            transition: background-color 0.1s ease;
+        }
+        
+        .table tbody tr:hover td.sticky-assign-col,
+        .table tbody tr:hover td.sticky-assign-cell,
+        .table-sticky-assign tbody tr:hover td.sticky-assign-col,
+        .table-sticky-assign tbody tr:hover td.sticky-assign-cell {
+            background-color: #e9ecef !important;
+        }
+
+        .table tbody tr:hover td small,
+        .table tbody tr:hover td small i,
+        .table-sticky-assign tbody tr:hover td small,
+        .table-sticky-assign tbody tr:hover td small i {
+            color: #198754 !important;
+        }
         .status-badge { display: inline-block; padding: 0.2rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 500; }
         .status-pending { background: #fef3c7; color: #92400e; }
         .status-progress { background: #dbeafe; color: #1e40af; }
@@ -501,10 +692,31 @@ require 'header.php';
         .text-truncate { max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .empty-state { text-align: center; padding: 3rem; }
         .empty-state i { font-size: 3rem; color: #cbd5e1; margin-bottom: 1rem; }
-        .due-date { font-weight: 500; }
-        .due-date.urgent { color: #dc2626; }
-        .due-date.warning { color: #d97706; }
-        .due-date.normal { color: #059669; }
+        .due-date {
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            padding: 2px 7px !important;
+            border-radius: 4px !important;
+            letter-spacing: 0.01em !important;
+            box-shadow: none !important;
+            border: 1px solid transparent !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            line-height: 1.3 !important;
+            white-space: nowrap !important;
+        }
+        
+        .due-date.urgent,
+        .due-date.warning {
+            background-color: #fee2e2 !important;
+            color: #dc2626 !important;
+        }
+        
+        .due-date.normal {
+            background-color: #dcfce7 !important;
+            color: #15803d !important;
+        }
         .assignment-cell { min-width: 160px; }
         .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; }
         .loading-overlay.active { display: flex; }
@@ -629,7 +841,7 @@ require 'header.php';
                     <label class="form-label small">Employee</label>
                     <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
-                        <?php foreach ($all_employees as $emp): ?>
+                        <?php foreach ($ts_filter_tms as $emp): ?>
                             <option value="<?= h($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($emp['employee_name']) ?> (<?= h($emp['employee_username']) ?>)
                             </option>
@@ -640,7 +852,7 @@ require 'header.php';
                     <label class="form-label small">QC TM</label>
                     <select name="qc_tm" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
-                        <?php foreach ($tms as $tm): ?>
+                        <?php foreach ($ts_filter_tms as $tm): ?>
                             <option value="<?= h($tm['employee_username']) ?>" 
                                 <?= $qc_tm_filter == $tm['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($tm['employee_name']) ?>
@@ -678,15 +890,15 @@ require 'header.php';
         <!-- Main Grid/Table -->
         <div class="table-container">
             <div class="table-responsive">
-                <table class="table table-hover table-bordered" style="min-width: 1200px; border-collapse: collapse;">
+                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1200px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>LE moved Date</th>
-                            <th>CE moved Date</th>
-                            <th>Recevied Date</th>
+                            <th>LE Moved Dt</th>
+                            <th>CE Moved Dt</th>
+                            <th>Rec. Date</th>
                             <th>Client</th>
                             <th>Journal</th>
-                            <th>Articles</th>
+                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>EQN</th>
                             <th>Pages</th>
                             <th>Images</th>
@@ -694,7 +906,8 @@ require 'header.php';
                             <th>CE Status</th>
                             <th>LE Status</th>
                             <th>PAG</th>
-                            <th style="min-width: 250px;">QC</th>
+                            <th style="width: 140px; min-width: 140px;">QC</th>
+                            <th style="width: 140px; min-width: 140px;">QC_FQA</th>
                             <th>Due Date</th>
                             <th>R-TAT</th>
                             <th>A-TAT</th>
@@ -702,6 +915,7 @@ require 'header.php';
                             <th>Upload By</th>
                             <th>Path</th>
                             <th>Priority</th>
+                            <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
                     </thead>
@@ -711,6 +925,17 @@ require 'header.php';
                                 $has_qc = !empty($row['assigned_to_qc']);
                                 $row_class = $has_qc ? 'assigned' : '';
                                 $qc_stat = $row['status'] ?? 'Need to Assign';
+
+                                // Due date color coding
+                                $days_remaining = $row['days_remaining'] ?? 0;
+                                $due_class = '';
+                                if ($days_remaining <= 2) {
+                                    $due_class = 'urgent';
+                                } elseif ($days_remaining < 4) {
+                                    $due_class = 'warning';
+                                } else {
+                                    $due_class = 'normal';
+                                }
                             ?>
                                 <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>">
                                     <!-- Date Fields -->
@@ -721,13 +946,31 @@ require 'header.php';
                                     <!-- Job Info -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
                                     <td><?= h($row['journal_issue'] ?? $row['jobs_issue'] ?? 'N/A') ?></td>
-                                    <td><?= h($row['article'] ?? $row['jobs_article'] ?? 'N/A') ?></td>
+                                    <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['article'] ?? $row['jobs_article'] ?? '') ?>"><?= h($row['article'] ?? $row['jobs_article'] ?? 'N/A') ?></td>
                                     
                                     <!-- Counts -->
                                     <td><?= h($row['eq'] ?? '0') ?></td>
                                     <td><?= h($row['pages'] ?? '0') ?></td>
                                     <td><?= h($row['images'] ?? '0') ?></td>
-                                    <td><?= h($row['tables_count'] ?? '0') ?></td>
+                                    <!-- Tables Column with Status and Member -->
+                                    <?php 
+                                        $tbl_cnt = !empty($row['tables_count']) ? $row['tables_count'] : '0';
+                                        $tbl_stat = !empty($row['table_status']) ? $row['table_status'] : ($tbl_cnt > 0 ? 'Completed' : 'Pending');
+                                        $tbl_done = in_array($tbl_stat, ['Completed', 'Done']);
+                                        $tbl_cls = $tbl_done ? 'bg-success' : 'bg-secondary';
+                                        $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
+                                    ?>
+                                    <td>
+                                        <span class="badge <?= $tbl_cls ?>"><?= h($tbl_stat) ?></span>
+                                        <?php if (!empty($tbl_emp)): 
+                                            $tbl_name = $emp_map[$tbl_emp] ?? '';
+                                            $tbl_display = $tbl_name ? h($tbl_name) . " (" . h($tbl_emp) . ")" : h($tbl_emp);
+                                        ?>
+                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
+                                                <i class="fas fa-user"></i> <?= $tbl_display ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
                                     
                                     <!-- Other Statuses -->
                                     <?php 
@@ -796,7 +1039,7 @@ require 'header.php';
                                             $qc_badge_cls = 'in-progress'; 
                                         }
                                     ?>
-                                    <td class="assignment-cell" style="padding: 8px; vertical-align: top;">
+                                    <td class="assignment-cell" style="width: 140px; min-width: 140px; padding: 4px 6px; vertical-align: top;">
                                         <div class="mb-1">
                                             <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px; width: 100%; height: 22px; border-color: #ccc; background-color: #f9f9f9;" onchange="updateStatus(<?= $row['id'] ?>, this.value)">
                                                 <option value="Need to Assign" <?= ($qc_curr_status == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
@@ -809,7 +1052,8 @@ require 'header.php';
                                             <div class="tm-badge <?= $qc_badge_cls ?> mb-1" title="Assigned for QC">
                                                 <i class="fas fa-search"></i> <?= h($row['assigned_to_qc']) ?>
                                             </div>
-                                            <small class="text-dark d-block mb-1" style="font-weight: 600;">
+                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
                                                 <?php 
                                                 $found_name = '';
                                                 foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_qc']) { $found_name = $tm['employee_name']; break; } }
@@ -823,7 +1067,7 @@ require 'header.php';
                                                 data-previous="<?= h($row['assigned_to_qc'] ?? '') ?>"
                                                 onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, this)">
                                             <option value=""><?= !empty($row['assigned_to_qc']) ? 'Change QC TM' : 'Assign LE-QC' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
                                                 <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= ($row['assigned_to_qc'] == $tm['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($tm['employee_name']) ?>
                                                 </option>
@@ -835,9 +1079,74 @@ require 'header.php';
                                             <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_end_time', t, this);">
                                         </div>
                                     </td>
+
+                                    <!-- QC_FQA Assignment Column -->
+                                    <?php 
+                                        $qc_fqa_stat = $row['qc_fqa_status'] ?? 'Need to Assign';
+                                        $qc_fqa_done = in_array($qc_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed']);
+                                        $qc_fqa_inprogress = (!$qc_fqa_done && !empty($row['assigned_to_qc_fqa']));
+                                        $qc_fqa_badge_cls = 'pending';
+                                        
+                                        if ($qc_fqa_done) { 
+                                            $qc_fqa_badge_cls = 'completed'; 
+                                        } elseif ($qc_fqa_inprogress) { 
+                                            $qc_fqa_badge_cls = 'in-progress'; 
+                                        }
+                                    ?>
+                                    <td class="assignment-cell" style="width: 140px; min-width: 140px; padding: 4px 6px; vertical-align: top;">
+                                        <div class="mb-1">
+                                            <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px; width: 100%; height: 22px; border-color: #ccc; background-color: #f9f9f9;" onchange="updateStatus(<?= $row['id'] ?>, this.value, 'qc_fqa')">
+                                                <option value="Need to Assign" <?= ($qc_fqa_stat == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
+                                                <option value="FQA in progress" <?= ($qc_fqa_stat == 'FQA in progress' || $qc_fqa_stat == 'FQA In Progress' || $qc_fqa_stat == 'In Progress') ? 'selected' : '' ?>>FQA in progress</option>
+                                                <option value="FQA completed" <?= ($qc_fqa_stat == 'FQA completed' || $qc_fqa_stat == 'FQA Completed' || $qc_fqa_stat == 'Completed') ? 'selected' : '' ?>>FQA completed</option>
+                                            </select>
+                                        </div>
+
+                                        <?php if (!empty($row['assigned_to_qc_fqa'])): ?>
+                                            <div class="tm-badge <?= $qc_fqa_badge_cls ?> mb-1" title="Assigned for QC_FQA">
+                                                <i class="fas fa-search"></i> <?= h($row['assigned_to_qc_fqa']) ?>
+                                            </div>
+                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
+                                                <?php 
+                                                $found_name = '';
+                                                foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_qc_fqa']) { $found_name = $tm['employee_name']; break; } }
+                                                echo h($found_name ?: $row['assigned_to_qc_fqa']);
+                                                ?>
+                                            </small>
+                                        <?php endif; ?>
+
+                                        <select class="assign-select mt-1" 
+                                                data-assigned="<?= h($row['assigned_to_qc_fqa'] ?? '') ?>"
+                                                data-previous="<?= h($row['assigned_to_qc_fqa'] ?? '') ?>"
+                                                onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, this, 'qc_fqa')">
+                                            <option value=""><?= !empty($row['assigned_to_qc_fqa']) ? 'Change TM' : 'Assign TM' ?></option>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
+                                                <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= (($row['assigned_to_qc_fqa'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
+                                                    <?= h($tm['employee_name']) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        
+                                        <div class="d-flex gap-1 mt-2">
+                                            <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_fqa_start_time']) ? date('H:i', strtotime($row['qc_fqa_start_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_fqa_start_time', t, this);">
+                                            <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_fqa_end_time']) ? date('H:i', strtotime($row['qc_fqa_end_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_fqa_end_time', t, this);">
+                                        </div>
+                                    </td>
                                     
                                     <!-- Tail Columns -->
-                                    <td><?= !empty($row['job_due_date'] ?? $row['due_date']) ? formatDate(substr($row['job_due_date'] ?? $row['due_date'], 0, 10)) : '—' ?></td>
+                                    <td>
+                                        <?php 
+                                        $due = $row['job_due_date'] ?? $row['due_date'] ?? '';
+                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
+                                        ?>
+                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                                <?= formatDate(substr($due, 0, 10)) ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">—</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
                                     <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
                                     
@@ -850,7 +1159,7 @@ require 'header.php';
                                     <td>
                                         <select class="form-select form-select-sm p-1" style="min-width: 100px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'upload_by', this.value)">
                                             <option value="">Select TM</option>
-                                            <?php foreach ($tms as $tm): ?>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
                                                 <option value="<?= h($tm['employee_username']) ?>" <?= (($row['upload_by'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($tm['employee_name']) ?>
                                                 </option>
@@ -880,6 +1189,17 @@ require 'header.php';
                                             <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
                                         </select>
                                     </td>
+
+                                    <!-- Status Column with Move Button -->
+                                    <td style="text-align: center; vertical-align: middle;">
+                                        <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
+                                                style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
+                                                onclick="moveToCrx(<?= $row['id'] ?>, <?= $row['job_id'] ?>)"
+                                                title="Move to QC CRX">
+                                            <i class="fas fa-paper-plane me-1"></i> Move
+                                        </button>
+                                    </td>
+
                                     <!-- TAT Column -->
                                     <?php
                                         $qc_done = in_array($row['status'] ?? '', ['Completed', 'Done']);
@@ -985,12 +1305,12 @@ require 'header.php';
         window.addEventListener('beforeunload', saveScrollPositions);
 
         // Status Update Function
-        function updateStatus(qcId, newStatus) {
+        function updateStatus(qcId, newStatus, type = 'qc') {
             if (newStatus === 'Completed') {
                 let row = document.getElementById('row-' + qcId);
                 if (row) {
-                    let startInput = row.querySelector('input[title="QC Start"]');
-                    let endInput = row.querySelector('input[title="QC End"]');
+                    let startInput = (type === 'qc_fqa') ? row.querySelector('input[onclick*="qc_fqa_start_time"]') : row.querySelector('input[title="QC Start"]');
+                    let endInput = (type === 'qc_fqa') ? row.querySelector('input[onclick*="qc_fqa_end_time"]') : row.querySelector('input[title="QC End"]');
                     if (startInput && endInput) {
                         if (!startInput.value || !endInput.value) {
                             showNotification('danger', 'Please enter both Start Time and End Time before marking as Completed!');
@@ -1004,7 +1324,7 @@ require 'header.php';
             fetch('qc_assign_tm.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'ajax=update_status&qc_id=' + qcId + '&status=' + encodeURIComponent(newStatus)
+                body: 'ajax=update_status&qc_id=' + qcId + '&type=' + encodeURIComponent(type) + '&status=' + encodeURIComponent(newStatus)
             })
             .then(response => response.json())
             .then(data => {
@@ -1049,7 +1369,7 @@ require 'header.php';
         }
         
         // Quick assign function
-        function quickAssign(qcId, jobId, selectElement) {
+        function quickAssign(qcId, jobId, selectElement, type = 'qc') {
             const selectedValue = (selectElement.value || '').trim();
             const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
             const currentUsername = <?= json_encode($current_username) ?>;
@@ -1080,6 +1400,7 @@ require 'header.php';
             
             const selectedOption = selectElement.options[selectElement.selectedIndex];
             const tmName = selectedOption.getAttribute('data-name') || selectedValue;
+            const typeLabel = (type === 'qc_fqa') ? 'QC_FQA' : 'QC';
             
             showLoading();
             selectElement.disabled = true;
@@ -1088,7 +1409,7 @@ require 'header.php';
             fetch('?', { // Self-posting
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'ajax=quick_assign&qc_id=' + encodeURIComponent(qcId) + '&job_id=' + encodeURIComponent(jobId) + '&assigned_to=' + encodeURIComponent(selectedValue)
+                body: 'ajax=quick_assign&type=' + encodeURIComponent(type) + '&qc_id=' + encodeURIComponent(qcId) + '&job_id=' + encodeURIComponent(jobId) + '&assigned_to=' + encodeURIComponent(selectedValue)
             })
             .then(response => response.json())
             .then(data => {
@@ -1096,7 +1417,7 @@ require 'header.php';
                 selectElement.disabled = false;
                 
                 if (data.success) {
-                    showNotification('success', `QC assigned to ${tmName} successfully!`);
+                    showNotification('success', `${typeLabel} assigned to ${tmName} successfully!`);
                     selectElement.setAttribute('data-assigned', selectedValue);
                     selectElement.setAttribute('data-previous', selectedValue);
                     document.getElementById('row-' + qcId).classList.add('assigned');
@@ -1114,6 +1435,41 @@ require 'header.php';
                 console.error('Error:', error);
                 selectElement.value = assignedVal || '';
                 selectElement.setAttribute('data-previous', assignedVal || '');
+            });
+        }
+
+        // Move to QC CRX
+        function moveToCrx(qcId, jobId) {
+            if (!confirm('Are you sure you want to move this job to QC-CRX?')) {
+                return;
+            }
+            showLoading();
+            fetch('?', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=move_to_qc_crx&qc_id=' + qcId + '&job_id=' + jobId
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    showNotification('success', 'Moved to QC-CRX successfully!');
+                    const rowElem = document.getElementById('row-' + qcId);
+                    if (rowElem) {
+                        rowElem.style.transition = 'all 0.5s';
+                        rowElem.style.opacity = '0';
+                        setTimeout(() => { rowElem.remove(); }, 500);
+                    } else {
+                        setTimeout(() => window.location.reload(), 500);
+                    }
+                } else {
+                    showNotification('danger', 'Error moving to QC-CRX: ' + (data.message || ''));
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Error:', error);
+                showNotification('danger', 'An error occurred while moving job.');
             });
         }
     </script>

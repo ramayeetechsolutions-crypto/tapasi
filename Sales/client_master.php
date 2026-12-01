@@ -5,6 +5,16 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
+// Auto-migrate publisher_master status column from ENUM to VARCHAR(50) so status sync never fails
+try {
+    $checkPubStatus = $mysqli->query("SHOW COLUMNS FROM `publisher_master` LIKE 'status'");
+    if ($checkPubStatus && ($sRow = $checkPubStatus->fetch_assoc())) {
+        if (stripos($sRow['Type'], 'enum') !== false) {
+            $mysqli->query("ALTER TABLE `publisher_master` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
+        }
+    }
+} catch (Throwable $e) {}
+
 // Include SimpleXLSX library for Excel import
 $libPath = dirname(__DIR__) . '/simplexlsx-master/src/SimpleXLSX.php';
 if (!file_exists($libPath)) $libPath = dirname(__DIR__) . '/simplexlsx-master/SimpleXLSX.php';
@@ -231,7 +241,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $frequency = $mysqli->real_escape_string(trim($_POST['frequency'] ?? ''));
         $link = $mysqli->real_escape_string(trim($_POST['link'] ?? ''));
         $payment_mode = $mysqli->real_escape_string(trim($_POST['payment_mode'] ?? ''));
-        $status = 'Active';
+        $status = trim($_POST['status'] ?? 'Active');
+        if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
+            $status = 'Active';
+        }
+        $status = $mysqli->real_escape_string($status);
 
         $word_rate = floatval($_POST['word_rate'] ?? 0);
         $page_rate = floatval($_POST['page_rate'] ?? 0);
@@ -313,6 +327,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $frequency = trim($_POST['frequency'] ?? '');
             $link = trim($_POST['link'] ?? '');
             $payment_mode = trim($_POST['payment_mode'] ?? '');
+            $status = trim($_POST['status'] ?? 'Active');
+            if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
+                $status = 'Active';
+            }
             
             $currency = trim($_POST['currency'] ?? ($country === 'India' ? 'INR' : 'USD'));
             $word_rate = floatval($_POST['word_rate'] ?? 0);
@@ -323,16 +341,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 client_name=?, team_client_name=?, initial=?, company_name=?, contact_person=?, email=?, general_email=?, invoice_email=?, production_email=?,
                 phone=?, additional_mobile=?, address=?, gst_no=?, additional_address=?, country=?, preferred_communication=?, preferred_language=?,
                 word_rate=?, page_rate=?, math_rate=?, ref_rate=?, currency=?, paypal_email=?, date=?,
-                payment=?, frequency=?, link=?, payment_mode=?, remarks=?
+                payment=?, frequency=?, link=?, payment_mode=?, remarks=?, status=?
                 WHERE client_id=?");
             
             if (!$stmt) {
                 redirect_with(['msg'=>'Database error: ' . $mysqli->error,'type'=>'danger']);
             }
             
-            // Total 30 Params
+            // Total 31 Params
             $stmt->bind_param(
-                "sssssssssssssssssddddssssssssi",
+                "sssssssssssssssssddddsssssssssi",
                 $client_name,          // 1: s
                 $team_client,          // 2: s
                 $initial,              // 3: s
@@ -362,10 +380,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $link,                 // 26: s
                 $payment_mode,         // 27: s
                 $remarks,              // 28: s
-                $id                    // 29: i
+                $status,               // 29: s
+                $id                    // 30: i
             );
 
             if ($stmt->execute()) {
+                // Replicate status to publisher_master
+                try {
+                    $sync = $mysqli->prepare("UPDATE publisher_master SET status=? WHERE publisher_name=? COLLATE utf8mb4_general_ci");
+                    if ($sync) {
+                        $sync->bind_param("ss", $status, $client_name);
+                        $sync->execute();
+                        $sync->close();
+                    }
+                } catch (Throwable $e) {
+                    error_log("Failed to sync status to publisher_master: " . $e->getMessage());
+                }
+
                 redirect_with(['msg'=>"Client '$client_name' updated successfully",'type'=>'success']);
             } else {
                 redirect_with(['msg'=>'Error updating client: ' . $stmt->error,'type'=>'danger']);
@@ -402,11 +433,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $row = $res->get_result()->fetch_assoc();
             $res->close();
             if ($row) {
-                $newStatus = ($row['status'] === 'Active') ? 'Inactive' : 'Active';
+                $req_status = trim($_POST['new_status'] ?? '');
+                if (in_array($req_status, ['Active', 'Passive', 'Inactive'])) {
+                    $newStatus = $req_status;
+                } else {
+                    if ($row['status'] === 'Active') {
+                        $newStatus = 'Passive';
+                    } elseif ($row['status'] === 'Passive') {
+                        $newStatus = 'Inactive';
+                    } else {
+                        $newStatus = 'Active';
+                    }
+                }
                 $upd = $mysqli->prepare("UPDATE client_master SET status=? WHERE client_id=?");
                 $upd->bind_param("si", $newStatus, $id);
                 $upd->execute();
                 $upd->close();
+
+                // Replicate status to publisher_master
+                try {
+                    $sync = $mysqli->prepare("UPDATE publisher_master SET status=? WHERE publisher_name=? COLLATE utf8mb4_general_ci");
+                    if ($sync) {
+                        $sync->bind_param("ss", $newStatus, $row['client_name']);
+                        $sync->execute();
+                        $sync->close();
+                    }
+                } catch (Throwable $e) {
+                    error_log("Failed to sync status to publisher_master: " . $e->getMessage());
+                }
+
                 redirect_with(['msg'=>"Client '{$row['client_name']}' status changed to $newStatus",'type'=>'info']);
             }
         }
@@ -461,45 +516,53 @@ if ($currencyResult) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
-$sortable =['client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'remarks', 'nda', 'date'];
-if (!in_array($sort, $sortable, true)) $sort = 'created_date';
+$sort = $_GET['sort'] ?? 'default';
+$sortable =['default','client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'remarks', 'nda', 'date'];
+if (!in_array($sort, $sortable, true)) $sort = 'default';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
 $sql = "SELECT cm.client_id, cm.client_name, cm.team_client_name, cm.company_name, cm.contact_person, cm.initial, cm.email_files, cm.email, cm.general_email, cm.invoice_email, cm.production_email, cm.phone, cm.additional_mobile, cm.address, cm.gst_no, cm.additional_address, cm.country, cm.preferred_communication, cm.preferred_language, cm.status, cm.created_date, cm.word_rate, cm.page_rate, cm.math_rate, cm.ref_rate, cm.remarks, cm.currency, cm.paypal_email, cm.nda, cm.date, cm.payment, cm.frequency, cm.link, cm.payment_mode
-     FROM client_master cm";
+     FROM client_master cm WHERE 1=1";
 
-$isPassive = ($fstatus === 'Passive');
-if ($isPassive) {
-    $sql .= " LEFT JOIN jobs j ON cm.client_id = j.client_id 
-              WHERE j.client_id IS NULL";
-} else {
-    $sql .= " WHERE 1=1";
-}
-
-$cond =[]; $params =[]; $types = '';
-if ($q !== '' && !$isPassive) {
+$cond = []; $params = []; $types = '';
+if ($q !== '') {
     $cond[] = "(cm.client_name LIKE ? OR cm.company_name LIKE ? OR cm.contact_person LIKE ? OR cm.email LIKE ? OR cm.phone LIKE ? OR cm.remarks LIKE ? OR cm.nda LIKE ? OR cm.initial LIKE ? OR cm.country LIKE ? OR cm.currency LIKE ? OR cm.payment_mode LIKE ? OR cm.gst_no LIKE ?)";
     $like = "%$q%";
     $params = array_fill(0, 12, $like);
     $types = str_repeat('s', count($params));
 }
-if (($fstatus === 'Active' || $fstatus === 'Inactive') && !$isPassive) {
+if (in_array($fstatus, ['Active', 'Passive', 'Inactive'])) {
     $cond[] = "cm.status=?";
     $params[] = $fstatus;
     $types .= 's';
 }
 
-if ($cond && !$isPassive) {
+if ($cond) {
     $sql .= " AND " . implode(" AND ", $cond);
 }
 
-if ($isPassive) {
-    $sql .= " GROUP BY cm.client_id";
+if ($sort === 'default') {
+    $sql .= " ORDER BY
+        CAST(NULLIF(cm.date, '') AS UNSIGNED) DESC,
+        CASE
+            WHEN LOWER(TRIM(cm.country)) = 'india-tn' AND UPPER(TRIM(cm.currency)) = 'INR' THEN 1
+            WHEN LOWER(TRIM(cm.country)) = 'india' AND UPPER(TRIM(cm.currency)) = 'INR' THEN 2
+            WHEN UPPER(TRIM(cm.currency)) = 'USD' THEN 3
+            WHEN UPPER(TRIM(cm.currency)) IN ('EURO', 'EUR') THEN 4
+            ELSE 5
+        END ASC,
+        CASE
+            WHEN LOWER(TRIM(cm.status)) = 'active' THEN 1
+            WHEN LOWER(TRIM(cm.status)) = 'inactive' THEN 2
+            WHEN LOWER(TRIM(cm.status)) = 'passive' THEN 3
+            ELSE 4
+        END ASC,
+        cm.client_name ASC,
+        cm.client_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
 }
-
-$sql .= " ORDER BY $sort $dir";
 
 $clients = false;
 $error = '';
@@ -551,7 +614,8 @@ require 'header.php';
             border-radius: 0.75rem;
         }
         .card-header-gradient {
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            background: #6c757d !important;
+            background-color: #6c757d !important;
             color: white;
             border-top-left-radius: 0.75rem !important;
             border-top-right-radius: 0.75rem !important;
@@ -587,11 +651,45 @@ require 'header.php';
         .btn-group-sm > .btn {
             padding: 0.25rem 0.5rem;
         }
+        /* Sticky Actions Column */
+        .table th.sticky-actions-col {
+            position: sticky !important;
+            right: 0 !important;
+            z-index: 10 !important;
+            background-color: #6c757d !important;
+            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.15) !important;
+        }
+        .table td.sticky-actions-col {
+            position: sticky !important;
+            right: 0 !important;
+            z-index: 5 !important;
+            background-color: #ffffff !important;
+            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
+        }
+        .table-hover tbody tr:hover td.sticky-actions-col {
+            background-color: #e8f4fd !important;
+        }
         .status-badge {
             font-size: 0.75rem;
-            padding: 0.35em 0.65em;
+            padding: 0.35em 0.85em;
             border-radius: 50rem;
             font-weight: 600;
+            display: inline-block;
+        }
+        .status-badge-active {
+            background-color: #198754 !important;
+            color: #ffffff !important;
+            border: 1px solid #198754 !important;
+        }
+        .status-badge-passive {
+            background-color: #fd7e14 !important;
+            color: #ffffff !important;
+            border: 1px solid #fd7e14 !important;
+        }
+        .status-badge-inactive {
+            background-color: #dc3545 !important;
+            color: #ffffff !important;
+            border: 1px solid #dc3545 !important;
         }
         .form-label {
             font-weight: 600;
@@ -834,6 +932,16 @@ require 'header.php';
                             <?php endforeach; ?>
                         </select>
                     </div>
+
+                    <!-- Client Status Dropdown -->
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Status</label>
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="Active" <?= ($editClient['status'] ?? 'Active')==='Active'?'selected':'' ?>>Active</option>
+                            <option value="Passive" <?= ($editClient['status'] ?? '')==='Passive'?'selected':'' ?>>Passive</option>
+                            <option value="Inactive" <?= ($editClient['status'] ?? '')==='Inactive'?'selected':'' ?>>Inactive</option>
+                        </select>
+                    </div>
                     
                 </div>
                 
@@ -852,7 +960,7 @@ require 'header.php';
     <!-- LIST VIEW -->
     <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-top: 0 !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
         <div>
-            <h4 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-building me-2" style="color: #ffffff !important;"></i>Client Master <?= $isPassive ? '<span class="badge bg-warning text-dark shadow-sm ms-2">Passive Clients</span>' : '' ?></h4>
+            <h4 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-building me-2" style="color: #ffffff !important;"></i>Client Master <?= ($fstatus === 'Passive') ? '<span class="badge bg-warning text-dark shadow-sm ms-2">Passive Clients</span>' : ($fstatus ? '<span class="badge bg-info text-white shadow-sm ms-2">' . h($fstatus) . ' Clients</span>' : '') ?></h4>
             <p class="mb-0 text-white opacity-75" style="color: rgba(255,255,255,0.85) !important;">Manage client directory and billing configurations</p>
         </div>
         <div>
@@ -865,14 +973,6 @@ require 'header.php';
         </div>
     </div>
 
-    <?php if ($isPassive): ?>
-    <div class="alert alert-info alert-dismissible fade show mb-3 shadow-sm border-0 border-start border-4 border-info" role="alert">
-        <i class="fas fa-info-circle me-2"></i>
-        Showing clients who have no jobs assigned yet.
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    <?php endif; ?>
-
     <!-- Search and Filter Form -->
     <div class="card mb-4">
         <div class="card-body py-3">
@@ -881,35 +981,39 @@ require 'header.php';
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white text-muted border-end-0"><i class="fas fa-search"></i></span>
                         <input type="text" name="q" class="form-control border-start-0 ps-0" 
-                               placeholder="Sort by client / company / contact / email / country / remarks..." value="<?= h($q) ?>" <?= $isPassive ? 'disabled' : '' ?>>
+                               placeholder="Sort by client / company / contact / email / country / remarks..." value="<?= h($q) ?>">
                     </div>
                 </div>
                 <div class="col-md-2">
                     <select name="status" class="form-select form-select-sm" id="statusFilter">
                         <option value="">Sort by Status</option>
                         <option value="Active" <?= $fstatus==='Active'?'selected':'' ?>>Active</option>
+                        <option value="Passive" <?= $fstatus==='Passive'?'selected':'' ?>>Passive</option>
                         <option value="Inactive" <?= $fstatus==='Inactive'?'selected':'' ?>>Inactive</option>
-                        <option value="Passive" <?= $fstatus==='Passive'?'selected':'' ?>>Passive (No Jobs)</option>
                     </select>
                 </div>
                 <div class="col-md-3">
                     <select name="sort" class="form-select form-select-sm">
                         
                         <?php foreach($sortable as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>>Sort by <?= ucwords(str_replace('_',' ',$s)) ?></option>
+                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= $s === 'default' ? 'Default Order (YOJ / Currency / Status)' : 'Sort by ' . ucwords(str_replace('_',' ',$s)) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                    <div class="col-md-2 d-flex gap-1">
-                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1 shadow-sm">Go</button>
-                    <a href="client_master.php" class="btn btn-light border btn-sm flex-grow-1 shadow-sm">Clear</a>
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1 shadow-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="client_master.php" class="btn btn-outline-secondary btn-sm flex-grow-1 shadow-sm"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Table Container -->
-    <div class="card">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-header-grey d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+            <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Client List</h6>
+            <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $clients ? $clients->num_rows : 0 ?></span>
+        </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="clientTable">
@@ -936,7 +1040,7 @@ require 'header.php';
                             <th>Pay Mode</th>
                             <th>Remarks</th>
                             <th>Status</th>
-                            <th class="text-center" style="width: 120px;">Actions</th>
+                            <th class="text-center sticky-actions-col" style="width: 120px;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -979,15 +1083,54 @@ require 'header.php';
                                 </span>
                             </td>
                             <td>
-                                <form method="post" style="display:inline;" onsubmit="return confirm('Change status of <?= h($row['client_name']) ?> from <?= $row['status'] ?> to <?= $row['status']==='Active'?'Inactive':'Active' ?>?')">
-                                    <input type="hidden" name="action" value="toggle">
-                                    <input type="hidden" name="client_id" value="<?= (int)$row['client_id'] ?>">
-                                    <button type="submit" class="btn btn-sm shadow-sm status-badge <?= $row['status']==='Active'?'btn-success':'btn-secondary' ?>">
-                                        <?= h($row['status']) ?>
+                                <?php
+                                    $st_val = trim((string)($row['status'] ?? 'Active'));
+                                    $st_class = 'status-badge-active';
+                                    if ($st_val === 'Passive') {
+                                        $st_class = 'status-badge-passive';
+                                    } elseif ($st_val === 'Inactive') {
+                                        $st_class = 'status-badge-inactive';
+                                    }
+                                ?>
+                                <div class="dropdown d-inline-block">
+                                    <button type="button" class="btn btn-sm shadow-sm status-badge <?= $st_class ?> dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Click to change status">
+                                        <?= h($st_val) ?>
                                     </button>
-                                </form>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-1" style="font-size: 12px; min-width: 125px;">
+                                        <li>
+                                            <form method="post" class="m-0 p-0">
+                                                <input type="hidden" name="action" value="toggle">
+                                                <input type="hidden" name="client_id" value="<?= (int)$row['client_id'] ?>">
+                                                <input type="hidden" name="new_status" value="Active">
+                                                <button type="submit" class="dropdown-item py-1 fw-bold text-success d-flex align-items-center gap-2 <?= $st_val==='Active'?'bg-light':'' ?>">
+                                                    <span class="rounded-circle" style="width: 8px; height: 8px; background-color: #198754; display: inline-block;"></span> Active
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form method="post" class="m-0 p-0">
+                                                <input type="hidden" name="action" value="toggle">
+                                                <input type="hidden" name="client_id" value="<?= (int)$row['client_id'] ?>">
+                                                <input type="hidden" name="new_status" value="Passive">
+                                                <button type="submit" class="dropdown-item py-1 fw-bold d-flex align-items-center gap-2 <?= $st_val==='Passive'?'bg-light':'' ?>" style="color: #fd7e14;">
+                                                    <span class="rounded-circle" style="width: 8px; height: 8px; background-color: #fd7e14; display: inline-block;"></span> Passive
+                                                </button>
+                                            </form>
+                                        </li>
+                                        <li>
+                                            <form method="post" class="m-0 p-0">
+                                                <input type="hidden" name="action" value="toggle">
+                                                <input type="hidden" name="client_id" value="<?= (int)$row['client_id'] ?>">
+                                                <input type="hidden" name="new_status" value="Inactive">
+                                                <button type="submit" class="dropdown-item py-1 fw-bold text-danger d-flex align-items-center gap-2 <?= $st_val==='Inactive'?'bg-light':'' ?>">
+                                                    <span class="rounded-circle" style="width: 8px; height: 8px; background-color: #dc3545; display: inline-block;"></span> Inactive
+                                                </button>
+                                            </form>
+                                        </li>
+                                    </ul>
+                                </div>
                             </td>
-                            <td class="text-center">
+                            <td class="text-center sticky-actions-col">
                                 <div class="btn-group btn-group-sm shadow-sm" role="group">
                                     <a class="btn btn-outline-primary" href="client_master.php?mode=edit&id=<?= (int)$row['client_id'] ?>" title="Edit Client">
                                         <i class="fas fa-edit"></i>
@@ -1026,9 +1169,6 @@ require 'header.php';
             <div class="card-footer bg-white border-top text-muted text-center small py-3">
                 <?php if($clients && $clients->num_rows): ?>
                     Showing <strong><?= $clients->num_rows ?></strong> clients.
-                    <?php if ($isPassive): ?>
-                        (Clients with no jobs)
-                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         </div>
@@ -1040,11 +1180,11 @@ require 'header.php';
     <div class="modal fade" id="importModal" tabindex="-1">
         <div class="modal-dialog modal-xl">
             <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header bg-warning text-dark border-0">
-                    <h5 class="modal-title fw-bold">
-                        <i class="fas fa-file-excel me-2"></i>Import Clients from Excel
+                <div class="modal-header text-white border-0" style="background-color: #6c757d !important; background: #6c757d !important;">
+                    <h5 class="modal-title fw-bold text-white">
+                        <i class="fas fa-file-excel me-2 text-white"></i>Import Clients from Excel
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 
                 <form action="" method="post" enctype="multipart/form-data">
@@ -1169,14 +1309,6 @@ require 'header.php';
 
     document.addEventListener('DOMContentLoaded', function() {
         autoSelectCurrency();
-
-        // Auto-submit form on filter changes
-        const filterSelects = document.querySelectorAll('select[name="status"], select[name="sort"], select[name="dir"]');
-        filterSelects.forEach(select => {
-            select.addEventListener('change', function() {
-                this.form.submit();
-            });
-        });
 
         // Auto-dismiss alerts after 5 seconds
         const alerts = document.querySelectorAll('.alert');

@@ -19,12 +19,39 @@ if (!isset($_SESSION['salesname'])) {
 $currentPage = basename($_SERVER['PHP_SELF']);
 $username = htmlspecialchars($_SESSION['username'] ?? 'User');
 
+// Fetch employee name from DB
+$displayName = $_SESSION['ename'] ?? '';
+if (empty($displayName) || $displayName === $username) {
+    if (!isset($mysqli)) {
+        require_once __DIR__ . '/../db.php';
+    }
+    if (isset($mysqli)) {
+        $u_val = $_SESSION['username'] ?? '';
+        $nStmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE employee_username = ? LIMIT 1");
+        if ($nStmt) {
+            $nStmt->bind_param("s", $u_val);
+            $nStmt->execute();
+            $nRes = $nStmt->get_result();
+            if ($nRow = $nRes->fetch_assoc()) {
+                if (!empty($nRow['employee_name'])) {
+                    $displayName = $nRow['employee_name'];
+                    $_SESSION['ename'] = $displayName;
+                }
+            }
+            $nStmt->close();
+        }
+    }
+}
+if (empty($displayName)) {
+    $displayName = $username;
+}
+
 // Helper arrays to keep parent menu highlighted when a child page is active
 // 1. Employee Pages (Grouped together)
 $employeePages = [
     'employee_master.php',
     'employee_add.php',
-    'employee_leave.php', 
+    'teamleader_ot_approval.php',
     'employee_registration.php', 
     'employee_regby_emp.php', 
     'employee_reg_sa.php', 
@@ -40,7 +67,7 @@ $masterPages = ['client_master.php', 'services_master.php', 'math_category_maste
 $clientPages = ['nda_details.php', 'client_followup.php', 'client_rate_list.php', 'inactive_clients.php'];
 $servicePages = ['client_services.php', 'client_transactions.php'];
 $calcPages = ['math_charges.php', 'sales_calculation.php'];
-$myAccountPages = ['employee_regby_emp.php', 'employee.php'];
+$myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
 ?>
 <!DOCTYPE html>
@@ -373,12 +400,50 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                 height: 35px;
             }
         }
+
+        /* Zebra Striping & Table Row Colors matching UQ Process */
+        .table {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+        }
+        .table thead th,
+        table thead th {
+            border-bottom: 1px solid #dee2e6 !important;
+            border-top: 1px solid #dee2e6 !important;
+        }
+        .table td,
+        .table tbody td,
+        table tbody td {
+            vertical-align: middle !important;
+            border-bottom: 1px solid #dee2e6 !important;
+        }
+        .table:not(.details-table) tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
+        table:not(.details-table) tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
+        .table:not(.details-table).table-striped tbody tr:nth-of-type(odd) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
+        .table-striped:not(.details-table) tbody tr:nth-of-type(odd) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value) {
+            background-color: #f8f9fa !important;
+        }
+        .table:not(.details-table) tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
+        table:not(.details-table) tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
+        .table:not(.details-table).table-striped tbody tr:nth-of-type(even) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
+        .table-striped:not(.details-table) tbody tr:nth-of-type(even) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value) {
+            background-color: #ffffff !important;
+        }
+
+        .table tbody tr:hover td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
+        table tbody tr:hover td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
+        .table-hover tbody tr:hover td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
+        .table.table-hover tbody tr:hover > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
+        .table-hover tbody tr:hover > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *) {
+            background-color: #e8f4fd !important;
+        }
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
 </head>
 
-<body>
+<body class="sales-module">
+    <script>if(document.body && !document.body.classList.contains('sales-module')){ document.body.classList.add('sales-module'); }</script>
     <header>
         <div class="header-container">
 
@@ -434,11 +499,11 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-database"></i> Master
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="client_master.php"><i class="fas fa-users"></i> Client Master</a></li>
-                            <li><a href="job_master.php"><i class="fas fa-clipboard-list"></i> Job Master</a></li>
-                            <li><a href="services_master.php"><i class="fas fa-cogs"></i> Services Master</a></li>
-                            <li><a href="math_category_master.php"><i class="fas fa-layer-group"></i> Math Category Master</a></li>
-                            <li><a  href="publisher_master.php"><i class="fas fa-file-invoice"></i> Data Collection</a></li>
+                            <li><a href="client_master.php" class="<?= $currentPage === 'client_master.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Client Master</a></li>
+                            <li><a href="job_master.php" class="<?= $currentPage === 'job_master.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-list"></i> Job Master</a></li>
+                            <li><a href="services_master.php" class="<?= $currentPage === 'services_master.php' ? 'active' : '' ?>"><i class="fas fa-cogs"></i> Services Master</a></li>
+                            <li><a href="math_category_master.php" class="<?= $currentPage === 'math_category_master.php' ? 'active' : '' ?>"><i class="fas fa-layer-group"></i> Math Category Master</a></li>
+                            <li><a href="publisher_master.php" class="<?= $currentPage === 'publisher_master.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Data Collection</a></li>
                         </ul>
                     </li>
 
@@ -449,8 +514,9 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-user-circle"></i> My Account
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="employee_regby_emp.php"><i class="fas fa-user-edit"></i> Update Profile</a></li>
-                            <li><a href="employee.php"><i class="fas fa-check-circle"></i> Verify Details</a></li>
+                            <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Update Profile</a></li>
+                            <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> Verify Details</a></li>
+                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-calendar-check"></i> Permission & OT</a></li>
                         </ul>
                     </li>
 
@@ -461,7 +527,10 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-user-tie"></i> Employee
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="employee_master.php"><i class="fas fa-id-card"></i> Profile</a></li>
+                            <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
+                            <?php if (!isset($_SESSION['sales_exec'])): ?>
+                            <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> OT Approvals</a></li>
+                            <?php endif; ?>
                         </ul>
                     </li>
 
@@ -472,8 +541,8 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-tools"></i> System
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="my_system_details.php"><i class="fas fa-desktop"></i> System Details</a></li>
-                            <li><a href="ticketmanagementexecutive.php"><i class="fas fa-headset"></i> Complaints</a></li>
+                            <li><a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>"><i class="fas fa-desktop"></i> System Details</a></li>
+                            <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
                         </ul>
                     </li>
 
@@ -484,10 +553,10 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-briefcase"></i> Client Management
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="nda_details.php"><i class="fas fa-file-contract"></i> NDA Details</a></li>
-                            <li><a href="client_followup.php"><i class="fas fa-headset"></i> Follow-up</a></li>
+                            <li><a href="nda_details.php" class="<?= $currentPage === 'nda_details.php' ? 'active' : '' ?>"><i class="fas fa-file-contract"></i> NDA Details</a></li>
+                            <li><a href="client_followup.php" class="<?= $currentPage === 'client_followup.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Follow-up</a></li>
                             <!--li><a href="client_rate_list.php"><i class="fas fa-list"></i> Client Rate List</a></li-->
-                            <li><a href="inactive_clients.php"><i class="fas fa-user-times"></i> Inactive Clients</a></li>
+                            <li><a href="inactive_clients.php" class="<?= $currentPage === 'inactive_clients.php' ? 'active' : '' ?>"><i class="fas fa-user-times"></i> Inactive Clients</a></li>
                         </ul>
                     </li>
 
@@ -498,13 +567,13 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-concierge-bell"></i> Services
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="client_services.php"><i class="fas fa-diagram-project"></i>Add-on Client Info</a></li>
+                            <li><a href="client_services.php" class="<?= $currentPage === 'client_services.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i>Add-on Client Info</a></li>
                             <!--li><a href="client_transactions.php"><i class="fas fa-file-invoice"></i> Extra Cost Heading</a></li-->
                              <li class="nav-item">
                         <!--a class="nav-link" href="invoice_data.php"><i class="fas fa-file-invoice"></i> Invoice Data</a-->
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="error_entry.php"><i class="fas fa-file-invoice"></i> Error Log</a>
+                        <a class="nav-link <?= $currentPage === 'error_entry.php' ? 'active' : '' ?>" href="error_entry.php"><i class="fas fa-file-invoice"></i> Error Log</a>
                     </li>
                     <!--li class="nav-item">
                         <a class="nav-link" href="error_entry_internal.php"><i class="fas fa-file-invoice"></i> Internal Error Log</a>
@@ -519,14 +588,14 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-calculator"></i> Calculations
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="math_charges.php"><i class="fas fa-percentage"></i> Math Charges</a></li>
+                            <li><a href="math_charges.php" class="<?= $currentPage === 'math_charges.php' ? 'active' : '' ?>"><i class="fas fa-percentage"></i> Math Charges</a></li>
                              <li class="nav-item">
-                        <a class="nav-link" href="extra_charges.php">
+                        <a class="nav-link <?= $currentPage === 'extra_charges.php' ? 'active' : '' ?>" href="extra_charges.php">
                             <i class="fas fa-hand-holding-usd"></i> Extra Charges
                         </a>
                     </li>
-                     <li><a href="sales_calculation.php"><i class="fa fa-briefcase"></i> Sales Calculation</a></li>
-                       <li><a href="publisher_payment.php"><i class="fa fa-database"></i> Sales OT</a></li>
+                     <li><a href="sales_calculation.php" class="<?= $currentPage === 'sales_calculation.php' ? 'active' : '' ?>"><i class="fa fa-briefcase"></i> Sales Calculation</a></li>
+                       <li><a href="publisher_payment.php" class="<?= $currentPage === 'publisher_payment.php' ? 'active' : '' ?>"><i class="fa fa-database"></i> Sales OT</a></li>
                         </ul>
                     </li>
                     
@@ -543,9 +612,14 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                 <!-- User Profile Menu -->
                 <ul class="nav-menu">
                     <li>
-                        <a href="#" onclick="return false;"><i class="fas fa-user-circle"></i> TL-
-                            <?php echo $username; ?></a>
+                        <?php 
+                        $user_role = $_SESSION["role_name"] ?? '';
+                        $is_tl = in_array($user_role, ['SM', 'TL', 'Sub TL', 'Super Admin']) || (!in_array($user_role, ['sales', 'TM']) && !isset($_SESSION['sales_exec']));
+                        $user_badge = $is_tl ? 'SALES TL' : 'SALES TM';
+                        ?>
+                        <a href="#" onclick="return false;"><i class="fas fa-user-circle"></i> <?= $user_badge ?> - <?php echo $username; ?></a>
                         <ul class="nav-dropdown" style="left: auto; right: 0; border-radius: 8px;">
+                            <li><a href="change_password.php"><i class="fas fa-key"></i> Change Password</a></li>
                             <li><a href="../logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
                         </ul>
                     </li>

@@ -43,7 +43,9 @@ $check_columns = [
     'assigned_to_le_qc' => "VARCHAR(100) NULL DEFAULT NULL",
     'wc_exref' => "VARCHAR(50) NULL DEFAULT NULL",
     'status_button' => "VARCHAR(100) NULL DEFAULT NULL",
-    'priority' => "VARCHAR(50) NULL DEFAULT NULL"
+    'priority' => "VARCHAR(50) NULL DEFAULT NULL",
+    'le_comp_date' => "DATE NULL DEFAULT NULL",
+    'leqc_comp_date' => "DATE NULL DEFAULT NULL"
 ];
 foreach ($check_columns as $col => $definition) {
     $check = $mysqli->query("SHOW COLUMNS FROM le LIKE '$col'");
@@ -136,6 +138,20 @@ if ($res_les) {
     }
 }
 
+// Only LE team members for filter section dropdown
+$le_filter_tms = [];
+$res_le_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
+                                FROM employee_master em 
+                                WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
+                                  AND em.status = 'Active' 
+                                  AND (FIND_IN_SET('2', em.process) OR em.process = 'LE' OR em.team_id = 10) 
+                                ORDER BY em.employee_name ASC");
+if ($res_le_filter) {
+    while ($le = $res_le_filter->fetch_assoc()) {
+        $le_filter_tms[] = $le;
+    }
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
@@ -177,24 +193,25 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     if ($target_type === 'le') {
         if ($new_status === 'Completed') {
             $db_status = $qc_side_done ? 'Completed' : 'LE Done';
+            $update_query = "UPDATE le SET status = ?, le_comp_date = CURDATE(), le_date = COALESCE(le_date, CURDATE()), last_updated = NOW() WHERE id = ?";
         } else {
             if ($qc_side_done) $db_status = 'LE-QC Done';
             else $db_status = ($new_status === 'In Progress') ? 'In Progress' : 'Need to Assign';
+            $update_query = "UPDATE le SET status = ?, le_comp_date = NULL, last_updated = NOW() WHERE id = ?";
         }
     } elseif ($target_type === 'le_qc') {
         if ($new_status === 'Completed') {
             $db_status = $le_side_done ? 'Completed' : 'LE-QC Done';
+            $update_query = "UPDATE le SET status = ?, leqc_comp_date = CURDATE(), le_date = COALESCE(le_date, CURDATE()), last_updated = NOW() WHERE id = ?";
         } else {
             if ($le_side_done) $db_status = 'LE Done';
             else $db_status = ($new_status === 'In Progress') ? 'In Progress' : 'Need to Assign';
+            $update_query = "UPDATE le SET status = ?, leqc_comp_date = NULL, last_updated = NOW() WHERE id = ?";
         }
     }
 
-    $update_query = ($db_status === 'Completed') 
-    ? "UPDATE le SET status = ?, le_date = CURDATE(), last_updated = NOW() WHERE id = ?"
-    : "UPDATE le SET status = ?, last_updated = NOW() WHERE id = ?";
-        $stmt = $mysqli->prepare($update_query);
-        $stmt->bind_param("si", $db_status, $le_id);
+    $stmt = $mysqli->prepare($update_query);
+    $stmt->bind_param("si", $db_status, $le_id);
     if ($stmt->execute()) {
         echo json_encode(['success' => true, 'status' => $db_status]);
     } else {
@@ -638,34 +655,93 @@ require 'header.php';
         
         .table {
             margin-bottom: 0;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
         }
         
-        .table thead th {
-            background-color: #707981 !important; 
-            color: white !important;
-            font-weight: bold;
-            font-size: 0.85rem;
+        /* Grid Table Styles - Matching xml/xml_unique_start.php (Single 1px #dee2e6 lines) */
+        .table th,
+        .table thead th,
+        .table-sticky-assign thead th {
+            background-color: #5e6b77 !important; 
+            color: #ffffff !important;
+            border-top: 1px solid #dee2e6 !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-left: none !important;
+            font-weight: 600;
+            font-size: 12.5px;
             text-transform: uppercase;
             letter-spacing: 0.025em;
-            padding: 5px 3px !important; font-size: 0.72rem !important; letter-spacing: 0; text-align: center;
-            border: 1px solid #5a6268 !important;
+            padding: 8px 10px;
+            white-space: nowrap;
+            text-align: center;
+            vertical-align: middle;
+            box-shadow: none !important;
+        }
+        .table th:first-child,
+        .table thead th:first-child,
+        .table-sticky-assign thead th:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+        
+        .table td,
+        .table tbody td,
+        .table-sticky-assign tbody td {
+            vertical-align: middle;
+            padding: 6px 10px;
+            font-size: 12.5px;
+            color: #334155;
+            border-top: none !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-left: none !important;
+            text-align: center;
             white-space: nowrap;
         }
-        
-        .table tbody td {
-            padding: 3px 2px !important; font-size: 0.72rem !important; text-align: center;
-            font-size: 0.75rem;
-            color: #334155;
-            vertical-align: middle;
-            border-bottom: 1px solid #e2e8f0;
+        .table td:first-child,
+        .table tbody td:first-child,
+        .table-sticky-assign tbody td:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+
+        .table th.sticky-assign-col-last,
+        .table thead th.sticky-assign-col-last,
+        .table td.sticky-assign-col-last,
+        .table tbody td.sticky-assign-col-last,
+        .sticky-assign-col-last {
+            border-right: 1px solid #dee2e6 !important;
         }
         
-        .table tbody tr:hover {
-            background-color: #f8fafc;
+        .table> :not(caption)>*>*,
+        .table-sticky-assign> :not(caption)>*>*,
+        .table-striped>tbody>tr:nth-of-type(odd)>*,
+        .table-striped>tbody>tr:nth-of-type(even)>* {
+            --bs-table-accent-bg: transparent !important;
+            box-shadow: none !important;
         }
         
-        .table tbody tr.assigned {
-            background-color: #f0fdf4;
+        /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
+        .table tbody tr:nth-child(even) td,
+        .table-sticky-assign tbody tr:nth-child(even) td {
+            background-color: #f2f4f6 !important;
+        }
+        
+        .table tbody tr:nth-child(odd) td,
+        .table-sticky-assign tbody tr:nth-child(odd) td {
+            background-color: #ffffff !important;
+        }
+        
+        /* Full Row Hover Effect matching xml/xml_unique_start.php */
+        .table tbody tr:hover td {
+            background-color: #c4cbd3 !important;
+            cursor: pointer;
+            transition: background-color 0.1s ease;
+        }
+        
+        .table tbody tr:hover td.sticky-assign-col,
+        .table tbody tr:hover td.sticky-assign-cell {
+            background-color: #e9ecef !important;
         }
         
         .status-badge {
@@ -789,19 +865,29 @@ require 'header.php';
         }
         
         .due-date {
-            font-weight: 500;
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            padding: 2px 7px !important;
+            border-radius: 4px !important;
+            letter-spacing: 0.01em !important;
+            box-shadow: none !important;
+            border: 1px solid transparent !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            line-height: 1.3 !important;
+            white-space: nowrap !important;
         }
         
-        .due-date.urgent {
-            color: #dc2626;
-        }
-        
+        .due-date.urgent,
         .due-date.warning {
-            color: #d97706;
+            background-color: #fee2e2 !important;
+            color: #dc2626 !important;
         }
         
         .due-date.normal {
-            color: #059669;
+            background-color: #dcfce7 !important;
+            color: #15803d !important;
         }
         
         .alert {
@@ -883,28 +969,23 @@ require 'header.php';
     <!-- Notification Container -->
     <div id="notificationContainer" style="position: fixed; top: 20px; right: 20px; z-index: 999999;"></div>
 
-    <div class="page-header" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; border-radius: 12px !important; padding: 12px 20px !important; margin-bottom: 20px !important;">
-        <div class="container-fluid px-0">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h4 class="mb-0 text-white" style="font-weight: 700; color: #ffffff !important; font-size: 1.25rem !important;">
-                        <i class="fas fa-table me-2" style="color: #ffffff !important;"></i>
-                        LE Assign - CE
-                    </h4>
-                </div>
-                <div>
-                    <a href="jobs.php" class="btn btn-light btn-sm fw-semibold me-2">
-                        <i class="fas fa-arrow-left me-1"></i> Back to Jobs
-                    </a>
-                    <span class="badge bg-light text-dark fw-semibold">
-                        <i class="fas fa-users me-1 text-primary"></i> <?= count($les) ?> Team Members Available
-                    </span>
-                </div>
+    <div class="container-fluid px-2 pt-3">
+        <div class="page-header" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; border-radius: 12px !important; padding: 12px 20px !important; margin-top: 0 !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important;">
+            <div style="text-align: left;">
+                <h4 class="mb-0 text-white" style="font-weight: 700; color: #ffffff !important; font-size: 1.25rem !important; display: flex; align-items: center; justify-content: flex-start;">
+                    <i class="fas fa-table me-2" style="color: #ffffff !important;"></i>
+                    LE Assign - CE
+                </h4>
+            </div>
+            <div style="margin-left: auto; display: flex; align-items: center;">
+                <a href="jobs.php" class="btn btn-outline-light text-white btn-sm me-2">
+                    <i class="fas fa-arrow-left me-1"></i> Back to Jobs
+                </a>
+                <span class="badge bg-primary">
+                    <i class="fas fa-users me-1"></i> <?= count($les) ?> Team Members Available
+                </span>
             </div>
         </div>
-    </div>
-
-    <div class="container-fluid px-2">
         <?php if (!empty($_GET['msg'])): ?>
             <div class="alert alert-<?= h($_GET['type'] ?? 'info') ?> alert-dismissible fade show">
                 <i class="fas <?= ($_GET['type'] ?? 'info') === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle' ?> me-2"></i>
@@ -989,7 +1070,7 @@ require 'header.php';
                     <label class="form-label small">LE Member</label>
                     <select name="le_tm" class="form-select form-select-sm">
                         <option value="">All Members</option>
-                        <?php foreach ($les as $le): ?>
+                        <?php foreach ($le_filter_tms as $le): ?>
                             <option value="<?= h($le['employee_username']) ?>" 
                                 <?= $le_tm_filter == $le['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($le['employee_name']) ?> (<?= h($le['employee_username']) ?>)
@@ -1027,16 +1108,15 @@ require 'header.php';
         <!-- Main Grid/Table -->
         <div class="table-container">
             <div class="table-responsive">
-                <table class="table table-hover" style="width: 100%; margin-bottom: 0;">
+                <table class="table table-hover table-bordered table-sticky-assign" style="width: 100%; min-width: 1800px; margin-bottom: 0; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
                             <th>S.No</th>
-                            <th style="width:60px; max-width:60px; white-space:normal; line-height:1.1;">CE c date</th>
+                            <th>CE Comp. Date</th>
                             <th style="width:60px; max-width:60px; white-space:normal; line-height:1.1;">R.date</th>
                             <th>Client</th>
                             <th>Journal</th>
-                            <th>Issue</th>
-                            <th>Articles</th>
+                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>EQ</th>
                             <th>Images</th>
                             <th>Tables</th>
@@ -1064,7 +1144,7 @@ require 'header.php';
                                 // Due date color coding
                                 $days_remaining = $row['days_remaining'] ?? 0;
                                 $due_class = '';
-                                if ($days_remaining < 2) {
+                                if ($days_remaining <= 2) {
                                     $due_class = 'urgent';
                                 } elseif ($days_remaining < 4) {
                                     $due_class = 'warning';
@@ -1087,18 +1167,26 @@ require 'header.php';
                                         <span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? $row['client'] ?? 'N/A')) ?></span>
                                     </td>
                                     <td>
-                                        <?php $display_journal = !empty($row['job_journal']) ? $row['job_journal'] : (!empty($row['journal_issue']) ? $row['journal_issue'] : ($row['issue'] ?? 'N/A')); ?>
+                                        <?php 
+                                        $j_val = trim($row['job_journal'] ?? '');
+                                        $i_val = trim(!empty($row['job_issue']) ? $row['job_issue'] : ($row['issue'] ?? ''));
+                                        if ($j_val !== '' && $i_val !== '') {
+                                            $display_journal = (stripos($j_val, $i_val) !== false) ? $j_val : ($j_val . ' ' . $i_val);
+                                        } elseif ($j_val !== '') {
+                                            $display_journal = $j_val;
+                                        } elseif ($i_val !== '') {
+                                            $display_journal = $i_val;
+                                        } elseif (!empty($row['journal_issue'])) {
+                                            $display_journal = $row['journal_issue'];
+                                        } else {
+                                            $display_journal = 'N/A';
+                                        }
+                                        ?>
                                         <span class="text-truncate d-block" title="<?= h($display_journal) ?>">
                                             <?= h($display_journal) ?>
                                         </span>
                                     </td>
-                                    <td>
-                                        <?php $display_issue = !empty($row['job_issue']) ? $row['job_issue'] : '—'; ?>
-                                        <span class="text-truncate d-block" title="<?= h($display_issue) ?>">
-                                            <?= h($display_issue) ?>
-                                        </span>
-                                    </td>
-                                    <td>
+                                    <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">
                                         <span class="text-truncate d-block" title="<?= h($row['articles'] ?? '') ?>">
                                             <?= h($row['articles'] ?? 'N/A') ?>
                                         </span>
@@ -1268,7 +1356,7 @@ require 'header.php';
                                                 data-previous="<?= h($assigned_le) ?>" 
                                                 onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, 'le', this)">
                                             <option value=""><?= !empty($assigned_le) ? 'Change LE TM' : 'Assign LE' ?></option>
-                                            <?php foreach ($les as $le): ?>
+                                            <?php foreach ($le_filter_tms as $le): ?>
                                                 <option value="<?= h($le['employee_username']) ?>" data-name="<?= h($le['employee_name']) ?>" <?= ($assigned_le == $le['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($le['employee_name']) ?> (<?= h($le['employee_username']) ?>)
                                                 </option>
@@ -1332,7 +1420,7 @@ require 'header.php';
                                                 data-previous="<?= h($assigned_leqc) ?>" 
                                                 onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, 'le_qc', this)">
                                             <option value=""><?= !empty($assigned_leqc) ? 'Change LE-QC TM' : 'Assign LE-QC' ?></option>
-                                            <?php foreach ($les as $le): ?>
+                                            <?php foreach ($le_filter_tms as $le): ?>
                                                 <option value="<?= h($le['employee_username']) ?>" data-name="<?= h($le['employee_name']) ?>" <?= (($row['assigned_to_le_qc'] ?? '') == $le['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($le['employee_name']) ?> (<?= h($le['employee_username']) ?>)
                                                 </option>
@@ -1383,7 +1471,7 @@ require 'header.php';
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="11" class="empty-state">
+                                <td colspan="10" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending LE Assignments</h6>
                                     <p class="text-muted small">All CE completed jobs have been assigned for LE or no CE completed jobs are available.</p>

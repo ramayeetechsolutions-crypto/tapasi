@@ -59,7 +59,7 @@ $jobs = $jobs_query->fetch_all(MYSQLI_ASSOC);
 $records_sql = "SELECT s.*, j.job_name 
                 FROM sales_calculations s 
                 LEFT JOIN job_master j ON s.service_identifier = j.job_id 
-                ORDER BY s.sales_date DESC";
+                ORDER BY s.sales_date DESC, s.id DESC";
 $records = $mysqli->query($records_sql);
 
 require 'header.php'; 
@@ -152,8 +152,9 @@ require 'header.php';
         <!-- GRID COLUMN -->
         <div class="col-lg-8">
             <div class="card shadow">
-                <div class="card-header bg-header-grey text-white">
-                    <h5 class="mb-0"><i class="fas fa-list me-2"></i> Saved Calculations</h5>
+                <div class="card-header bg-header-grey text-white d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+                    <h5 class="mb-0 fw-bold text-white"><i class="fas fa-list me-2"></i> Saved Calculations</h5>
+                    <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $records ? $records->num_rows : 0 ?></span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -186,8 +187,8 @@ require 'header.php';
                                     <td class="text-success fw-bold">$<?= number_format($row['amt_annually']) ?></td>
                                     <td>
                                         <div class="btn-group">
-                                            <a href="?edit_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-info p-1"><i class="fas fa-edit"></i></a>
-                                            <a href="?delete_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-danger p-1" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></a>
+                                            <a href="?edit_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-primary p-1" title="Edit"><i class="fas fa-edit"></i></a>
+                                            <a href="?delete_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-danger p-1" title="Delete" onclick="return confirm('Delete?')"><i class="fas fa-trash"></i></a>
                                         </div>
                                     </td>
                                 </tr>

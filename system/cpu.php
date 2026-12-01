@@ -590,7 +590,7 @@ if (!$cpus) {
         <div class="card mb-4">
             <div class="card-body">
                 <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search CPUs..." value="<?= h($q) ?>">
                     </div>
@@ -612,12 +612,12 @@ if (!$cpus) {
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Ascending</option>
                         </select>
                     </div-->
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-search me-1"></i> Search
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="cpu.php" class="btn btn-secondary btn-sm">
-                            <i class="fas fa-times me-1"></i> Clear
+                        <a href="cpu.php" class="btn btn-outline-secondary btn-sm text-nowrap">
+                            <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
                 </form>
@@ -713,11 +713,11 @@ if (!$cpus) {
     <div class="modal fade" id="importModal" tabindex="-1">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
-                <div class="modal-header bg-warning">
-                    <h5 class="modal-title fw-bold">
+                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
+                    <h5 class="modal-title fw-bold text-white">
                         <i class="fas fa-file-excel me-2"></i>Import CPUs from Excel
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 
                 <form action="" method="post" enctype="multipart/form-data">

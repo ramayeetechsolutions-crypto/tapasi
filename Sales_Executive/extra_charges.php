@@ -342,7 +342,7 @@ if ($searchQuery !== '') {
         ec.client_name LIKE '%$q_esc%' OR 
         ec.sales_incharge LIKE '%$q_esc%' OR 
         ec.particular LIKE '%$q_esc%' OR 
-        ec.process LIKE '%$q_esc%' OR 
+        (ec.process = '$q_esc' OR ec.process LIKE '$q_esc+%' OR ec.process LIKE '%+$q_esc' OR ec.process LIKE '%+$q_esc+%') OR 
         ec.article_details LIKE '%$q_esc%' OR 
         ec.remarks LIKE '%$q_esc%' OR 
         ec.send_confirm_team LIKE '%$q_esc%' OR 
@@ -354,7 +354,7 @@ $sql = "SELECT ec.*, cm.country, cm.currency
         FROM extra_charges ec 
         LEFT JOIN client_master cm ON ec.client_id = cm.client_id 
         WHERE $whereClause
-        ORDER BY ec.id DESC";
+        ORDER BY ec.send_date_client DESC, ec.id DESC";
 $result = $mysqli->query($sql);
 
 require 'header.php'; 
@@ -387,7 +387,10 @@ require 'header.php';
     .table { margin-bottom: 0; }
     .table thead th { background-color: #6c757d !important; color: white !important; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; padding: 1rem 0.75rem; border-bottom: none !important; white-space: nowrap; position: sticky; top: 0; z-index: 1; }
     .table tbody td { padding: 0.85rem 0.75rem; vertical-align: middle; border-bottom: 1px solid #f1f5f9; color: #334155; font-size: 0.85rem; }
-    .table tbody tr:hover { background-color: #f8fafc; }
+    .table tbody tr:hover,
+    .table tbody tr:hover td,
+    .table tbody tr:hover th,
+    .table.table-hover tbody tr:hover > * { background-color: #f1f5f9 !important; }
     .table tbody tr:last-child td { border-bottom: none; }
     
     /* Badges & Text */
@@ -441,7 +444,7 @@ require 'header.php';
     
     <!-- ADD / EDIT FORM -->
     <div class="card shadow-sm border-0 mb-4 animate__animated animate__fadeIn">
-        <div class="card-header bg-gradient-primary">
+        <div class="card-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
             <h5 class="mb-0 fw-bold">
                 <i class="fas <?= $mode === 'edit' ? 'fa-edit' : 'fa-plus-circle' ?> me-2"></i>
                 <?= $mode === 'edit' ? 'Edit Charge Record' : 'Create New Extra Charge' ?>
@@ -602,8 +605,8 @@ require 'header.php';
                         <input type="text" name="q" class="form-control" placeholder="Sort by Client, Sales Incharge, Particular, Process, Team, Article, Remarks..." value="<?= h($searchQuery) ?>">
                     </div>
                     <div class="col-md-4 d-flex gap-2">
-                        <button type="submit" class="btn btn-primary flex-grow-1 shadow-sm"><i class="fas fa-search me-1"></i> Filter</button>
-                        <a href="extra_charges.php" class="btn btn-light border flex-grow-1 shadow-sm"><i class="fas fa-times me-1"></i> Reset</a>
+                        <button type="submit" class="btn btn-primary flex-grow-1 shadow-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                        <a href="extra_charges.php" class="btn btn-outline-secondary flex-grow-1 shadow-sm"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>
                 </form>
             </div>
@@ -748,7 +751,7 @@ require 'header.php';
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
             
-            <div class="modal-header bg-gradient-dark text-white p-4 border-0">
+            <div class="modal-header text-white p-4 border-0" style="background-color: #6c757d !important; background: #6c757d !important;">
                 <h5 class="modal-title fw-bold"><i class="fas fa-file-excel text-success me-2 fs-4"></i> Batch Import Extra Charges</h5>
                 <button type="button" class="btn-close btn-close-white opacity-75" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>

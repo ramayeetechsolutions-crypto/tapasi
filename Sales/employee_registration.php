@@ -207,7 +207,7 @@ require 'header.php';
     <!-- ========================================== -->
     <?php if (!$isAddMode): ?>
         <div class="card shadow border-0">
-            <div class="card-header bg-dark text-white py-3">
+            <div class="card-header text-white py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
                 <h5 class="mb-0 fw-bold"><i class="fas fa-list me-2"></i>Employee List</h5>
             </div>
             <div class="card-body p-0">
@@ -272,7 +272,7 @@ require 'header.php';
     <!-- ========================================== -->
     <?php else: ?>
         <div class="card shadow border-0">
-            <div class="card-header bg-primary text-white py-3">
+            <div class="card-header text-white py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
                 <h5 class="mb-0 fw-bold"><i class="fas fa-edit me-2"></i>New Employee Details</h5>
             </div>
             <div class="card-body p-4">
@@ -379,7 +379,7 @@ require 'header.php';
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 border-top pt-3">
-                        <button type="reset" class="btn btn-light border px-4">Reset</button>
+                        <button type="reset" class="btn btn-outline-secondary px-4"><i class="fas fa-undo me-1"></i> Reset</button>
                         <button type="submit" name="add_employee" class="btn btn-success px-4 fw-bold">
                             <i class="fas fa-save me-2"></i> Save Employee
                         </button>
@@ -396,7 +396,7 @@ require 'header.php';
 <div class="modal fade" id="importModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-info text-white">
+            <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
                 <h5 class="modal-title fw-bold"><i class="fas fa-file-import me-2"></i>Import Employees</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>

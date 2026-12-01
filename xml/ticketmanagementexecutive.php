@@ -200,12 +200,12 @@ if ($sortOrder !== 'ASC' && $sortOrder !== 'DESC') {
 // 1. Tickets created by current user
 // 2. Tickets created by employees where current user is their reporting manager
 $sql = "SELECT c.* FROM tbl_complaints c 
-        WHERE c.created_by = ? 
+        WHERE (c.created_by = ? 
         OR c.created_by IN (
             SELECT employee_name 
             FROM employee_master 
             WHERE reporting_manager = ?
-        )";
+        ))";
 
 $params = [$current_user_name, $current_user_name];
 $types = 'ss';
@@ -225,7 +225,12 @@ if ($statusFilter !== '') {
     $params[] = $statusFilter;
     $types .= 's';
 }
-$sql .= " ORDER BY c.$sortBy $sortOrder";
+
+if ($sortBy === 'complaint_date') {
+    $sql .= " ORDER BY c.complaint_date $sortOrder, c.id $sortOrder";
+} else {
+    $sql .= " ORDER BY c.$sortBy $sortOrder, c.complaint_date DESC, c.id DESC";
+}
 
 // Execute query with error checking
 $stmt = $mysqli->prepare($sql);
@@ -369,9 +374,10 @@ if ($current_user_name) {
             position: sticky;
             top: 70px;
             z-index: 900;
-            background-color: var(--ash, #6c757d) !important; 
+            background-color: var(--ash, #5e6b77) !important; 
             color: white !important; 
-            border: 1px solid #6c757d !important; 
+            border-bottom: 1px solid #dee2e6 !important; 
+            border-top: 1px solid #dee2e6 !important;
             font-size: 11px; 
             font-weight: bold;
             text-transform: uppercase;
@@ -380,20 +386,33 @@ if ($current_user_name) {
             box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
         }
         .table {
-            border-collapse: separate;
-            border-spacing: 0;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
         }
         .card, .card-body, .table-responsive, .table-container {
             overflow: visible !important;
         }
         .card-header {
-            background-color: var(--ash, #6c757d) !important;
+            background-color: var(--ash, #5e6b77) !important;
             color: white !important;
         }
-        .table td { 
+        .table td, .table tbody td { 
             vertical-align: middle; 
             font-size: 12px; 
             padding: 8px 5px; 
+            border-bottom: 1px solid #dee2e6 !important;
+        }
+        .table tbody tr:nth-child(even) td,
+        table tbody tr:nth-child(even) td {
+            background-color: #f2f4f6 !important;
+        }
+        .table tbody tr:nth-child(odd) td,
+        table tbody tr:nth-child(odd) td {
+            background-color: #ffffff !important;
+        }
+        .table tbody tr:hover td,
+        table tbody tr:hover td {
+            background-color: #e9ecef !important;
         }
         .card { 
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); 
@@ -508,21 +527,27 @@ if ($current_user_name) {
                                 <select class="form-select" id="department" name="department">
                                     <option value="">Select Team</option>
                                     <?php
+                                    $hasXmlOption = false;
+                                    $defaultTeam = !empty($currentUserSystemData['team']) ? $currentUserSystemData['team'] : ($_SESSION['teamname'] ?? 'XML');
                                     if($teams):
                                         $teams->data_seek(0);
                                         while($team = $teams->fetch_assoc()):
+                                            if (strcasecmp($team['team_name'], 'XML') === 0) { $hasXmlOption = true; }
                                             $selected = '';
                                             if ($mode === 'edit' && isset($editTicket)) {
-                                                $selected = ($editTicket['department'] == $team['team_name']) ? 'selected' : '';
-                                            } elseif ($mode === 'add' && !empty($currentUserSystemData['team'])) {
-                                                $selected = ($currentUserSystemData['team'] == $team['team_name']) ? 'selected' : '';
+                                                $selected = (strcasecmp($editTicket['department'], $team['team_name']) === 0) ? 'selected' : '';
+                                            } elseif ($mode === 'add') {
+                                                $selected = (strcasecmp($defaultTeam, $team['team_name']) === 0) ? 'selected' : '';
                                             }
                                     ?>
                                         <option value="<?= h($team['team_name']) ?>" <?= $selected ?>>
                                             <?= h($team['team_name']) ?>
                                         </option>
                                     <?php endwhile;
-                                    endif; ?>
+                                    endif; 
+                                    if (!$hasXmlOption): ?>
+                                        <option value="XML" <?= (strcasecmp($defaultTeam, 'XML') === 0) ? 'selected' : '' ?>>XML</option>
+                                    <?php endif; ?>
                                 </select>
                             </div>
                         </div>
@@ -706,9 +731,9 @@ if ($current_user_name) {
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Oldest First</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary"><i class="fas fa-search me-1"></i> Search</button>
-                        <a href="ticketmanagementexecutive.php" class="btn btn-secondary ms-2"><i class="fas fa-times"></i></a>
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                        <a href="ticketmanagementexecutive.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>
                 </form>
             </div>
@@ -782,24 +807,16 @@ if ($current_user_name) {
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            <?php if($isOwnTicket): ?>
-                                                <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
-                                                    <i class="fas fa-edit"></i>
-                                                </a>
-                                                <?php if($row['status'] === 'Pending'): ?>
-                                                <form method="post" style="display:inline;">
-                                                    <input type="hidden" name="action" value="delete">
-                                                    <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                                    <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-                                                </form>
-                                                <?php endif; ?>
-                                            <?php else: ?>
-                                                <button class="btn btn-outline-secondary" title="View Only (Team Member Ticket)" disabled>
-                                                    <i class="fas fa-eye"></i>
+                                            <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <form method="post" style="display:inline;">
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="id" value="<?= $row['id'] ?>">
+                                                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
+                                                    <i class="fas fa-trash"></i>
                                                 </button>
-                                            <?php endif; ?>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>
@@ -865,6 +882,8 @@ if ($current_user_name) {
                     // Fill Team dropdown
                     if (autoFillData.team && autoFillData.team.trim() !== '') {
                         $('#department').val(autoFillData.team).trigger('change');
+                    } else if (!$('#department').val()) {
+                        $('#department').val('XML').trigger('change');
                     }
                     
                     // Fill System No

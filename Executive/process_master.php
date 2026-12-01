@@ -160,9 +160,9 @@ require 'header.php';
     .btn-delete { background: #fee2e2; color: #991b1b; border: none; }
     .btn-action:hover { transform: scale(1.1); }
     .btn-header-action {
-        background-color: #ffffff !important;
-        color: #212529 !important;
-        border: 1px solid #ced4da !important;
+        background-color: #198754 !important;
+        color: #ffffff !important;
+        border: 1px solid #198754 !important;
         font-weight: 600 !important;
         padding: 6px 16px !important;
         border-radius: 6px !important;
@@ -173,15 +173,16 @@ require 'header.php';
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
     }
     .btn-header-action:hover {
-        background-color: #f8f9fa !important;
-        color: #0d6efd !important;
+        background-color: #157347 !important;
+        color: #ffffff !important;
+        border-color: #146c43 !important;
     }
     .btn-header-action i {
-        color: #0d6efd !important;
+        color: #ffffff !important;
         margin-right: 6px !important;
     }
     .btn-header-action span {
-        color: #212529 !important;
+        color: #ffffff !important;
         font-weight: 600 !important;
     }
 </style>
@@ -199,18 +200,12 @@ require 'header.php';
 
         <?php if($mode === 'add' || $mode === 'edit'): ?>
             <!-- FORM VIEW -->
-            <div class="page-title-container">
-                <h1>
-                    <i class="fa-solid fa-gears"></i> <?= $mode === 'edit' ? 'Update Process' : 'New Process Definition' ?>
-                </h1>
-                <a href="process_master.php" class="btn-header-action">
-                    <i class="fas fa-arrow-left"></i>
-                    <span>Back</span>
-                </a>
-            </div>
-
             <div class="row justify-content-center">
                 <div class="col-lg-6">
+                    <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+                        <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fa-solid fa-gears me-2"></i><?= $mode === 'edit' ? 'Update Process' : 'New Process Definition' ?></h4>
+                        <a href="process_master.php" class="btn btn-secondary btn-sm" style="margin-left: auto !important;"><i class="fas fa-arrow-left me-1"></i> Back</a>
+                    </div>
                     <div class="card p-4 p-md-5 shadow-sm border-0" style="border-radius: 12px;">
                         <div class="text-center mb-4">
                             <div class="bg-light d-inline-block p-3 rounded-circle mb-3">
@@ -253,9 +248,9 @@ require 'header.php';
                 <h1>
                     <i class="fa-solid fa-gears"></i> Process Master
                 </h1>
-                <a href="process_master.php?mode=add" class="btn-header-action">
-                    <i class="fa fa-plus"></i>
-                    <span>Add Process</span>
+                <a href="process_master.php?mode=add" class="btn btn-success btn-header-action text-white">
+                    <i class="fa fa-plus text-white"></i>
+                    <span class="text-white">Add Process</span>
                 </a>
             </div>
             
@@ -266,7 +261,7 @@ require 'header.php';
                         <table class="table table-hover align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th width="70" class="text-center">S.NO</th>
+                                    <th width="70" class="text-center fw-bold">S.NO</th>
                                     <th>PROCESS DETAILS</th>
                                     <th class="text-center" style="width: 130px;">STATUS</th>
                                     <th>METADATA</th>
@@ -276,7 +271,7 @@ require 'header.php';
                             <tbody>
                                 <?php if($processes && $processes->num_rows): $i=0; while($row=$processes->fetch_assoc()): $i++; ?>
                                     <tr>
-                                        <td class="text-center text-muted small"><?= $i ?></td>
+                                        <td class="text-center fw-bold"><?= $i ?></td>
                                         <td>
                                             <div class="fw-bold text-dark"><?= h($row['process_name']) ?></div>
                                             <div class="text-muted extra-small" style="font-size: 0.8rem;"><?= h($row['process_description'] ?: 'No description provided') ?></div>

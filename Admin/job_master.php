@@ -190,40 +190,42 @@ require 'header.php';
 
 <?php if($mode==='add'||$mode==='edit'): ?>
 <!-- Add/Edit Form -->
-<div class="page-title-container">
-  <h5 class="mb-0 text-white"><?= $mode==='edit'?'Edit Job':'Add Job' ?></h5>
-  <a href="job_master.php" class="btn btn-sm btn-secondary">Back</a>
-</div>
-<div class="card mb-3 mx-auto" style="max-width:500px;">
-  <div class="card-body">
-    <form method="post" autocomplete="off">
-      <input type="hidden" name="action" value="<?= $mode==='edit'?'edit':'add' ?>">
-      <?php if($mode==='edit'): ?><input type="hidden" name="job_id" value="<?= (int)$editJob['job_id'] ?>"><?php endif; ?>
-      <div class="mb-2">
-        <label class="form-label small">Job Name *</label>
-        <input type="text" name="job_name" class="form-control form-control-sm" required value="<?= h($editJob['job_name'] ?? '') ?>">
-      </div>
-      <div class="mb-2">
-        <label class="form-label small">Rate</label>
-        <input type="number" step="0.01" name="rate" class="form-control form-control-sm" value="<?= h($editJob['rate'] ?? '') ?>">
-      </div>
-      <div class="mb-2">
-        <label class="form-label small">Description</label>
-        <textarea name="job_description" class="form-control form-control-sm" rows="2"><?= h($editJob['job_description'] ?? '') ?></textarea>
-      </div>
-      <div class="d-flex gap-2">
-        <button type="submit" class="btn btn-sm" style="background-color:brown;color:white;"><?= $mode==='edit'?'Update':'Save' ?></button>
-        <a href="job_master.php" class="btn btn-sm btn-outline-secondary">Cancel</a>
-      </div>
-    </form>
+<div class="mx-auto" style="max-width:500px;">
+  <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+    <h5 class="mb-0 text-white"><?= $mode==='edit'?'Edit Job':'Add Job' ?></h5>
+    <a href="job_master.php" class="btn btn-sm btn-secondary" style="margin-left: auto !important;">Back</a>
+  </div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <form method="post" autocomplete="off">
+        <input type="hidden" name="action" value="<?= $mode==='edit'?'edit':'add' ?>">
+        <?php if($mode==='edit'): ?><input type="hidden" name="job_id" value="<?= (int)$editJob['job_id'] ?>"><?php endif; ?>
+        <div class="mb-2">
+          <label class="form-label small">Job Name *</label>
+          <input type="text" name="job_name" class="form-control form-control-sm" required value="<?= h($editJob['job_name'] ?? '') ?>">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">Rate</label>
+          <input type="number" step="0.01" name="rate" class="form-control form-control-sm" value="<?= h($editJob['rate'] ?? '') ?>">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">Description</label>
+          <textarea name="job_description" class="form-control form-control-sm" rows="2"><?= h($editJob['job_description'] ?? '') ?></textarea>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-sm" style="background-color:brown;color:white;"><?= $mode==='edit'?'Update':'Save' ?></button>
+          <a href="job_master.php" class="btn btn-sm btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 
 <?php else: ?>
 
-<div class="page-title-container">
+<div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
   <h5 class="mb-0 text-white">Job Master</h5>
-  <a href="job_master.php?mode=add" class="btn btn-sm btn-success"><i class="fa fa-plus"></i> Add</a>
+  <a href="job_master.php?mode=add" class="btn btn-sm btn-success" style="margin-left: auto !important;"><i class="fa fa-plus"></i> Add</a>
 </div>
 
 <!-- Filter Form -->
@@ -252,8 +254,8 @@ require 'header.php';
     </select>
   </div>
   <div class="col-auto">
-    <button type="submit" class="btn btn-primary btn-sm">Go</button>
-    <a href="job_master.php" class="btn btn-secondary btn-sm">Clear</a>
+    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+    <a href="job_master.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
   </div>
 </form>
 
@@ -271,7 +273,7 @@ require 'header.php';
 <th>Description</th>
 <th>Created By</th>
 <th>Created</th>
-<th class="text-end">Actions</th>
+<th class="text-end text-nowrap" style="white-space: nowrap !important; min-width: 90px; width: 100px;">Actions</th>
 </tr>
 </thead>
 <tbody>
@@ -290,13 +292,15 @@ require 'header.php';
 <td><?= h($row['job_description']) ?></td>
 <td><?= h($row['created_name'] ?: $row['created_by']) ?></td>
 <td><?= formatDate($row['created_date']) ?></td>
-<td class="text-end">
-<a class="btn btn-sm btn-warning" href="job_master.php?mode=edit&id=<?= (int)$row['job_id'] ?>"><i class="fa fa-edit"></i></a>
-<form method="post" style="display:inline;" onsubmit="return confirm('Delete job <?= h($row['job_name']) ?>?')">
-<input type="hidden" name="action" value="delete">
-<input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
-<button class="btn btn-sm btn-danger"><i class="fa fa-trash"></i></button>
-</form>
+<td class="text-end text-nowrap" style="white-space: nowrap !important;">
+    <div class="d-inline-flex align-items-center justify-content-end gap-1 text-nowrap" style="white-space: nowrap !important;">
+        <a class="btn btn-sm btn-warning" href="job_master.php?mode=edit&id=<?= (int)$row['job_id'] ?>" title="Edit"><i class="fa fa-edit"></i></a>
+        <form method="post" class="d-inline m-0 p-0" style="display:inline;" onsubmit="return confirm('Delete job <?= h($row['job_name']) ?>?')">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
+            <button class="btn btn-sm btn-danger" title="Delete"><i class="fa fa-trash"></i></button>
+        </form>
+    </div>
 </td>
 </tr>
 <?php endwhile; else: ?>

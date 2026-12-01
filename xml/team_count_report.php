@@ -38,9 +38,11 @@ if (!function_exists('h')) {
     }
 }
 
-function formatDate($d) {
-    if (empty($d) || $d === '0000-00-00' || $d === '0000-00-00 00:00:00') return '—';
-    return date('d-m-Y', strtotime($d));
+if (!function_exists('formatDate')) {
+    function formatDate($d) {
+        if (empty($d) || $d === '0000-00-00' || $d === '0000-00-00 00:00:00') return '—';
+        return date('d-m-Y', strtotime($d));
+    }
 }
 
 if (!function_exists('formatProcessHeader')) {
@@ -51,6 +53,116 @@ if (!function_exists('formatProcessHeader')) {
         if ($name === 'JATS QC') return 'JATS<br>QC';
         if ($name === 'AOP QC') return 'AOP<br>QC';
         return h($name);
+    }
+}
+
+if (!function_exists('getFiscalWeeks')) {
+    function getFiscalWeeks($fy_year) {
+        $cur_start = new DateTime("$fy_year-04-01");
+        $fy_end = new DateTime(($fy_year + 1) . "-03-31");
+        $weeks = [];
+        $w = 1;
+        while ($cur_start <= $fy_end) {
+            $w_start = $cur_start->format('Y-m-d');
+            $end = clone $cur_start;
+            while ($end->format('N') != 6 && $end < $fy_end) {
+                $end->modify('+1 day');
+            }
+            $w_end = $end->format('Y-m-d');
+            $weeks[$w] = [
+                'week' => $w,
+                'start' => $w_start,
+                'end' => $w_end,
+                'year' => $fy_year
+            ];
+            $cur_start = clone $end;
+            while ($cur_start->format('N') != 1 && $cur_start <= $fy_end) {
+                $cur_start->modify('+1 day');
+            }
+            $w++;
+        }
+        return $weeks;
+    }
+}
+
+if (!function_exists('calculateFiscalWeekNumber')) {
+    function calculateFiscalWeekNumber($dateStr) {
+        if (!$dateStr) return 1;
+        $d = new DateTime($dateStr);
+        $year = (int)$d->format('Y');
+        $month = (int)$d->format('m');
+        $fiscalStart = ($month < 4) ? new DateTime(($year - 1) . '-04-01') : new DateTime($year . '-04-01');
+        if ($d < $fiscalStart) return 1;
+        $cur = clone $fiscalStart;
+        $sundays = 0;
+        while ($cur < $d) {
+            if ($cur->format('w') == 0) $sundays++;
+            $cur->modify('+1 day');
+        }
+        return (1 + $sundays);
+    }
+}
+
+if (!function_exists('calculateWorkingDays')) {
+    function calculateWorkingDays($start_date, $end_date) {
+        if (empty($start_date) || empty($end_date)) return 1;
+
+        // 1. Annual Fixed-Date Holidays (every year on the same date):
+        $annual_holidays = [
+            '01-01', // New Year
+            '01-15', // Pongal
+            '01-16', // Thiruvalluvar Day
+            '01-26', // Republic Day
+            '05-01', // Labour Day
+            '08-15', // Independence Day
+            '10-02', // Gandhi Jayanti
+        ];
+        $annual_map = array_flip($annual_holidays);
+
+        // 2. Variable/Floating Holidays by Year (Ayudha Pooja & Diwali):
+        $floating_holidays = [
+            // 2026
+            '2026-10-19', // Ayudha Pooja
+            '2026-11-07', // Diwali
+            '2026-11-08', // Diwali (Sunday)
+            // 2027
+            '2027-10-09', // Ayudha Pooja
+            '2027-10-29', // Diwali
+            '2027-10-30', // Diwali
+            // 2028
+            '2028-09-28', // Ayudha Pooja
+            '2028-10-17', // Diwali
+            // 2029
+            '2029-10-16', // Ayudha Pooja
+            '2029-11-05', // Diwali
+            // 2030
+            '2030-10-06', // Ayudha Pooja
+            '2030-10-26', // Diwali
+        ];
+        $floating_map = array_flip($floating_holidays);
+
+        $start_dt = new DateTime($start_date);
+        $end_dt = new DateTime($end_date);
+
+        if ($start_dt > $end_dt) {
+            return 1;
+        }
+
+        $working_days = 0;
+        $cur = clone $start_dt;
+        while ($cur <= $end_dt) {
+            $day_of_week = (int)$cur->format('w'); // 0 = Sunday
+            $ymd = $cur->format('Y-m-d');
+            $md = $cur->format('m-d');
+
+            // Skip Sundays (0), annual fixed holidays, and floating holidays
+            if ($day_of_week !== 0 && !isset($annual_map[$md]) && !isset($floating_map[$ymd])) {
+                $working_days++;
+            }
+            $cur->modify('+1 day');
+        }
+
+        return max(1, $working_days);
     }
 }
 
@@ -72,12 +184,40 @@ if ($result->num_rows > 0) {
     $current_user_name = $row['employee_name'];
 }
 
+// Calculate Default Financial Week (Starts April 1st) - matching xml_weekly_report.php
+$today = new DateTime();
+$curr_y = (int)$today->format('Y');
+if ((int)$today->format('n') < 4) { $curr_y--; } // If Jan-Mar, use previous year's April
+$default_week = calculateFiscalWeekNumber($today->format('Y-m-d'));
+
 // Get filter parameters
-$start_date = $_GET['start_date'] ?? date('Y-m-01'); // First day of current month
-$end_date = $_GET['end_date'] ?? date('Y-m-t'); // Last day of current month
-$employee_id = $_GET['employee_id'] ?? '';
+$start_date_param = trim($_GET['start_date'] ?? '');
+$end_date_param = trim($_GET['end_date'] ?? '');
+$filter_employee_id = $_GET['employee_id'] ?? '';
+$employee_id = $filter_employee_id;
 $process = $_GET['process'] ?? '';
 $team_id = isset($_GET['team_id']) ? (int)$_GET['team_id'] : '';
+
+if (!empty($start_date_param) && !empty($end_date_param)) {
+    $start_date = $start_date_param;
+    $end_date = $end_date_param;
+    $s_dt = new DateTime($start_date);
+    $fy_calc_y = (int)$s_dt->format('Y');
+    if ((int)$s_dt->format('n') < 4) { $fy_calc_y--; }
+    $week = calculateFiscalWeekNumber($start_date);
+    $year = $fy_calc_y;
+} else {
+    $year = (int)($_GET['year'] ?? $curr_y);
+    $week = (int)($_GET['week'] ?? $default_week);
+    $fy_weeks = getFiscalWeeks($year);
+    if (isset($fy_weeks[$week])) {
+        $start_date = $fy_weeks[$week]['start'];
+        $end_date = $fy_weeks[$week]['end'];
+    } else {
+        $start_date = date('Y-m-d');
+        $end_date = date('Y-m-d');
+    }
+}
 
 // Get current team leader's team
 $team_leader_id = $_SESSION['uid'] ?? 0;
@@ -139,12 +279,46 @@ $employees_sql = "SELECT em.employee_id, em.employee_name, em.employee_username,
                   LEFT JOIN team_master t ON em.team_id = t.team_id
                   LEFT JOIN designation_master d ON em.designation_id = d.designation_id
                   WHERE $manager_cond AND $employee_cond
-                  ORDER BY em.process, em.employee_name";
+                  ORDER BY em.employee_username ASC, em.employee_name ASC";
 $employees_result = $mysqli->query($employees_sql);
 
 if ($employees_result && $employees_result->num_rows > 0) {
     while ($emp = $employees_result->fetch_assoc()) {
         $employee_details[$emp['employee_id']] = $emp;
+    }
+    // Sort employee details by employee ID (username) in ascending order
+    uasort($employee_details, function($a, $b) {
+        return strnatcasecmp($a['employee_username'] ?? '', $b['employee_username'] ?? '');
+    });
+}
+
+// Fetch all employees for dropdown (respects manager & team filter, unaffected by single employee filter)
+$dropdown_emp_cond = "em.status = 'Active'";
+if (!empty($team_id)) {
+    $dropdown_emp_cond .= " AND em.team_id = " . (int)$team_id;
+}
+$dropdown_emp_sql = "SELECT em.employee_id, em.employee_name, em.employee_username 
+                     FROM employee_master em 
+                     WHERE $manager_cond AND $dropdown_emp_cond 
+                     ORDER BY em.employee_name";
+$dropdown_emp_res = $mysqli->query($dropdown_emp_sql);
+$dropdown_employees = [];
+if ($dropdown_emp_res && $dropdown_emp_res->num_rows > 0) {
+    while ($de = $dropdown_emp_res->fetch_assoc()) {
+        $dropdown_employees[$de['employee_id']] = $de;
+    }
+}
+
+// Fetch latest target assignment / revised date for each employee
+$employee_revised_dates = [];
+$rev_sql = "SELECT tm_id, MAX(assigned_date) as last_revised_date 
+            FROM daily_targets_xml 
+            WHERE assigned_date IS NOT NULL AND assigned_date > '2000-01-01'
+            GROUP BY tm_id";
+$rev_res = $mysqli->query($rev_sql);
+if ($rev_res) {
+    while ($r_row = $rev_res->fetch_assoc()) {
+        $employee_revised_dates[$r_row['tm_id']] = $r_row['last_revised_date'];
     }
 }
 
@@ -263,7 +437,7 @@ $teams_result = $mysqli->query($teams_sql);
 
 $start_ts = strtotime($start_date);
 $end_ts = strtotime($end_date);
-$num_days_chart = max(1, floor(($end_ts - $start_ts) / 86400) + 1);
+$num_days_chart = calculateWorkingDays($start_date, $end_date);
 
 $emp_chart_labels = [];
 $emp_chart_percentages = [];
@@ -379,7 +553,7 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Team Report - Team Leader</title>
+    <title>Production Report - Team Leader</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css">
@@ -420,10 +594,21 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
         /* Table Grid & Column Border Fixes - Unified Single Table */
         .table-container { 
             width: 100%; 
-            max-height: 48vh; 
-            overflow: auto; 
             position: relative;
+            background: #ffffff;
+            border-radius: 12px;
             border: 1px solid #dee2e6;
+            margin-bottom: 20px;
+        }
+
+        .table-responsive,
+        .table-container > .table-responsive { 
+            width: 100%; 
+            max-height: 70vh !important; 
+            overflow-y: auto !important; 
+            overflow-x: auto !important; 
+            position: relative !important;
+            -webkit-overflow-scrolling: touch;
         }
 
         #processReportTable,
@@ -434,28 +619,34 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
             margin-bottom: 0 !important;
         }
 
+        #processReportTable thead,
+        #dailyReportTable thead {
+            position: static !important;
+        }
+
         #processReportTable thead th,
         #dailyReportTable thead th { 
-            background-color: var(--ash, #6c757d) !important;  
+            background-color: #5e6b77 !important;  
             color: #ffffff !important; 
             position: sticky !important; 
             top: 0 !important; 
-            z-index: 10 !important;
-            border: 1px solid #5a6268 !important;
+            z-index: 100 !important;
+            border: 1px solid #4f5a64 !important;
             vertical-align: middle !important;
             text-align: center !important;
-            padding: 6px 3px !important;
+            padding: 8px 6px !important;
             font-size: 0.8rem;
             font-weight: 600;
-            line-height: 1.15;
+            line-height: 1.2;
             white-space: normal !important;
+            box-sizing: border-box !important;
         }
 
         #processReportTable td,
         #dailyReportTable td { 
             border: 1px solid #dee2e6 !important;
             vertical-align: middle !important;
-            padding: 4px 2px !important; 
+            padding: 6px 4px !important; 
             font-size: 0.78rem;
         }
 
@@ -476,37 +667,66 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
         .sticky-col { 
             position: sticky !important; 
             left: 0 !important; 
-            background-color: #ffffff !important; 
-            z-index: 5 !important; 
+            z-index: 10 !important; 
             box-shadow: 2px 0 5px rgba(0,0,0,0.12); 
-            width: 130px !important; 
-            min-width: 130px !important; 
-            max-width: 140px !important; 
+            width: 135px !important; 
+            min-width: 135px !important; 
+            max-width: 145px !important; 
             padding: 4px 6px !important; 
+            box-sizing: border-box !important;
+        }
+
+        #processReportTable tbody tr:nth-child(even) td.sticky-col,
+        #dailyReportTable tbody tr:nth-child(even) td.sticky-col {
+            background-color: #f2f4f6 !important;
+        }
+        #processReportTable tbody tr:nth-child(odd) td.sticky-col,
+        #dailyReportTable tbody tr:nth-child(odd) td.sticky-col {
+            background-color: #ffffff !important;
+        }
+        #processReportTable tbody tr:hover td.sticky-col,
+        #dailyReportTable tbody tr:hover td.sticky-col {
+            background-color: #e9ecef !important;
         }
 
         #processReportTable thead th.sticky-col,
         #dailyReportTable thead th.sticky-col {
-            z-index: 99 !important;
-            background-color: var(--ash, #6c757d) !important;
+            position: sticky !important;
+            top: 0 !important;
+            left: 0 !important;
+            z-index: 120 !important;
+            background-color: #5e6b77 !important;
             color: #ffffff !important;
-            border: 1px solid #5a6268 !important;
+            border: 1px solid #4f5a64 !important;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.12);
+            box-sizing: border-box !important;
+        }
+
+        #dailyReportTable tfoot td.sticky-col {
+            position: sticky !important;
+            left: 0 !important;
+            z-index: 10 !important;
+            background-color: #212529 !important;
+            color: #ffffff !important;
         }
         #processReportTable .fs-6 { font-size: 0.82rem !important; }
         .summary-card { color: white; border-radius: 10px; }
         .stat-number { font-size: 2rem; font-weight: bold; }
         .filter-box { background-color: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
-        .table-container { width: 100%; } 
         .target-missed { color: #dc3545; }
         .target-met { color: #198754; }
     </style>
 </head>
 <body>
-    <?php require 'header.php'; ?>
+    <?php 
+    require 'header.php'; 
+    // Restore filtered employee_id (prevent header.php from overwriting it with $_SESSION['uid'])
+    $employee_id = $filter_employee_id;
+    ?>
     
     <div class="main-content">
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
-            <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;"><i class="fas fa-bullseye me-2" style="color: #ffffff !important;"></i>Team Report</h4>
+            <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;"><i class="fas fa-bullseye me-2" style="color: #ffffff !important;"></i>Production Report</h4>
         </div>
 
         <!-- Filter Form -->
@@ -525,29 +745,76 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                     <select id="week_selector" class="form-select">
                         <option value="">Custom Date</option>
                         <?php
-                        $current_month = date('n');
-                        $year = date('Y');
+                        $current_month = (int)date('n');
+                        $year = (int)date('Y');
                         
                         // Financial year logic: If month is Jan, Feb, or Mar, use previous year's April
                         if ($current_month < 4) {
                             $year--; 
                         }
                         
-                        // Start from the First Monday of April
-                        $dto = new DateTime("first monday of april $year");
-                        
-                        for ($w = 1; $w <= 52; $w++) {
-                            $w_start = $dto->format('Y-m-d');
-                            
-                            // End date is Saturday (+5 days from Monday)
-                            $end_dto = clone $dto;
-                            $end_dto->modify('+5 days'); 
-                            $w_end = $end_dto->format('Y-m-d');
-                            
-                            echo "<option value='{$w_start}|{$w_end}'>Week {$w} ({$w_start})</option>";
-                            
-                            // Move to next week's Monday
-                            $dto->modify('+1 week');
+                        $fiscal_weeks = getFiscalWeeks($year);
+                        foreach ($fiscal_weeks as $fw) {
+                            $w_num = $fw['week'];
+                            $w_start = $fw['start'];
+                            $w_end = $fw['end'];
+                            $w_start_fmt = date('d-M-y', strtotime($w_start));
+                            $w_end_fmt = date('d-M-y', strtotime($w_end));
+                            $val = "{$w_start}|{$w_end}";
+                            $selected = ($val === "$start_date|$end_date" || ((int)$week === $w_num && empty($start_date_param))) ? 'selected' : '';
+                            echo "<option value='{$val}' {$selected}>Week {$w_num} ({$w_start_fmt} to {$w_end_fmt})</option>";
+                        }
+                        ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Select Month</label>
+                    <select id="month_selector" class="form-select">
+                        <option value="">Select Month</option>
+                        <?php
+                        $fy_base = date('Y');
+                        if (date('n') < 4) { $fy_base--; }
+                        $fy_months = [
+                            ['m' => 4, 'y' => $fy_base, 'name' => 'April'],
+                            ['m' => 5, 'y' => $fy_base, 'name' => 'May'],
+                            ['m' => 6, 'y' => $fy_base, 'name' => 'June'],
+                            ['m' => 7, 'y' => $fy_base, 'name' => 'July'],
+                            ['m' => 8, 'y' => $fy_base, 'name' => 'August'],
+                            ['m' => 9, 'y' => $fy_base, 'name' => 'September'],
+                            ['m' => 10, 'y' => $fy_base, 'name' => 'October'],
+                            ['m' => 11, 'y' => $fy_base, 'name' => 'November'],
+                            ['m' => 12, 'y' => $fy_base, 'name' => 'December'],
+                            ['m' => 1, 'y' => $fy_base + 1, 'name' => 'January'],
+                            ['m' => 2, 'y' => $fy_base + 1, 'name' => 'February'],
+                            ['m' => 3, 'y' => $fy_base + 1, 'name' => 'March']
+                        ];
+                        foreach ($fy_months as $fym) {
+                            $m_str = str_pad($fym['m'], 2, '0', STR_PAD_LEFT);
+                            $y_str = $fym['y'];
+                            $m_start = "{$y_str}-{$m_str}-01";
+                            $last_day = date('t', strtotime($m_start));
+                            $m_end = "{$y_str}-{$m_str}-{$last_day}";
+                            $val = "{$m_start}|{$m_end}";
+                            $selected = ($val === "$start_date|$end_date") ? 'selected' : '';
+                            echo "<option value='{$val}' {$selected}>{$fym['name']} {$y_str}</option>";
+                        }
+                        ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Select Year</label>
+                    <select id="year_selector" class="form-select">
+                        <option value="">Select Year</option>
+                        <?php
+                        $curr_fy_start = (int)date('Y');
+                        if ((int)date('n') < 4) { $curr_fy_start--; }
+                        for ($fy = $curr_fy_start + 1; $fy >= $curr_fy_start - 3; $fy--) {
+                            $fy_next = $fy + 1;
+                            $fy_start_date = "$fy-04-01";
+                            $fy_end_date = "$fy_next-03-31";
+                            $val = "{$fy_start_date}|{$fy_end_date}";
+                            $selected = ($val === "$start_date|$end_date") ? 'selected' : '';
+                            echo "<option value='{$val}' {$selected}>{$fy} - {$fy_next} (April - March)</option>";
                         }
                         ?>
                     </select>
@@ -556,7 +823,7 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                     <label class="form-label">Employee</label>
                     <select name="employee_id" class="form-select">
                         <option value="">All Employees</option>
-                        <?php foreach($employee_details as $id => $emp): ?>
+                        <?php foreach($dropdown_employees as $id => $emp): ?>
                             <option value="<?= $emp['employee_id'] ?>" <?= (int)$employee_id === (int)$emp['employee_id'] ? 'selected' : '' ?>>
                                 <?= !empty($emp['employee_username']) ? h($emp['employee_username']) . ' - ' : '' ?><?= h($emp['employee_name']) ?>
                             </option>
@@ -585,92 +852,16 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-12 mt-3">
-                    <button type="submit" class="btn btn-primary me-2"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="<?= basename($_SERVER['PHP_SELF']) ?>" class="btn btn-secondary"><i class="fas fa-times me-1"></i> Clear Filters</a>
+                <div class="col-md-4 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="<?= basename($_SERVER['PHP_SELF']) ?>" class="btn btn-outline-secondary text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>
 
 
         
-                <!-- NEW: day-wise view (when a specific employee is selected) -->
-        <?php if ($is_tl && (int)$employee_id > 0 && count($employee_details) === 1): ?>
-            <?php 
-                $emp = reset($employee_details);
-                $emp_id = $emp['employee_id'];
-            ?>
-            <div class="card mt-4">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0">Day-Wise Performance: <?= h($emp['employee_name']) ?></h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-container">
-                        <table class="table table-bordered table-striped align-middle mb-0" id="dailyReportTable">
-                            <thead>
-                                <tr>
-                                    <th class="sticky-col" style="z-index: 99 !important;">Employee Name</th>
-                                    <?php foreach($processes_array as $proc): 
-                                        $is_wide = ($proc['process_name'] === 'DOAJ /Biblat /PubMed' || $proc['process_name'] === 'PMC JATS QC');
-                                        $col_cls = $is_wide ? 'proc-col-wide' : 'proc-col';
-                                    ?>
-                                        <th class="text-center <?= $col_cls ?>"><?= formatProcessHeader($proc['process_name']) ?></th>
-                                    <?php endforeach; ?>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php 
-                                $process_totals = [];
-                                foreach($processes_array as $proc) {
-                                    $process_totals[$proc['process_name']] = 0;
-                                }
-
-                                foreach($dates as $date): 
-                                    $daily_row_total = 0;
-                                    foreach($processes_array as $proc) {
-                                        $daily_row_total += $process_daily_achieved[$emp_id][$proc['process_name']][$date] ?? 0;
-                                    }
-
-                                    // skip days where the employee did no work
-                                    if ($daily_row_total == 0) {
-                                        continue; 
-                                    }
-                                ?>
-                                <tr>
-                                    <td class="sticky-col" style="background-color: white;">
-                                        <div class="employee-name"><?= h($emp['employee_name']) ?></div>
-                                        <div class="text-muted small">ID: <?= h($emp['employee_username']) ?></div>
-                                        <div class="text-primary small fw-bold mt-1"><i class="fas fa-calendar-alt me-1"></i><?= formatDate($date) ?></div>
-                                    </td>
-                                    <?php foreach($processes_array as $proc): 
-                                        $p_name = $proc['process_name'];
-                                        $achieved = $process_daily_achieved[$emp_id][$p_name][$date] ?? 0;
-                                        $process_totals[$p_name] += $achieved;
-                                    ?>
-                                        <td class="text-center">
-                                            <?= $achieved > 0 ? number_format($achieved) : '' ?>
-                                        </td>
-                                    <?php endforeach; ?>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                            <tfoot class="table-dark">
-                                <tr>
-                                    <td class="sticky-col text-end fw-bold" style="background-color: #212529; color: white;">Total</td>
-                                    <?php foreach($processes_array as $proc): ?>
-                                        <td class="text-center fw-bold"><?= $process_totals[$proc['process_name']] > 0 ? number_format($process_totals[$proc['process_name']]) : '0' ?></td>
-                                    <?php endforeach; ?>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-        <?php else: ?>
-        <!-- END NEW -->
-
-        <!-- NEW TABLE: Process-Wise Employee Performance -->
+        <!-- TABLE: Process-Wise Employee Performance -->
         <div class="card mt-4">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
@@ -680,10 +871,11 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
             </div>
             <div class="card-body p-0">
                 <div class="table-container">
+                    <div class="table-responsive">
                     <table class="table table-bordered table-striped align-middle mb-0" id="processReportTable">
                         <thead>
                             <tr>
-                                <th class="sticky-col" style="z-index: 99 !important;">Employee Name</th>
+                                <th class="sticky-col">Employee Name</th>
                                 <?php foreach($processes_array as $proc): 
                                     $is_wide = ($proc['process_name'] === 'DOAJ /Biblat /PubMed' || $proc['process_name'] === 'PMC JATS QC');
                                     $col_cls = $is_wide ? 'proc-col-wide' : 'proc-col';
@@ -694,11 +886,18 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                             </tr>
                         </thead>
                         <tbody>
+                            <?php if (empty($employee_details)): ?>
+                                <tr>
+                                    <td colspan="<?= count($processes_array) + 2 ?>" class="text-center text-muted py-4">
+                                        <i class="fas fa-info-circle me-1"></i> No employee records found matching the selected filters.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
                             <?php 
-                            // Safely calculate the actual number of days based on the date filter
+                            // Safely calculate the actual number of working days (excluding Sundays & Holidays)
                             $start_ts = strtotime($start_date);
                             $end_ts = strtotime($end_date);
-                            $num_days = max(1, floor(($end_ts - $start_ts) / 86400) + 1);
+                            $num_days = calculateWorkingDays($start_date, $end_date);
 
                             foreach($employee_details as $emp_id => $emp): 
                                 // Variables for the Spreadsheet Formula logic
@@ -707,9 +906,17 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                                 $emp_overall_target = 0;
                             ?>
                             <tr>
-                                <td class="sticky-col" style="background-color: white;">
+                                <td class="sticky-col">
                                     <div class="employee-name"><?= h($emp['employee_name']) ?></div>
                                     <div class="text-muted small">ID: <?= h($emp['employee_username']) ?></div>
+                                    <?php 
+                                    $rev_date = $employee_revised_dates[$emp_id] ?? '';
+                                    if (!empty($rev_date)): 
+                                    ?>
+                                        <div class="text-secondary small mt-1" style="font-size: 0.72rem; white-space: nowrap;">
+                                            <i class="far fa-calendar-alt me-1 text-primary"></i><?= date('d-M-Y', strtotime($rev_date)) ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 
                                 <?php foreach($processes_array as $proc): 
@@ -775,12 +982,103 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                                 </td>
                             </tr>
                             <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
         </div>
 
+        <!-- Day-wise breakdown (when a specific employee is selected) -->
+        <?php if (!empty($employee_id) && count($employee_details) === 1): ?>
+            <?php 
+                $emp = reset($employee_details);
+                $emp_id = $emp['employee_id'];
+                $rev_date = $employee_revised_dates[$emp_id] ?? '';
+            ?>
+            <div class="card mt-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">Day-Wise Performance: <?= h($emp['employee_name']) ?></h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container">
+                        <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle mb-0" id="dailyReportTable">
+                            <thead>
+                                <tr>
+                                    <th class="sticky-col">Employee Name</th>
+                                    <?php foreach($processes_array as $proc): 
+                                        $is_wide = ($proc['process_name'] === 'DOAJ /Biblat /PubMed' || $proc['process_name'] === 'PMC JATS QC');
+                                        $col_cls = $is_wide ? 'proc-col-wide' : 'proc-col';
+                                    ?>
+                                        <th class="text-center <?= $col_cls ?>"><?= formatProcessHeader($proc['process_name']) ?></th>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php 
+                                $process_totals = [];
+                                foreach($processes_array as $proc) {
+                                    $process_totals[$proc['process_name']] = 0;
+                                }
+
+                                $rendered_daily_rows = 0;
+                                foreach($dates as $date): 
+                                    $daily_row_total = 0;
+                                    foreach($processes_array as $proc) {
+                                        $daily_row_total += $process_daily_achieved[$emp_id][$proc['process_name']][$date] ?? 0;
+                                    }
+
+                                    // skip days where the employee did no work
+                                    if ($daily_row_total == 0) {
+                                        continue; 
+                                    }
+                                    $rendered_daily_rows++;
+                                ?>
+                                <tr>
+                                    <td class="sticky-col">
+                                        <div class="employee-name"><?= h($emp['employee_name']) ?></div>
+                                        <div class="text-muted small">ID: <?= h($emp['employee_username']) ?></div>
+                                        <div class="text-primary small fw-bold mt-1"><i class="fas fa-calendar-alt me-1"></i><?= formatDate($date) ?></div>
+                                        <?php if (!empty($rev_date)): ?>
+                                            <div class="text-secondary small mt-1" style="font-size: 0.72rem; white-space: nowrap;">
+                                                <i class="far fa-calendar-alt me-1 text-primary"></i>Rev: <?= date('d-M-Y', strtotime($rev_date)) ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <?php foreach($processes_array as $proc): 
+                                        $p_name = $proc['process_name'];
+                                        $achieved = $process_daily_achieved[$emp_id][$p_name][$date] ?? 0;
+                                        $process_totals[$p_name] += $achieved;
+                                    ?>
+                                        <td class="text-center">
+                                            <?= $achieved > 0 ? number_format($achieved) : '' ?>
+                                        </td>
+                                    <?php endforeach; ?>
+                                </tr>
+                                <?php endforeach; ?>
+                                <?php if ($rendered_daily_rows === 0): ?>
+                                    <tr>
+                                        <td colspan="<?= count($processes_array) + 1 ?>" class="text-center text-muted py-4">
+                                            <i class="fas fa-info-circle me-1"></i> No daily production records found for <?= h($emp['employee_name']) ?> between <?= formatDate($start_date) ?> and <?= formatDate($end_date) ?>.
+                                        </td>
+                                    </tr>
+                                <?php endif; ?>
+                            </tbody>
+                            <tfoot class="table-dark">
+                                <tr>
+                                    <td class="sticky-col text-end fw-bold" style="background-color: #212529; color: white;">Total</td>
+                                    <?php foreach($processes_array as $proc): ?>
+                                        <td class="text-center fw-bold"><?= $process_totals[$proc['process_name']] > 0 ? number_format($process_totals[$proc['process_name']]) : '0' ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
         <?php endif; ?>
         
         <!-- Employee Performance Charts Heading Added Here -->
@@ -811,9 +1109,9 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
 
             <!-- Chart 2: Line Chart -->
             <div class="col-12 mb-4">
-                <div class="card border-success">
-                    <div class="card-header bg-white border-success">
-                        <h5 class="mb-0 text-success"><i class="fas fa-chart-line me-2"></i>Overall Employee Performance (Line Chart)</h5>
+                <div class="card border-primary">
+                    <div class="card-header bg-white border-primary">
+                        <h5 class="mb-0 text-primary"><i class="fas fa-chart-line me-2"></i>Overall Employee Performance (Line Chart)</h5>
                         <small class="text-muted">Summing the percentages: SUM(ARRAYFORMULA(Achieved / Target * 100))</small>
                     </div>
                     <div class="card-body chart-container" style="position: relative; height: 330px; width: 100%; padding: 15px;">
@@ -853,6 +1151,32 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                     var dates = val.split('|'); // Split the value to get Start (Monday) and End date (Saturday)
                     $('input[name="start_date"]').val(dates[0]);
                     $('input[name="end_date"]').val(dates[1]);
+                    $('#month_selector').val('');
+                    $('#year_selector').val('');
+                }
+            });
+
+            // Auto-fill Start and End dates when a Month is selected
+            $('#month_selector').change(function() {
+                var val = $(this).val();
+                if (val) {
+                    var dates = val.split('|');
+                    $('input[name="start_date"]').val(dates[0]);
+                    $('input[name="end_date"]').val(dates[1]);
+                    $('#week_selector').val('');
+                    $('#year_selector').val('');
+                }
+            });
+
+            // Auto-fill Start and End dates when a Year is selected
+            $('#year_selector').change(function() {
+                var val = $(this).val();
+                if (val) {
+                    var dates = val.split('|');
+                    $('input[name="start_date"]').val(dates[0]);
+                    $('input[name="end_date"]').val(dates[1]);
+                    $('#week_selector').val('');
+                    $('#month_selector').val('');
                 }
             });
 
@@ -954,7 +1278,7 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                             if (val !== undefined) {
                                 ctx.save();
                                 ctx.font = 'bold 11px sans-serif';
-                                ctx.fillStyle = 'rgb(25, 135, 84)';
+                                ctx.fillStyle = 'rgb(13, 110, 253)';
                                 ctx.textAlign = 'center';
                                 ctx.fillText(val + '%', point.x, point.y - 8);
                                 ctx.restore();
@@ -964,23 +1288,56 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                 }
             };
 
+            // Plugin to draw Dark Green horizontal line at 100%
+            const targetLine100Plugin = {
+                id: 'targetLine100Plugin',
+                afterDraw(chart) {
+                    const yScale = chart.scales.y;
+                    if (!yScale) return;
+                    const y100 = yScale.getPixelForValue(100);
+                    const left = chart.chartArea.left;
+                    const right = chart.chartArea.right;
+                    
+                    if (y100 !== undefined && y100 >= chart.chartArea.top && y100 <= chart.chartArea.bottom) {
+                        const ctx = chart.ctx;
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.moveTo(left, y100);
+                        ctx.lineTo(right, y100);
+                        ctx.strokeStyle = '#0f5132'; // Dark Green
+                        ctx.lineWidth = 2.5;
+                        ctx.stroke();
+                        
+                        // Badge label
+                        ctx.font = 'bold 11px sans-serif';
+                        ctx.fillStyle = '#0f5132';
+                        ctx.textAlign = 'right';
+                        ctx.fillText('100% Target', right - 6, y100 - 6);
+                        ctx.restore();
+                    }
+                }
+            };
+
             // ----------------------------------------------------
             // 2. LINE CHART: Employee Overall Sum
             // ----------------------------------------------------
             new Chart(document.getElementById('employeeLineChart').getContext('2d'), {
                 type: 'line',
-                plugins: [lineDataLabelPlugin],
+                plugins: [lineDataLabelPlugin, targetLine100Plugin],
                 data: {
                     labels: <?= json_encode($emp_chart_labels) ?>,
                     datasets: [
                         {
                             label: 'Sum of Process Percentages (%)',
                             data: <?= json_encode($emp_chart_percentages) ?>,
-                            backgroundColor: 'rgba(25, 135, 84, 0.2)', 
-                            borderColor: 'rgb(25, 135, 84)',           
+                            backgroundColor: 'rgba(13, 110, 253, 0.18)', 
+                            borderColor: 'rgb(13, 110, 253)',           
                             borderWidth: 3,
-                            pointBackgroundColor: 'rgb(25, 135, 84)',
-                            pointRadius: 5,
+                            pointBackgroundColor: 'rgb(13, 110, 253)',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            pointRadius: 5.5,
+                            pointHoverRadius: 7.5,
                             fill: true, 
                             tension: 0.3
                         }

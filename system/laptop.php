@@ -311,6 +311,11 @@ $result = $mysqli->query($sql);
             margin: 0;
         }
 
+        .page-title-container span,
+        .page-title-container .text-muted {
+            color: #ffffff !important;
+        }
+
         .page-title-container i {
             color: white;
         }
@@ -473,9 +478,9 @@ $result = $mysqli->query($sql);
                         </div>
                     </div>
                     <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary w-100">Search</button>
+                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter me-1"></i> Apply Filters</button>
                         <?php if($q !== ''): ?>
-                        <a href="laptop.php" class="btn btn-secondary w-100 mt-1">Clear</a>
+                        <a href="laptop.php" class="btn btn-outline-secondary w-100 mt-1"><i class="fas fa-undo me-1"></i> Reset</a>
                         <?php endif; ?>
                     </div>
                 </form>
@@ -486,8 +491,8 @@ $result = $mysqli->query($sql);
         <div class="card">
             <div class="card-header bg-white py-3">
                 <div class="page-title-container">
-                    <h5 class="mb-0 mb-0 text-white">Laptop Inventory</h5>
-                    <span class="text-muted">Total: <?= $result ? $result->num_rows : 0 ?> records</span>
+                    <h5 class="mb-0 text-white">Laptop Inventory</h5>
+                    <span class="text-white" style="color: #ffffff !important;">Total: <?= $result ? $result->num_rows : 0 ?> records</span>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -570,11 +575,11 @@ $result = $mysqli->query($sql);
     <div class="modal fade" id="importModal" tabindex="-1">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
-                <div class="modal-header bg-warning">
-                    <h5 class="modal-title fw-bold">
+                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
+                    <h5 class="modal-title fw-bold text-white">
                         <i class="fas fa-file-excel me-2"></i>Import Laptops from Excel
                     </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 
                 <form action="" method="post" enctype="multipart/form-data">

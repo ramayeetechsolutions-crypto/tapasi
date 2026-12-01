@@ -84,6 +84,126 @@ function renderUserVal($val) {
     return h($v);
 }
 
+// Helper to determine the actual rendered status for all 15 task columns of a job
+function getJobTaskStatusList($row) {
+    $safe_trim = function($val) { return trim((string)$val); };
+    
+    $img_na = ($safe_trim($row['instruction_to_image'] ?? '') === '' || $safe_trim($row['instruction_to_image'] ?? '') === '-' || strtolower($safe_trim($row['instruction_to_image'] ?? '')) === 'no images');
+    $nlm_na = ($safe_trim($row['nlm'] ?? '') === '' || $safe_trim($row['nlm'] ?? '') === '-');
+    $jats_na = ($safe_trim($row['jats'] ?? '') === '' || $safe_trim($row['jats'] ?? '') === '-');
+    $clockss_na = ($safe_trim($row['clockss'] ?? '') === '' || $safe_trim($row['clockss'] ?? '') === '-');
+
+    $html_na = ($safe_trim($row['html'] ?? '') === '' || $safe_trim($row['html'] ?? '') === '-');
+    $nhtml_na = ($safe_trim($row['new_html'] ?? '') === '' || $safe_trim($row['new_html'] ?? '') === '-');
+    $dhtml_na = ($safe_trim($row['direct_html'] ?? '') === '' || $safe_trim($row['direct_html'] ?? '') === '-');
+
+    $scielo_na = ($safe_trim($row['scielo'] ?? '') === '' || $safe_trim($row['scielo'] ?? '') === '-');
+    $ebsco_na = ($safe_trim($row['ebsco'] ?? '') === '' || $safe_trim($row['ebsco'] ?? '') === '-');
+
+    $pubmed_na = ($safe_trim($row['pubmed'] ?? '') === '' || $safe_trim($row['pubmed'] ?? '') === '-');
+    $biblat_na = ($safe_trim($row['biblat'] ?? '') === '' || $safe_trim($row['biblat'] ?? '') === '-');
+    $doaj_na = ($safe_trim($row['doaj'] ?? '') === '' || $safe_trim($row['doaj'] ?? '') === '-');
+
+    $resolve_task = function($is_col_na, $user_val) use ($safe_trim) {
+        $u = $safe_trim($user_val);
+        // If explicitly assigned as N/A, keep it as N/A (do not convert to '-' / Assign)
+        if (strcasecmp($u, 'N/A') === 0 || strcasecmp($u, 'NA') === 0) {
+            return 'N/A';
+        }
+        // If the task metric is not applicable to this job and not assigned
+        if ($is_col_na && ($u === '' || $u === '-')) {
+            return 'N/A';
+        }
+        // If applicable but unassigned
+        if ($u === '' || $u === '-') {
+            return '-';
+        }
+        return $u;
+    };
+
+    return [
+        'valImg'     => $resolve_task($img_na, $row['Image_user'] ?? ''),
+        'valTbl'     => $resolve_task(false, $row['Table_user'] ?? ''),
+        'valWp'      => $resolve_task(false, $row['WPContent_user'] ?? ''),
+        'valNlm'     => $resolve_task($nlm_na, $row['nlm_user'] ?? ''),
+        'valJats'    => $resolve_task($jats_na, $row['jats_user'] ?? ''),
+        'valClockss' => $resolve_task($clockss_na, $row['clockss_user'] ?? ''),
+        'valHtml'    => $resolve_task($html_na, $row['HTML_user'] ?? ''),
+        'valNhtml'   => $resolve_task($nhtml_na, $row['new_html_user'] ?? ''),
+        'valDhtml'   => $resolve_task($dhtml_na, $row['direct_html_user'] ?? ''),
+        'valScielo'  => $resolve_task($scielo_na, $row['Scielo_user'] ?? ''),
+        'valEbsco'   => $resolve_task($ebsco_na, $row['ebsco_user'] ?? ''),
+        'valPubmed'  => $resolve_task($pubmed_na, $row['pubmed_user'] ?? ''),
+        'valBiblat'  => $resolve_task($biblat_na, $row['biblat_user'] ?? ''),
+        'valDoaj'    => $resolve_task($doaj_na, $row['doaj_user'] ?? ''),
+        'valQc'      => $resolve_task(false, $row['QC_user'] ?? '')
+    ];
+}
+
+// Strict check: Returns true ONLY if ALL assigned & required tasks are 100% completed (has ✓, done, completed)
+// If even ONE assigned task is unassigned ('-' / Assign) or in-progress (no checkmark), returns FALSE
+function isJobFullyCompleted($taskValues) {
+    if (empty($taskValues) || !is_array($taskValues)) {
+        return false;
+    }
+    
+    // 1. Core Production Tasks
+    $core_tasks = [
+        'valNlm', 'valJats', 'valClockss', 
+        'valHtml', 'valNhtml', 'valDhtml', 
+        'valScielo', 'valEbsco', 'valPubmed', 
+        'valBiblat', 'valDoaj'
+    ];
+    
+    $has_valid_task = false;
+    foreach ($core_tasks as $k) {
+        $v = trim((string)($taskValues[$k] ?? ''));
+        // Not Applicable to this job -> skip
+        if ($v === 'N/A' || $v === 'NA') {
+            continue;
+        }
+        $has_valid_task = true;
+        // If applicable but unassigned ('-' or empty), job is NOT completed
+        if ($v === '' || $v === '-') {
+            return false;
+        }
+        // If in progress without checkmark, job is NOT completed
+        if (strpos($v, '✓') === false && strpos(strtolower($v), 'done') === false && strpos(strtolower($v), 'completed') === false) {
+            return false;
+        }
+    }
+    
+    if (!$has_valid_task) {
+        return false;
+    }
+    
+    // 2. Optional Tasks (Image, Table, WPContent): If assigned to someone, they must be completed with ✓
+    foreach (['valImg', 'valTbl', 'valWp'] as $k) {
+        $v = trim((string)($taskValues[$k] ?? ''));
+        if ($v === 'N/A' || $v === 'NA' || $v === '-' || $v === '') {
+            continue; // Not assigned for this job
+        }
+        if (strpos($v, '✓') === false && strpos(strtolower($v), 'done') === false && strpos(strtolower($v), 'completed') === false) {
+            return false;
+        }
+    }
+    
+    // 3. QC Check: If QC is assigned, it must be completed with ✓. If QC is explicitly marked as N/A, it is skipped.
+    $qc = trim((string)($taskValues['valQc'] ?? ''));
+    if ($qc === 'N/A' || $qc === 'NA') {
+        // QC explicitly not needed for this job -> allowed as completed
+    } else {
+        if ($qc === '' || $qc === '-') {
+            return false;
+        }
+        if (strpos($qc, '✓') === false && strpos(strtolower($qc), 'done') === false && strpos(strtolower($qc), 'completed') === false) {
+            return false;
+        }
+    }
+    
+    return true;
+}
+
 // Detect current page for menu highlighting
 $currentPage  = basename($_SERVER['PHP_SELF']);
 $username     = htmlspecialchars($_SESSION['username'] ?? 'User');
@@ -323,7 +443,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($job_id > 0) {
             // Check if QC or all assignments are completed
             $all_done = (strpos($qc_u, '✓') !== false);
-            $new_status = $all_done ? 'Despatched' : 'Inprocess';
+
+            // Check current status to preserve Rework/Correction and Sample
+            $curr_stat_res = $mysqli->query("SELECT job_status FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
+            $curr_status = ($curr_stat_res && $cs_row = $curr_stat_res->fetch_assoc()) ? trim((string)$cs_row['job_status']) : '';
+
+            if ($curr_status === 'Rework/Correction' || $curr_status === 'Sample') {
+                $new_status = $curr_status;
+            } else {
+                $new_status = $all_done ? 'Despatched' : 'Inprocess';
+            }
             $auto_dispatch = $all_done ? date('Y-m-d H:i:s') : null;
 
             $upd_sql = "UPDATE unique_xml_jobs SET 
@@ -340,7 +469,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $upd_stmt->execute();
                 $upd_stmt->close();
 
-                if ($all_done) {
+                if ($all_done && $curr_status !== 'Rework/Correction' && $curr_status !== 'Sample') {
                     $mysqli->query("UPDATE jobs SET dispatch_date = CURDATE() WHERE job_id = $job_id");
                 }
 
@@ -383,7 +512,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $search = trim($_GET['search'] ?? '');
 $filter_client = trim($_GET['client'] ?? '');
 $filter_process = trim($_GET['process'] ?? '');
+$filter_processes = (array)($_GET['processes'] ?? []);
+if (!empty($filter_process) && empty($filter_processes)) {
+    $filter_processes = [$filter_process];
+}
+$filter_processes = array_filter(array_map('trim', $filter_processes));
+
+$process_btn_text = '';
+if (!empty($filter_processes)) {
+    if (count($filter_processes) <= 2) {
+        $process_btn_text = implode(', ', $filter_processes);
+    } else {
+        $process_btn_text = count($filter_processes) . ' Processes Selected';
+    }
+}
+
 $filter_job_status = trim($_GET['job_status'] ?? '');
+$filter_month = trim($_GET['month'] ?? '');
 $filter_date_from = trim($_GET['date_from'] ?? '');
 $filter_date_to = trim($_GET['date_to'] ?? '');
 $filter_tat = strtolower(trim($_GET['tat'] ?? ''));
@@ -436,27 +581,58 @@ $process_col_map = [
     'new html' => 'cjt.new_html',
     'direct html' => 'cjt.direct_html'
 ];
-if ($filter_process) {
-    $clean_proc = strtolower(trim($filter_process));
-    if (isset($process_col_map[$clean_proc])) {
-        $pcol = $process_col_map[$clean_proc];
-        $where[] = "($pcol IS NOT NULL AND $pcol != '' AND $pcol != '-' AND $pcol != '0')";
-    } else {
-        $where[] = "jm.job_name = ?";
-        $params[] = $filter_process;
-        $types .= "s";
+if (!empty($filter_processes)) {
+    $proc_or = [];
+    foreach ($filter_processes as $fp) {
+        $clean_proc = strtolower(trim($fp));
+        if (isset($process_col_map[$clean_proc])) {
+            $pcol = $process_col_map[$clean_proc];
+            $proc_or[] = "($pcol IS NOT NULL AND $pcol != '' AND $pcol != '-' AND $pcol != '0')";
+        } else {
+            $proc_or[] = "jm.job_name = '" . $mysqli->real_escape_string($fp) . "'";
+        }
+    }
+    if (!empty($proc_or)) {
+        $where[] = "(" . implode(" OR ", $proc_or) . ")";
     }
 }
 
-// Job Status filter (Query, Rework/Correction, Hold, Inprocess, Despatched, PNR)
+// Job Status filter (Need to assign, Query, Rework/Correction, Sample, Hold, Inprocess, Despatched, PNR)
 if ($filter_job_status) {
-    if (strcasecmp($filter_job_status, 'Inprocess') === 0) {
-        $where[] = "(cjt.job_status = 'Inprocess' OR cjt.job_status = 'In Progress')";
+    $unassigned_tasks = "(
+        (cjt.nlm_user IS NULL OR cjt.nlm_user = '' OR cjt.nlm_user = '-' OR cjt.nlm_user = 'N/A' OR cjt.nlm_user = 'NA') AND
+        (cjt.jats_user IS NULL OR cjt.jats_user = '' OR cjt.jats_user = '-' OR cjt.jats_user = 'N/A' OR cjt.jats_user = 'NA') AND
+        (cjt.clockss_user IS NULL OR cjt.clockss_user = '' OR cjt.clockss_user = '-' OR cjt.clockss_user = 'N/A' OR cjt.clockss_user = 'NA') AND
+        (cjt.HTML_user IS NULL OR cjt.HTML_user = '' OR cjt.HTML_user = '-' OR cjt.HTML_user = 'N/A' OR cjt.HTML_user = 'NA') AND
+        (cjt.new_html_user IS NULL OR cjt.new_html_user = '' OR cjt.new_html_user = '-' OR cjt.new_html_user = 'N/A' OR cjt.new_html_user = 'NA') AND
+        (cjt.direct_html_user IS NULL OR cjt.direct_html_user = '' OR cjt.direct_html_user = '-' OR cjt.direct_html_user = 'N/A' OR cjt.direct_html_user = 'NA') AND
+        (cjt.Scielo_user IS NULL OR cjt.Scielo_user = '' OR cjt.Scielo_user = '-' OR cjt.Scielo_user = 'N/A' OR cjt.Scielo_user = 'NA') AND
+        (cjt.ebsco_user IS NULL OR cjt.ebsco_user = '' OR cjt.ebsco_user = '-' OR cjt.ebsco_user = 'N/A' OR cjt.ebsco_user = 'NA') AND
+        (cjt.pubmed_user IS NULL OR cjt.pubmed_user = '' OR cjt.pubmed_user = '-' OR cjt.pubmed_user = 'N/A' OR cjt.pubmed_user = 'NA') AND
+        (cjt.biblat_user IS NULL OR cjt.biblat_user = '' OR cjt.biblat_user = '-' OR cjt.biblat_user = 'N/A' OR cjt.biblat_user = 'NA') AND
+        (cjt.doaj_user IS NULL OR cjt.doaj_user = '' OR cjt.doaj_user = '-' OR cjt.doaj_user = 'N/A' OR cjt.doaj_user = 'NA') AND
+        (cjt.Image_user IS NULL OR cjt.Image_user = '' OR cjt.Image_user = '-' OR cjt.Image_user = 'N/A' OR cjt.Image_user = 'NA') AND
+        (cjt.Table_user IS NULL OR cjt.Table_user = '' OR cjt.Table_user = '-' OR cjt.Table_user = 'N/A' OR cjt.Table_user = 'NA') AND
+        (cjt.WPContent_user IS NULL OR cjt.WPContent_user = '' OR cjt.WPContent_user = '-' OR cjt.WPContent_user = 'N/A' OR cjt.WPContent_user = 'NA') AND
+        (cjt.QC_user IS NULL OR cjt.QC_user = '' OR cjt.QC_user = '-' OR cjt.QC_user = 'N/A' OR cjt.QC_user = 'NA')
+    )";
+
+    if (strcasecmp($filter_job_status, 'Need to assign') === 0 || strcasecmp($filter_job_status, 'Need to Assign') === 0) {
+        $where[] = "(cjt.job_status = 'Need to Assign' OR cjt.job_status = 'Need to assign' OR cjt.job_status IS NULL OR cjt.job_status = '' OR cjt.job_status = '-' OR ($unassigned_tasks AND (cjt.job_status != 'Despatched' AND cjt.job_status != 'Rework/Correction' AND cjt.job_status != 'Sample')))";
+    } elseif (strcasecmp($filter_job_status, 'Inprocess') === 0) {
+        $where[] = "((cjt.job_status = 'Inprocess' OR cjt.job_status = 'In Progress') AND NOT $unassigned_tasks)";
     } else {
         $where[] = "cjt.job_status = ?";
         $params[] = $filter_job_status;
         $types .= "s";
     }
+}
+
+// Month filter (1 to 12)
+if (!empty($filter_month)) {
+    $where[] = "MONTH(COALESCE(cjt.rec_date, j.job_date)) = ?";
+    $params[] = (int)$filter_month;
+    $types .= "i";
 }
 
 if ($filter_date_from) {
@@ -484,14 +660,7 @@ elseif ($filter_tat === 'asc' || $filter_tat === 'desc') {
 
 $where_sql = $where ? "WHERE " . implode(" AND ", $where) : "";
 
-// 1. First: Automatically mark jobs as Despatched when QC or processes are completed (✓ / Done)
-$mysqli->query("UPDATE unique_xml_jobs u 
-                JOIN jobs j ON u.job_id = j.job_id
-                SET u.job_status = 'Despatched', 
-                    u.despatched_date = IF(u.despatched_date IS NULL OR u.despatched_date < '2000-01-01', NOW(), u.despatched_date),
-                    j.dispatch_date = IF(j.dispatch_date IS NULL OR j.dispatch_date < '2000-01-01', NOW(), j.dispatch_date)
-                WHERE (u.QC_user LIKE '%✓%' OR u.QC_user LIKE '%Done%' OR u.QC_user LIKE '%Completed%')
-                  AND (u.job_status != 'Despatched' OR u.despatched_date IS NULL OR u.despatched_date < '2000-01-01')");
+// Auto-dispatch is now strictly verified across all 15 task columns during row evaluation below.
 
 // 2. Second: Fetch fresh, updated data for the table display
 $sql = "SELECT 
@@ -511,7 +680,7 @@ JOIN client_master c ON j.client_id = c.client_id
 JOIN job_master jm ON j.process_id = jm.job_id
 LEFT JOIN unique_xml_jobs cjt ON cjt.job_id = j.job_id
 $where_sql
-ORDER BY $order_by $dir";
+ORDER BY (CASE WHEN cjt.job_status = 'Despatched' THEN 1 ELSE 0 END) ASC, $order_by $dir";
 
 $stmt = $mysqli->prepare($sql);
 if ($params) $stmt->bind_param($types, ...$params);
@@ -523,6 +692,9 @@ $stats =[
     'cepagxml' => 0, 'pagxml' => 0, 'cexml' => 0, 'xml' => 0,
     'missed_tat' => 0, 'billed' => 0, 'xml_pending' => 0, 'html_pending' => 0
 ];
+
+$main_jobs = [];
+$rework_jobs = [];
 
 if ($results && $results->num_rows > 0) {
     while ($row = $results->fetch_assoc()) {
@@ -539,8 +711,15 @@ if ($results && $results->num_rows > 0) {
         } else {
             $stats['xml_pending']++;
         }
+
+        // Separate jobs: Rework/Correction and Sample jobs go to bottom table, all other jobs stay in top table
+        $job_st_clean = trim((string)($row['job_status'] ?? ''));
+        if ($job_st_clean === 'Rework/Correction' || $job_st_clean === 'Sample') {
+            $rework_jobs[] = $row;
+        } else {
+            $main_jobs[] = $row;
+        }
     }
-    $results->data_seek(0);
 }
 ?>
 <!DOCTYPE html>
@@ -552,66 +731,390 @@ if ($results && $results->num_rows > 0) {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"/>
     <style>
-              /* 1. Sticky Columns Setup (Locked Widths to prevent overlap) */
-        .table th.sticky-col-1, .table td.sticky-col-1 { position: sticky; left: 0; z-index: 10; min-width: 45px; max-width: 45px; }
-        .table th.sticky-col-2, .table td.sticky-col-2 { position: sticky; left: 45px; z-index: 10; min-width: 130px; max-width: 130px; }
-        .table th.sticky-col-3, .table td.sticky-col-3 { position: sticky; left: 175px; z-index: 10; min-width: 200px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-        .table th.sticky-col-4, .table td.sticky-col-4 { position: sticky; left: 375px; z-index: 10; border-right: 1px solid #dee2e6; min-width: 180px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+        #trackingTable, #reworkTable {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+            width: 100% !important;
+            margin-top: 0 !important;
+            font-size: 12.5px;
+        }
+        #trackingTable thead, #reworkTable thead {
+            position: static !important;
+        }
 
-        /* 2. Header Colors (Dark Grey) */
+        /* 1. Header Styling matching xml/xml.php */
+        #trackingTable thead th, #reworkTable thead th { 
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 20 !important;
+            background-color: #5e6b77 !important; 
+            color: #ffffff !important; 
+            font-size: 12.5px;
+            font-weight: 600;
+            text-align: center;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-top: 1px solid #dee2e6 !important;
+            padding: 8px 10px !important;
+            white-space: nowrap;
+        }
+        #trackingTable thead th:first-child, #reworkTable thead th:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+
+        /* 2. Cell Padding & Text Alignments matching xml/xml.php */
+        #trackingTable tbody td, #reworkTable tbody td { 
+            vertical-align: middle !important; 
+            text-align: center;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            padding: 6px 10px !important;
+            white-space: nowrap;
+            font-size: 12.5px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        #trackingTable tbody td:first-child, #reworkTable tbody td:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+
+        /* Darker table line divider after Missed TAT column (using table's slate gray, not black) */
+        .border-missed-tat,
+        #trackingTable thead th.border-missed-tat,
+        #trackingTable tbody td.border-missed-tat,
+        #reworkTable thead th.border-missed-tat,
+        #reworkTable tbody td.border-missed-tat {
+            border-right: 2px solid #6c757d !important;
+        }
+
+        /* 7. Frozen Bottom TOTAL Row */
+        #trackingTable tfoot tr {
+            position: sticky !important;
+            bottom: 0 !important;
+            z-index: 25 !important;
+        }
+        #trackingTable tfoot td {
+            position: sticky !important;
+            bottom: 0 !important;
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            font-weight: 700 !important;
+            font-size: 12.5px !important;
+            border-top: 1px solid #dee2e6 !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            z-index: 25 !important;
+            box-shadow: none !important;
+        }
+        #trackingTable tfoot td:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+        #trackingTable tfoot td.sticky-col-1,
+        #trackingTable tfoot td.sticky-col-2,
+        #trackingTable tfoot td.sticky-col-3,
+        #trackingTable tfoot td.sticky-col-4 {
+            background-color: #e2e8f0 !important;
+            color: #0f172a !important;
+            z-index: 30 !important;
+        }
+        #trackingTable tfoot tr:hover td {
+            transform: none !important;
+        }
+
+        /* 3. Sticky Columns Setup (Exact Widths matching xml/xml.php) */
+        .table th.sticky-col-1, .table td.sticky-col-1,
+        #trackingTable thead th.sticky-col-1, #trackingTable tbody td.sticky-col-1,
+        #reworkTable thead th.sticky-col-1, #reworkTable tbody td.sticky-col-1 { 
+            position: sticky !important; 
+            left: 0 !important; 
+            min-width: 45px !important; 
+            max-width: 45px !important; 
+            width: 45px !important; 
+            box-sizing: border-box !important; 
+        }
+        .table th.sticky-col-2, .table td.sticky-col-2,
+        #trackingTable thead th.sticky-col-2, #trackingTable tbody td.sticky-col-2,
+        #reworkTable thead th.sticky-col-2, #reworkTable tbody td.sticky-col-2 { 
+            position: sticky !important; 
+            left: 45px !important; 
+            min-width: 140px !important; 
+            max-width: 140px !important; 
+            width: 140px !important; 
+            box-sizing: border-box !important; 
+        }
+        .table th.sticky-col-3, .table td.sticky-col-3,
+        #trackingTable thead th.sticky-col-3, #trackingTable tbody td.sticky-col-3,
+        #reworkTable thead th.sticky-col-3, #reworkTable tbody td.sticky-col-3 { 
+            position: sticky !important; 
+            left: 185px !important; 
+            min-width: 140px !important; 
+            max-width: 140px !important; 
+            width: 140px !important; 
+            box-sizing: border-box !important; 
+            overflow: hidden !important; 
+            text-overflow: ellipsis !important; 
+            white-space: nowrap !important; 
+        }
+        .table th.sticky-col-4, .table td.sticky-col-4,
+        #trackingTable thead th.sticky-col-4, #trackingTable tbody td.sticky-col-4,
+        #reworkTable thead th.sticky-col-4, #reworkTable tbody td.sticky-col-4 { 
+            position: sticky !important; 
+            left: 325px !important; 
+            border-right: 1px solid #dee2e6 !important; 
+            min-width: 145px !important; 
+            max-width: 145px !important; 
+            width: 145px !important; 
+            box-sizing: border-box !important; 
+            overflow: hidden !important; 
+            text-overflow: ellipsis !important; 
+            white-space: nowrap !important; 
+        }
+
+        .table td.sticky-col-1,
+        .table td.sticky-col-2,
+        .table td.sticky-col-3,
+        .table td.sticky-col-4,
+        #trackingTable tbody td.sticky-col-1,
+        #trackingTable tbody td.sticky-col-2,
+        #trackingTable tbody td.sticky-col-3,
+        #trackingTable tbody td.sticky-col-4,
+        #reworkTable tbody td.sticky-col-1,
+        #reworkTable tbody td.sticky-col-2,
+        #reworkTable tbody td.sticky-col-3,
+        #reworkTable tbody td.sticky-col-4 {
+            z-index: 10 !important;
+        }
+
+        /* 4. Header Colors & Z-Index (Above scrolling headers during horizontal scroll) */
         .table thead th.sticky-col-1, 
         .table thead th.sticky-col-2, 
         .table thead th.sticky-col-3,
-        .table thead th.sticky-col-4 {
-            background-color: #5e6b77 !important; color: #ffffff !important; z-index: 12;
+        .table thead th.sticky-col-4,
+        #trackingTable thead th.sticky-col-1,
+        #trackingTable thead th.sticky-col-2,
+        #trackingTable thead th.sticky-col-3,
+        #trackingTable thead th.sticky-col-4,
+        #reworkTable thead th.sticky-col-1,
+        #reworkTable thead th.sticky-col-2,
+        #reworkTable thead th.sticky-col-3,
+        #reworkTable thead th.sticky-col-4 {
+            position: sticky !important;
+            top: 0 !important;
+            background-color: #5e6b77 !important;
+            color: #ffffff !important;
+            z-index: 120 !important;
         }
 
-        /* 3. Zebra Striping Logic (Even Rows) */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6; /* Visible Grey */
+        /* Fixed background for sticky columns to avoid see-through */
+        .table tbody tr:nth-child(even) td.sticky-col-1,
+        .table tbody tr:nth-child(even) td.sticky-col-2,
+        .table tbody tr:nth-child(even) td.sticky-col-3,
+        .table tbody tr:nth-child(even) td.sticky-col-4,
+        #trackingTable tbody tr:nth-child(even) td.sticky-col-1,
+        #trackingTable tbody tr:nth-child(even) td.sticky-col-2,
+        #trackingTable tbody tr:nth-child(even) td.sticky-col-3,
+        #trackingTable tbody tr:nth-child(even) td.sticky-col-4,
+        #reworkTable tbody tr:nth-child(even) td.sticky-col-1,
+        #reworkTable tbody tr:nth-child(even) td.sticky-col-2,
+        #reworkTable tbody tr:nth-child(even) td.sticky-col-3,
+        #reworkTable tbody tr:nth-child(even) td.sticky-col-4 {
+            background-color: #f2f4f6 !important;
         }
-        /* Zebra Striping Logic (Odd Rows) */
-        .table tbody tr:nth-child(odd) td {
-            background-color: #ffffff; /* White */
+        .table tbody tr:nth-child(odd) td.sticky-col-1,
+        .table tbody tr:nth-child(odd) td.sticky-col-2,
+        .table tbody tr:nth-child(odd) td.sticky-col-3,
+        .table tbody tr:nth-child(odd) td.sticky-col-4,
+        #trackingTable tbody tr:nth-child(odd) td.sticky-col-1,
+        #trackingTable tbody tr:nth-child(odd) td.sticky-col-2,
+        #trackingTable tbody tr:nth-child(odd) td.sticky-col-3,
+        #trackingTable tbody tr:nth-child(odd) td.sticky-col-4,
+        #reworkTable tbody tr:nth-child(odd) td.sticky-col-1,
+        #reworkTable tbody tr:nth-child(odd) td.sticky-col-2,
+        #reworkTable tbody tr:nth-child(odd) td.sticky-col-3,
+        #reworkTable tbody tr:nth-child(odd) td.sticky-col-4 {
+            background-color: #ffffff !important;
         }
 
-        /* 4. FULL ROW HOVER EFFECT (Consistent with Upload Sheet) */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important; /* Row full-ah highlight aagum */
-            cursor: pointer;
-            transition: background-color 0.1s ease;
+        /* 5. Zebra Striping Logic (matching xml/xml.php) - Exclude status colored cells */
+        #trackingTable tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned) {
+            background-color: #f2f4f6 !important;
+        }
+        #trackingTable tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned) {
+            background-color: #ffffff !important;
         }
 
-        /* 5. Base Table Cell Padding & Alignment */
-        .table td { vertical-align: middle; padding: 6px 10px; font-size: 12.5px; border: 1px solid #dee2e6; text-align: center; }
-
-        /* Highlight the sticky columns too when hovering */
-        .table tbody tr:hover td.sticky-col-1,
-        .table tbody tr:hover td.sticky-col-2,
-        .table tbody tr:hover td.sticky-col-3,
-        .table tbody tr:hover td.sticky-col-4 {
+        /* 6. FULL ROW HOVER EFFECT - Zoom text only on hover, brighten, no shadow */
+        #trackingTable tbody tr:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned) {
             background-color: #e9ecef !important;
+        }
+        #trackingTable tbody tr:hover td,
+        #reworkTable tbody tr:hover td {
+            cursor: pointer;
+            transform: scale(1.025);
+            box-shadow: none !important;
+            text-shadow: none !important;
+            z-index: 15 !important;
+            position: relative;
+        }
+
+        /* Highlight the sticky columns too when hovering & maintain sticky alignment */
+        #trackingTable tbody tr:hover td.sticky-col-1,
+        #reworkTable tbody tr:hover td.sticky-col-1 {
+            background-color: #e9ecef !important;
+            transform-origin: left center;
+            z-index: 25 !important;
+            box-shadow: none !important;
+        }
+        #trackingTable tbody tr:hover td.sticky-col-2,
+        #trackingTable tbody tr:hover td.sticky-col-3,
+        #trackingTable tbody tr:hover td.sticky-col-4,
+        #reworkTable tbody tr:hover td.sticky-col-2,
+        #reworkTable tbody tr:hover td.sticky-col-3,
+        #reworkTable tbody tr:hover td.sticky-col-4 {
+            background-color: #e9ecef !important;
+            z-index: 25 !important;
+            box-shadow: none !important;
+        }
+        #trackingTable tbody tr:hover td.sticky-act-col,
+        #reworkTable tbody tr:hover td.sticky-act-col {
+            background-color: #e9ecef !important;
+            transform-origin: right center;
+            z-index: 25 !important;
+            box-shadow: none !important;
+        }
+
+        /* 7. Sticky Right Column (Act.) */
+        #trackingTable thead th.sticky-act-col,
+        #reworkTable thead th.sticky-act-col {
+            position: sticky !important;
+            top: 0 !important;
+            right: 0 !important;
+            z-index: 120 !important;
+            background-color: #5e6b77 !important;
+            color: #ffffff !important;
+            border-left: 2px solid #dee2e6 !important;
+            min-width: 85px !important;
+            width: 85px !important;
+            box-sizing: border-box !important;
+        }
+        #trackingTable tbody td.sticky-act-col,
+        #reworkTable tbody td.sticky-act-col {
+            position: sticky !important;
+            right: 0 !important;
+            z-index: 10 !important;
+            border-left: 2px solid #dee2e6 !important;
+            min-width: 85px !important;
+            width: 85px !important;
+            box-sizing: border-box !important;
+        }
+        #trackingTable tbody tr:nth-child(even) td.sticky-act-col,
+        #reworkTable tbody tr:nth-child(even) td.sticky-act-col { background-color: #f2f4f6 !important; }
+        #trackingTable tbody tr:nth-child(odd) td.sticky-act-col,
+        #reworkTable tbody tr:nth-child(odd) td.sticky-act-col { background-color: #ffffff !important; }
+        #trackingTable tbody tr:hover td.sticky-act-col,
+        #reworkTable tbody tr:hover td.sticky-act-col { background-color: #c4cbd3 !important; }
+
+        /* 8. Reworks & Corrections completed row highlight (Darker Purple Highlight) */
+        #reworkTable tbody tr.row-rework-completed td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr.row-rework-completed:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr.row-rework-completed:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr.row-rework-completed td.sticky-col-1,
+        #reworkTable tbody tr.row-rework-completed td.sticky-col-2,
+        #reworkTable tbody tr.row-rework-completed td.sticky-col-3,
+        #reworkTable tbody tr.row-rework-completed td.sticky-col-4,
+        #reworkTable tbody tr.row-rework-completed:nth-child(odd) td.sticky-col-1,
+        #reworkTable tbody tr.row-rework-completed:nth-child(odd) td.sticky-col-2,
+        #reworkTable tbody tr.row-rework-completed:nth-child(odd) td.sticky-col-3,
+        #reworkTable tbody tr.row-rework-completed:nth-child(odd) td.sticky-col-4,
+        #reworkTable tbody tr.row-rework-completed:nth-child(even) td.sticky-col-1,
+        #reworkTable tbody tr.row-rework-completed:nth-child(even) td.sticky-col-2,
+        #reworkTable tbody tr.row-rework-completed:nth-child(even) td.sticky-col-3,
+        #reworkTable tbody tr.row-rework-completed:nth-child(even) td.sticky-col-4,
+        #reworkTable tbody tr.row-rework-completed td.sticky-act-col,
+        #reworkTable tbody tr.row-rework-completed:nth-child(odd) td.sticky-act-col,
+        #reworkTable tbody tr.row-rework-completed:nth-child(even) td.sticky-act-col {
+            background-color: #d8b4fe !important;
+        }
+        #reworkTable tbody tr.row-rework-completed:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr.row-rework-completed:hover td.sticky-col-1,
+        #reworkTable tbody tr.row-rework-completed:hover td.sticky-col-2,
+        #reworkTable tbody tr.row-rework-completed:hover td.sticky-col-3,
+        #reworkTable tbody tr.row-rework-completed:hover td.sticky-col-4,
+        #reworkTable tbody tr.row-rework-completed:hover td.sticky-act-col {
+            background-color: #c49bfb !important;
         }
 
         body { background-color: #f5f7fa; font-size: 12.5px; }
         .card { border: none; border-radius: 8px; box-shadow: 0 1px 10px rgba(0,0,0,0.05); }
         
         /* Dashboard Card Styles */
-        /* .filter-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; } */
         .filter-card { background: #5e6b77 !important; color: white; }
         .stat-card { transition: transform 0.3s; padding: 10px; border-radius: 8px; min-width: 140px;}
         .stat-card:hover { transform: translateY(-3px); }
         .report-icon { font-size: 2rem; opacity: 0.3; }
         
         /* Grid Table Styles - Full Width Wide Table */
-        .table-responsive { max-height: 65vh; overflow-y: auto; overflow-x: auto; }
-        .table th { background-color: #5e6b77 !important; color:  #ffffff !important; border: 1px solid #dee2e6; font-weight: 600; font-size: 12.5px; padding: 8px 10px; white-space: nowrap; position: sticky; top: 0; z-index: 10; text-align: center; }
-        .table td { vertical-align: middle; padding: 6px 10px; font-size: 12.5px; border: 1px solid #dee2e6; text-align: center; white-space: nowrap; }
+        .table-responsive { 
+            max-height: 65vh; 
+            overflow-y: auto !important; 
+            overflow-x: auto !important; 
+            scrollbar-color: #6c757d #f1f1f1 !important;
+            scrollbar-width: thin !important;
+        }
+        .table-responsive::-webkit-scrollbar {
+            width: 10px !important;
+            height: 10px !important;
+        }
+        .table-responsive::-webkit-scrollbar-track {
+            background: #f1f1f1 !important;
+            border-radius: 4px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb {
+            background: #6c757d !important;
+            border-radius: 4px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb:hover {
+            background: #5a6268 !important;
+        }
+        .table th { background-color: #5e6b77 !important; color:  #ffffff !important; font-weight: 600; font-size: 12.5px; padding: 8px 10px; white-space: nowrap; position: sticky; top: 0; z-index: 10; text-align: center; }
+        .table td { vertical-align: middle; padding: 6px 10px; font-size: 12.5px; text-align: center; white-space: nowrap; }
         
-        /* Custom Colors for Assigned User Columns */
-        .bg-cell-unassigned { background-color: #ffc107 !important; color: #000 !important; font-weight: bold; }
-        .bg-cell-assigned { background-color: #fd7e14 !important; color: #fff !important; font-weight: bold; }
-        .bg-cell-completed { background-color: #198754 !important; color: #fff !important; font-weight: bold; }
+        /* Custom Colors for Assigned User Columns (High Specificity to preserve exact colors) */
+        #trackingTable tbody td.bg-primary,
+        #trackingTable tbody tr td.bg-primary,
+        #reworkTable tbody td.bg-primary,
+        #reworkTable tbody tr td.bg-primary,
+        .bg-primary { background-color: #0d6efd !important; color: #ffffff !important; font-weight: bold !important; }
+        
+        #trackingTable tbody td.bg-cell-completed,
+        #trackingTable tbody tr td.bg-cell-completed,
+        #reworkTable tbody td.bg-cell-completed,
+        #reworkTable tbody tr td.bg-cell-completed,
+        .bg-cell-completed { background-color: #198754 !important; color: #ffffff !important; font-weight: bold !important; }
+        
+        #trackingTable tbody td.bg-cell-assigned,
+        #trackingTable tbody tr td.bg-cell-assigned,
+        #reworkTable tbody td.bg-cell-assigned,
+        #reworkTable tbody tr td.bg-cell-assigned,
+        .bg-cell-assigned { background-color: #fd7e14 !important; color: #ffffff !important; font-weight: bold !important; }
+        
+        #trackingTable tbody td.bg-cell-unassigned,
+        #trackingTable tbody tr td.bg-cell-unassigned,
+        #reworkTable tbody td.bg-cell-unassigned,
+        #reworkTable tbody tr td.bg-cell-unassigned,
+        .bg-cell-unassigned { background-color: #ffc107 !important; color: #000000 !important; font-weight: bold !important; }
+
+        /* Row hover state brightens task status cell colors with zero shadow */
+        #trackingTable tbody tr:hover td.bg-primary,
+        #reworkTable tbody tr:hover td.bg-primary { background-color: #267dff !important; color: #ffffff !important; box-shadow: none !important; }
+        #trackingTable tbody tr:hover td.bg-cell-completed,
+        #reworkTable tbody tr:hover td.bg-cell-completed { background-color: #20a768 !important; color: #ffffff !important; box-shadow: none !important; }
+        #trackingTable tbody tr:hover td.bg-cell-assigned,
+        #reworkTable tbody tr:hover td.bg-cell-assigned { background-color: #ff8f33 !important; color: #ffffff !important; box-shadow: none !important; }
+        #trackingTable tbody tr:hover td.bg-cell-unassigned,
+        #reworkTable tbody tr:hover td.bg-cell-unassigned { background-color: #ffd233 !important; color: #000000 !important; box-shadow: none !important; }
         
         /* Status Badges */
         .badge-cyan { color: #000; font-weight: 700; font-size: 12px; }
@@ -771,10 +1274,10 @@ if ($results && $results->num_rows > 0) {
         <div class="card mb-3 shadow-sm border">
             <div class="card-body p-2">
                 <form method="get" class="row g-2 compact-filter align-items-end">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" name="search" placeholder="Sort by ID/Client/Article" value="<?= h($search) ?>" class="form-control">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="client" class="form-select">
                             <option value="">Sort by Client</option>
                             <?php foreach ($page_clients as $pc): 
@@ -785,30 +1288,64 @@ if ($results && $results->num_rows > 0) {
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <select name="process" class="form-select">
-                            <option value="">Sort by Process</option>
-                            <option value="NLM" <?= strcasecmp($filter_process, 'NLM') === 0 ? 'selected' : '' ?>>NLM</option>
-                            <option value="JATS" <?= strcasecmp($filter_process, 'JATS') === 0 ? 'selected' : '' ?>>JATS</option>
-                            <option value="Clockss" <?= strcasecmp($filter_process, 'Clockss') === 0 ? 'selected' : '' ?>>Clockss</option>
-                            <option value="Scielo" <?= strcasecmp($filter_process, 'Scielo') === 0 ? 'selected' : '' ?>>Scielo</option>
-                            <option value="EBSCO" <?= strcasecmp($filter_process, 'EBSCO') === 0 ? 'selected' : '' ?>>EBSCO</option>
-                            <option value="PubMed" <?= strcasecmp($filter_process, 'PubMed') === 0 ? 'selected' : '' ?>>PubMed</option>
-                            <option value="Biblat" <?= strcasecmp($filter_process, 'Biblat') === 0 ? 'selected' : '' ?>>Biblat</option>
-                            <option value="DOAJ" <?= strcasecmp($filter_process, 'DOAJ') === 0 ? 'selected' : '' ?>>DOAJ</option>
-                            <option value="HTML" <?= strcasecmp($filter_process, 'HTML') === 0 ? 'selected' : '' ?>>HTML</option>
-                            <option value="New HTML" <?= strcasecmp($filter_process, 'New HTML') === 0 ? 'selected' : '' ?>>New HTML</option>
-                            <option value="Direct HTML" <?= strcasecmp($filter_process, 'Direct HTML') === 0 ? 'selected' : '' ?>>Direct HTML</option>
-                        </select>
+                        <div class="dropdown w-100" id="procDropdownWrap" style="position: relative;">
+                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
+                                    type="button" id="processDropdownBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 8px; cursor: pointer;">
+                                <span id="processDropdownText" class="text-truncate me-1">
+                                    <?= !empty($process_btn_text) ? h($process_btn_text) : 'Sort by Process' ?>
+                                </span>
+                                <i class="fas fa-chevron-down text-muted" style="font-size: 10px;"></i>
+                            </button>
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="processDropdownMenu" aria-labelledby="processDropdownBtn" style="max-height: 280px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
+                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT PROCESSES</span>
+                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearProcessesLink" style="font-size: 11px;">Clear</a>
+                                </li>
+                                <?php 
+                                $available_processes = ['NLM', 'JATS', 'Clockss', 'Scielo', 'EBSCO', 'PubMed', 'Biblat', 'DOAJ', 'HTML', 'New HTML', 'Direct HTML'];
+                                $selected_processes_lower = array_map('strtolower', $filter_processes);
+                                foreach ($available_processes as $p_opt): 
+                                    $p_checked = in_array(strtolower($p_opt), $selected_processes_lower);
+                                ?>
+                                <li class="px-2 py-1">
+                                    <div class="form-check">
+                                        <input class="form-check-input process-check-item" type="checkbox" name="processes[]" value="<?= h($p_opt) ?>" id="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" <?= $p_checked ? 'checked' : '' ?>>
+                                        <label class="form-check-label w-100" for="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" style="cursor: pointer;">
+                                            <?= h($p_opt) ?>
+                                        </label>
+                                    </div>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
                     </div>
                     <div class="col-md-3">
                         <select name="job_status" class="form-select">
                             <option value="">Filter by Job Status</option>
+                            <option value="Need to assign" <?= strcasecmp($filter_job_status, 'Need to assign') === 0 ? 'selected' : '' ?>>Need to assign</option>
                             <option value="Query" <?= strcasecmp($filter_job_status, 'Query') === 0 ? 'selected' : '' ?>>Query</option>
                             <option value="Rework/Correction" <?= strcasecmp($filter_job_status, 'Rework/Correction') === 0 ? 'selected' : '' ?>>Rework/Correction</option>
+                            <option value="Sample" <?= strcasecmp($filter_job_status, 'Sample') === 0 ? 'selected' : '' ?>>Sample</option>
                             <option value="Hold" <?= strcasecmp($filter_job_status, 'Hold') === 0 ? 'selected' : '' ?>>Hold</option>
                             <option value="Inprocess" <?= strcasecmp($filter_job_status, 'Inprocess') === 0 ? 'selected' : '' ?>>Inprocess</option>
                             <option value="Despatched" <?= strcasecmp($filter_job_status, 'Despatched') === 0 ? 'selected' : '' ?>>Despatched</option>
                             <option value="PNR" <?= strcasecmp($filter_job_status, 'PNR') === 0 ? 'selected' : '' ?>>PNR</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select name="month" class="form-select">
+                            <option value="">Filter by Month</option>
+                            <?php 
+                            $months_list = [
+                                '1' => 'January', '2' => 'February', '3' => 'March', '4' => 'April',
+                                '5' => 'May', '6' => 'June', '7' => 'July', '8' => 'August',
+                                '9' => 'September', '10' => 'October', '11' => 'November', '12' => 'December'
+                            ];
+                            foreach ($months_list as $mnum => $mname):
+                            ?>
+                                <option value="<?= $mnum ?>" <?= $filter_month === (string)$mnum ? 'selected' : '' ?>><?= $mname ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
@@ -843,7 +1380,7 @@ if ($results && $results->num_rows > 0) {
                     </div>
                     <div class="col-md-3 d-flex gap-1">
                         <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <a href="xml_unique_start.php" class="btn btn-outline-secondary btn-sm" title="Reset Filters"><i class="fas fa-undo"></i></a>
+                        <a href="xml_unique_start.php" class="btn btn-outline-secondary btn-sm text-nowrap" title="Reset Filters"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>
                 </form>
             </div>
@@ -876,7 +1413,7 @@ if ($results && $results->num_rows > 0) {
                                 <th>Direct HTML</th>
                                 <th>Job Status</th>
                                 <th>TAT</th>
-                                <th>Missed TAT</th>
+                                <th class="border-missed-tat">Missed TAT</th>
                                 
                                 <th>Img Inst.</th>
 
@@ -898,12 +1435,50 @@ if ($results && $results->num_rows > 0) {
                                 
                                 <th>Despatched Date</th>
                                 <th>Remarks</th>
-                                <th style="position: sticky; right: 0; background: #f8f9fa; z-index: 11; min-width: 85px;">Act.</th>
+                                <th class="sticky-act-col">Act.</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if ($results->num_rows > 0): $i=0;
-                                while($row = $results->fetch_assoc()): $i=$i+1; 
+                            <?php 
+                            $tot_articles    = 0;
+                            $tot_nlm         = 0;
+                            $tot_jats        = 0;
+                            $tot_clockss     = 0;
+                            $tot_scielo      = 0;
+                            $tot_ebsco       = 0;
+                            $tot_pubmed      = 0;
+                            $tot_biblat      = 0;
+                            $tot_doaj        = 0;
+                            $tot_html        = 0;
+                            $tot_new_html    = 0;
+                            $tot_direct_html = 0;
+
+                            $parse_num = function($val) {
+                                if (empty($val) || $val === '-' || strtolower(trim((string)$val)) === 'n/a' || strtolower(trim((string)$val)) === 'na') {
+                                    return 0;
+                                }
+                                if (is_numeric($val)) return (float)$val;
+                                if (preg_match('/(\d+(\.\d+)?)/', (string)$val, $m)) {
+                                    return (float)$m[1];
+                                }
+                                return 0;
+                            };
+
+                            if (count($main_jobs) > 0): $i=0;
+                                foreach($main_jobs as $row): $i=$i+1; 
+                                    $tot_articles    += $parse_num($row['article'] ?? 0);
+                                    $tot_nlm         += $parse_num($row['nlm'] ?? 0);
+                                    $tot_jats        += $parse_num($row['jats'] ?? 0);
+                                    $tot_clockss     += $parse_num($row['clockss'] ?? 0);
+                                    $tot_scielo      += $parse_num($row['scielo'] ?? 0);
+                                    $tot_ebsco       += $parse_num($row['ebsco'] ?? 0);
+                                    $tot_pubmed      += $parse_num($row['pubmed'] ?? 0);
+                                    $tot_biblat      += $parse_num($row['biblat'] ?? 0);
+                                    $tot_doaj        += $parse_num($row['doaj'] ?? 0);
+                                    $tot_html        += $parse_num($row['html'] ?? 0);
+                                    $tot_new_html    += $parse_num($row['new_html'] ?? 0);
+                                    $tot_direct_html += $parse_num($row['direct_html'] ?? 0);
+
                                     $is_tracked = !empty($row['rec_date']);
                                     
                                     // Raw value formatted for Datetime-Local Picker
@@ -917,42 +1492,53 @@ if ($results && $results->num_rows > 0) {
                                         if($tTime) $tatModalVal = date('Y-m-d', $tTime);
                                     }
 
-                                    // --- NEW LOGIC: AUTO-DISPATCH CHECK FOR ALL TASKS ---
+                                    // --- STRICT AUTO-DISPATCH CHECK FOR ALL 15 TASKS ---
+                                    $taskVals = $is_tracked ? getJobTaskStatusList($row) : [];
+                                    $has_orange_assigned = false;
+                                    $has_any_completed   = false;
                                     if ($is_tracked) {
-                                        $user_columns_check = [
-                                            $row['Image_user'], $row['Table_user'], $row['WPContent_user'], 
-                                            $row['nlm_user'], $row['jats_user'], $row['clockss_user'],
-                                            $row['Scielo_user'], $row['ebsco_user'], $row['pubmed_user'], 
-                                            $row['biblat_user'], $row['doaj_user'],
-                                            $row['HTML_user'], $row['new_html_user'], $row['direct_html_user'], $row['QC_user']
-                                        ];
-
-                                        $all_tasks_completed = true;
-                                        $has_valid_task = false;
-
-                                        foreach ($user_columns_check as $col_val) {
-                                            $v = trim((string)$col_val);
-                                            if ($v === 'N/A' || $v === 'NA' || $v === '-' || $v === '') {
-                                                continue; 
+                                        foreach ($taskVals as $col_val) {
+                                            $color = getUserColorClass($col_val);
+                                            if ($color === 'bg-cell-assigned') {
+                                                $has_orange_assigned = true;
                                             }
-                                            
-                                            $has_valid_task = true;
-                                            if (strpos($v, '✓') === false && strpos(strtolower($v), 'done') === false && strpos(strtolower($v), 'completed') === false) {
-                                                $all_tasks_completed = false;
-                                                break;
+                                            if ($color === 'bg-cell-completed') {
+                                                $has_any_completed = true;
                                             }
                                         }
-                                        if ($has_valid_task && $all_tasks_completed && $row['job_status'] !== 'Despatched') {
-                                            $row['job_status'] = 'Despatched'; 
-                                            
-                                            if (empty($row['despatched_date']) || $row['despatched_date'] == '0000-00-00') {
-                                                $row['despatched_date'] = date('Y-m-d H:i:s'); 
+                                        $is_completed = isJobFullyCompleted($taskVals);
+                                        if ($is_completed) {
+                                            // All applicable tasks are 100% completed (has ✓ / Done)
+                                            if ($row['job_status'] !== 'Despatched' || empty($row['despatched_date']) || $row['despatched_date'] == '0000-00-00' || $row['despatched_date'] == '0000-00-00 00:00:00') {
+                                                $row['job_status'] = 'Despatched'; 
+                                                
+                                                if (empty($row['despatched_date']) || $row['despatched_date'] == '0000-00-00' || $row['despatched_date'] == '0000-00-00 00:00:00') {
+                                                    $row['despatched_date'] = date('Y-m-d H:i:s'); 
+                                                }
+                                                
+                                                $upd_id = (int)$row['job_id'];
+                                                $upd_date = $row['despatched_date'];
+                                                $mysqli->query("UPDATE unique_xml_jobs SET job_status = 'Despatched', despatched_date = '$upd_date' WHERE job_id = $upd_id");
+                                                $mysqli->query("UPDATE jobs SET dispatch_date = '$upd_date' WHERE job_id = $upd_id");
                                             }
-                                            
-                                            $upd_id = (int)$row['job_id'];
-                                            $upd_date = $row['despatched_date'];
-                                            $mysqli->query("UPDATE unique_xml_jobs SET job_status = 'Despatched', despatched_date = '$upd_date' WHERE job_id = $upd_id");
-                                            $mysqli->query("UPDATE jobs SET dispatch_date = '$upd_date' WHERE job_id = $upd_id");
+                                        } else {
+                                            // Job has unassigned (Assign / Blue) or in-progress (Orange) tasks!
+                                            // If it was prematurely marked as Despatched, revert it to prevent false dispatch date
+                                            if ($row['job_status'] === 'Despatched') {
+                                                $upd_id = (int)$row['job_id'];
+                                                $has_any_assigned = false;
+                                                foreach ($taskVals as $tv) {
+                                                    if ($tv !== 'N/A' && $tv !== 'NA' && $tv !== '-' && $tv !== '') {
+                                                        $has_any_assigned = true;
+                                                        break;
+                                                    }
+                                                }
+                                                $revert_status = $has_any_assigned ? 'Inprocess' : 'Need to Assign';
+                                                $row['job_status'] = $revert_status;
+                                                $row['despatched_date'] = null;
+                                                $mysqli->query("UPDATE unique_xml_jobs SET job_status = '$revert_status', despatched_date = NULL WHERE job_id = $upd_id");
+                                                $mysqli->query("UPDATE jobs SET dispatch_date = NULL WHERE job_id = $upd_id");
+                                            }
                                         }
                                     }
                             ?>
@@ -1066,7 +1652,7 @@ if ($results && $results->num_rows > 0) {
     ?>
 </td> -->
 
-<td>
+<td class="border-missed-tat">
     <?php 
     if ($is_tracked && !empty($row['tat_to_client'])) {
         $today_ts = strtotime(date('Y-m-d'));
@@ -1091,52 +1677,21 @@ if ($results && $results->num_rows > 0) {
                               
                                 <!-- Exact Columns Assigned Users -->
                                 <?php if($is_tracked): 
-                                    // Helper function to safely trim null values from DB
-                                    $safe_trim = function($val) { return trim((string)$val); };
-
-                                    // 1. Dependency Checks (Safe handling for NULL)
-                                    $img_na = ($safe_trim($row['instruction_to_image'])==='' || $safe_trim($row['instruction_to_image'])==='-' || strtolower($safe_trim($row['instruction_to_image']))==='no images');
-                                    $nlm_na = ($safe_trim($row['nlm'] ?? '')==='' || $safe_trim($row['nlm'] ?? '')==='-');
-                                    $jats_na = ($safe_trim($row['jats'] ?? '')==='' || $safe_trim($row['jats'] ?? '')==='-');
-                                    $clockss_na = ($safe_trim($row['clockss'] ?? '')==='' || $safe_trim($row['clockss'] ?? '')==='-');
-
-                                    $html_na = ($safe_trim($row['html'])==='' || $safe_trim($row['html'])==='-');
-                                    $nhtml_na = ($safe_trim($row['new_html'])==='' || $safe_trim($row['new_html'])==='-');
-                                    $dhtml_na = ($safe_trim($row['direct_html'])==='' || $safe_trim($row['direct_html'])==='-');
-
-                                    $scielo_na = ($safe_trim($row['scielo'] ?? '')==='' || $safe_trim($row['scielo'] ?? '')==='-');
-                                    $ebsco_na = ($safe_trim($row['ebsco'] ?? '')==='' || $safe_trim($row['ebsco'] ?? '')==='-');
-
-                                    $pubmed_na = ($safe_trim($row['pubmed'] ?? '')==='' || $safe_trim($row['pubmed'] ?? '')==='-');
-                                    $biblat_na = ($safe_trim($row['biblat'] ?? '')==='' || $safe_trim($row['biblat'] ?? '')==='-');
-                                    $doaj_na = ($safe_trim($row['doaj'] ?? '')==='' || $safe_trim($row['doaj'] ?? '')==='-');
-
-                                    // 2. Format final value Helper
-                                    $is_empty = function($val) use ($safe_trim) { 
-                                        $v = $safe_trim($val); 
-                                        return ($v === '' || $v === 'N/A' || $v === 'NA'); 
-                                    };
-
-                                    $valImg = $img_na ? 'N/A' : ($is_empty($row['Image_user']) ? '-' : $row['Image_user']);
-                                    $valTbl = $is_empty($row['Table_user']) ? '-' : $row['Table_user'];
-                                    $valWp = $is_empty($row['WPContent_user']) ? '-' : $row['WPContent_user'];
-
-                                    $valNlm = $nlm_na ? 'N/A' : ($is_empty($row['nlm_user'] ?? '') ? '-' : $row['nlm_user']);
-                                    $valJats = $jats_na ? 'N/A' : ($is_empty($row['jats_user'] ?? '') ? '-' : ($row['jats_user'] ?? ''));
-                                    $valClockss = $clockss_na ? 'N/A' : ($is_empty($row['clockss_user'] ?? '') ? '-' : ($row['clockss_user'] ?? ''));
-
-                                    $valHtml = $html_na ? 'N/A' : ($is_empty($row['HTML_user']) ? '-' : $row['HTML_user']);
-                                    $valNhtml = $nhtml_na ? 'N/A' : ($is_empty($row['new_html_user']) ? '-' : $row['new_html_user']);
-                                    $valDhtml = $dhtml_na ? 'N/A' : ($is_empty($row['direct_html_user'] ?? '') ? '-' : ($row['direct_html_user'] ?? ''));
-
-                                    $valScielo = $scielo_na ? 'N/A' : ($is_empty($row['Scielo_user'] ?? '') ? '-' : ($row['Scielo_user'] ?? ''));
-                                    $valEbsco = $ebsco_na ? 'N/A' : ($is_empty($row['ebsco_user'] ?? '') ? '-' : ($row['ebsco_user'] ?? ''));
-
-                                    $valPubmed = $pubmed_na ? 'N/A' : ($is_empty($row['pubmed_user'] ?? '') ? '-' : ($row['pubmed_user'] ?? ''));
-                                    $valBiblat = $biblat_na ? 'N/A' : ($is_empty($row['biblat_user'] ?? '') ? '-' : ($row['biblat_user'] ?? ''));
-                                    $valDoaj = $doaj_na ? 'N/A' : ($is_empty($row['doaj_user'] ?? '') ? '-' : ($row['doaj_user'] ?? ''));
-
-                                    $valQc = $is_empty($row['QC_user']) ? '-' : $row['QC_user'];
+                                    $valImg     = $taskVals['valImg'];
+                                    $valTbl     = $taskVals['valTbl'];
+                                    $valWp      = $taskVals['valWp'];
+                                    $valNlm     = $taskVals['valNlm'];
+                                    $valJats    = $taskVals['valJats'];
+                                    $valClockss = $taskVals['valClockss'];
+                                    $valHtml    = $taskVals['valHtml'];
+                                    $valNhtml   = $taskVals['valNhtml'];
+                                    $valDhtml   = $taskVals['valDhtml'];
+                                    $valScielo  = $taskVals['valScielo'];
+                                    $valEbsco   = $taskVals['valEbsco'];
+                                    $valPubmed  = $taskVals['valPubmed'];
+                                    $valBiblat  = $taskVals['valBiblat'];
+                                    $valDoaj    = $taskVals['valDoaj'];
+                                    $valQc      = $taskVals['valQc'];
                                 ?>
                                     <td class="<?= getUserColorClass($valImg) ?>"><?= renderUserVal($valImg) ?></td>
                                     <td class="<?= getUserColorClass($valTbl) ?>"><?= renderUserVal($valTbl) ?></td>
@@ -1163,45 +1718,15 @@ if ($results && $results->num_rows > 0) {
                                 <?php endif; ?>
                                 
                                 <td>
-                                        <?php 
-                                        // Check all assigned columns in this row
-                                        $user_columns = [
-                                            $row['Image_user'], 
-                                            $row['Table_user'], 
-                                            $row['WPContent_user'], 
-                                            $row['nlm_user'], 
-                                            $row['HTML_user'], 
-                                            $row['new_html_user'], 
-                                            $row['Scielo_user'], 
-                                            $row['pubmed_user'], 
-                                            $row['QC_user']
-                                        ];
-
-                                        $has_orange_assigned = false;
-                                        $has_any_completed   = false;
-
-                                        foreach ($user_columns as $col_val) {
-                                            $color = getUserColorClass($col_val);
-                                            
-                                            // If any task is still in Orange (In-Progress)
-                                            if ($color === 'bg-cell-assigned') {
-                                                $has_orange_assigned = true;
-                                                break;
-                                            }
-                                            
-                                            if ($color === 'bg-cell-completed') {
-                                                $has_any_completed = true;
-                                            }
-                                        }
-
-                                        // Only show date if NO task is orange AND at least assigned tasks are green (completed)
-                                        if ($is_tracked && !$has_orange_assigned && $has_any_completed && !empty($row['despatched_date']) && $row['despatched_date'] !== '0000-00-00') {
-                                            echo formatDateTime($row['despatched_date'], 'd-M-Y H:i');
-                                        } else {
-                                            echo '-';
-                                        }
-                                        ?>
-                                    </td>
+                                    <?php 
+                                    // Strictly show Despatched Date ONLY when ALL tasks are 100% completed (Zero Blue and Zero Orange)
+                                    if ($is_tracked && isJobFullyCompleted($taskVals) && !empty($row['despatched_date']) && $row['despatched_date'] !== '0000-00-00' && $row['despatched_date'] !== '0000-00-00 00:00:00') {
+                                        echo formatDateTime($row['despatched_date'], 'd-M-Y H:i');
+                                    } else {
+                                        echo '-';
+                                    }
+                                    ?>
+                                </td>
                                 <!-- <td><?= $is_tracked && !empty($row['Billed']) ? h($row['Billed']) : '-' ?></td> -->
 
                                 <td>
@@ -1210,7 +1735,7 @@ if ($results && $results->num_rows > 0) {
                                     <?php else: ?>-<?php endif; ?>
                                 </td>
                                 
-                                <td class="align-middle bg-light" style="position: sticky; right: 0; border-left: 2px solid #dee2e6;">
+                                <td class="align-middle sticky-act-col">
                                     <div class="d-flex justify-content-center gap-1">
                                         <!-- Edit Job Button -->
                                         <button class="btn btn-sm btn-primary py-0 px-2 shadow-sm" title="Edit Job"
@@ -1286,12 +1811,406 @@ if ($results && $results->num_rows > 0) {
                                     </div>
                                 </td>
                             </tr>
-                            <?php endwhile; else: ?>
+                            <?php endforeach; else: ?>
                             <tr>
                                 <td colspan="30" class="text-center py-4 text-muted">
                                     <i class="fas fa-inbox fa-2x mb-2"></i>
                                     <h6>No XML jobs found</h6>
                                     <p class="mb-0">Try adjusting your filters or add a new job.</p>
+                                </td>
+                            </tr>
+                            <?php endif; ?>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td class="sticky-col-1 fw-bold text-center"></td>
+                                <td class="sticky-col-2 fw-bold text-center"></td>
+                                <td class="sticky-col-3 fw-bold text-center"></td>
+                                <td class="sticky-col-4 fw-bold text-center text-uppercase">TOTAL</td>
+                                <td class="fw-bold text-center text-dark" style="font-size: 12px;"><?= $tot_articles > 0 ? $tot_articles : '-' ?></td>
+                                
+                                <td><span class="badge-cyan fw-bold"><?= $tot_nlm > 0 ? $tot_nlm : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_jats > 0 ? $tot_jats : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_clockss > 0 ? $tot_clockss : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_scielo > 0 ? $tot_scielo : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_ebsco > 0 ? $tot_ebsco : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_pubmed > 0 ? $tot_pubmed : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_biblat > 0 ? $tot_biblat : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_doaj > 0 ? $tot_doaj : '-' ?></span></td>
+                                
+                                <td><span class="badge-cyan fw-bold"><?= $tot_html > 0 ? $tot_html : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_new_html > 0 ? $tot_new_html : '-' ?></span></td>
+                                <td><span class="badge-cyan fw-bold"><?= $tot_direct_html > 0 ? $tot_direct_html : '-' ?></span></td>
+                                
+                                <td>-</td>
+                                <td>-</td>
+                                <td class="border-missed-tat">-</td>
+                                
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td class="sticky-act-col"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reworks and Corrections Data Table -->
+        <div class="card shadow-sm border mt-4 mb-4">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center" style="background-color: #5e6b77; color: #ffffff;">
+                <h6 class="mb-0 fw-bold" style="font-size: 14px;"><i class="fas fa-tools me-2"></i>Reworks, Corrections & Samples</h6>
+                <span class="badge bg-light text-dark fw-bold"><?= count($rework_jobs) ?> Records</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0" id="reworkTable">
+                        <thead>
+                            <tr>
+                                <th class="sticky-col-1">S.No</th>
+                                <th class="sticky-col-2">Rec Date (Time)</th>
+                                <th class="sticky-col-3">Client Name</th>
+                                <th class="sticky-col-4">Journal / Issue</th>
+                                <th>No.of Article</th>
+                                
+                                <th>NLM</th>
+                                <th>JATS</th>
+                                <th>Clockss</th>
+                                <th>Scielo</th>
+                                <th>EBSCO</th>
+                                <th>PubMed</th>
+                                <th>Biblat</th>
+                                <th>DOAJ</th>
+                                
+                                <th>HTML</th>
+                                <th>New HTML</th>
+                                <th>Direct HTML</th>
+                                <th>Job Status</th>
+                                <th>TAT</th>
+                                <th class="border-missed-tat">Missed TAT</th>
+                                
+                                <th>Img Inst.</th>
+
+                                <th>Image</th>
+                                <th>Table</th>
+                                <th>WP</th>
+                                <th>NLM</th>
+                                <th>JATS</th>
+                                <th>Clockss</th>
+                                <th>HTML</th>
+                                <th>New HTML</th>
+                                <th>Direct HTML</th>
+                                <th>Scielo</th>
+                                <th>EBSCO</th>
+                                <th>PubMed</th>
+                                <th>Biblat</th>
+                                <th>DOAJ</th>
+                                <th>QC</th>
+                                
+                                <th>Despatched Date</th>
+                                <th>Remarks</th>
+                                <th class="sticky-act-col">Act.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (count($rework_jobs) > 0): $k=0;
+                                foreach($rework_jobs as $row): $k=$k+1; 
+                                    $is_tracked = !empty($row['rec_date']);
+                                    
+                                    // Raw value formatted for Datetime-Local Picker
+                                    $recDateRaw = (!empty($row['rec_date']) && $row['rec_date'] != '0000-00-00 00:00:00') ? date('Y-m-d\TH:i', strtotime($row['rec_date'])) : '';
+                                    
+                                    // Parse TAT Date for the picker
+                                    $tatValRaw = $row['tat_to_client'];
+                                    $tatModalVal = '';
+                                    if(!empty($tatValRaw)) {
+                                        $tTime = strtotime($tatValRaw);
+                                        if($tTime) $tatModalVal = date('Y-m-d', $tTime);
+                                    }
+
+                                    // --- STRICT AUTO-DISPATCH CHECK FOR REMARKS AND CORRECTIONS ---
+                                    $taskVals = $is_tracked ? getJobTaskStatusList($row) : [];
+                                    $has_orange_assigned = false;
+                                    $has_any_completed   = false;
+                                    if ($is_tracked) {
+                                        foreach ($taskVals as $col_val) {
+                                            $color = getUserColorClass($col_val);
+                                            if ($color === 'bg-cell-assigned') {
+                                                $has_orange_assigned = true;
+                                            }
+                                            if ($color === 'bg-cell-completed') {
+                                                $has_any_completed = true;
+                                            }
+                                        }
+                                        $is_completed = isJobFullyCompleted($taskVals);
+                                        // For Rework/Correction jobs: preserve job_status = 'Rework/Correction' so it strictly stays in this table, but record dispatched date
+                                        if ($is_completed) {
+                                            if (empty($row['despatched_date']) || $row['despatched_date'] == '0000-00-00' || $row['despatched_date'] == '0000-00-00 00:00:00') {
+                                                $row['despatched_date'] = date('Y-m-d H:i:s'); 
+                                                $upd_id = (int)$row['job_id'];
+                                                $upd_date = $row['despatched_date'];
+                                                $mysqli->query("UPDATE unique_xml_jobs SET despatched_date = '$upd_date' WHERE job_id = $upd_id");
+                                            }
+                                        } else {
+                                            // If tasks are still in Assign or In-Progress, clear any premature dispatched date
+                                            if (!empty($row['despatched_date']) && $row['despatched_date'] !== '0000-00-00') {
+                                                $upd_id = (int)$row['job_id'];
+                                                $row['despatched_date'] = null;
+                                                $mysqli->query("UPDATE unique_xml_jobs SET despatched_date = NULL WHERE job_id = $upd_id");
+                                            }
+                                        }
+                                    }
+                                    $is_rework_done = $is_tracked && ($is_completed || (!empty($row['despatched_date']) && $row['despatched_date'] !== '0000-00-00' && $row['despatched_date'] !== '0000-00-00 00:00:00'));
+                            ?>
+                            <tr class="<?= $is_rework_done ? 'row-rework-completed' : '' ?>">
+                                <td class="fw-bold sticky-col-1"><?= $k ?></td>
+                                <td class="sticky-col-2"><?= $is_tracked ? formatDateTime($row['rec_date'], 'd-M-Y H:i') : '-' ?></td>
+                                <td class="text-primary fw-bold text-start sticky-col-3" title="<?= h($row['team_client_name'] ?: $row['client_name']) ?>"><?= h($row['team_client_name'] ?: $row['client_name']) ?></td>
+                                <td class="text-start sticky-col-4" title="<?= h($row['journal_issue']) ?>"><?= h($row['journal_issue']) ?: '-' ?></td>
+                                <td><span class="fw-bold text-dark" style="font-size: 12px;"><?= h($row['article']) ?: '-' ?></span></td>
+                                
+                                <td>
+                                    <?php if(!empty($row['nlm']) && $row['nlm'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['nlm']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['jats']) && $row['jats'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['jats']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['clockss']) && $row['clockss'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['clockss']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['scielo']) && $row['scielo'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['scielo']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['ebsco']) && $row['ebsco'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['ebsco']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['pubmed']) && $row['pubmed'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['pubmed']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['biblat']) && $row['biblat'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['biblat']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['doaj']) && $row['doaj'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['doaj']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                
+                                <td>
+                                    <?php if(!empty($row['html']) && $row['html'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['html']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['new_html']) && $row['new_html'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['new_html']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if(!empty($row['direct_html']) && $row['direct_html'] !== '-'): ?>
+                                        <span class="badge-cyan"><?= h($row['direct_html']) ?></span>
+                                    <?php else: ?><span class="text-muted">-</span><?php endif; ?>
+                                </td>  
+                                <td>
+                                    <?php if (trim((string)($row['job_status'] ?? '')) === 'Sample'): ?>
+                                        <span class="badge" style="background-color: #0dcaf0; color: #000; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Sample</span>
+                                    <?php else: ?>
+                                        <span class="badge" style="background-color: #6f42c1; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Rework/Correction</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="fw-bold"><?= $is_tracked && !empty($row['tat_to_client']) ? formatDateTime($row['tat_to_client'], 'd-M-Y') : '-' ?></td>
+                                <td class="border-missed-tat">
+                                    <?php 
+                                    if ($is_tracked && !empty($row['tat_to_client'])) {
+                                        $today_ts = strtotime(date('Y-m-d'));
+                                        $tat_ts = strtotime($row['tat_to_client']);
+                                        
+                                        if ($today_ts > $tat_ts && empty($row['despatched_date'])) {
+                                            $diff = $today_ts - $tat_ts;
+                                            $days = floor($diff / (60 * 60 * 24));
+                                            $dayText = ($days > 1) ? " days" : " day";
+                                            echo '<span class="badge bg-danger">' . $days . $dayText . '</span>';
+                                        } else {
+                                            echo !empty($row['missed_tat']) ? h($row['missed_tat']) : '-';
+                                        }
+                                    } else {
+                                        echo '-';
+                                    }
+                                    ?>
+                                </td>
+                                
+                                <td><?= h($row['instruction_to_image']) ?: '-' ?></td>
+                              
+                                <!-- Exact Columns Assigned Users -->
+                                <?php if($is_tracked): 
+                                    $valImg     = $taskVals['valImg'];
+                                    $valTbl     = $taskVals['valTbl'];
+                                    $valWp      = $taskVals['valWp'];
+                                    $valNlm     = $taskVals['valNlm'];
+                                    $valJats    = $taskVals['valJats'];
+                                    $valClockss = $taskVals['valClockss'];
+                                    $valHtml    = $taskVals['valHtml'];
+                                    $valNhtml   = $taskVals['valNhtml'];
+                                    $valDhtml   = $taskVals['valDhtml'];
+                                    $valScielo  = $taskVals['valScielo'];
+                                    $valEbsco   = $taskVals['valEbsco'];
+                                    $valPubmed  = $taskVals['valPubmed'];
+                                    $valBiblat  = $taskVals['valBiblat'];
+                                    $valDoaj    = $taskVals['valDoaj'];
+                                    $valQc      = $taskVals['valQc'];
+                                ?>
+                                    <td class="<?= getUserColorClass($valImg) ?>"><?= renderUserVal($valImg) ?></td>
+                                    <td class="<?= getUserColorClass($valTbl) ?>"><?= renderUserVal($valTbl) ?></td>
+                                    <td class="<?= getUserColorClass($valWp) ?>"><?= renderUserVal($valWp) ?></td>
+                                    
+                                    <td class="<?= getUserColorClass($valNlm) ?>"><?= renderUserVal($valNlm) ?></td>
+                                    <td class="<?= getUserColorClass($valJats) ?>"><?= renderUserVal($valJats) ?></td>
+                                    <td class="<?= getUserColorClass($valClockss) ?>"><?= renderUserVal($valClockss) ?></td>
+
+                                    <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
+                                    <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
+                                    <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
+
+                                    <td class="<?= getUserColorClass($valScielo) ?>"><?= renderUserVal($valScielo) ?></td>
+                                    <td class="<?= getUserColorClass($valEbsco) ?>"><?= renderUserVal($valEbsco) ?></td>
+
+                                    <td class="<?= getUserColorClass($valPubmed) ?>"><?= renderUserVal($valPubmed) ?></td>
+                                    <td class="<?= getUserColorClass($valBiblat) ?>"><?= renderUserVal($valBiblat) ?></td>
+                                    <td class="<?= getUserColorClass($valDoaj) ?>"><?= renderUserVal($valDoaj) ?></td>
+
+                                    <td class="<?= getUserColorClass($valQc) ?>"><?= renderUserVal($valQc) ?></td>
+                                <?php else: ?>
+                                    <td colspan="15" class="bg-cell-unassigned text-center">-</td>
+                                <?php endif; ?>
+                                
+                                <td>
+                                    <?php 
+                                    // Strictly show Despatched Date ONLY when ALL tasks are 100% completed (Zero Blue and Zero Orange)
+                                    if ($is_tracked && isJobFullyCompleted($taskVals) && !empty($row['despatched_date']) && $row['despatched_date'] !== '0000-00-00' && $row['despatched_date'] !== '0000-00-00 00:00:00') {
+                                        echo formatDateTime($row['despatched_date'], 'd-M-Y H:i');
+                                    } else {
+                                        echo '-';
+                                    }
+                                    ?>
+                                </td>
+
+                                <td>
+                                    <?php if($is_tracked && !empty($row['remarks'])): ?>
+                                        <div class="text-truncate-custom" title="<?= h($row['remarks']) ?>"><?= h($row['remarks']) ?></div>
+                                    <?php else: ?>-<?php endif; ?>
+                                </td>
+                                
+                                <td class="align-middle sticky-act-col">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <!-- Edit Job Button -->
+                                        <button class="btn btn-sm btn-primary py-0 px-2 shadow-sm" title="Edit Job"
+                                            onclick="openJobModal(this)"
+                                            data-job-id="<?= $row['job_id'] ?>"
+                                            data-client-id="<?= $row['client_id'] ?>"
+                                            data-rec-date="<?= $recDateRaw ?>"
+                                            data-journal="<?= h(!empty($row['journal_issue']) ? $row['journal_issue'] : trim(($row['journal_name_client'] ?? '') . ' ' . ($row['issue'] ?? ''))) ?>"
+                                            data-articles="<?= h($row['articles'] ?? '') ?>"
+                                            data-nlm="<?= h($row['nlm'] ?? '') ?>"
+                                            data-jats="<?= h($row['jats'] ?? '') ?>"
+                                            data-clockss="<?= h($row['clockss'] ?? '') ?>"
+                                            data-scielo="<?= h($row['scielo'] ?? '') ?>"
+                                            data-ebsco="<?= h($row['ebsco'] ?? '') ?>"
+                                            data-pubmed="<?= h($row['pubmed'] ?? '') ?>"
+                                            data-biblat="<?= h($row['biblat'] ?? '') ?>"
+                                            data-doaj="<?= h($row['doaj'] ?? '') ?>"
+                                            data-html="<?= h($row['html'] ?? '') ?>"
+                                            data-new-html="<?= h($row['new_html'] ?? '') ?>"
+                                            data-direct-html="<?= h($row['direct_html'] ?? '') ?>"
+                                            data-tat="<?= $tatModalVal ?>"
+                                            data-missed-tat="<?= h($row['missed_tat'] ?? '') ?>"
+                                            data-job-status="<?= h($row['job_status'] ?? '') ?>"
+                                            data-despatched-date="<?= !empty($row['despatched_date']) ? date('Y-m-d\TH:i', strtotime($row['despatched_date'])) : '' ?>"
+                                            data-instruction="<?= h($row['instruction_to_image'] ?? '') ?>"
+                                            data-remarks="<?= h($row['remarks'] ?? '') ?>">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+
+                                        <!-- Delete Job Button -->
+                                        <button class="btn btn-sm btn-danger py-0 px-2 shadow-sm" title="Delete Job" 
+                                                onclick="deleteJob(<?= $row['job_id'] ?>)">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+
+                                        <!-- Assign TM Button -->
+                                        <?php if($is_tracked && $can_assign && ($has_orange_assigned || !$has_any_completed)): ?>
+                                            <button class="btn btn-sm btn-warning py-0 px-2 shadow-sm" title="Assign to TMs"
+                                                onclick="openAssignModal(this)"
+                                                data-job-id="<?= $row['job_id'] ?>"
+                                                data-img="<?= h($row['Image_user'] ?? '') ?>"
+                                                data-tbl="<?= h($row['Table_user'] ?? '') ?>"
+                                                data-wp="<?= h($row['WPContent_user'] ?? '') ?>"
+                                                data-nlm="<?= h($row['nlm_user'] ?? '') ?>"
+                                                data-jats="<?= h($row['jats_user'] ?? '') ?>"
+                                                data-clockss="<?= h($row['clockss_user'] ?? '') ?>"
+                                                data-scielo="<?= h($row['Scielo_user'] ?? '') ?>"
+                                                data-ebsco="<?= h($row['ebsco_user'] ?? '') ?>"
+                                                data-pubmed="<?= h($row['pubmed_user'] ?? '') ?>"
+                                                data-biblat="<?= h($row['biblat_user'] ?? '') ?>"
+                                                data-doaj="<?= h($row['doaj_user'] ?? '') ?>"
+                                                data-html="<?= h($row['HTML_user'] ?? '') ?>"
+                                                data-nhtml="<?= h($row['new_html_user'] ?? '') ?>"
+                                                data-dhtml="<?= h($row['direct_html_user'] ?? '') ?>"
+                                                data-qc="<?= h($row['QC_user'] ?? '') ?>"
+                                                
+                                                data-val-img="<?= h($row['instruction_to_image'] ?? '') ?>"
+                                                data-val-nlm="<?= h($row['nlm'] ?? '') ?>"
+                                                data-val-jats="<?= h($row['jats'] ?? '') ?>"
+                                                data-val-clockss="<?= h($row['clockss'] ?? '') ?>"
+                                                data-val-scielo="<?= h($row['scielo'] ?? '') ?>"
+                                                data-val-ebsco="<?= h($row['ebsco'] ?? '') ?>"
+                                                data-val-pubmed="<?= h($row['pubmed'] ?? '') ?>"
+                                                data-val-biblat="<?= h($row['biblat'] ?? '') ?>"
+                                                data-val-doaj="<?= h($row['doaj'] ?? '') ?>"
+                                                data-val-html="<?= h($row['html'] ?? '') ?>"
+                                                data-val-nhtml="<?= h($row['new_html'] ?? '') ?>"
+                                                data-val-dhtml="<?= h($row['direct_html'] ?? '') ?>"
+                                                >
+                                                <i class="fas fa-user-tag"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                            <?php endforeach; else: ?>
+                            <tr>
+                                <td colspan="38" class="text-center py-4 text-muted">
+                                    <i class="fas fa-inbox fa-2x mb-2"></i>
+                                    <h6>No Reworks and Corrections records found</h6>
                                 </td>
                             </tr>
                             <?php endif; ?>
@@ -1430,6 +2349,7 @@ if ($results && $results->num_rows > 0) {
                                     <option value="">Select...</option>
                                     <option value="Query">Query</option>
                                     <option value="Rework/Correction">Rework/Correction</option>
+                                    <option value="Sample">Sample</option>
                                     <option value="Hold">Hold</option>
                                     <option value="Inprocess">Inprocess</option>
                                     <option value="Despatched">Despatched</option>
@@ -1541,8 +2461,54 @@ if ($results && $results->num_rows > 0) {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+    // Update Process Dropdown Button Label dynamically based on checked items
+    function updateProcessButtonText() {
+        const checked = [];
+        document.querySelectorAll('.process-check-item:checked').forEach(el => {
+            checked.push(el.value);
+        });
+        const btnText = document.getElementById('processDropdownText');
+        if (!btnText) return;
+        if (checked.length === 0) {
+            btnText.textContent = 'Sort by Process';
+        } else if (checked.length <= 2) {
+            btnText.textContent = checked.join(', ');
+        } else {
+            btnText.textContent = checked.length + ' Processes Selected';
+        }
+    }
+
     // Enable all selects automatically upon submitting so disabled inputs accurately submit 'N/A' to DB
     document.addEventListener("DOMContentLoaded", function() {
+        const procBtn = document.getElementById('processDropdownBtn');
+        const procMenu = document.getElementById('processDropdownMenu');
+        if (procBtn && procMenu) {
+            procBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                procMenu.classList.toggle('show');
+            });
+            procMenu.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+            document.addEventListener('click', function(e) {
+                if (!procBtn.contains(e.target) && !procMenu.contains(e.target)) {
+                    procMenu.classList.remove('show');
+                }
+            });
+        }
+
+        document.querySelectorAll('.process-check-item').forEach(el => {
+            el.addEventListener('change', updateProcessButtonText);
+        });
+        const clearLink = document.getElementById('clearProcessesLink');
+        if (clearLink) {
+            clearLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.querySelectorAll('.process-check-item').forEach(el => el.checked = false);
+                updateProcessButtonText();
+            });
+        }
+
         const assignForm = document.getElementById('assignForm');
         if(assignForm) {
             assignForm.addEventListener('submit', function() {
@@ -1686,8 +2652,15 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
         const setSelectVal = (id, assignedUser, taskValue) => {
             const el = document.getElementById(id);
             if (el) {
-                // Remove raw dash UI for initial selection process
-                el.value = (assignedUser === '-') ? '' : assignedUser;
+                // Remove raw dash UI for initial selection process, and handle N/A accurately
+                const u = (assignedUser || '').trim();
+                if (u.toLowerCase() === 'n/a' || u.toLowerCase() === 'na') {
+                    el.value = 'N/A';
+                } else if (u === '-') {
+                    el.value = '';
+                } else {
+                    el.value = u;
+                }
                 
                 // Toggle disabled attribute dynamically based on provided column status validation
                 if (taskValue !== undefined) {

@@ -609,12 +609,13 @@ require 'header.php';
         <?php endif; ?>
 
         <?php if ($mode === 'add' || $mode === 'edit'): ?>
+            <div class="mx-auto" style="max-width:800px;">
             <div class="page-title-container">
                 <h5 class="mb-0 text-white"><?= $mode === 'edit' ? 'Edit' : 'Add' ?> Job</h5>
                 <a href="jobs.php" class="btn btn-sm btn-secondary">Back</a>
             </div>
 
-            <div class="card mx-auto" style="max-width:800px;">
+            <div class="card">
                 <div class="card-body">
                     <form method="post" autocomplete="off" id="jobForm">
                         <input type="hidden" name="action" value="<?= $mode ?>" />
@@ -756,6 +757,7 @@ Article 3
                         </div>
                     </form>
                 </div>
+            </div>
             </div>
 
             <!-- JavaScript for dynamic form behavior -->
@@ -975,8 +977,8 @@ Article 3
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-                    <a href="jobs.php" class="btn btn-secondary btn-sm">Clear</a>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="jobs.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
 

@@ -235,7 +235,12 @@ if ($statusFilter !== '') {
     $params[] = $statusFilter;
     $types .= 's';
 }
-$sql .= " ORDER BY c.$sortBy $sortOrder";
+
+if ($sortBy === 'complaint_date') {
+    $sql .= " ORDER BY c.complaint_date $sortOrder, c.id $sortOrder";
+} else {
+    $sql .= " ORDER BY c.$sortBy $sortOrder, c.complaint_date DESC, c.id DESC";
+}
 
 // Execute query with error checking
 $stmt = $mysqli->prepare($sql);
@@ -669,9 +674,9 @@ if (empty($currentUserSystemData['team'])) {
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Oldest First</option>
                         </select>
                     </div>
-                    <div class="col-md-2 d-flex">
-                        <button type="submit" class="btn btn-primary me-2"><i class="fas fa-search me-1"></i> Search</button>
-                        <a href="ticketmanagementexecutive.php" class="btn btn-secondary"><i class="fas fa-times"></i></a>
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                        <a href="ticketmanagementexecutive.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>
                 </form>
             </div>
@@ -745,24 +750,16 @@ if (empty($currentUserSystemData['team'])) {
                                     </td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            <?php if($isOwnTicket): ?>
-                                                <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
-                                                    <i class="fas fa-edit"></i>
-                                                </a>
-                                                <?php if($row['status'] === 'Pending'): ?>
-                                                <form method="post" style="display:inline;">
-                                                    <input type="hidden" name="action" value="delete">
-                                                    <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                                    <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-                                                </form>
-                                                <?php endif; ?>
-                                            <?php else: ?>
-                                                <button class="btn btn-outline-secondary" title="View Only (Team Member Ticket)" disabled>
-                                                    <i class="fas fa-eye"></i>
+                                            <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <form method="post" style="display:inline;">
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="id" value="<?= $row['id'] ?>">
+                                                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
+                                                    <i class="fas fa-trash"></i>
                                                 </button>
-                                            <?php endif; ?>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>

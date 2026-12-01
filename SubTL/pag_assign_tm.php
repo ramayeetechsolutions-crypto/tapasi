@@ -59,6 +59,17 @@ $check_columns = [
     'table_start_time' => "TIME NULL DEFAULT NULL",
     'table_end_time' => "TIME NULL DEFAULT NULL",
     'assigned_to_table' => "VARCHAR(100) NULL DEFAULT NULL",
+    'table_fqa_count' => "VARCHAR(50) NULL DEFAULT '0'",
+    'table_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+    'assigned_to_table_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
+    'table_fqa_start_time' => "TIME NULL DEFAULT NULL",
+    'table_fqa_end_time' => "TIME NULL DEFAULT NULL",
+    'wp_count' => "VARCHAR(50) NULL DEFAULT '0'",
+    'ts_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+    'assigned_to_ts_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
+    'ts_fqa_start_time' => "TIME NULL DEFAULT NULL",
+    'ts_fqa_end_time' => "TIME NULL DEFAULT NULL",
+    'ts_fqa_count' => "VARCHAR(50) NULL DEFAULT '0'",
     'remarks' => "VARCHAR(255) NULL DEFAULT NULL",
     'note' => "VARCHAR(255) NULL DEFAULT NULL",
     'path' => "VARCHAR(255) NULL DEFAULT NULL",
@@ -101,27 +112,29 @@ if ($current_user_id) {
     }
 }
 
-// Get ONLY UQ Team Members (TL: T.G. Bragadeeshwaran, SubTLs, and TMs)
+// Determine effective reporting manager (if user is TL/Admin without RM, use their own name)
+$effective_manager = !empty($reporting_manager) ? $reporting_manager : $current_user_name;
+
+// Get all employees under the same reporting manager with TM role
 $tms = [];
-$tm_query = "SELECT em.employee_id, em.employee_username, em.employee_name, em.user_role_id
-             FROM employee_master em 
-             LEFT JOIN user_role_master ur ON em.user_role_id = ur.role_id
-             WHERE em.status = 'Active' 
-             AND (
-                 em.reporting_manager LIKE '%Bragadeeshwaran%' 
-                 OR em.employee_name LIKE '%Bragadeeshwaran%'
-                 OR em.employee_username = 'TPS002'
-                 OR em.employee_name LIKE '%Jayachandran%'
-                 OR em.reporting_manager LIKE '%Jayachandran%'
-                 OR em.employee_username IN ('TPS005', 'TPS032')
-                 OR em.employee_name LIKE '%Dhanalakshmi%'
-                 OR em.employee_name LIKE '%Manjuparkavi%'
-             )
-             ORDER BY em.employee_name ASC";
-$res_tms = $mysqli->query($tm_query);
-if ($res_tms) {
-    while ($tm = $res_tms->fetch_assoc()) {
-        $tms[] = $tm;
+if ($effective_manager) {
+    $tm_query = "SELECT em.employee_id, em.employee_username, em.employee_name, em.user_role_id
+                 FROM employee_master em 
+                 LEFT JOIN user_role_master ur ON em.user_role_id = ur.role_id
+                 WHERE (em.reporting_manager = ? OR em.reporting_manager = ? OR em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.employee_name LIKE '%Bragadeeshwaran%' OR em.team_id = 2) 
+                 AND em.status = 'Active' 
+                 AND (ur.role_name IN ('TM', 'TL', 'Admin', 'SubTL', 'Sub TL') OR em.employee_username = 'TPS032')
+                 ORDER BY em.employee_name";
+    
+    $stmt = $mysqli->prepare($tm_query);
+    if ($stmt) {
+        $stmt->bind_param("ss", $effective_manager, $current_user_name);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        while ($tm = $result->fetch_assoc()) {
+            $tms[] = $tm;
+        }
+        $stmt->close();
     }
 }
 
@@ -134,27 +147,53 @@ if ($emp_filter_res) {
     }
 }
 
+// Only TS/QC team members for filter section dropdowns
+$ts_filter_tms = [];
+$res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
+                                FROM employee_master em 
+                                WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
+                                  AND em.status = 'Active' 
+                                  AND (
+                                      FIND_IN_SET('3', em.process) 
+                                      OR FIND_IN_SET('20', em.process) 
+                                      OR FIND_IN_SET('68', em.process) 
+                                      OR FIND_IN_SET('67', em.process) 
+                                      OR FIND_IN_SET('9', em.process) 
+                                      OR em.process = 'TS' 
+                                      OR em.team_id = 5
+                                  ) 
+                                  AND em.employee_username != 'TPS026' 
+                                ORDER BY em.employee_name ASC");
+if ($res_ts_filter) {
+    while ($ts_row = $res_ts_filter->fetch_assoc()) {
+        $ts_filter_tms[] = $ts_row;
+    }
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
     $pag_id = (int)$_POST['pag_id'];
-    $target_type = $_POST['type'] ?? 'pag'; // 'pag' or 'word'
+    $target_type = $_POST['type'] ?? 'pag'; // 'pag', 'word', or 'ts_fqa'
     $new_status = trim($_POST['status']);
 
     // Fetch current times AND statuses
-    $get_stat = $mysqli->prepare("SELECT pag_start_time, pag_end_time, img_start_time, img_end_time, word_status, pag_status_col, table_status FROM pag WHERE id = ?");
+    $get_stat = $mysqli->prepare("SELECT pag_start_time, pag_end_time, img_start_time, img_end_time, ts_fqa_start_time, ts_fqa_end_time, word_status, pag_status_col, table_status, ts_fqa_status FROM pag WHERE id = ?");
     $get_stat->bind_param("i", $pag_id);
     $get_stat->execute();
     $curr_data = $get_stat->get_result()->fetch_assoc();
     $get_stat->close();
 
     // Mandatory Time Validation
-    if (in_array($new_status, ['Completed', 'W-Complete', 'ID_Complete'])) {
+    if (in_array($new_status, ['Completed', 'W-Complete', 'ID_Complete', 'FQA Completed'])) {
         if ($target_type === 'pag' && (empty($curr_data['pag_start_time']) || empty($curr_data['pag_end_time']))) {
             echo json_encode(['success' => false, 'message' => 'Please fill both PAG Start and End Time before marking as Completed.']);
             exit;
         } elseif ($target_type === 'word' && (empty($curr_data['img_start_time']) || empty($curr_data['img_end_time']))) {
             echo json_encode(['success' => false, 'message' => 'Please fill both Word Process Start and End Time before marking as Completed.']);
+            exit;
+        } elseif ($target_type === 'ts_fqa' && (empty($curr_data['ts_fqa_start_time']) || empty($curr_data['ts_fqa_end_time']))) {
+            echo json_encode(['success' => false, 'message' => 'Please fill both TS_FQA Start and End Time before marking as Completed.']);
             exit;
         }
     }
@@ -169,7 +208,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         }
     }
 
-    $col = ($target_type === 'word') ? 'word_status' : 'pag_status_col';
+    if ($target_type === 'word') {
+        $col = 'word_status';
+    } elseif ($target_type === 'ts_fqa') {
+        $col = 'ts_fqa_status';
+    } else {
+        $col = 'pag_status_col';
+    }
     
     // Check both statuses to decide main job status
     $current_word = ($target_type === 'word') ? $new_status : ($curr_data['word_status'] ?? 'Need to Assign');
@@ -203,17 +248,17 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['eq', 'images', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority'];
+    $allowed_fields = ['eq', 'images', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
     if (in_array($field, $allowed_fields)) {
-        if ($field === 'assigned_to_table' && !$is_tl_or_subtl && $val !== '') {
-            $chk_stmt = $mysqli->prepare("SELECT assigned_to_table FROM pag WHERE id = ?");
+        if (($field === 'assigned_to_table' || $field === 'assigned_to_ts_fqa' || $field === 'assigned_to_table_fqa') && !$is_tl_or_subtl && $val !== '') {
+            $chk_stmt = $mysqli->prepare("SELECT $field FROM pag WHERE id = ?");
             $chk_stmt->bind_param("i", $pag_id);
             $chk_stmt->execute();
             $chk_res = $chk_stmt->get_result()->fetch_assoc();
             $chk_stmt->close();
             
-            $existing_table = $chk_res['assigned_to_table'] ?? '';
-            if (!empty($existing_table)) {
+            $existing_val = $chk_res[$field] ?? '';
+            if (!empty($existing_val)) {
                 echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to reassign members.']);
                 exit;
             }
@@ -245,7 +290,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     header('Content-Type: application/json');
     $pag_id = (int)$_POST['pag_id'];
     $job_id = (int)$_POST['job_id'];
-    $type = $_POST['type']; // 'pag' or 'word' (images)
+    $type = $_POST['type']; // 'pag', 'word' (images), or 'ts_fqa'
     $assigned_to = trim($_POST['assigned_to']);
     
     $response = ['success' => false, 'message' => ''];
@@ -254,13 +299,16 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         
         // Permission check: Executives can only self-assign to unassigned jobs. Only SubTL/TL can assign others or reassign.
         if (!$is_tl_or_subtl) {
-            $chk_stmt = $mysqli->prepare("SELECT assigned_to_pag, assigned_to_img FROM pag WHERE id = ?");
+            $chk_stmt = $mysqli->prepare("SELECT assigned_to_pag, assigned_to_img, assigned_to_ts_fqa FROM pag WHERE id = ?");
             $chk_stmt->bind_param("i", $pag_id);
             $chk_stmt->execute();
             $chk_res = $chk_stmt->get_result()->fetch_assoc();
             $chk_stmt->close();
             
-            $existing_assigned = ($type === 'pag') ? ($chk_res['assigned_to_pag'] ?? '') : ($chk_res['assigned_to_img'] ?? '');
+            $existing_assigned = '';
+            if ($type === 'pag') $existing_assigned = $chk_res['assigned_to_pag'] ?? '';
+            elseif ($type === 'ts_fqa') $existing_assigned = $chk_res['assigned_to_ts_fqa'] ?? '';
+            else $existing_assigned = $chk_res['assigned_to_img'] ?? '';
             
             if (!empty($existing_assigned)) {
                 throw new Exception('Only SubTL and Team Lead have access to reassign members.');
@@ -272,11 +320,22 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         
         $mysqli->begin_transaction();
         
-        $field = ($type == 'pag') ? 'assigned_to_pag' : 'assigned_to_img';
-        $status_col = ($type == 'pag') ? 'pag_status_col' : 'word_status'; // Target specific column
+        if ($type == 'pag') {
+            $field = 'assigned_to_pag';
+            $status_col = 'pag_status_col';
+            $default_substatus = 'In Progress';
+        } elseif ($type == 'ts_fqa') {
+            $field = 'assigned_to_ts_fqa';
+            $status_col = 'ts_fqa_status';
+            $default_substatus = 'FQA In Progress';
+        } else {
+            $field = 'assigned_to_img';
+            $status_col = 'word_status';
+            $default_substatus = 'In Progress';
+        }
 
         // Updates assigned TM, sets sub-status to In Progress, and main status to In Progress
-        $update_pag = "UPDATE pag SET $field = ?, $status_col = 'In Progress', status = 'In Progress', last_updated = NOW() WHERE id = ?";
+        $update_pag = "UPDATE pag SET $field = ?, $status_col = '$default_substatus', status = 'In Progress', last_updated = NOW() WHERE id = ?";
         
         $stmt = $mysqli->prepare($update_pag);
         $stmt->bind_param("si", $assigned_to, $pag_id);
@@ -480,18 +539,201 @@ require 'header.php';
         .filter-section { background: white; border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem; border: 1px solid #e2e8f0; }
         .table-container { background: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
         .table { margin-bottom: 0; }
-        .table thead th { background-color: #707981 !important; color: white !important; font-weight: bold; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.025em; padding: 0.8rem 0.5rem; border: 1px solid #5a6268 !important; white-space: nowrap; }
-        .table tbody td { padding: 0.6rem 0.4rem; font-size: 0.75rem; color: #334155; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
-        .table tbody tr:hover { background-color: #f8fafc; }
-        .table tbody tr.assigned { background-color: #f0fdf4; }
-        /* Purple Highlight for Overdue TS (past 2 PM) and CE+TS (past 4 PM) */
-        .table tbody tr.row-purple,
-        .table tbody tr.row-purple > td {
+        /* Grid Table Styles - Matching xml/xml_unique_start.php (Single 1px #dee2e6 lines) */
+        .table {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+        }
+        .table th,
+        .table thead th,
+        .table-sticky-assign thead th {
+            background-color: #5e6b77 !important; 
+            color: #ffffff !important;
+            border-top: 1px solid #dee2e6 !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-left: none !important;
+            font-weight: 600;
+            font-size: 11px !important;
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+            padding: 6px 8px !important;
+            white-space: nowrap;
+            text-align: center;
+            vertical-align: middle;
+            box-shadow: none !important;
+        }
+        .table th:first-child,
+        .table thead th:first-child,
+        .table-sticky-assign thead th:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+        
+        .table td,
+        .table tbody td,
+        .table-sticky-assign tbody td {
+            vertical-align: middle !important;
+            padding: 4px 6px !important;
+            font-size: 10px !important;
+            color: #334155 !important;
+            border-top: none !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-right: 1px solid #dee2e6 !important;
+            border-left: none !important;
+            text-align: center;
+            white-space: nowrap;
+            line-height: 1.25 !important;
+        }
+        .table td:first-child,
+        .table tbody td:first-child,
+        .table-sticky-assign tbody td:first-child {
+            border-left: 1px solid #dee2e6 !important;
+        }
+
+        .table tbody td *,
+        .table-sticky-assign tbody td * {
+            font-size: 10px !important;
+        }
+
+        .table tbody td small,
+        .table-sticky-assign tbody td small {
+            font-size: 9px !important;
+            line-height: 1.1 !important;
+        }
+
+        .table .badge,
+        .table-sticky-assign .badge {
+            font-size: 10px !important;
+            padding: 2px 6px !important;
+            font-weight: 600 !important;
+            border-radius: 4px !important;
+        }
+
+        .table th.sticky-assign-col-last,
+        .table thead th.sticky-assign-col-last,
+        .table td.sticky-assign-col-last,
+        .table tbody td.sticky-assign-col-last,
+        .sticky-assign-col-last {
+            border-right: 1px solid #dee2e6 !important;
+        }
+        
+        .table> :not(caption)>*>*,
+        .table-sticky-assign> :not(caption)>*>*,
+        .table-striped>tbody>tr:nth-of-type(odd)>*,
+        .table-striped>tbody>tr:nth-of-type(even)>* {
+            --bs-table-accent-bg: transparent !important;
+            box-shadow: none !important;
+        }
+
+        /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
+        .table tbody tr:nth-child(even) td,
+        .table-sticky-assign tbody tr:nth-child(even) td {
+            background-color: #f2f4f6 !important;
+        }
+        
+        .table tbody tr:nth-child(odd) td,
+        .table-sticky-assign tbody tr:nth-child(odd) td {
+            background-color: #ffffff !important;
+        }
+        
+        /* Full Row Hover Effect matching xml/xml_unique_start.php */
+        .table tbody tr:hover td,
+        .table-sticky-assign tbody tr:hover td {
+            background-color: #c4cbd3 !important;
+            cursor: pointer;
+            transition: background-color 0.1s ease;
+        }
+        
+        .table tbody tr:hover td.sticky-assign-col,
+        .table tbody tr:hover td.sticky-assign-cell,
+        .table-sticky-assign tbody tr:hover td.sticky-assign-col,
+        .table-sticky-assign tbody tr:hover td.sticky-assign-cell {
+            background-color: #e9ecef !important;
+        }
+
+        .table tbody tr:hover td small,
+        .table tbody tr:hover td small i,
+        .table-sticky-assign tbody tr:hover td small,
+        .table-sticky-assign tbody tr:hover td small i {
+            color: #198754 !important;
+        }
+        
+        /* Overdue Indicator: 2 PM Light Purple & 4 PM Dark Purple Highlight */
+        .table-sticky-assign tbody tr.row-light-purple td,
+        .table-sticky-assign tbody tr.row-light-purple th,
+        .table-sticky-assign tbody tr.row-light-purple td.sticky-assign-col,
+        .table-sticky-assign tbody tr.row-light-purple td.sticky-assign-cell,
+        .table-sticky-assign tbody tr.row-light-purple:nth-child(odd) td,
+        .table-sticky-assign tbody tr.row-light-purple:nth-child(even) td,
+        .table-sticky-assign.table-striped tbody tr.row-light-purple:nth-of-type(odd)>*,
+        .table-sticky-assign.table-striped tbody tr.row-light-purple:nth-of-type(even)>*,
+        .table-container .table tbody tr.row-light-purple:nth-child(odd) td,
+        .table-container .table tbody tr.row-light-purple:nth-child(even) td,
+        .table-container .table.table-striped tbody tr.row-light-purple:nth-of-type(odd)>*,
+        .table-container .table.table-striped tbody tr.row-light-purple:nth-of-type(even)>*,
+        .table tbody tr.row-light-purple td,
+        .table tbody tr.row-light-purple:nth-child(odd) td,
+        .table tbody tr.row-light-purple:nth-child(even) td {
             background-color: #f3e8ff !important;
         }
-        .table tbody tr.row-purple:hover,
-        .table tbody tr.row-purple:hover > td {
-            background-color: #e9d5ff !important;
+
+        .table-sticky-assign tbody tr.row-light-purple:hover td,
+        .table-sticky-assign tbody tr.row-light-purple:hover th,
+        .table-sticky-assign.table-hover tbody tr.row-light-purple:hover>*,
+        .table-container .table tbody tr.row-light-purple:hover td,
+        .table tbody tr.row-light-purple:hover td {
+            background-color: #ede9fe !important;
+        }
+
+        .table-sticky-assign tbody tr.row-light-purple td:first-child,
+        .table tbody tr.row-light-purple td:first-child {
+            border-left: 3px solid #c084fc !important;
+        }
+
+        /* 4 PM Dark Purple Highlight */
+        .table-sticky-assign tbody tr.row-dark-purple td,
+        .table-sticky-assign tbody tr.row-dark-purple th,
+        .table-sticky-assign tbody tr.row-dark-purple td.sticky-assign-col,
+        .table-sticky-assign tbody tr.row-dark-purple td.sticky-assign-cell,
+        .table-sticky-assign tbody tr.row-dark-purple:nth-child(odd) td,
+        .table-sticky-assign tbody tr.row-dark-purple:nth-child(even) td,
+        .table-sticky-assign.table-striped tbody tr.row-dark-purple:nth-of-type(odd)>*,
+        .table-sticky-assign.table-striped tbody tr.row-dark-purple:nth-of-type(even)>*,
+        .table-container .table tbody tr.row-dark-purple:nth-child(odd) td,
+        .table-container .table tbody tr.row-dark-purple:nth-child(even) td,
+        .table-container .table.table-striped tbody tr.row-dark-purple:nth-of-type(odd)>*,
+        .table-container .table.table-striped tbody tr.row-dark-purple:nth-of-type(even)>*,
+        .table tbody tr.row-dark-purple td,
+        .table tbody tr.row-dark-purple:nth-child(odd) td,
+        .table tbody tr.row-dark-purple:nth-child(even) td,
+        .table-sticky-assign tbody tr.row-purple td,
+        .table-sticky-assign tbody tr.row-purple:nth-child(odd) td,
+        .table-sticky-assign tbody tr.row-purple:nth-child(even) td,
+        .table-sticky-assign.table-striped tbody tr.row-purple:nth-of-type(odd)>*,
+        .table-sticky-assign.table-striped tbody tr.row-purple:nth-of-type(even)>*,
+        .table-container .table tbody tr.row-purple:nth-child(odd) td,
+        .table-container .table tbody tr.row-purple:nth-child(even) td,
+        .table tbody tr.row-purple td,
+        .table tbody tr.row-purple:nth-child(odd) td,
+        .table tbody tr.row-purple:nth-child(even) td {
+            background-color: #d8b4fe !important;
+        }
+
+        .table-sticky-assign tbody tr.row-dark-purple:hover td,
+        .table-sticky-assign tbody tr.row-dark-purple:hover th,
+        .table-sticky-assign.table-hover tbody tr.row-dark-purple:hover>*,
+        .table-container .table tbody tr.row-dark-purple:hover td,
+        .table tbody tr.row-dark-purple:hover td,
+        .table-sticky-assign tbody tr.row-purple:hover td,
+        .table tbody tr.row-purple:hover td {
+            background-color: #c49bfb !important;
+        }
+
+        .table-sticky-assign tbody tr.row-dark-purple td:first-child,
+        .table tbody tr.row-dark-purple td:first-child,
+        .table-sticky-assign tbody tr.row-purple td:first-child,
+        .table tbody tr.row-purple td:first-child {
+            border-left: 3px solid #7e22ce !important;
         }
 
         .status-badge { display: inline-block; padding: 0.2rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 500; }
@@ -509,10 +751,31 @@ require 'header.php';
         .text-truncate { max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .empty-state { text-align: center; padding: 3rem; }
         .empty-state i { font-size: 3rem; color: #cbd5e1; margin-bottom: 1rem; }
-        .due-date { font-weight: 500; }
-        .due-date.urgent { color: #dc2626; }
-        .due-date.warning { color: #d97706; }
-        .due-date.normal { color: #059669; }
+        .due-date {
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            padding: 2px 7px !important;
+            border-radius: 4px !important;
+            letter-spacing: 0.01em !important;
+            box-shadow: none !important;
+            border: 1px solid transparent !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 4px !important;
+            line-height: 1.3 !important;
+            white-space: nowrap !important;
+        }
+        
+        .due-date.urgent,
+        .due-date.warning {
+            background-color: #fee2e2 !important;
+            color: #dc2626 !important;
+        }
+        
+        .due-date.normal {
+            background-color: #dcfce7 !important;
+            color: #15803d !important;
+        }
         .assignment-cell { min-width: 130px; }
         .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; }
         .loading-overlay.active { display: flex; }
@@ -642,7 +905,7 @@ require 'header.php';
                     <label class="form-label small">Employee</label>
                     <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
-                        <?php foreach ($all_employees as $emp): ?>
+                        <?php foreach ($ts_filter_tms as $emp): ?>
                             <option value="<?= h($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($emp['employee_name']) ?> (<?= h($emp['employee_username']) ?>)
                             </option>
@@ -653,7 +916,7 @@ require 'header.php';
                     <label class="form-label small">TS TM</label>
                     <select name="pag_tm" class="form-select form-select-sm">
                         <option value="">All</option>
-                        <?php foreach ($tms as $tm): ?>
+                        <?php foreach ($ts_filter_tms as $tm): ?>
                             <option value="<?= h($tm['employee_username']) ?>" 
                                 <?= $pag_tm_filter == $tm['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($tm['employee_name']) ?>
@@ -665,7 +928,7 @@ require 'header.php';
                     <label class="form-label small">Images TM</label>
                     <select name="images_tm" class="form-select form-select-sm">
                         <option value="">All</option>
-                        <?php foreach ($tms as $tm): ?>
+                        <?php foreach ($ts_filter_tms as $tm): ?>
                             <option value="<?= h($tm['employee_username']) ?>" 
                                 <?= $images_tm_filter == $tm['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($tm['employee_name']) ?>
@@ -703,26 +966,28 @@ require 'header.php';
         <!-- Main Grid/Table -->
         <div class="table-container">
             <div class="table-responsive">
-                <table class="table table-hover table-bordered" style="min-width: 1800px; border-collapse: collapse;">
+                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1800px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>LE moved Date</th>
-                            <th>CE moved Date</th>
-                            <th>Received Date</th>
+                            <th>LE Moved Dt</th>
+                            <th>CE Moved Dt</th>
+                            <th>Rec. Date</th>
                             <th>Client</th>
                             <th>Journals</th>
-                            <th>Articles</th>
+                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>EQN</th>
                             <th>Pages</th>
                             <th>Images</th>
                             <th>Remarks</th>
                             <th>Tables</th>
+                            <th>Table_FQA</th>
                             <th>Process</th>
                             <th>Due Date</th>
                             <th>FQA Status</th>
                             <th>LE Status</th>
-                            <th style="min-width: 300px;">Word process</th>
-                            <th style="min-width: 300px;">TS</th>
+                            <th style="width: 140px; min-width: 140px;">Word process</th>
+                            <th style="width: 140px; min-width: 140px;">TS</th>
+                            <th style="width: 140px; min-width: 140px;">TS_FQA</th>
                             <th>R-TAT</th>
                             <th>A-TAT</th>
                             <th>NOTE</th>
@@ -751,21 +1016,22 @@ require 'header.php';
                                 $current_date = date('Y-m-d');
                                 $current_time = date('H:i:s');
 
-                                $is_purple = false;
-                                if ($is_ce_ts) {
-                                    // CE+TS file: after 4 PM (16:00)
-                                    if ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '16:00:00')) {
-                                        $is_purple = true;
-                                    }
-                                } elseif ($is_ts) {
-                                    // TS file: after 2 PM (14:00)
-                                    if ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '14:00:00')) {
-                                        $is_purple = true;
-                                    }
+                                // Process at 2 PM -> Light Purple, at 4 PM -> Dark Purple
+                                if ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '16:00:00')) {
+                                    $row_class .= ' row-dark-purple';
+                                } elseif ($job_entry_date == $current_date && $current_time >= '14:00:00') {
+                                    $row_class .= ' row-light-purple';
                                 }
 
-                                if ($is_purple) {
-                                    $row_class .= ' row-purple';
+                                // Due date color coding
+                                $days_remaining = $row['days_remaining'] ?? 0;
+                                $due_class = '';
+                                if ($days_remaining <= 2) {
+                                    $due_class = 'urgent';
+                                } elseif ($days_remaining < 4) {
+                                    $due_class = 'warning';
+                                } else {
+                                    $due_class = 'normal';
                                 }
                             ?>
                                 <tr class="<?= trim($row_class) ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
@@ -780,7 +1046,7 @@ require 'header.php';
                                     <!-- Journals -->
                                     <td><?= h($row['journal_issue'] ?? 'N/A') ?></td>
                                     <!-- Articles -->
-                                    <td><?= h($row['articles'] ?? 'N/A') ?></td>
+                                    <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['articles'] ?? '') ?>"><?= h($row['articles'] ?? 'N/A') ?></td>
                                     
                                     <!-- EQN, Pages, Images, Tables (Inline Editable) -->
                                     <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['eq'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'eq', this.value)"></td>
@@ -823,7 +1089,7 @@ require 'header.php';
                                                 data-previous="<?= h($row['assigned_to_table'] ?? '') ?>"
                                                 onchange="updateInlineField(<?= $row['id'] ?>, 'assigned_to_table', this.value, this)">
                                             <option value=""><?= !empty($row['assigned_to_table']) ? 'Change TM' : 'Assign TM' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
                                                 <option value="<?= h($tm['employee_username']) ?>" <?= (($row['assigned_to_table'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($tm['employee_name']) ?>
                                                 </option>
@@ -838,13 +1104,87 @@ require 'header.php';
                                             </div>
                                     </td>
                                     
+                                    <!-- Table_FQA Column -->
+                                    <?php 
+                                        $table_fqa_stat = $row['table_fqa_status'] ?? 'Need to Assign';
+                                        $table_fqa_done = in_array($table_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed']);
+                                        $table_fqa_inprogress = (!$table_fqa_done && !empty($row['assigned_to_table_fqa']));
+                                        $table_fqa_badge_cls = 'pending';
+                                        if ($table_fqa_done) { $table_fqa_badge_cls = 'completed'; }
+                                        elseif ($table_fqa_inprogress) { $table_fqa_badge_cls = 'in-progress'; }
+                                    ?>
+                                    <td class="assignment-cell" style="padding: 8px; vertical-align: top; min-width: 130px;">
+                                        <!-- Count Input -->
+                                        <div class="mb-1">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['table_fqa_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'table_fqa_count', this.value)">
+                                        </div>
+                                        
+                                        <!-- Status Dropdown -->
+                                        <div class="mb-1">
+                                            <select class="form-select form-select-sm p-0 px-1 w-100" style="font-size: 11px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" onchange="updateInlineField(<?= $row['id'] ?>, 'table_fqa_status', this.value)">
+                                                <option value="Need to Assign" <?= ($table_fqa_stat == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
+                                                <option value="FQA in progress" <?= ($table_fqa_stat == 'FQA in progress' || $table_fqa_stat == 'FQA In Progress' || $table_fqa_stat == 'In Progress') ? 'selected' : '' ?>>FQA in progress</option>
+                                                <option value="FQA completed" <?= ($table_fqa_stat == 'FQA completed' || $table_fqa_stat == 'FQA Completed' || $table_fqa_stat == 'Completed') ? 'selected' : '' ?>>FQA completed</option>
+                                            </select>
+                                        </div>
+                                        
+                                        <!-- Assigned TM Display if present -->
+                                        <?php if (!empty($row['assigned_to_table_fqa'])): ?>
+                                            <div class="tm-badge <?= $table_fqa_badge_cls ?> mb-1" title="Table_FQA TM">
+                                                <i class="fas fa-table"></i> <?= h($row['assigned_to_table_fqa']) ?>
+                                            </div>
+                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
+                                                <?php 
+                                                $found_name = '';
+                                                foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_table_fqa']) { $found_name = $tm['employee_name']; break; } }
+                                                echo h($found_name ?: $row['assigned_to_table_fqa']);
+                                                ?>
+                                            </small>
+                                        <?php endif; ?>
+
+                                        <!-- ASSIGN TM DROPDOWN -->
+                                        <div class="mb-1">
+                                            <select class="assign-select mt-1 w-100" 
+                                                    data-assigned="<?= h($row['assigned_to_table_fqa'] ?? '') ?>"
+                                                    data-previous="<?= h($row['assigned_to_table_fqa'] ?? '') ?>"
+                                                    onchange="updateInlineField(<?= $row['id'] ?>, 'assigned_to_table_fqa', this.value, this)">
+                                                <option value=""><?= !empty($row['assigned_to_table_fqa']) ? 'Change TM' : 'Assign TM' ?></option>
+                                                <?php foreach ($ts_filter_tms as $tm): ?>
+                                                    <option value="<?= h($tm['employee_username']) ?>" <?= (($row['assigned_to_table_fqa'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
+                                                        <?= h($tm['employee_name']) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+
+                                        <!-- Start & End Time Inputs -->
+                                        <div class="d-flex gap-1 mt-1">
+                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="Table FQA Start" value="<?= !empty($row['table_fqa_start_time']) ? date('H:i', strtotime($row['table_fqa_start_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'table_fqa_start_time', t, this);">
+                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="Table FQA End" value="<?= !empty($row['table_fqa_end_time']) ? date('H:i', strtotime($row['table_fqa_end_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'table_fqa_end_time', t, this);">
+                                        </div>
+                                    </td>
+                                    
                                     <!-- Process -->
                                     <td><span class="badge bg-secondary"><?= h($row['process_name'] ?? 'N/A') ?></span></td>
                                     <!-- Due Date -->
-                                    <td><?= formatDate($row['due_date']) ?></td>
+                                    <td>
+                                        <?php 
+                                        $due = $row['due_date'] ?? '';
+                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
+                                        ?>
+                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                                <?= formatDate($due) ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">—</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <!-- FQA Status -->
                                     <?php
-                                        $proc_name = strtoupper(str_replace(' ', '', $row['process_name'] ?? ''));
+                                        $proc_name = strtoupper(trim(str_replace(' ', '', $row['process_name'] ?? '')));
+                                        $is_only_ts = in_array($proc_name, ['TS', 'PAG', 'ONLYTS']) || ($proc_name !== '' && strpos($proc_name, 'TS') !== false && strpos($proc_name, 'CE') === false && strpos($proc_name, 'LE') === false && strpos($proc_name, 'XML') === false);
+                                        
                                         $has_ce = (strpos($proc_name, 'CE') !== false);
                                         $ce_is_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']) || trim($row['ce_remarks'] ?? '') === 'Moved' || !empty($row['ce_moved_date']);
                                         
@@ -854,16 +1194,20 @@ require 'header.php';
                                         
                                         $fqa_user_html = '';
                                         if (!empty($ce_user)) {
-                                            $fqa_user_html = "<br><small style='color: #198754; font-weight: 600;'><i class='fas fa-user'></i> ".h($ce_name)." (".h($ce_user).")</small>";
+                                            $fqa_user_html = "<br><small style='color: #198754 !important; font-weight: 600;'><i class='fas fa-user' style='color: #198754 !important;'></i> ".h($ce_name)." (".h($ce_user).")</small>";
                                         }
 
-                                        if (!$has_ce || $ce_is_done) {
+                                        if ($is_only_ts) {
+                                            $fqa_badge_cls = 'badge bg-secondary';
+                                            $fqa_stat_label = 'N/A';
+                                            $fqa_user_html = '';
+                                        } elseif (!$has_ce || $ce_is_done) {
                                             $fqa_badge_cls = 'badge bg-success';
                                             $fqa_stat_label = 'Completed';
                                         } elseif (!empty($row['assigned_to'])) {
                                             $fqa_badge_cls = 'badge bg-primary';
                                             $fqa_stat_label = 'In Progress';
-                                            $fqa_user_html = "<br><small style='color: #0d6efd; font-weight: 600;'><i class='fas fa-user'></i> ".h($ce_name)." (".h($ce_user).")</small>";
+                                            $fqa_user_html = "<br><small style='color: #0d6efd !important; font-weight: 600;'><i class='fas fa-user' style='color: #0d6efd !important;'></i> ".h($ce_name)." (".h($ce_user).")</small>";
                                         } else {
                                             $fqa_badge_cls = 'badge bg-info';
                                             $fqa_stat_label = 'Need to Assign';
@@ -877,22 +1221,29 @@ require 'header.php';
                                     
                                     <!-- LE Status -->
                                     <?php
-                                        $le_status = $row['le_status'] ?? 'Need to Assign';
-                                        $le_is_done = in_array($le_status, ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
-                                        $le_badge_cls = $le_is_done ? 'badge bg-success' : ($le_status == 'In Progress' ? 'badge bg-primary' : 'badge bg-info');
-                                        
-                                        $le_user = $row['le_assigned'] ?? ''; 
-                                        $le_name = $le_user;
-                                        foreach ($tms as $tm) { if ($tm['employee_username'] == $le_user) { $le_name = $tm['employee_name']; break; } }
-                                        
-                                        $le_user_html = '';
-                                        if (!empty($le_user)) {
-                                            $le_color = $le_is_done ? '#198754' : '#0d6efd';
-                                            $le_user_html = "<br><small style='color: {$le_color}; font-weight: 600;'><i class='fas fa-user'></i> ".h($le_name)." (".h($le_user).")</small>";
+                                        if ($is_only_ts) {
+                                            $le_badge_cls = 'badge bg-secondary';
+                                            $le_stat_label = 'N/A';
+                                            $le_user_html = '';
+                                        } else {
+                                            $le_status = $row['le_status'] ?? 'Need to Assign';
+                                            $le_is_done = in_array($le_status, ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
+                                            $le_badge_cls = $le_is_done ? 'badge bg-success' : ($le_status == 'In Progress' ? 'badge bg-primary' : 'badge bg-info');
+                                            
+                                            $le_user = $row['le_assigned'] ?? ''; 
+                                            $le_name = $le_user;
+                                            foreach ($tms as $tm) { if ($tm['employee_username'] == $le_user) { $le_name = $tm['employee_name']; break; } }
+                                            
+                                            $le_user_html = '';
+                                            if (!empty($le_user)) {
+                                                $le_color = $le_is_done ? '#198754' : '#0d6efd';
+                                                $le_user_html = "<br><small style='color: {$le_color} !important; font-weight: 600;'><i class='fas fa-user' style='color: {$le_color} !important;'></i> ".h($le_name)." (".h($le_user).")</small>";
+                                            }
+                                            $le_stat_label = $le_status;
                                         }
                                     ?>
                                     <td class="text-center">
-                                        <span class="<?= $le_badge_cls ?>"><?= h($le_status) ?></span>
+                                        <span class="<?= $le_badge_cls ?>"><?= h($le_stat_label) ?></span>
                                         <?= $le_user_html ?>
                                     </td>
                                     
@@ -905,8 +1256,13 @@ require 'header.php';
                                         elseif ($word_inprogress) { $word_badge_cls = 'in-progress'; }
                                     ?>
                                     <td class="assignment-cell" style="padding: 8px; vertical-align: top;">
+                                        <!-- Count Input -->
                                         <div class="mb-1">
-                                            <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px; width: 130px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" data-prev="<?= h($word_stat) ?>" onfocus="this.setAttribute('data-prev', this.value)" onchange="updateStatus(<?= $row['id'] ?>, 'word', this.value, this)">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['wp_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'wp_count', this.value)">
+                                        </div>
+
+                                        <div class="mb-1">
+                                            <select class="form-select form-select-sm p-0 px-1 w-100" style="font-size: 11px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" data-prev="<?= h($word_stat) ?>" onfocus="this.setAttribute('data-prev', this.value)" onchange="updateStatus(<?= $row['id'] ?>, 'word', this.value, this)">
                                                 <option value="Need to Assign" <?= ($word_stat == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
                                                 <option value="W-In process" <?= ($word_stat == 'W-In process' || $word_stat == 'In Progress') ? 'selected' : '' ?>>W-In process</option>
                                                 <option value="W-Complete" <?= ($word_stat == 'W-Complete' || $word_stat == 'Completed') ? 'selected' : '' ?>>W-Complete</option>
@@ -918,7 +1274,8 @@ require 'header.php';
                                             <div class="tm-badge <?= $word_badge_cls ?> mb-1" title="Word Process TM">
                                                 <i class="fas fa-file-word"></i> <?= h($row['assigned_to_img']) ?>
                                             </div>
-                                            <small class="text-muted d-block mb-1" style="font-weight: 600;">
+                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
                                                 <?php 
                                                 $found_name = '';
                                                 foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_img']) { $found_name = $tm['employee_name']; break; } }
@@ -932,7 +1289,7 @@ require 'header.php';
                                                 data-previous="<?= h($row['assigned_to_img'] ?? '') ?>"
                                                 onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, 'word', this)">
                                             <option value=""><?= !empty($row['assigned_to_img']) ? 'Change TM' : 'Assign TM' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
                                                 <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= ($row['assigned_to_img'] == $tm['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($tm['employee_name']) ?>
                                                 </option>
@@ -956,7 +1313,7 @@ require 'header.php';
                                     ?>
                                     <td class="assignment-cell" style="padding: 8px; vertical-align: top;">
                                         <div class="mb-1">
-                                            <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px; width: 130px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" data-prev="<?= h($pag_curr_status) ?>" onfocus="this.setAttribute('data-prev', this.value)" onchange="updateStatus(<?= $row['id'] ?>, 'pag', this.value, this)">
+                                            <select class="form-select form-select-sm p-0 px-1 w-100" style="font-size: 11px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" data-prev="<?= h($pag_curr_status) ?>" onfocus="this.setAttribute('data-prev', this.value)" onchange="updateStatus(<?= $row['id'] ?>, 'pag', this.value, this)">
                                                 <option value="Need to Assign" <?= ($pag_curr_status == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
                                                 <option value="In Progress" <?= ($pag_curr_status == 'In Progress') ? 'selected' : '' ?>>In Progress</option>
                                                 <option value="Completed" <?= ($pag_curr_status == 'Completed') ? 'selected' : '' ?>>Completed</option>
@@ -967,7 +1324,8 @@ require 'header.php';
                                             <div class="tm-badge <?= $pag_badge_cls ?> mb-1" title="PAG TM">
                                                 <i class="fas fa-file-pdf"></i> <?= h($row['assigned_to_pag']) ?>
                                             </div>
-                                            <small class="text-muted d-block mb-1" style="font-weight: 600;">
+                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
                                                 <?php 
                                                 $found_name = '';
                                                 foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_pag']) { $found_name = $tm['employee_name']; break; } }
@@ -981,7 +1339,7 @@ require 'header.php';
                                                 data-previous="<?= h($row['assigned_to_pag'] ?? '') ?>"
                                                 onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, 'pag', this)">
                                             <option value=""><?= !empty($row['assigned_to_pag']) ? 'Change TM' : 'Assign TM' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
                                                 <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= ($row['assigned_to_pag'] == $tm['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($tm['employee_name']) ?>
                                                 </option>
@@ -991,6 +1349,61 @@ require 'header.php';
                                         <div class="d-flex gap-1 mt-2">
                                             <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="PAG Start" value="<?= !empty($row['pag_start_time']) ? date('H:i', strtotime($row['pag_start_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'pag_start_time', t, this);">
                                             <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="PAG End" value="<?= !empty($row['pag_end_time']) ? date('H:i', strtotime($row['pag_end_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'pag_end_time', t, this);">
+                                        </div>
+                                    </td>
+
+                                    <!-- TS_FQA Column -->
+                                    <?php 
+                                        $ts_fqa_stat = $row['ts_fqa_status'] ?? 'Need to Assign';
+                                        $ts_fqa_done = in_array($ts_fqa_stat, ['FQA Completed', 'Completed']);
+                                        $ts_fqa_inprogress = (!$ts_fqa_done && !empty($row['assigned_to_ts_fqa']));
+                                        $ts_fqa_badge_cls = 'pending';
+                                        if ($ts_fqa_done) { $ts_fqa_badge_cls = 'completed'; }
+                                        elseif ($ts_fqa_inprogress) { $ts_fqa_badge_cls = 'in-progress'; }
+                                    ?>
+                                    <td class="assignment-cell" style="padding: 8px; vertical-align: top;">
+                                        <!-- Count Input -->
+                                        <div class="mb-1">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['ts_fqa_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'ts_fqa_count', this.value)">
+                                        </div>
+
+                                        <div class="mb-1">
+                                            <select class="form-select form-select-sm p-0 px-1 w-100" style="font-size: 11px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" data-prev="<?= h($ts_fqa_stat) ?>" onfocus="this.setAttribute('data-prev', this.value)" onchange="updateStatus(<?= $row['id'] ?>, 'ts_fqa', this.value, this)">
+                                                <option value="Need to Assign" <?= ($ts_fqa_stat == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
+                                                <option value="FQA in progress" <?= ($ts_fqa_stat == 'FQA in progress' || $ts_fqa_stat == 'FQA In Progress' || $ts_fqa_stat == 'In Progress' || $ts_fqa_stat == 'FQA In Process') ? 'selected' : '' ?>>FQA in progress</option>
+                                                <option value="FQA completed" <?= ($ts_fqa_stat == 'FQA completed' || $ts_fqa_stat == 'FQA Completed' || $ts_fqa_stat == 'Completed') ? 'selected' : '' ?>>FQA completed</option>
+                                            </select>
+                                        </div>
+
+                                        <?php if (!empty($row['assigned_to_ts_fqa'])): ?>
+                                            <div class="tm-badge <?= $ts_fqa_badge_cls ?> mb-1" title="TS_FQA TM">
+                                                <i class="fas fa-user-check"></i> <?= h($row['assigned_to_ts_fqa']) ?>
+                                            </div>
+                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
+                                                <?php 
+                                                $found_name = '';
+                                                foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_ts_fqa']) { $found_name = $tm['employee_name']; break; } }
+                                                echo h($found_name ?: $row['assigned_to_ts_fqa']);
+                                                ?>
+                                            </small>
+                                        <?php endif; ?>
+
+                                        <select class="assign-select mt-1" 
+                                                data-assigned="<?= h($row['assigned_to_ts_fqa'] ?? '') ?>"
+                                                data-previous="<?= h($row['assigned_to_ts_fqa'] ?? '') ?>"
+                                                onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, 'ts_fqa', this)">
+                                            <option value=""><?= !empty($row['assigned_to_ts_fqa']) ? 'Change TM' : 'Assign TM' ?></option>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
+                                                <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= (($row['assigned_to_ts_fqa'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
+                                                    <?= h($tm['employee_name']) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        
+                                        <div class="d-flex gap-1 mt-2">
+                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="FQA Start" value="<?= !empty($row['ts_fqa_start_time']) ? date('H:i', strtotime($row['ts_fqa_start_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'ts_fqa_start_time', t, this);">
+                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="FQA End" value="<?= !empty($row['ts_fqa_end_time']) ? date('H:i', strtotime($row['ts_fqa_end_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'ts_fqa_end_time', t, this);">
                                         </div>
                                     </td>
                                     
@@ -1086,18 +1499,18 @@ require 'header.php';
         function saveScrollPositions() {
             const tableResp = document.querySelector('.table-responsive');
             if (tableResp) {
-                sessionStorage.setItem('subtl_pag_assign_table_x', tableResp.scrollLeft);
-                sessionStorage.setItem('subtl_pag_assign_table_y', tableResp.scrollTop);
+                sessionStorage.setItem('tl_pag_assign_table_x', tableResp.scrollLeft);
+                sessionStorage.setItem('tl_pag_assign_table_y', tableResp.scrollTop);
             }
-            sessionStorage.setItem('subtl_pag_assign_win_x', window.scrollX || 0);
-            sessionStorage.setItem('subtl_pag_assign_win_y', window.scrollY || 0);
+            sessionStorage.setItem('tl_pag_assign_win_x', window.scrollX || 0);
+            sessionStorage.setItem('tl_pag_assign_win_y', window.scrollY || 0);
         }
 
         function restoreScrollPositions() {
-            const tableX = sessionStorage.getItem('subtl_pag_assign_table_x');
-            const tableY = sessionStorage.getItem('subtl_pag_assign_table_y');
-            const winX = sessionStorage.getItem('subtl_pag_assign_win_x');
-            const winY = sessionStorage.getItem('subtl_pag_assign_win_y');
+            const tableX = sessionStorage.getItem('tl_pag_assign_table_x');
+            const tableY = sessionStorage.getItem('tl_pag_assign_table_y');
+            const winX = sessionStorage.getItem('tl_pag_assign_win_x');
+            const winY = sessionStorage.getItem('tl_pag_assign_win_y');
             
             const tableResp = document.querySelector('.table-responsive');
             if (tableResp && tableX !== null) {
@@ -1114,7 +1527,7 @@ require 'header.php';
             const tableResp = document.querySelector('.table-responsive');
             if (tableResp) {
                 tableResp.addEventListener('scroll', () => {
-                    sessionStorage.setItem('subtl_pag_assign_table_x', tableResp.scrollLeft);
+                    sessionStorage.setItem('tl_pag_assign_table_x', tableResp.scrollLeft);
                 }, { passive: true });
             }
         });
@@ -1125,7 +1538,7 @@ require 'header.php';
             const select = selectElement || (typeof event !== 'undefined' ? event.target : null);
             const prevValue = select ? (select.getAttribute('data-prev') || select.value) : '';
 
-            if (newStatus === 'Completed' || newStatus === 'W-Complete' || newStatus === 'ID_Complete') {
+            if (newStatus === 'Completed' || newStatus === 'W-Complete' || newStatus === 'ID_Complete' || newStatus === 'FQA Completed') {
                 let row = document.getElementById('row-' + pagId);
                 if (row) {
                     // Check if Tables and Word Process are Completed before allowing TS (pag) Completed
@@ -1143,8 +1556,8 @@ require 'header.php';
                         }
                     }
 
-                    let startTitle = (type === 'pag') ? 'PAG Start' : 'Word Start';
-                    let endTitle = (type === 'pag') ? 'PAG End' : 'Word End';
+                    let startTitle = (type === 'pag') ? 'PAG Start' : ((type === 'ts_fqa') ? 'FQA Start' : 'Word Start');
+                    let endTitle = (type === 'pag') ? 'PAG End' : ((type === 'ts_fqa') ? 'FQA End' : 'Word End');
                     let startInput = row.querySelector('input[title="' + startTitle + '"]');
                     let endInput = row.querySelector('input[title="' + endTitle + '"]');
                     if (startInput && endInput) {
@@ -1270,7 +1683,7 @@ require 'header.php';
             
             const selectedOption = selectElement.options[selectElement.selectedIndex];
             const tmName = selectedOption.getAttribute('data-name') || selectedValue;
-            const typeLabel = type === 'pag' ? 'TS' : 'Images';
+            const typeLabel = type === 'pag' ? 'TS' : (type === 'ts_fqa' ? 'TS_FQA' : 'Word Process');
             
             showLoading();
             selectElement.disabled = true;
@@ -1309,8 +1722,9 @@ require 'header.php';
         }
     </script>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js">
-    // Check and highlight purple rows based on local system time (2 PM for TS, 4 PM for CE+TS)
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    // Check and highlight purple rows based on local system time (2 PM: Light Purple, 4 PM: Dark Purple)
     function updatePurpleRows() {
         const now = new Date();
         const curHours = now.getHours();
@@ -1318,31 +1732,32 @@ require 'header.php';
         const curTime = (curHours < 10 ? '0' : '') + curHours + ':' + (curMinutes < 10 ? '0' : '') + curMinutes;
         const curDate = now.toISOString().slice(0, 10);
         
-        document.querySelectorAll('tbody tr[data-process]').forEach(function(row) {
-            const proc = (row.getAttribute('data-process') || '').toUpperCase();
+        document.querySelectorAll('tbody tr[data-date]').forEach(function(row) {
             const jobDate = row.getAttribute('data-date') || curDate;
-            const isCeTs = proc.indexOf('CE+TS') !== -1 || proc.indexOf('CE+PAG') !== -1;
-            const isTs = !isCeTs && (proc.indexOf('TS') !== -1 || proc.indexOf('PAG') !== -1);
             
-            let shouldPurple = false;
-            if (isCeTs) {
-                if (jobDate < curDate || (jobDate === curDate && curTime >= '16:00')) {
-                    shouldPurple = true;
-                }
-            } else if (isTs) {
-                if (jobDate < curDate || (jobDate === curDate && curTime >= '14:00')) {
-                    shouldPurple = true;
-                }
+            row.classList.remove('row-light-purple', 'row-dark-purple', 'row-purple');
+            
+            let pClass = '';
+            let pBg = '';
+            if (jobDate < curDate || (jobDate === curDate && curTime >= '16:00')) {
+                pClass = 'row-dark-purple';
+                pBg = '#d8b4fe';
+            } else if (jobDate === curDate && curTime >= '14:00') {
+                pClass = 'row-light-purple';
+                pBg = '#f3e8ff';
             }
-            
-            if (shouldPurple) {
-                row.classList.add('row-purple');
+
+            if (pClass) {
+                row.classList.add(pClass);
+                var stickyCells = row.querySelectorAll('.sticky-assign-col, .sticky-assign-cell');
+                stickyCells.forEach(function(sc) {
+                    sc.style.setProperty('background-color', pBg, 'important');
+                });
             }
         });
     }
     updatePurpleRows();
     setInterval(updatePurpleRows, 30000);
-
-</script>
+    </script>
 </body>
 </html>

@@ -266,6 +266,10 @@ if (!$teams) {
         .table td {
             vertical-align: middle;
         }
+        .table tbody tr:hover td {
+            background-color: #c4cbd3 !important;
+            cursor: pointer;
+        }
         .card {
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
             border: 1px solid rgba(0, 0, 0, 0.125);
@@ -366,10 +370,10 @@ if (!$teams) {
                     </div> -->
                     <div class="col-md-12 mt-2">
                         <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-search me-1"></i> Search
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="team_master.php" class="btn btn-secondary btn-sm">
-                            <i class="fas fa-times me-1"></i> Clear
+                        <a href="team_master.php" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
                 </form>
@@ -380,7 +384,7 @@ if (!$teams) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 team-master-table" id="teamMasterTable">
                         <thead class="table-light">
                             <tr>
                                 <th width="50">S.NO</th>

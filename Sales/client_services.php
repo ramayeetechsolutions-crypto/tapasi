@@ -202,7 +202,7 @@ require 'header.php';
     <!-- 2. STEP: MANAGE SERVICES (Visible when client selected) -->
     <?php if($selected_client_id > 0): ?>
     <div class="card mb-5 border-start border-success border-4 shadow">
-      <div class="card-header bg-success text-white fw-bold">
+      <div class="card-header text-white fw-bold" style="background-color: #6c757d !important; background: #6c757d !important;">
         <i class="fas fa-check-double me-2"></i> Assign Services to <?= h($client_name) ?>
       </div>
       <div class="card-body">
@@ -271,8 +271,8 @@ require 'header.php';
                 </select>
             </div>
             <div class="col-md-2 d-flex align-items-end gap-1">
-                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold"><i class="fas fa-filter me-1"></i> Filter</button>
-                <a href="client_services.php" class="btn btn-light btn-sm w-100 fw-bold">Reset</a>
+                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                <a href="client_services.php" class="btn btn-outline-secondary btn-sm w-100 fw-bold text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
             </div>
         </form>
       </div>
@@ -280,8 +280,9 @@ require 'header.php';
 
     <!-- 4. STEP: DATA GRID -->
     <div class="card shadow">
-      <div class="card-header bg-white py-3">
-          <h5 class="mb-0 fw-bold text-dark"><i class="fas fa-table me-2"></i>Active Service Connections</h5>
+      <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+          <h5 class="mb-0 fw-bold text-white"><i class="fas fa-table me-2"></i>Active Service Connections</h5>
+          <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $services_list ? $services_list->num_rows : 0 ?></span>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -346,7 +347,7 @@ require 'header.php';
   <div class="modal fade" id="editModal" tabindex="-1">
     <div class="modal-dialog">
       <form method="post" class="modal-content border-0 shadow-lg">
-        <div class="modal-header bg-primary text-white">
+        <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
           <h5 class="modal-title fw-bold"><i class="fas fa-info-circle me-2"></i>Update Service Details</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>

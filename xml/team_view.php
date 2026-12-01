@@ -83,7 +83,7 @@ $mysqli->close();
     <link rel="stylesheet" href="https://cdn.datatables.net/v/bs5/dt-1.13.6/datatables.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <!-- Global Tapasi Stylesheet -->
-    <link rel="stylesheet" href="../custom_style.css">
+    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     
     <style>
         .job-master-container {
@@ -91,24 +91,54 @@ $mysqli->close();
             background-color: #fff;
             border-radius: 8px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            margin: 20px;
+            margin: 15px 0;
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        #teamTable {
+            width: 100% !important;
+            table-layout: fixed !important;
         }
         
         #teamTable thead th {
-         /* background-color: #2c3e50;
-            color: white;
-            font-weight: bold;
-            border-bottom: 2px solid #1a252f;
-            padding: 12px 15px; */
             background-color: #5e6b77 !important; /* Slate Grey */
-            color: white;
+            color: white !important;
             font-weight: bold;
-            border-bottom: 2px solid #4a545e;
+            border-bottom: 2px solid #4a545e !important;
+            border-right: 1px solid #4a545e !important;
             padding: 12px 15px;
         }
+        #teamTable thead th:last-child {
+            border-right: none !important;
+        }
+        #teamTable thead tr th:first-child {
+            border-top-left-radius: 8px;
+        }
+        #teamTable thead tr th:last-child {
+            border-top-right-radius: 8px;
+        }
         
-        #teamTable tbody tr { transition: background-color 0.3s ease; }
-        #teamTable tbody tr:hover { background-color: #f5f7fa; }
+        #teamTable > tbody > tr.team-leader-row { transition: background-color 0.2s ease; }
+        #teamTable > tbody > tr.team-leader-row:hover > td,
+        .team-leader-row:hover > td { background-color: #c4cbd3 !important; cursor: pointer; }
+
+        /* Child Row Styling - prevent entire expanded row from turning blue/grey on hover */
+        #teamTable > tbody > tr:not(.team-leader-row),
+        #teamTable > tbody > tr:not(.team-leader-row) > td,
+        #teamTable > tbody > tr:not(.team-leader-row):hover,
+        #teamTable > tbody > tr:not(.team-leader-row):hover > td,
+        #teamTable tbody tr.child,
+        #teamTable tbody tr.child:hover,
+        #teamTable tbody tr.child > td,
+        #teamTable tbody tr.child:hover > td,
+        #teamTable tbody tr.shown + tr > td,
+        #teamTable tbody tr.shown + tr:hover > td {
+            background-color: transparent !important;
+            cursor: default !important;
+            box-shadow: none !important;
+        }
 
         .dt-control {
             cursor: pointer;
@@ -131,22 +161,80 @@ $mysqli->close();
             background-color: white;
             margin-bottom: 0;
         }
+        .inner-table thead,
+        .inner-table thead tr,
+        .inner-table thead th,
+        .inner-table thead.table-light,
+        .inner-table thead.table-light tr,
+        .inner-table thead.table-light th,
         .inner-table th {
-            background-color: #f1f3f5;
-            color: #495057;
-            font-weight: 700;
-            border-bottom: 2px solid #dee2e6;
+            background-color: #5e6b77 !important;
+            background: #5e6b77 !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            border-bottom: 2px solid #4a545e !important;
+            border-right: 1px solid #4a545e !important;
+            padding: 10px 14px !important;
+            box-shadow: none !important;
+            --bs-table-bg: #5e6b77 !important;
+            --bs-table-accent-bg: transparent !important;
         }
-        .inner-table td {
+
+        .inner-table thead:hover,
+        .inner-table thead tr:hover,
+        .inner-table thead th:hover,
+        .inner-table thead:hover th,
+        .inner-table thead tr:hover th,
+        .inner-table thead tr:hover td,
+        #teamTable tbody tr:hover .inner-table thead,
+        #teamTable tbody tr:hover .inner-table thead th,
+        #teamTable tbody tr.child:hover .inner-table thead,
+        #teamTable tbody tr.child:hover .inner-table thead th,
+        #teamTable tbody tr:not(.child):hover .inner-table thead th {
+            background-color: #5e6b77 !important;
+            background: #5e6b77 !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+            --bs-table-bg: #5e6b77 !important;
+            --bs-table-accent-bg: transparent !important;
+            cursor: default !important;
+        }
+        .inner-table thead th:last-child,
+        .inner-table thead.table-light th:last-child,
+        .inner-table th:last-child {
+            border-right: none !important;
+        }
+        .inner-table thead tr th:first-child,
+        .inner-table thead.table-light tr th:first-child {
+            border-top-left-radius: 6px;
+        }
+        .inner-table thead tr th:last-child,
+        .inner-table thead.table-light tr th:last-child {
+            border-top-right-radius: 6px;
+        }
+        .inner-table td,
+        .inner-table tbody tr td {
             vertical-align: middle;
             border-bottom: 1px solid #f1f3f5;
+            background-color: #ffffff !important;
+            background: #ffffff !important;
+            color: #212529 !important;
+            transition: background-color 0.15s ease !important;
         }
         .inner-table tbody tr {
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            transition: background-color 0.15s ease !important;
         }
-        .inner-table tbody tr:hover {
-            background-color: #fdfdfd;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        .inner-table tbody tr:hover td,
+        .inner-table tbody tr:hover > td,
+        table.inner-table tbody tr:hover td,
+        table.inner-table tbody tr:hover > td,
+        #teamTable .inner-table tbody tr:hover td,
+        #teamTable .inner-table tbody tr:hover > td {
+            background-color: #c4cbd3 !important;
+            background: #c4cbd3 !important;
+            color: #212529 !important;
+            box-shadow: none !important;
+            cursor: pointer !important;
         }
         
         .team-badge {
@@ -257,13 +345,13 @@ $mysqli->close();
                     </a>
                 </div>
             <?php else: ?>
-                <table id="teamTable" class="table table-striped table-hover align-middle">
+                <table id="teamTable" class="table table-striped table-hover align-middle w-100">
                     <thead>
                         <tr>
                             <th class="text-center" style="width: 50px;"></th> 
-                            <th>Team Leader</th>
-                            <th>Team Size</th>
-                            <th>XML Processes</th> <!-- Team's XML Processes -->
+                            <th style="width: 25%;" title="Click to sort by Team Leader">Team Leader</th>
+                            <th style="width: 18%;" title="Click to sort by Team Size">Team Size</th>
+                            <th style="width: 57%;" title="Team XML Processes (Non-sortable)">XML Processes</th> <!-- Team's XML Processes -->
                         </tr>
                     </thead>
                     <tbody>
@@ -332,7 +420,7 @@ $mysqli->close();
                         '<div>' +
                             /* Professional Grey Button */
                             '<a href="add_team_member.php?tl_name=' + encodeURIComponent(d.team_leader) + '" ' +
-                            'class="btn shadow-sm text-white px-4 py-2" style="background-color: #0d6efd; border-radius: 6px; font-weight: 500;">' +
+                            'class="btn btn-success shadow-sm text-white px-4 py-2" style="background-color: #198754; border-radius: 6px; font-weight: 500;">' +
                             '<i class="fas fa-user-plus me-2"></i>Add Team Member</a>' +
                         '</div>' +
                     '</div>';
@@ -340,25 +428,17 @@ $mysqli->close();
                     listHtml += '<h6 class="fw-bold mb-3 text-secondary">Team Members & Assigned Processes:</h6>';
                     
                     // Create the detailed Inner Table
-                    listHtml += '<div class="table-responsive shadow-sm rounded">' +
-                                '<table class="table table-hover inner-table w-100">' +
-                                // '<thead class="table-light">' +
-                                //     '<tr>' +
-                                //         '<th class="text-center" style="width: 60px;">S.No</th>' +
-                                //         '<th style="width: 160px;">Employee ID</th>' +
-                                //         '<th>Name</th>' +
-                                //         '<th>Process Details</th>' +
-                                //     '</tr>' +
-                                // '</thead>' +
-                                '<thead class="table-light">' +
+                    listHtml += '<div class="table-responsive shadow-sm rounded w-100" style="overflow-x: auto;">' +
+                                '<table class="table table-hover inner-table w-100" style="table-layout: fixed; width: 100%;">' +
+                                '<thead style="background-color: #5e6b77 !important; color: #ffffff !important;">' +
                                     '<tr>' +
-                                        '<th class="text-center" style="width: 60px;">S.No</th>' +
-                                        '<th style="width: 130px;">Employee ID</th>' +
-                                        '<th style="white-space: nowrap; min-width: 180px;">Name</th>' +
-                                        '<th>Process Details</th>' +
-                                        '<th class="text-center" style="width: 100px;">Action</th>' +
+                                        '<th class="text-center fw-bold" style="width: 50px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">S.No</th>' +
+                                        '<th style="width: 120px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Employee ID</th>' +
+                                        '<th style="width: 170px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Name</th>' +
+                                        '<th style="background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Process Details</th>' +
+                                        '<th class="text-center" style="width: 80px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Action</th>' +
                                     '</tr>' +
-                                '</thead>'
+                                '</thead>' +
                                 '<tbody>';
                     
                     executivesArray.forEach(function(executive, index) {
@@ -372,25 +452,19 @@ $mysqli->close();
                         var processBadges = '<span class="text-muted small fw-bold">Unassigned</span>';
                         if (mappedProcesses.length > 0) {
                             processBadges = mappedProcesses.map(function(p) {
-                                return '<span class="process-badge me-2 mb-1 d-inline-block"><i class="fas fa-cogs me-1"></i> ' + p + '</span>';
+                                return '<span class="process-badge"><i class="fas fa-cogs me-1"></i> ' + p + '</span>';
                             }).join('');
                         }
                         
-                        // listHtml += '<tr>' +
-                        //     '<td class="text-center fw-bold text-muted">' + (index + 1) + '</td>' +
-                        //     '<td><span class="team-badge">' + execUsername + '</span></td>' +
-                        //     '<td><div class="d-flex align-items-center"><i class="fas fa-user text-success me-2"></i> <strong>' + execName + '</strong></div></td>' +
-                        //     '<td>' + processBadges + '</td>' +
-                        // '</tr>';
                         listHtml += '<tr>' +
-                            '<td class="text-center fw-bold text-muted">' + (index + 1) + '</td>' +
+                            '<td class="text-center fw-bold">' + (index + 1) + '</td>' +
                             '<td><span class="team-badge">' + execUsername + '</span></td>' +
                             '<td style="white-space: nowrap;"><div class="d-flex align-items-center"><i class="fas fa-user text-success me-2"></i> <strong>' + execName + '</strong></div></td>' +
-                            '<td>' + processBadges + '</td>' +
+                            '<td class="process-details-cell"><div class="process-badges-container d-flex flex-wrap align-items-center gap-1">' + processBadges + '</div></td>' +
                             '<td class="text-center">' +
                                 '<a href="add_team_member.php?mode=edit&emp_username=' + execUsername + '&tl_name=' + encodeURIComponent(d.team_leader) + '" ' +
-                                'class="btn btn-sm shadow-sm text-white" style="background-color: #0d6efd; padding: 4px 12px; font-size: 11px;">' +
-                                '<i class="fas fa-edit"></i> Edit</a>' +
+                                'class="btn btn-sm btn-edit" title="Edit">' +
+                                '<i class="fas fa-edit"></i></a>' +
                             '</td>' +
                         '</tr>';
                     });
@@ -435,6 +509,9 @@ $mysqli->close();
                     { 
                         data: 'team_leader',
                         render: function(data, type, row) {
+                            if (type === 'sort' || type === 'type') {
+                                return data ? data.toLowerCase() : '';
+                            }
                             if (!data) return '<span class="text-muted">Unknown</span>';
                             return '<div class="d-flex align-items-center">' +
                                 '<div class="me-2"><i class="fas fa-user-tie text-primary"></i></div>' +
@@ -447,8 +524,12 @@ $mysqli->close();
                     },
                     { 
                         data: 'team_size',
+                        type: 'num',
                         render: function(data, type, row) {
-                            var teamSize = parseInt(data) || 0;
+                            var teamSize = parseInt(data, 10) || 0;
+                            if (type === 'sort' || type === 'type') {
+                                return teamSize;
+                            }
                             var badgeClass = teamSize === 0 ? 'bg-secondary' : (teamSize <= 3 ? 'bg-warning' : (teamSize <= 7 ? 'bg-info' : 'bg-success'));
                             return '<div class="d-flex align-items-center">' +
                                 '<span class="badge ' + badgeClass + ' team-size-badge me-2">' + teamSize + ' member' + (teamSize !== 1 ? 's' : '') + '</span>' +
@@ -485,7 +566,7 @@ $mysqli->close();
                                 var badges = xmlProcessesOnly.map(function(p) {
                                     return '<span class="xml-process-pill me-1 mb-1 d-inline-block">' + p + '</span>';
                                 }).join('');
-                                return '<div class="d-flex flex-wrap align-items-center" style="max-width: 400px;">' + badges + '</div>';
+                                return '<div class="d-flex flex-wrap align-items-center" style="max-width: 100%;">' + badges + '</div>';
                             }
                             
                             return '<span class="text-muted small">None</span>';
@@ -529,7 +610,7 @@ $mysqli->close();
                     icon.removeClass('fa-minus-circle text-danger').addClass('fa-plus-circle text-success');
                     localStorage.removeItem('expandedTeam');
                 } else {
-                    row.child(formatTeamDetails(rowData)).show();
+                    row.child(formatTeamDetails(rowData), 'child').show();
                     tr.addClass('shown');
                     icon.removeClass('fa-plus-circle text-success').addClass('fa-minus-circle text-danger');
                     if(rowData && rowData.team_leader_username) {

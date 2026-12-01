@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          JOIN employee_master em ON la.employee_username = em.employee_username
                          WHERE la.id = '$ot_id' 
                          AND em.team_id = '$teamleader_team_id' 
+                         AND em.user_role_id IN (4, 11) 
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
         $verify_result = $mysqli->query($verify_query);
         
@@ -73,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          JOIN employee_master em ON la.employee_username = em.employee_username
                          WHERE la.id IN ($ids_str) 
                          AND em.team_id = '$teamleader_team_id' 
+                         AND em.user_role_id IN (4, 11) 
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                          AND la.status = 'Pending'";
         $verify_result = $mysqli->query($verify_query);
@@ -100,7 +102,57 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 }
 
-// --- 2. HANDLE EXCEL DOWNLOAD ---
+// --- 2. FILTERS (STATUS, TYPE, EMPLOYEE) ---
+$status_filter = $_GET['status'] ?? 'all'; // all, pending, approved, rejected
+$status_condition = "";
+if ($status_filter == 'pending') {
+    $status_condition = "AND la.status = 'Pending'";
+} elseif ($status_filter == 'approved') {
+    $status_condition = "AND la.status = 'Approved'";
+} elseif ($status_filter == 'rejected') {
+    $status_condition = "AND la.status = 'Rejected'";
+}
+
+$type_filter = $_GET['type'] ?? 'all'; // all, OT_Claim, Permission
+$type_condition = "";
+if ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
+    $type_condition = "AND la.request_type = 'OT_Claim'";
+} elseif ($type_filter == 'Permission' || $type_filter == 'permission') {
+    $type_condition = "AND la.request_type = 'Permission'";
+}
+
+$employee_filter = $_GET['employee'] ?? 'all';
+$employee_condition = "";
+if ($employee_filter != 'all' && !empty($employee_filter)) {
+    $safe_emp = $mysqli->real_escape_string($employee_filter);
+    $employee_condition = "AND la.employee_username = '$safe_emp'";
+}
+
+// Fetch employee list for filter dropdown
+$emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name 
+                      FROM employee_master em 
+                      WHERE (em.team_id = '$teamleader_team_id' AND em.user_role_id IN (4, 11))
+                         OR em.employee_username IN (
+                             SELECT DISTINCT la.employee_username 
+                             FROM leave_applications la 
+                             JOIN employee_master em2 ON la.employee_username = em2.employee_username 
+                             WHERE em2.team_id = '$teamleader_team_id' 
+                             AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                         )
+                      ORDER BY em.employee_name ASC";
+$emp_dropdown_result = $mysqli->query($emp_dropdown_query);
+$employee_list = [];
+if ($emp_dropdown_result && $emp_dropdown_result->num_rows > 0) {
+    while ($emp_row = $emp_dropdown_result->fetch_assoc()) {
+        $employee_list[] = $emp_row;
+    }
+}
+
+// Helper query params for tab links
+$type_param = ($type_filter != 'all' && !empty($type_filter)) ? '&type=' . urlencode($type_filter) : '';
+$emp_param = ($employee_filter != 'all' && !empty($employee_filter)) ? '&employee=' . urlencode($employee_filter) : '';
+
+// --- 3. HANDLE EXCEL DOWNLOAD ---
 if (isset($_GET['download']) && $_GET['download'] == 'excel') {
     // Fetch data for Excel
     $excel_query = "SELECT 
@@ -123,61 +175,48 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
                    JOIN employee_master em ON la.employee_username = em.employee_username
                    LEFT JOIN process_master pm ON la.process = pm.process_id
                    WHERE em.team_id = '$teamleader_team_id' 
+                   AND em.user_role_id IN (4, 11) 
                    AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                   $status_condition
+                   $type_condition
+                   $employee_condition
                    ORDER BY la.from_date DESC, la.id DESC";
     
     $excel_result = $mysqli->query($excel_query);
     
-    // Clear output buffer completely to prevent PHP warnings/HTML leaking into CSV
-    while (ob_get_level()) {
-        ob_end_clean();
-    }
+    // Generate Excel content without external libraries
+    header('Content-Type: application/vnd.ms-excel');
+    header('Content-Disposition: attachment; filename="OT_Claims_Team_' . $teamleader_team_id . '_' . date('Y-m-d') . '.xls"');
     
-    // Generate CSV content
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="OT_Claims_Team_' . $teamleader_team_id . '_' . date('Y-m-d') . '.csv"');
-    header('Pragma: no-cache');
-    header('Expires: 0');
+    echo '<table border="1">';
+    echo '<tr><th colspan="15" style="background-color:#4CAF50;color:white;font-size:16px;">OT CLAIMS REPORT - TEAM ' . $teamleader_team_id . '</th></tr>';
+    echo '<tr><th colspan="15">Generated on: ' . date('d-M-Y H:i:s') . ' | Generated by: ' . $teamleader_username . '</th></tr>';
+    echo '<tr>';
     
-    // Open output stream
-    $output = fopen('php://output', 'w');
-    
-    // Write Header Info (Fix for PHP 8+ Deprecated warning: Added separator, enclosure, and escape params)
-    fputcsv($output, ['OT CLAIMS REPORT - TEAM ' . $teamleader_team_id], ',', '"', '\\');
-    fputcsv($output, ['Generated on: ' . date('d-M-Y H:i:s'), 'Generated by: ' . $teamleader_username], ',', '"', '\\');
-    fputcsv($output, [], ',', '"', '\\'); // Empty row for spacing
-    
-    // Write Data
+    // Headers
     if ($excel_result && $excel_result->num_rows > 0) {
         $row = $excel_result->fetch_assoc();
+        foreach (array_keys($row) as $header) {
+            echo '<th style="background-color:#f2f2f2;font-weight:bold;">' . $header . '</th>';
+        }
         
-        // Output Column Headers
-        fputcsv($output, array_keys($row), ',', '"', '\\');
+        // Reset pointer
+        $excel_result->data_seek(0);
         
-        // Output First Row Data
-        fputcsv($output, array_values($row), ',', '"', '\\');
-        
-        // Output Remaining Rows
+        // Data rows
         while ($row = $excel_result->fetch_assoc()) {
-            fputcsv($output, array_values($row), ',', '"', '\\');
+            echo '<tr>';
+            foreach ($row as $cell) {
+                echo '<td>' . htmlspecialchars($cell ?? '') . '</td>';
+            }
+            echo '</tr>';
         }
     } else {
-        fputcsv($output, ['No data available'], ',', '"', '\\');
+        echo '<tr><td colspan="15" style="text-align:center;">No data available</td></tr>';
     }
     
-    fclose($output);
+    echo '</table>';
     exit();
-}
-
-// --- 3. STATUS FILTER ---
-$status_filter = $_GET['status'] ?? 'all'; // all, pending, approved, rejected
-$status_condition = "";
-if ($status_filter == 'pending') {
-    $status_condition = "AND la.status = 'Pending'";
-} elseif ($status_filter == 'approved') {
-    $status_condition = "AND la.status = 'Approved'";
-} elseif ($status_filter == 'rejected') {
-    $status_condition = "AND la.status = 'Rejected'";
 }
 
 include 'header.php';
@@ -192,9 +231,8 @@ include 'header.php';
     /* Type Badges */
     .badge-ot { background-color: #6f42c1; color: white; }
     .badge-comp { background-color: #198754; color: white; }
-
     .badge-permission { background-color: #0dcaf0; color: #000; }
-    
+
     /* Highlight rows */
     .table-hover tbody tr:hover { background-color: rgba(0,123,255,0.1); }
     
@@ -314,30 +352,86 @@ include 'header.php';
         gap: 8px;
     }
 
-    /* Sticky Table Header */
-    .table thead th {
-        position: sticky;
-        top: 70px;
-        z-index: 900;
-        background-color: var(--ash, #6c757d) !important;
-        font-weight: 600;
-        font-size: 0.82rem;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        color: white !important;
-        padding: 0.75rem 0.5rem;
-        border: 1px solid #6c757d !important;
-        box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
+    /* Scrollable Container with Sticky Table Header */
+    .table-responsive {
+        max-height: 60vh !important;
+        overflow-y: auto !important;
+        overflow-x: auto !important;
+        position: relative !important;
+        scrollbar-color: #6c757d #f1f1f1 !important;
+        scrollbar-width: thin !important;
+    }
+    .table-responsive::-webkit-scrollbar {
+        width: 10px !important;
+        height: 10px !important;
+    }
+    .table-responsive::-webkit-scrollbar-track {
+        background: #f1f1f1 !important;
+        border-radius: 4px;
+    }
+    .table-responsive::-webkit-scrollbar-thumb {
+        background: #6c757d !important;
+        border-radius: 4px;
+    }
+    .table-responsive::-webkit-scrollbar-thumb:hover {
+        background: #5a6268 !important;
+    }
+
+    table thead,
+    .table thead {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 100 !important;
+        background-color: #5e6b77 !important;
+    }
+
+    table thead th,
+    .table thead th,
+    .table thead tr:first-child th,
+    .table-responsive table thead th,
+    .table-responsive table thead tr:first-child th,
+    .table-container table thead th,
+    .table-container table thead tr:first-child th,
+    .table > :not(caption) > thead > * > *,
+    .table > thead > tr > th {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 100 !important;
+        background-color: #5e6b77 !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        font-size: 0.82rem !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.03em !important;
+        padding: 0.75rem 0.5rem !important;
+        border: 1px solid #dee2e6 !important;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15) !important;
+        white-space: nowrap !important;
     }
     .table {
-        border-collapse: separate;
-        border-spacing: 0;
+        border-collapse: separate !important;
+        border-spacing: 0 !important;
+        width: 100% !important;
+        margin-bottom: 0 !important;
     }
-    .card, .card-body, .table-responsive, .table-container {
-        overflow: visible !important;
+    .table tbody td,
+    table tbody td {
+        border-bottom: 1px solid #dee2e6 !important;
+    }
+    .table tbody tr:nth-child(even) td,
+    table tbody tr:nth-child(even) td {
+        background-color: #f2f4f6 !important;
+    }
+    .table tbody tr:nth-child(odd) td,
+    table tbody tr:nth-child(odd) td {
+        background-color: #ffffff !important;
+    }
+    .table tbody tr:hover td,
+    table tbody tr:hover td {
+        background-color: #e9ecef !important;
     }
     .card-header {
-        background-color: var(--ash, #6c757d) !important;
+        background-color: var(--ash, #5e6b77) !important;
         color: white !important;
     }
 </style>
@@ -375,6 +469,7 @@ include 'header.php';
                        FROM leave_applications la
                        JOIN employee_master em ON la.employee_username = em.employee_username
                        WHERE em.team_id = '$teamleader_team_id' 
+                       AND em.user_role_id IN (4, 11) 
                        AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
         
         $stats_result = $mysqli->query($stats_query);
@@ -407,32 +502,77 @@ include 'header.php';
         </div>
     </div>
 
-    <!-- Status Filter Tabs -->
+    <!-- Status Filter Tabs & Filter Controls -->
     <div class="card mb-4 border-0 shadow-sm">
         <div class="card-body py-2">
-            <div class="status-filter">
-                <ul class="nav nav-tabs border-0">
-                    <li class="nav-item">
-                        <a class="nav-link <?= $status_filter == 'all' ? 'active' : '' ?>" href="?status=all">
-                            All Claims (<?= ($stats['pending_count'] + $stats['approved_count'] + $stats['rejected_count']) ?? 0 ?>)
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="status-filter">
+                    <ul class="nav nav-tabs border-0 mb-0">
+                        <li class="nav-item">
+                            <a class="nav-link <?= $status_filter == 'all' ? 'active' : '' ?>" href="?status=all<?= $type_param ?><?= $emp_param ?>">
+                                All Claims (<?= ($stats['pending_count'] + $stats['approved_count'] + $stats['rejected_count']) ?? 0 ?>)
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= $status_filter == 'pending' ? 'active' : '' ?>" href="?status=pending<?= $type_param ?><?= $emp_param ?>">
+                                Pending (<?= $stats['pending_count'] ?? 0 ?>)
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= $status_filter == 'approved' ? 'active' : '' ?>" href="?status=approved<?= $type_param ?><?= $emp_param ?>">
+                                Approved (<?= $stats['approved_count'] ?? 0 ?>)
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= $status_filter == 'rejected' ? 'active' : '' ?>" href="?status=rejected<?= $type_param ?><?= $emp_param ?>">
+                                Rejected (<?= $stats['rejected_count'] ?? 0 ?>)
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Filter Controls Form -->
+                <form method="GET" action="" class="d-flex flex-wrap align-items-center gap-2 m-0" id="filterForm">
+                    <!-- Type Filter -->
+                    <div class="d-flex align-items-center gap-1">
+                        <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
+                        <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 125px;" onchange="this.form.submit()">
+                            <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
+                            <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
+                            <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
+                        </select>
+                    </div>
+
+                    <!-- Status Filter -->
+                    <div class="d-flex align-items-center gap-1">
+                        <label class="small text-muted fw-bold mb-0 text-nowrap">Status:</label>
+                        <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 120px;" onchange="this.form.submit()">
+                            <option value="all" <?= $status_filter == 'all' ? 'selected' : '' ?>>All Status</option>
+                            <option value="pending" <?= $status_filter == 'pending' ? 'selected' : '' ?>>Pending</option>
+                            <option value="approved" <?= $status_filter == 'approved' ? 'selected' : '' ?>>Approved</option>
+                            <option value="rejected" <?= $status_filter == 'rejected' ? 'selected' : '' ?>>Rejected</option>
+                        </select>
+                    </div>
+
+                    <!-- Employee Filter -->
+                    <div class="d-flex align-items-center gap-1">
+                        <label class="small text-muted fw-bold mb-0 text-nowrap">Employee:</label>
+                        <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 160px;" onchange="this.form.submit()">
+                            <option value="all">All Employees</option>
+                            <?php foreach ($employee_list as $emp): ?>
+                                <option value="<?= htmlspecialchars($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($emp['employee_name']) ?> (<?= htmlspecialchars($emp['employee_username']) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <?php if ($status_filter != 'all' || ($type_filter != 'all' && !empty($type_filter)) || ($employee_filter != 'all' && !empty($employee_filter))): ?>
+                        <a href="<?= basename($_SERVER['PHP_SELF']) ?>" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset Filters">
+                            <i class="fas fa-undo me-1"></i> Reset
                         </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $status_filter == 'pending' ? 'active' : '' ?>" href="?status=pending">
-                            Pending (<?= $stats['pending_count'] ?? 0 ?>)
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $status_filter == 'approved' ? 'active' : '' ?>" href="?status=approved">
-                            Approved (<?= $stats['approved_count'] ?? 0 ?>)
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $status_filter == 'rejected' ? 'active' : '' ?>" href="?status=rejected">
-                            Rejected (<?= $stats['rejected_count'] ?? 0 ?>)
-                        </a>
-                    </li>
-                </ul>
+                    <?php endif; ?>
+                </form>
             </div>
         </div>
     </div>
@@ -471,12 +611,29 @@ include 'header.php';
             <h6 class="mb-0 fw-bold">
                 OT Approvals - Team <?= $teamleader_team_id ?> 
                 <span class="float-end">
-                    <small>Showing: <?= ucfirst($status_filter) ?></small>
+                    <?php
+                    $showing_parts = [ucfirst($status_filter)];
+                    if ($type_filter != 'all') {
+                        $showing_parts[] = ($type_filter == 'OT_Claim' ? 'OT Claim' : $type_filter);
+                    }
+                    if ($employee_filter != 'all') {
+                        $emp_display_name = $employee_filter;
+                        foreach ($employee_list as $emp_item) {
+                            if ($emp_item['employee_username'] == $employee_filter) {
+                                $emp_display_name = $emp_item['employee_name'];
+                                break;
+                            }
+                        }
+                        $showing_parts[] = htmlspecialchars($emp_display_name);
+                    }
+                    $showing_text = implode(' | ', $showing_parts);
+                    ?>
+                    <small>Showing: <?= $showing_text ?></small>
                 </span>
             </h6>
         </div>
         <div class="card-body p-0">
-            <div class="table-responsive" style="overflow: visible;">
+            <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
@@ -502,7 +659,7 @@ include 'header.php';
                     </thead>
                     <tbody>
                         <?php
-                        // Fetch OT claims from same team with status filter
+                        // Fetch OT claims from same team with status, type, and employee filters
                         $query = "SELECT 
                                 la.*,
                                 em.employee_name,
@@ -512,8 +669,11 @@ include 'header.php';
                                JOIN employee_master em ON la.employee_username = em.employee_username
                                LEFT JOIN process_master pm ON la.process = pm.process_id
                                WHERE em.team_id = '$teamleader_team_id' 
+                               AND em.user_role_id IN (4, 11) 
                                AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                                $status_condition
+                               $type_condition
+                               $employee_condition
                                ORDER BY la.from_date DESC, la.id DESC";
                         
                         $result = $mysqli->query($query);
@@ -527,78 +687,78 @@ include 'header.php';
                                 $row_class = $is_pending ? '' : ($row['status'] == 'Approved' ? 'row-approved' : 'row-rejected');
                                 ?>
                                 <tr id="row-<?= $row['id'] ?>" class="<?= $row_class ?>">
-                                    <?php if ($status_filter == 'all' || $status_filter == 'pending'): ?>
-                                    <td class="select-checkbox">
-                                        <?php if ($is_pending): ?>
-                                            <input type="checkbox" class="claim-checkbox" value="<?= $row['id'] ?>" onchange="updateSelection()">
-                                        <?php else: ?>
-                                            <!-- Empty cell for non-pending claims -->
-                                        <?php endif; ?>
-                                    </td>
-                                    <?php else: ?>
-                                    <td class="select-checkbox"></td>
-                                    <?php endif; ?>
-                                    
-                                    <td class="fw-bold"><?= $ot_date ?></td>
-                                    <td>
-                                        <div class="fw-bold"><?= htmlspecialchars($row['employee_name']) ?></div>
-                                        <div class="small text-muted"><?= htmlspecialchars($row['employee_username']) ?></div>
-                                    </td>
-                                    <td>
-                                        <span class="badge <?= $row['request_type'] == 'OT_Claim' ? 'badge-ot' : ($row['request_type'] == 'Permission' ? 'badge-permission' : 'badge-comp') ?>">
-                                        <?= $type_label ?>
-                                    </span>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-info"><?= htmlspecialchars($process_display) ?></span>
-                                    </td>
-                                    <td>
-                                        <?php if (!empty($row['article'])): ?>
-                                            <span class="badge bg-success"><?= htmlspecialchars($row['article']) ?></span>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <div class="small">
-                                            <?php if (!empty($row['start_time']) && !empty($row['end_time'])): ?>
-                                                <?= date('g:i A', strtotime($row['start_time'])) ?> to 
-                                                <?= date('g:i A', strtotime($row['end_time'])) ?>
-                                            <?php endif; ?>
-                                        </div>
-                                        <?php if (!empty($row['total_hours'])): ?>
-                                            <span class="badge bg-warning text-dark"><?= $row['total_hours'] ?> hrs</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="fw-bold"><?= !empty($row['count']) ? number_format($row['count']) : '-' ?></td>
-                                    <td class="small text-secondary" style="max-width: 200px;">
-                                        <?= htmlspecialchars($row['reason']) ?>
-                                    </td>
-                                    <td>
-                                        <span class="badge status-<?= $row['status'] ?>">
-                                            <?= $row['status'] ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <?php if ($is_pending): ?>
-                                            <input type="text" 
-                                                   class="form-control form-control-sm remarks-input" 
-                                                   id="remarks-<?= $row['id'] ?>" 
-                                                   placeholder="Enter remarks">
-                                        <?php else: ?>
-                                            <div class="remarks-readonly small">
-                                                <?= !empty($row['admin_remarks']) ? htmlspecialchars($row['admin_remarks']) : '-' ?>
-                                                <?php if (!empty($row['approved_by'])): ?>
-                                                    <div class="text-muted mt-1">
-                                                        <small>By: <?= $row['approved_by'] ?></small>
-                                                        <?php if (!empty($row['approved_at'])): ?>
-                                                            <br><small><?= date('d-M-y H:i', strtotime($row['approved_at'])) ?></small>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+    <?php if ($status_filter == 'all' || $status_filter == 'pending'): ?>
+    <td class="select-checkbox">
+        <?php if ($is_pending): ?>
+            <input type="checkbox" class="claim-checkbox" value="<?= $row['id'] ?>" onchange="updateSelection()">
+        <?php else: ?>
+            <!-- Empty cell for non-pending claims -->
+        <?php endif; ?>
+    </td>
+    <?php else: ?>
+    <td class="select-checkbox"></td>
+    <?php endif; ?>
+    
+    <td class="fw-bold"><?= $ot_date ?></td>
+    <td>
+        <div class="fw-bold"><?= htmlspecialchars((string)($row['employee_name'] ?? '')) ?></div>
+        <div class="small text-muted"><?= htmlspecialchars((string)($row['employee_username'] ?? '')) ?></div>
+    </td>
+    <td>
+        <span class="badge <?= $row['request_type'] == 'OT_Claim' ? 'badge-ot' : ($row['request_type'] == 'Permission' ? 'badge-permission' : 'badge-comp') ?>">
+            <?= $type_label ?>
+        </span>
+    </td>
+    <td>
+        <span class="badge bg-info"><?= htmlspecialchars((string)($process_display ?? '')) ?></span>
+    </td>
+    <td>
+        <?php if (!empty($row['article'])): ?>
+            <span class="badge bg-success"><?= htmlspecialchars((string)($row['article'] ?? '')) ?></span>
+        <?php else: ?>
+            <span class="text-muted">-</span>
+        <?php endif; ?>
+    </td>
+    <td>
+        <div class="small">
+            <?php if (!empty($row['start_time']) && !empty($row['end_time'])): ?>
+                <?= date('g:i A', strtotime($row['start_time'])) ?> to 
+                <?= date('g:i A', strtotime($row['end_time'])) ?>
+            <?php endif; ?>
+        </div>
+        <?php if (!empty($row['total_hours'])): ?>
+            <span class="badge bg-warning text-dark"><?= $row['total_hours'] ?> hrs</span>
+        <?php endif; ?>
+    </td>
+    <td class="fw-bold"><?= !empty($row['count']) ? number_format($row['count']) : '-' ?></td>
+    <td class="small text-secondary" style="max-width: 200px;">
+        <?= htmlspecialchars((string)($row['reason'] ?? '')) ?>
+    </td>
+    <td>
+        <span class="badge status-<?= $row['status'] ?>">
+            <?= $row['status'] ?>
+        </span>
+    </td>
+    <td>
+        <?php if ($is_pending): ?>
+            <input type="text" 
+                   class="form-control form-control-sm remarks-input" 
+                   id="remarks-<?= $row['id'] ?>" 
+                   placeholder="Enter remarks">
+        <?php else: ?>
+            <div class="remarks-readonly small">
+                <?= !empty($row['admin_remarks']) ? htmlspecialchars((string)($row['admin_remarks'] ?? '')) : '-' ?>
+                <?php if (!empty($row['approved_by'])): ?>
+                    <div class="text-muted mt-1">
+                        <small>By: <?= $row['approved_by'] ?></small>
+                        <?php if (!empty($row['approved_at'])): ?>
+                            <br><small><?= date('d-M-y H:i', strtotime($row['approved_at'])) ?></small>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </td>
                                     <td>
                                         <?php if ($is_pending): ?>
                                             <div class="btn-group btn-group-sm">

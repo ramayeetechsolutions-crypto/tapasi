@@ -420,15 +420,15 @@ if (!$cpus) {
         <div class="card mb-4">
             <div class="card-body">
                 <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search CPUs..." value="<?= h($q) ?>">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" name="team" class="form-control form-control-sm" 
                                placeholder="Filter by team..." value="<?= h($fteam) ?>">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="purchase_date" <?= $sort === 'purchase_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="model" <?= $sort === 'model' ? 'selected' : '' ?>>Sort by Model</option>
@@ -442,12 +442,12 @@ if (!$cpus) {
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Ascending</option>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-search me-1"></i> Search
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="cpu.php" class="btn btn-secondary btn-sm">
-                            <i class="fas fa-times me-1"></i> Clear
+                        <a href="cpu.php" class="btn btn-outline-secondary btn-sm text-nowrap">
+                            <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
                 </form>

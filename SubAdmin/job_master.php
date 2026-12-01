@@ -132,7 +132,7 @@ $jobs = $mysqli->query($sql);
             color: #1e293b;
         }
 
-        .main-container { padding-top: 50px; padding-bottom: 50px; }
+        .main-container { padding-top: 10px !important; padding-bottom: 30px; }
 
         /* Card Styling */
         .card {
@@ -229,6 +229,10 @@ $jobs = $mysqli->query($sql);
     <!-- Add/Edit Form Section -->
     <div class="row justify-content-center fade-in">
         <div class="col-md-6">
+            <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+                <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fa-solid <?= $mode==='edit'?'fa-pen-to-square':'fa-plus-circle' ?> me-2"></i><?= $mode==='edit'?'Modify Job Detail':'Register New Job' ?></h4>
+                <a href="job_master.php" class="btn btn-secondary btn-sm" style="margin-left: auto !important;"><i class="fas fa-arrow-left me-1"></i> Back to List</a>
+            </div>
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span><i class="fa-solid <?= $mode==='edit'?'fa-pen-to-square':'fa-plus-circle' ?> me-2"></i><?= $mode==='edit'?'Modify Job Detail':'Register New Job' ?></span>
@@ -262,12 +266,12 @@ $jobs = $mysqli->query($sql);
     <?php else: ?>
 
     <!-- Header Actions -->
-    <div class="page-title-container">
+    <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
         <div>
-            <h3 class="fw-bold mb-0 mb-0 text-white">Job Master</h3>
-            <p class="small mb-0 mb-0 text-white-50 small">Manage your company's service catalog and roles.</p>
+            <h3 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-briefcase me-2"></i>Job Master</h3>
+            <p class="small mb-0 text-white-50" style="color: rgba(255, 255, 255, 0.85) !important;">Manage your company's service catalog and roles.</p>
         </div>
-        <a href="job_master.php?mode=add" class="btn btn-primary shadow-sm">
+        <a href="job_master.php?mode=add" class="btn btn-success shadow-sm" style="margin-left: auto !important;">
             <i class="fa fa-plus me-2"></i>Add New Job
         </a>
     </div>
@@ -290,8 +294,8 @@ $jobs = $mysqli->query($sql);
                     </select>
                 </div>
                 <div class="col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-dark px-4">Filter</button>
-                    <a href="job_master.php" class="btn btn-outline-secondary px-4">Reset</a>
+                    <button type="submit" class="btn btn-primary px-4"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="job_master.php" class="btn btn-outline-secondary px-4"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>
@@ -308,7 +312,7 @@ $jobs = $mysqli->query($sql);
                         <th>Created By</th>
                         <th>Created Date</th>
                         <th class="text-center">Status</th>
-                        <th class="text-end pe-4">Actions</th>
+                        <th class="text-end pe-4 text-nowrap" style="white-space: nowrap !important; min-width: 90px; width: 100px;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -337,17 +341,19 @@ $jobs = $mysqli->query($sql);
                                 </button>
                             </form>
                         </td>
-                        <td class="text-end pe-4">
-                            <a href="job_master.php?mode=edit&id=<?= (int)$row['job_id'] ?>" class="btn btn-light action-btn text-warning me-1" title="Edit">
-                                <i class="fa fa-edit"></i>
-                            </a>
-                            <form method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this job?')">
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
-                                <button class="btn btn-light action-btn text-danger" title="Delete">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>
+                        <td class="text-end pe-4 text-nowrap" style="white-space: nowrap !important;">
+                            <div class="d-inline-flex align-items-center justify-content-end gap-1 text-nowrap" style="white-space: nowrap !important;">
+                                <a href="job_master.php?mode=edit&id=<?= (int)$row['job_id'] ?>" class="btn btn-light action-btn text-warning me-1" title="Edit">
+                                    <i class="fa fa-edit"></i>
+                                </a>
+                                <form method="post" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete this job?')">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
+                                    <button class="btn btn-light action-btn text-danger" title="Delete">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     <?php endwhile; else: ?>

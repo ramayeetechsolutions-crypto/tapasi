@@ -253,8 +253,8 @@ $jobs = $mysqli->query($sql);
                     </select>
                 </div>
                 <div class="col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-dark px-4">Filter</button>
-                    <a href="job_master.php" class="btn btn-outline-secondary px-4">Reset</a>
+                    <button type="submit" class="btn btn-primary px-4"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="job_master.php" class="btn btn-outline-secondary px-4"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>
@@ -262,6 +262,10 @@ $jobs = $mysqli->query($sql);
 
     <!-- Table Card -->
     <div class="card fade-in">
+        <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important;">
+            <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Recorded Jobs</h6>
+            <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $jobs ? $jobs->num_rows : 0 ?></span>
+        </div>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
@@ -271,7 +275,7 @@ $jobs = $mysqli->query($sql);
                         <th>Created By</th>
                         <th>Created Date</th>
                         <th class="text-center">Status</th>
-                        <th class="text-end pe-4">Actions</th>
+                        <th class="text-end pe-4 text-nowrap" style="white-space: nowrap !important; min-width: 90px; width: 100px;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -300,17 +304,19 @@ $jobs = $mysqli->query($sql);
                                 </button>
                             </form>
                         </td>
-                        <td class="text-end pe-4">
-                            <a href="job_master.php?mode=edit&id=<?= (int)$row['job_id'] ?>" class="btn btn-light action-btn text-warning me-1" title="Edit">
-                                <i class="fa fa-edit"></i>
-                            </a>
-                            <form method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this job?')">
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
-                                <button class="btn btn-light action-btn text-danger" title="Delete">
-                                    <i class="fa fa-trash"></i>
-                                </button>
-                            </form>
+                        <td class="text-end pe-4 text-nowrap" style="white-space: nowrap !important;">
+                            <div class="d-inline-flex align-items-center justify-content-end gap-1 text-nowrap" style="white-space: nowrap !important;">
+                                <a href="job_master.php?mode=edit&id=<?= (int)$row['job_id'] ?>" class="btn btn-light action-btn text-warning me-1" title="Edit">
+                                    <i class="fa fa-edit"></i>
+                                </a>
+                                <form method="post" class="d-inline m-0 p-0" onsubmit="return confirm('Are you sure you want to delete this job?')">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="job_id" value="<?= (int)$row['job_id'] ?>">
+                                    <button class="btn btn-light action-btn text-danger" title="Delete">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     <?php endwhile; else: ?>

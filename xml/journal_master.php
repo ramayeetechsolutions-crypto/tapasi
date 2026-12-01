@@ -546,13 +546,33 @@ $months = getMonths();
             max-width: 1800px;
             margin: 0 auto;
         }
-        .table th {
-            background-color: var(--ash, #6c757d) !important;
-            color: #ffffff !important;
-            border: none;
+        .table {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
         }
-        .table td {
-            vertical-align: middle;
+        .table th,
+        .table thead th {
+            background-color: var(--ash, #5e6b77) !important;
+            color: #ffffff !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-top: 1px solid #dee2e6 !important;
+        }
+        .table td,
+        .table tbody td {
+            vertical-align: middle !important;
+            border-bottom: 1px solid #dee2e6 !important;
+        }
+        .table tbody tr:nth-child(even) td,
+        table tbody tr:nth-child(even) td {
+            background-color: #f2f4f6 !important;
+        }
+        .table tbody tr:nth-child(odd) td,
+        table tbody tr:nth-child(odd) td {
+            background-color: #ffffff !important;
+        }
+        .table tbody tr:hover td,
+        table tbody tr:hover td {
+            background-color: #e9ecef !important;
         }
         .card {
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
@@ -752,10 +772,10 @@ $months = getMonths();
                     </div-->
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-search me-1"></i> Filter
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="journal_master.php" class="btn btn-secondary btn-sm">
-                            <i class="fas fa-times me-1"></i> Clear
+                        <a href="journal_master.php" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
                 </form>
@@ -770,7 +790,7 @@ $months = getMonths();
                         <!-- Table headings matched exactly to required order -->
                         <thead class="table-light">
                             <tr>
-                                <th>S.No</th>
+                                <th class="fw-bold">S.No</th>
                                 <th>Team</th>
                                 <th>Client ID</th>
                                 <!-- <th>WK_NEW Journals</th> -->
@@ -787,7 +807,7 @@ $months = getMonths();
     <?php if($entries && $entries->num_rows > 0): $i=0;?>
         <?php while($row = $entries->fetch_assoc()): $i=$i+1;?>
         <tr>
-            <td><?= $i ?></td>
+            <td class="fw-bold"><?= $i ?></td>
             <!-- Team Column -->
             <td>
                 <?php if(!empty($row['team_name'])): ?>

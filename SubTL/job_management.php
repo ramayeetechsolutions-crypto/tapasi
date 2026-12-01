@@ -667,10 +667,10 @@ table td:nth-child(26) {
                 <div class="col-md-2">
                     <label class="form-label small mb-1 d-block">&nbsp;</label>
                     <button class="btn btn-primary btn-sm" type="submit">
-                        <i class="fas fa-search"></i> Filter
+                        <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
                     <a href="job_management.php" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-times"></i> Clear
+                        <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
             </form>
@@ -684,9 +684,9 @@ table td:nth-child(26) {
                 <table class="table table-striped table-bordered" id="jobTable">
                     <thead class="table-light">
                         <tr>
-                        <th>LE Completed Date</th>
-                        <th>CE Completed Date</th>
-                        <th>Received Date</th>
+                        <th>LE Comp. Date</th>
+                        <th>CE Comp. Date</th>
+                        <th>Rec. Date</th>
                         <th>Client</th>
                         <th>Journal</th>
                         <th>Articles</th>

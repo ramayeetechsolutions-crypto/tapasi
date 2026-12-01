@@ -83,16 +83,13 @@ require 'header.php';
                     <form method="get" class="d-flex gap-2">
                         <input type="text" name="search" class="form-control" placeholder="Search..." value="<?= htmlspecialchars($search) ?>">
                         
-                        <!-- Removed px-4 to reduce button size -->
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-search me-1"></i> Search
+                        <button type="submit" class="btn btn-primary text-nowrap">
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
                         
-                        <?php if(!empty($search)): ?>
-                            <a href="math_category_master.php" class="btn btn-secondary">
-                                <i class="fas fa-times"></i>
-                            </a>
-                        <?php endif; ?>
+                        <a href="math_category_master.php" class="btn btn-outline-secondary text-nowrap">
+                            <i class="fas fa-undo me-1"></i> Reset
+                        </a>
                     </form>
                 </div>
             </div>
@@ -163,7 +160,7 @@ require 'header.php';
 <div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-success text-white">
+            <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
                 <h5 class="modal-title fw-bold"><i class="fas fa-plus-circle me-2"></i>Add New Category</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -189,7 +186,7 @@ require 'header.php';
 <div class="modal fade" id="editCategoryModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
+            <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
                 <h5 class="modal-title fw-bold"><i class="fas fa-edit me-2"></i>Edit Category</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>

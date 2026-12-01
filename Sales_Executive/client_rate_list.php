@@ -782,12 +782,12 @@ if (!$rateLists) {
                     </div-->
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-primary btn-sm me-2 w-100">
-                            <i class="fas fa-search me-1"></i> Search
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
                     </div>
                     <div class="col-md-12 mt-2">
-                        <a href="client_rate_list.php" class="btn btn-secondary btn-sm">
-                            <i class="fas fa-times me-1"></i> Clear
+                        <a href="client_rate_list.php" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
                 </form>
@@ -941,7 +941,7 @@ if (!$rateLists) {
     <div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header bg-info text-white">
+                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
                     <h5 class="modal-title" id="importModalLabel">
                         <i class="fas fa-file-import me-2"></i>Import Client Rate List from Excel
                     </h5>
