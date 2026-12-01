@@ -811,6 +811,7 @@ require 'header.php';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Select2 CSS for Search+Dropdown -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <style>
         /* Remove increase/decrease spinner buttons from number inputs */
         input[type=number]::-webkit-inner-spin-button, 
@@ -936,13 +937,13 @@ require 'header.php';
         }
         .stats-card:hover { transform: translateY(-2px); }
         
-        /* New Full Box Colors */
-        .stats-card.card-total { background: #e0f2fe; border-color: #bae6fd; }
-        .stats-card.card-need { background: #fef3c7; border-color: #fde68a; }
-        .stats-card.card-progress { background: #dbeafe; border-color: #bfdbfe; }
-        .stats-card.card-completed { background: #dcfce7; border-color: #bbf7d0; }
-        .stats-card.card-content { background: #e0e7ff; border-color: #c7d2fe; }
-        .stats-card.card-images { background: #fae8ff; border-color: #fbcfe8; }
+        /* Vibrant Solid Card Gradient Colors */
+        .stats-card.card-total { background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%) !important; color: #ffffff !important; border: none !important; }
+        .stats-card.card-need { background: linear-gradient(135deg, #fd7e14 0%, #e8590c 100%) !important; color: #ffffff !important; border: none !important; }
+        .stats-card.card-progress { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important; color: #ffffff !important; border: none !important; }
+        .stats-card.card-completed { background: linear-gradient(135deg, #198754 0%, #157347 100%) !important; color: #ffffff !important; border: none !important; }
+        .stats-card.card-content { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; color: #ffffff !important; border: none !important; }
+        .stats-card.card-images { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important; color: #ffffff !important; border: none !important; }
         
         .stats-icon {
             width: 48px;
@@ -952,38 +953,26 @@ require 'header.php';
             align-items: center;
             justify-content: center;
             font-size: 1.5rem;
-            background: rgba(255,255,255,0.6); /* White transparency for icon bg */
+            background: rgba(255, 255, 255, 0.25) !important;
+            border: 1px solid rgba(255, 255, 255, 0.35) !important;
+            color: #ffffff !important;
         }
         
-        .stats-icon.total { color: #0369a1; }
-        .stats-icon.need { color: #92400e; }
-        .stats-icon.progress { color: #1e40af; }
-        .stats-icon.content { color: #166534; }
-        .stats-icon.images { color: #a21caf; }
-        
-        .stats-icon.total {
-            background: #e0f2fe;
-            color: #0369a1;
-        }
-        
-        .stats-icon.need {
-            background: #fef3c7;
-            color: #92400e;
-        }
-        
-        .stats-icon.progress {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-        
-        .stats-icon.content {
-            background: #dcfce7;
-            color: #166534;
-        }
-        
+        .stats-icon i,
+        .stats-icon.total,
+        .stats-icon.need,
+        .stats-icon.progress,
+        .stats-icon.completed,
+        .stats-icon.content,
         .stats-icon.images {
-            background: #fae8ff;
-            color: #a21caf;
+            background: rgba(255, 255, 255, 0.25) !important;
+            color: #ffffff !important;
+        }
+
+        .stats-card *,
+        .stats-card .stats-info h3,
+        .stats-card .stats-info p {
+            color: #ffffff !important;
         }
         
         .stats-info h3 {
@@ -991,13 +980,15 @@ require 'header.php';
             font-weight: 700;
             margin: 0;
             line-height: 1.2;
+            color: #ffffff !important;
         }
         
         .stats-info p {
             margin: 0;
-            color: #64748b;
+            color: #ffffff !important;
             font-size: 0.8rem;
             font-weight: 500;
+            opacity: 0.92;
         }
         
         .filter-section {
@@ -1409,7 +1400,7 @@ require 'header.php';
             </div>
             <div class="col-md-2">
                 <div class="stats-card card-completed">
-                    <div class="stats-icon completed" style="background: rgba(16, 185, 129, 0.2); color: #059669;">
+                    <div class="stats-icon completed">
                         <i class="fas fa-check-circle"></i>
                     </div>
                     <div class="stats-info">
@@ -1420,7 +1411,7 @@ require 'header.php';
             </div>
             <div class="col-md-2">
                 <div class="stats-card card-content">
-                    <div class="stats-icon content" style="background: rgba(99, 102, 241, 0.2); color: #4f46e5;">
+                    <div class="stats-icon content">
                         <i class="fas fa-file-alt"></i>
                     </div>
                     <div class="stats-info">

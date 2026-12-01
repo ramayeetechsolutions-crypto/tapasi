@@ -625,24 +625,24 @@ if (empty($currentUserSystemData['team'])) {
         
         <div class="row mb-3">
             <div class="col-md-4">
-                <div class="card stats-card total">
-                    <h3><?= $totalTickets ?></h3>
-                    <p class="mb-0">Total Tickets</p>
-                    <small class="text-muted">Your tickets + team members</small>
+                <div class="card stat-card stats-card total p-3 text-white shadow-sm rounded-3 border-0" style="background: #0d6efd !important; color: #ffffff !important;">
+                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $totalTickets ?></h3>
+                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Total Tickets</p>
+                    <small style="color: #ffffff !important; opacity: 0.95;">Your tickets + team members</small>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="card stats-card pending">
-                    <h3><?= $pendingTickets ?></h3>
-                    <p class="mb-0">Pending Tickets</p>
-                    <small class="text-muted">Awaiting resolution</small>
+                <div class="card stat-card stats-card pending p-3 text-white shadow-sm rounded-3 border-0" style="background: #fd7e14 !important; color: #ffffff !important;">
+                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $pendingTickets ?></h3>
+                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Pending Tickets</p>
+                    <small style="color: #ffffff !important; opacity: 0.95;">Awaiting resolution</small>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="card stats-card closed">
-                    <h3><?= $closedTickets ?></h3>
-                    <p class="mb-0">Closed Tickets</p>
-                    <small class="text-muted">Resolved tickets</small>
+                <div class="card stat-card stats-card closed p-3 text-white shadow-sm rounded-3 border-0" style="background: #198754 !important; color: #ffffff !important;">
+                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $closedTickets ?></h3>
+                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Closed Tickets</p>
+                    <small style="color: #ffffff !important; opacity: 0.95;">Resolved tickets</small>
                 </div>
             </div>
         </div>

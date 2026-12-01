@@ -419,7 +419,7 @@ if ($results->num_rows > 0) {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css"/>
 <!-- Global Tapasi Stylesheet -->
-<link rel="stylesheet" href="../custom_style.css">
+<link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
 <style>
 table td { vertical-align: middle; padding: 6px 8px; white-space: nowrap; font-size: 0.9rem; }
 .table thead th {

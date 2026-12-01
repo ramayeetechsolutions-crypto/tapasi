@@ -355,12 +355,16 @@ foreach ($performance_data as &$emp) {
             align-items: center;
             gap: 10px;
         }
-        .stat-card { border-radius: 10px; padding: 20px; text-align: center; color: white; }
-        .stat-card.employees { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-        .stat-card.target { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
-        .stat-card.achieved { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
-        .stat-card.errors { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
-        .stat-card h3 { font-size: 2.5rem; margin: 10px 0; }
+        .stat-card { border-radius: 10px; padding: 20px; text-align: center; color: #ffffff !important; cursor: pointer; }
+        .stat-card *,
+        .stat-card h3,
+        .stat-card h6,
+        .stat-card i { color: #ffffff !important; }
+        .stat-card.employees { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; }
+        .stat-card.target { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important; }
+        .stat-card.achieved { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important; }
+        .stat-card.errors { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%) !important; }
+        .stat-card h3 { font-size: 2.5rem; margin: 10px 0; color: #ffffff !important; }
                 /* Grid Table Styles - Matching xml/xml_unique_start.php */
         .table th,
         .table thead th {

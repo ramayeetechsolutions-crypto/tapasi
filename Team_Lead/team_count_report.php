@@ -301,13 +301,28 @@ $processes_result = $mysqli->query($processes_sql);
             box-shadow: 2px 0 5px rgba(0,0,0,0.1);
         }
         .summary-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+            color: #ffffff !important;
             border-radius: 10px;
+            border: none !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important;
+            cursor: pointer;
+        }
+        .summary-card:hover {
+            animation: salesCardBounce 0.45s ease-in-out forwards !important;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16) !important;
+        }
+        .summary-card *,
+        .summary-card h6,
+        .summary-card i,
+        .summary-card .stat-number {
+            color: #ffffff !important;
         }
         .stat-number {
             font-size: 2rem;
             font-weight: bold;
+            color: #ffffff !important;
         }
         .filter-box {
             background-color: white;
@@ -346,38 +361,38 @@ $processes_result = $mysqli->query($processes_sql);
         <!-- Summary Cards -->
         <div class="row mb-4">
             <div class="col-md-3">
-                <div class="card summary-card">
+                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; color: #ffffff !important;">
                     <div class="card-body text-center">
-                        <i class="fas fa-users fa-2x mb-2"></i>
-                        <h6>Total Employees</h6>
-                        <div class="stat-number"><?= count($employee_details) ?></div>
+                        <i class="fas fa-users fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
+                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Total Employees</h6>
+                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= count($employee_details) ?></div>
                     </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card summary-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important; color: #ffffff !important;">
                     <div class="card-body text-center">
-                        <i class="fas fa-calendar-alt fa-2x mb-2"></i>
-                        <h6>Reporting Period</h6>
-                        <div class="stat-number"><?= date('d M', strtotime($start_date)) ?> - <?= date('d M', strtotime($end_date)) ?></div>
+                        <i class="fas fa-calendar-alt fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
+                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Reporting Period</h6>
+                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= date('d M', strtotime($start_date)) ?> - <?= date('d M', strtotime($end_date)) ?></div>
                     </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card summary-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important; color: #ffffff !important;">
                     <div class="card-body text-center">
-                        <i class="fas fa-font fa-2x mb-2"></i>
-                        <h6>Days in Report</h6>
-                        <div class="stat-number"><?= count($dates) ?></div>
+                        <i class="fas fa-font fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
+                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Days in Report</h6>
+                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= count($dates) ?></div>
                     </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card summary-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%) !important; color: #ffffff !important;">
                     <div class="card-body text-center">
-                        <i class="fas fa-tasks fa-2x mb-2"></i>
-                        <h6>Total Weeks</h6>
-                        <div class="stat-number"><?= count($week_numbers) ?></div>
+                        <i class="fas fa-tasks fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
+                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Total Weeks</h6>
+                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= count($week_numbers) ?></div>
                     </div>
                 </div>
             </div>

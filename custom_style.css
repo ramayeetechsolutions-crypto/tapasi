@@ -3711,7 +3711,7 @@ button.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.f
 .buttons-import,
 .btn-export,
 .export-btn,
-a[href*="mode=add"],
+a[href*="mode=add"]:not(.btn-job):not(.btn-action),
 a[href*="action=add"],
 a[href*="add_"],
 a[href$="/add"],
@@ -3823,7 +3823,7 @@ button.btn-success:not(.btn-reactivate):not([title*="Reactivate" i]):not(:has(.f
 .buttons-import:hover,
 .btn-export:hover,
 .export-btn:hover,
-a[href*="mode=add"]:hover,
+a[href*="mode=add"]:not(.btn-job):not(.btn-action):hover,
 a[href*="action=add"]:hover,
 a[href*="add_"]:hover,
 a[href$="/add"]:hover,
@@ -3952,10 +3952,10 @@ html body .import-btn *,
 html body .buttons-import *,
 html body .btn-export *,
 html body .export-btn *,
-html body a[href*="mode=add"],
-html body a[href*="mode=add"] *,
-html body a[href*="mode=add"] i,
-html body a[href*="mode=add"] span,
+html body a[href*="mode=add"]:not(.btn-job):not(.btn-action),
+html body a[href*="mode=add"]:not(.btn-job):not(.btn-action) *,
+html body a[href*="mode=add"]:not(.btn-job):not(.btn-action) i,
+html body a[href*="mode=add"]:not(.btn-job):not(.btn-action) span,
 html body a[href*="action=add"] *,
 html body a[href*="add_"],
 html body a[href*="add_"] *,
@@ -4364,9 +4364,9 @@ button[onclick*="delete" i]:hover,
 button[onclick*="del("]:hover,
 a[onclick*="delete" i]:hover,
 a[onclick*="del("]:hover,
-form:has([name="action"][value="delete"]) button:hover,
-form:has([name="action"][value="delete"]) .btn:hover,
-form:has([name="action"][value="delete"]) input[type="submit"]:hover,
+form:has([name="action"][value="delete"]) button:not(:disabled):not(.disabled-btn):hover,
+form:has([name="action"][value="delete"]) .btn:not(:disabled):not(.disabled-btn):hover,
+form:has([name="action"][value="delete"]) input[type="submit"]:not(:disabled):not(.disabled-btn):hover,
 .btn:has(.fa-trash):hover,
 .btn:has(.fa-trash-alt):hover,
 .btn:has(.fa-trash-can):hover,
@@ -4636,9 +4636,111 @@ table a[href*="edit_id"]:hover *,
     color: #ffffff !important;
 }
 
+/* --- 4. JOB ACTION ICON BUTTONS: ICON-FOCUSED (Transparent by default, Orange #fd7e14 background on hover) --- */
+.btn-job,
+.btn-action.btn-job,
+table .btn-job:not(:hover),
+table .btn-action.btn-job:not(:hover),
+table a.btn-job:not(:hover),
+table .btn:has(.fa-briefcase):not(:hover),
+.btn-group .btn-job:not(:hover),
+.btn-group .btn:has(.fa-briefcase):not(:hover) {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #fd7e14 !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease !important;
+}
+
+.btn-job *,
+.btn-action.btn-job *,
+table .btn-job:not(:hover) *,
+table .btn-action.btn-job:not(:hover) *,
+table a.btn-job:not(:hover) *,
+table .btn:has(.fa-briefcase):not(:hover) *,
+.btn-group .btn-job:not(:hover) *,
+.btn-group .btn:has(.fa-briefcase):not(:hover) * {
+    color: #fd7e14 !important;
+}
+
+.btn-job:hover,
+.btn-action.btn-job:hover,
+table .btn-job:hover,
+table .btn-action.btn-job:hover,
+table a.btn-job:hover,
+table .btn:has(.fa-briefcase):hover,
+.btn-group .btn-job:hover,
+.btn-group .btn:has(.fa-briefcase):hover {
+    background-color: #fd7e14 !important;
+    background: #fd7e14 !important;
+    border: none !important;
+    border-color: transparent !important;
+    border-radius: 8px !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(253, 126, 20, 0.35) !important;
+}
+
+.btn-job:hover *,
+.btn-action.btn-job:hover *,
+table .btn-job:hover *,
+table .btn-action.btn-job:hover *,
+table a.btn-job:hover *,
+table .btn:has(.fa-briefcase):hover *,
+.btn-group .btn-job:hover *,
+.btn-group .btn:has(.fa-briefcase):hover * {
+    color: #ffffff !important;
+}
+
+/* Unified Table Icon Button Sizing & Disabled Protection */
+.btn-action,
+table .btn-action {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px !important;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease !important;
+}
+
+.btn-action:not(:disabled):not(.disabled-btn):hover {
+    border-radius: 8px !important;
+}
+
+.btn-action:disabled,
+.btn-action:disabled:hover,
+.btn-action.disabled-btn,
+.btn-action.disabled-btn:hover,
+.btn-delete:disabled,
+.btn-delete:disabled:hover,
+.btn-delete.disabled-btn,
+.btn-delete.disabled-btn:hover,
+form:has([name="action"][value="delete"]) button.btn-action:disabled,
+form:has([name="action"][value="delete"]) button.btn-action:disabled:hover {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    opacity: 0.45 !important;
+    cursor: not-allowed !important;
+}
+
+.btn-delete:disabled *,
+.btn-delete:disabled:hover *,
+.btn-delete.disabled-btn *,
+.btn-delete.disabled-btn:hover * {
+    color: #dc3545 !important;
+}
+
 /* Ensure Edit and Delete action icons always stay in the exact same row without breaking or wrapping */
 table td:has(.btn-group),
 table td:has(.btn-edit),
+table td:has(.btn-job),
 table td:has(.btn-delete),
 table td:has(a[href*="edit"]),
 table td:has(button[title*="Edit" i]),
@@ -4784,7 +4886,34 @@ body .btn-outline-secondary:not(.page-title-container *):not(.page-header *):not
     }
 }
 
-/* Base transition & cursor for specific stat & dashboard cards in Sales */
+/* Base transition & cursor for specific stat & dashboard cards across all modules */
+.summary-card,
+.stat-card,
+.stats-card,
+.dashboard-card:not(.card):not(.elevated),
+.nda-stat-card,
+.kpi-card,
+.status-summary-card,
+.compact-card,
+.compact-stat-card,
+.card-stat,
+.salary-card,
+.commission-card,
+.client-card,
+.total-card,
+.ap-summary-card,
+.job-status-card,
+.stats-container>div,
+[class*="stat-card"],
+[class*="stats-card"],
+.card.summary-card,
+.card.stat-card,
+.card.stats-card,
+.card[style*="linear-gradient"],
+.col-md-3>.card[class*="bg-"].text-white,
+.col-md-4>.card[class*="bg-"].text-white,
+.col-md-2>.card[class*="bg-"].text-white,
+.col-md-3>.card.summary-card,
 body.sales-module .stats-card,
 body.sales-module .stat-card,
 body.sales-module .nda-stat-card,
@@ -4815,7 +4944,34 @@ body.sales-module .col-md-2>.card[class*="bg-"].text-white,
     cursor: pointer;
 }
 
-/* Individual Card Bounce on Hover for Stat/Dashboard Cards ONLY */
+/* Individual Card Bounce on Hover for Stat/Dashboard Cards across ALL Logins */
+.summary-card:hover,
+.stat-card:hover,
+.stats-card:hover,
+.dashboard-card:not(.card):not(.elevated):hover,
+.nda-stat-card:hover,
+.kpi-card:hover,
+.status-summary-card:hover,
+.compact-card:hover,
+.compact-stat-card:hover,
+.card-stat:hover,
+.salary-card:hover,
+.commission-card:hover,
+.client-card:hover,
+.total-card:hover,
+.ap-summary-card:hover,
+.job-status-card:hover,
+.stats-container>div:hover,
+[class*="stat-card"]:hover,
+[class*="stats-card"]:hover,
+.card.summary-card:hover,
+.card.stat-card:hover,
+.card.stats-card:hover,
+.card[style*="linear-gradient"]:hover,
+.col-md-3>.card[class*="bg-"].text-white:hover,
+.col-md-4>.card[class*="bg-"].text-white:hover,
+.col-md-2>.card[class*="bg-"].text-white:hover,
+.col-md-3>.card.summary-card:hover,
 body.sales-module .stats-card:hover,
 body.sales-module .stat-card:hover,
 body.sales-module .nda-stat-card:hover,
@@ -4846,6 +5002,33 @@ body.sales-module .col-md-2>.card[class*="bg-"].text-white:hover,
 }
 
 /* Anti-jitter hit area extension during upward animation */
+.summary-card:hover::after,
+.stat-card:hover::after,
+.stats-card:hover::after,
+.dashboard-card:not(.card):not(.elevated):hover::after,
+.nda-stat-card:hover::after,
+.kpi-card:hover::after,
+.status-summary-card:hover::after,
+.compact-card:hover::after,
+.compact-stat-card:hover::after,
+.card-stat:hover::after,
+.salary-card:hover::after,
+.commission-card:hover::after,
+.client-card:hover::after,
+.total-card:hover::after,
+.ap-summary-card:hover::after,
+.job-status-card:hover::after,
+.stats-container>div:hover::after,
+[class*="stat-card"]:hover::after,
+[class*="stats-card"]:hover::after,
+.card.summary-card:hover::after,
+.card.stat-card:hover::after,
+.card.stats-card:hover::after,
+.card[style*="linear-gradient"]:hover::after,
+.col-md-3>.card[class*="bg-"].text-white:hover::after,
+.col-md-4>.card[class*="bg-"].text-white:hover::after,
+.col-md-2>.card[class*="bg-"].text-white:hover::after,
+.col-md-3>.card.summary-card:hover::after,
 body.sales-module .stats-card:hover::after,
 body.sales-module .stat-card:hover::after,
 body.sales-module .nda-stat-card:hover::after,
@@ -4880,38 +5063,206 @@ body.sales-module .col-md-2>.card[class*="bg-"].text-white:hover::after,
     z-index: -1;
 }
 
-/* Sales Main Dashboard - Stat Cards Color Backgrounds */
+/* Stat Cards Color Backgrounds for Non-Dashboard Modules & Sales Login (Blue, Green, Orange, Red, Purple, Pink, Cyan, Emerald) */
+.stats-card.total,
+.status-summary-card.summary-total,
+.stats-card.card-total,
 body.sales-module .stat-card.total {
     background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%) !important;
+    background-color: #0d6efd !important;
     color: #ffffff !important;
     border-left: none !important;
+    border: none !important;
 }
 
-body.sales-module .stat-card.active {
-    background: linear-gradient(135deg, #198754 0%, #157347 100%) !important;
-    color: #ffffff !important;
-    border-left: none !important;
-}
-
+.stats-card.pending,
+.stat-card.pending,
+.status-summary-card.summary-inprogress,
+.status-summary-card.summary-warning,
+.stats-card.card-need,
+.summary-card.in-progress,
+.stat-card.images,
 body.sales-module .stat-card.passive {
     background: linear-gradient(135deg, #fd7e14 0%, #e8590c 100%) !important;
+    background-color: #fd7e14 !important;
     color: #ffffff !important;
     border-left: none !important;
+    border: none !important;
 }
 
+.stats-card.closed,
+.stat-card.closed,
+.status-summary-card.summary-end,
+.status-summary-card.summary-start,
+.stats-card.card-completed,
+.stats-card.card-assigned,
+.stats-card.card-qc,
+.stats-card.card-pag,
+.stat-card.articles,
+.summary-card.completed,
+body.sales-module .stat-card.active {
+    background: linear-gradient(135deg, #198754 0%, #157347 100%) !important;
+    background-color: #198754 !important;
+    color: #ffffff !important;
+    border-left: none !important;
+    border: none !important;
+}
+
+.stats-card.long-pending,
+.stat-card.long-pending,
+.stats-card.inactive,
+.status-summary-card.summary-critical,
+.stat-card.pages,
 body.sales-module .stat-card.inactive {
     background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%) !important;
+    background-color: #dc3545 !important;
     color: #ffffff !important;
     border-left: none !important;
+    border: none !important;
 }
 
-body.sales-module .stat-card.total *,
-body.sales-module .stat-card.active *,
-body.sales-module .stat-card.passive *,
-body.sales-module .stat-card.inactive * {
+/* Purple & Pink & Cyan & Emerald Gradient Cards */
+.salary-card,
+.summary-card.salary-card,
+.stat-card.employees,
+.stat-card.tables,
+.stats-card.card-content {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    background-color: #667eea !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+.commission-card,
+.summary-card.commission-card,
+.stat-card.target,
+.stats-card.card-images {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
+    background-color: #f093fb !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+.client-card,
+.summary-card.client-card,
+.stat-card.achieved,
+.status-summary-card.summary-info,
+.stats-card.card-progress {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important;
+    background-color: #4facfe !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+.total-card,
+.summary-card.total-card {
+    background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%) !important;
+    background-color: #43e97b !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+.stat-card.errors {
+    background: linear-gradient(135deg, #fa709a 0%, #fee140 100%) !important;
+    background-color: #fa709a !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+/* OT Approval Stat Cards across all logins (excludes dashboard cards that use .stat-icon) */
+.row:has(.stat-label) > .col-md-3:nth-child(1) > .stat-card:not(:has(.stat-icon)) {
+    background: linear-gradient(135deg, #fd7e14 0%, #e8590c 100%) !important;
+    background-color: #fd7e14 !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+.row:has(.stat-label) > .col-md-3:nth-child(2) > .stat-card:not(:has(.stat-icon)) {
+    background: linear-gradient(135deg, #198754 0%, #157347 100%) !important;
+    background-color: #198754 !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+.row:has(.stat-label) > .col-md-3:nth-child(3) > .stat-card:not(:has(.stat-icon)) {
+    background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%) !important;
+    background-color: #dc3545 !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+.row:has(.stat-label) > .col-md-3:nth-child(4) > .stat-card:not(:has(.stat-icon)) {
+    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%) !important;
+    background-color: #0d6efd !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+/* Semi-transparent frosted glass square for icons in Assign module .stats-card */
+.stats-card .stats-icon,
+.stats-card .stats-icon[style],
+.stats-icon.total,
+.stats-icon.need,
+.stats-icon.progress,
+.stats-icon.completed,
+.stats-icon.assigned,
+.stats-icon.qc,
+.stats-icon.pag,
+.stats-icon.content,
+.stats-icon.images,
+.stats-icon.text-warning,
+.stats-icon.text-info,
+.stats-icon.text-success,
+.stats-icon.text-purple,
+.stats-icon {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.stats-card .stats-icon i,
+.stats-card .stats-icon[style] i,
+.stats-icon.total i,
+.stats-icon.need i,
+.stats-icon.progress i,
+.stats-icon.completed i,
+.stats-icon.assigned i,
+.stats-icon.qc i,
+.stats-icon.pag i,
+.stats-icon.content i,
+.stats-icon.images i,
+.stats-icon.text-warning i,
+.stats-icon.text-info i,
+.stats-icon.text-success i,
+.stats-icon.text-purple i,
+.stats-icon i {
     color: #ffffff !important;
 }
 
+/* Solid white text and labels inside Assign & Complaints .stats-card */
+.stats-card,
+.stats-card * {
+    color: #ffffff !important;
+}
+
+.stats-card .stats-info h3 {
+    color: #ffffff !important;
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    margin: 0 0 2px 0 !important;
+    line-height: 1.2 !important;
+}
+
+.stats-card .stats-info p {
+    color: #ffffff !important;
+    opacity: 0.92 !important;
+    margin: 0 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+}
+
+/* Progress bars in colored cards */
+.stats-card .progress,
+.card[style*="linear-gradient"] .progress,
 body.sales-module .stat-card.total .progress,
 body.sales-module .stat-card.active .progress,
 body.sales-module .stat-card.passive .progress,
@@ -4919,6 +5270,8 @@ body.sales-module .stat-card.inactive .progress {
     background-color: rgba(255, 255, 255, 0.3) !important;
 }
 
+.stats-card .progress-bar,
+.card[style*="linear-gradient"] .progress-bar,
 body.sales-module .stat-card.total .progress-bar,
 body.sales-module .stat-card.active .progress-bar,
 body.sales-module .stat-card.passive .progress-bar,
@@ -4926,41 +5279,222 @@ body.sales-module .stat-card.inactive .progress-bar {
     background-color: #ffffff !important;
 }
 
-/* Brighten and enforce pure solid white (#ffffff) on all stat/dashboard card text, numbers & icons */
+body.sales-module .stat-card.total .stat-percentage,
+body.sales-module .stat-card.active .stat-percentage,
+body.sales-module .stat-card.passive .stat-percentage,
+body.sales-module .stat-card.inactive .stat-percentage {
+    color: #ffffff !important;
+    opacity: 0.95 !important;
+}
+
+/* Pure Solid White (#ffffff) Override for Explicitly Colored Summary, Report, Assign, Complaints, OT & Sales Cards */
+.summary-card,
+.summary-card *,
+.stats-card,
+.stats-card *,
+.nda-stat-card,
+.nda-stat-card *,
+.kpi-card,
+.kpi-card *,
+.status-summary-card,
+.status-summary-card *,
+.salary-card,
+.salary-card *,
+.commission-card,
+.commission-card *,
+.client-card,
+.client-card *,
+.total-card,
+.total-card *,
+.stat-card.employees,
+.stat-card.employees *,
+.stat-card.target,
+.stat-card.target *,
+.stat-card.achieved,
+.stat-card.achieved *,
+.stat-card.errors,
+.stat-card.errors *,
+.stat-card.articles,
+.stat-card.articles *,
+.stat-card.pages,
+.stat-card.pages *,
+.stat-card.images,
+.stat-card.images *,
+.stat-card.tables,
+.stat-card.tables *,
+.stat-card.pending,
+.stat-card.pending *,
+.stat-card.closed,
+.stat-card.closed *,
+.stat-card.long-pending,
+.stat-card.long-pending *,
+.stat-card.stat-total,
+.stat-card.stat-total *,
+.stat-card.stat-completed,
+.stat-card.stat-completed *,
+.stat-card.stat-qc,
+.stat-card.stat-qc *,
+.stat-card.stat-tat,
+.stat-card.stat-tat *,
+.stat-card.stat-active,
+.stat-card.stat-active *,
+.stat-card.stat-inactive,
+.stat-card.stat-inactive *,
+.stat-card.stat-amount,
+.stat-card.stat-amount *,
+.stat-card.stat-stock,
+.stat-card.stat-stock *,
+.stat-card.stat-used,
+.stat-card.stat-used *,
+.stat-card.stat-maintenance,
+.stat-card.stat-maintenance *,
+.row:has(.stat-label) > .col-md-3 > .stat-card:not(:has(.stat-icon)),
+.row:has(.stat-label) > .col-md-3 > .stat-card:not(:has(.stat-icon)) *,
+.card.summary-card,
+.card.summary-card *,
+.card.stats-card,
+.card.stats-card *,
+.card[style*="linear-gradient"],
+.card[style*="linear-gradient"] *,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent),
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) *,
+.card.text-white,
+.card.text-white *,
+.stat-card.text-white,
+.stat-card.text-white *,
+.stats-card.text-white,
+.stats-card.text-white *,
+.nda-stat-card.text-white,
+.nda-stat-card.text-white *,
+body.sales-module .stat-card.total *,
+body.sales-module .stat-card.active *,
+body.sales-module .stat-card.passive *,
+body.sales-module .stat-card.inactive *,
 body.sales-module .stat-card.text-white *,
-body.sales-module .stats-card.text-white *,
-body.sales-module .nda-stat-card.text-white *,
-body.sales-module .stat-card[style*="background"] *,
-body.sales-module .stats-card[style*="background"] *,
-body.sales-module .nda-stat-card[style*="background"] *,
-body.sales-module .card.stat-card[class*="bg-"] *,
-body.sales-module .card.stats-card[class*="bg-"] *,
+body.sales-module .stats-card *,
 body.sales-module .nda-stat-card *,
-.sales-module .stat-card.text-white *,
-.sales-module .stats-card.text-white *,
-.sales-module .nda-stat-card.text-white *,
-.sales-module .stat-card[style*="background"] *,
-.sales-module .stats-card[style*="background"] *,
-.sales-module .nda-stat-card[style*="background"] *,
-.sales-module .card.stat-card[class*="bg-"] *,
-.sales-module .card.stats-card[class*="bg-"] *,
-.sales-module .nda-stat-card * {
+body.sales-module .kpi-card *,
+.sales-module .stat-card.total *,
+.sales-module .stat-card.active *,
+.sales-module .stat-card.passive *,
+.sales-module .stat-card.inactive *,
+.sales-module .stats-card *,
+.sales-module .nda-stat-card *,
+.sales-module .kpi-card * {
     color: #ffffff !important;
     text-shadow: none !important;
 }
 
-body.sales-module .stat-card.text-white small,
-body.sales-module .stats-card.text-white small,
-body.sales-module .nda-stat-card.text-white small,
-body.sales-module .stat-card[style*="background"] small,
-body.sales-module .stats-card[style*="background"] small,
-body.sales-module .nda-stat-card[style*="background"] small,
-.sales-module .stat-card.text-white small,
-.sales-module .stats-card.text-white small,
-.sales-module .nda-stat-card.text-white small,
-.sales-module .stat-card[style*="background"] small,
-.sales-module .stats-card[style*="background"] small,
-.sales-module .nda-stat-card[style*="background"] small {
+/* Specific Headings inside Colored Cards to override global lines 57-88 */
+.summary-card h1, .summary-card h2, .summary-card h3, .summary-card h4, .summary-card h5, .summary-card h6,
+.stats-card h1, .stats-card h2, .stats-card h3, .stats-card h4, .stats-card h5, .stats-card h6,
+.status-summary-card h1, .status-summary-card h2, .status-summary-card h3, .status-summary-card h4, .status-summary-card h5, .status-summary-card h6,
+.stat-card.employees h1, .stat-card.employees h2, .stat-card.employees h3, .stat-card.employees h4, .stat-card.employees h5, .stat-card.employees h6,
+.stat-card.target h1, .stat-card.target h2, .stat-card.target h3, .stat-card.target h4, .stat-card.target h5, .stat-card.target h6,
+.stat-card.achieved h1, .stat-card.achieved h2, .stat-card.achieved h3, .stat-card.achieved h4, .stat-card.achieved h5, .stat-card.achieved h6,
+.stat-card.errors h1, .stat-card.errors h2, .stat-card.errors h3, .stat-card.errors h4, .stat-card.errors h5, .stat-card.errors h6,
+.card.summary-card h1, .card.summary-card h2, .card.summary-card h3, .card.summary-card h4, .card.summary-card h5, .card.summary-card h6,
+.card.stats-card h1, .card.stats-card h2, .card.stats-card h3, .card.stats-card h4, .card.stats-card h5, .card.stats-card h6,
+.card[style*="linear-gradient"] h1, .card[style*="linear-gradient"] h2, .card[style*="linear-gradient"] h3, .card[style*="linear-gradient"] h4, .card[style*="linear-gradient"] h5, .card[style*="linear-gradient"] h6,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) h1,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) h2,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) h3,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) h4,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) h5,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) h6 {
+    color: #ffffff !important;
+}
+
+/* Specific Numbers & Counts inside Colored Cards */
+.summary-card .stat-number,
+.stats-card .stat-number,
+.status-summary-card .count,
+.stat-card.articles .stat-number,
+.stat-card.pages .stat-number,
+.stat-card.images .stat-number,
+.stat-card.tables .stat-number,
+.row:has(.stat-label) > .col-md-3 > .stat-card:not(:has(.stat-icon)) .stat-number,
+.card[style*="linear-gradient"] .stat-number,
+.card[style*="linear-gradient"] .count,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) .stat-number,
+body.sales-module .stat-card.total .stat-number,
+body.sales-module .stat-card.active .stat-number,
+body.sales-module .stat-card.passive .stat-number,
+body.sales-module .stat-card.inactive .stat-number,
+.stat-number.text-white {
+    color: #ffffff !important;
+}
+
+/* Specific Labels inside Colored Cards */
+.summary-card .stat-label,
+.stats-card .stat-label,
+.status-summary-card .label,
+.stat-card.articles .stat-label,
+.stat-card.pages .stat-label,
+.stat-card.images .stat-label,
+.stat-card.tables .stat-label,
+.row:has(.stat-label) > .col-md-3 > .stat-card:not(:has(.stat-icon)) .stat-label,
+.card[style*="linear-gradient"] .stat-label,
+.card[style*="linear-gradient"] .label,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) .stat-label,
+body.sales-module .stat-card.total .stat-label,
+body.sales-module .stat-card.active .stat-label,
+body.sales-module .stat-card.passive .stat-label,
+body.sales-module .stat-card.inactive .stat-label,
+.stat-label.text-white {
     color: #ffffff !important;
     opacity: 0.95 !important;
+}
+
+/* Specific Icons inside Colored Cards */
+.summary-card i,
+.stats-card i,
+.nda-stat-card i,
+.kpi-card i,
+.status-summary-card i,
+.card-stat i,
+.stat-card.employees i,
+.stat-card.target i,
+.stat-card.achieved i,
+.stat-card.errors i,
+.card[style*="linear-gradient"] i,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) i,
+body.sales-module .stat-card.total i,
+body.sales-module .stat-card.active i,
+body.sales-module .stat-card.passive i,
+body.sales-module .stat-card.inactive i {
+    color: #ffffff !important;
+}
+
+/* Paragraphs & Small text inside Colored Cards */
+.summary-card p,
+.stats-card p,
+.status-summary-card p,
+.stat-card.employees p,
+.stat-card.target p,
+.stat-card.achieved p,
+.stat-card.errors p,
+.card[style*="linear-gradient"] p,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) p {
+    color: #ffffff !important;
+}
+
+.summary-card small,
+.stats-card small,
+.nda-stat-card small,
+.kpi-card small,
+.status-summary-card small,
+.card[style*="linear-gradient"] small,
+.card[class*="bg-"]:not(.bg-white):not(.bg-light):not(.bg-transparent) small,
+body.sales-module .stat-card.total small,
+body.sales-module .stat-card.active small,
+body.sales-module .stat-card.passive small,
+body.sales-module .stat-card.inactive small,
+body.sales-module .stat-card.text-white small,
+body.sales-module .stats-card small,
+body.sales-module .nda-stat-card small,
+.stats-card .text-muted,
+.stats-card small.text-muted {
+    color: #ffffff !important;
+    opacity: 0.92 !important;
 }

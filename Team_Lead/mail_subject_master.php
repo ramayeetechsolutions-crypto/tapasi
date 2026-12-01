@@ -199,6 +199,21 @@ if (!empty($types)) {
         cursor: pointer;
         transition: background-color 0.1s ease;
     }
+    .btn-action {
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        border: none;
+        background: transparent;
+    }
+    .btn-action:not(:disabled):not(.disabled-btn):hover {
+        transform: scale(1.1);
+    }
 </style>
     
     <div class="main-content">
@@ -286,22 +301,22 @@ if (!empty($types)) {
                                         </span>
                                     </td>
                                     <td class="text-center">
-                                        <div class="btn-group btn-group-sm">
+                                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
                                             <!-- Edit Mail Subject Link -->
-                                            <a href="mail_subject_master.php?mode=edit&id=<?= $row['mail_id'] ?>" class="btn btn-success" title="Edit Mail Subject">
-                                                <i class="fas fa-edit"></i> Edit
+                                            <a href="mail_subject_master.php?mode=edit&id=<?= $row['mail_id'] ?>" class="btn-action btn-edit" title="Edit Mail Subject">
+                                                <i class="fa-solid fa-pen-to-square"></i>
                                             </a>
 
                                             <!-- Create/Open Job Link -->
-                                            <a href="jobs.php?mode=add&mail_id=<?= (int)$row['mail_id'] ?>" class="btn btn-warning" title="Create Job">
-                                                <i class="fas fa-briefcase"></i> Job
+                                            <a href="jobs.php?mode=add&mail_id=<?= (int)$row['mail_id'] ?>" class="btn-action btn-job" title="Create Job">
+                                                <i class="fas fa-briefcase"></i>
                                             </a>
 
-                                            <form method="post" onsubmit="return confirm('Delete this subject?')" style="display:inline-block; margin:0;">
+                                            <form method="post" onsubmit="return confirm('Delete this subject?')" class="d-inline" style="margin:0;">
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="mail_id" value="<?= $row['mail_id'] ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm" style="border-top-left-radius: 0; border-bottom-left-radius: 0;" <?= $is_locked ? 'disabled title="Cannot delete: linked to a job"' : '' ?>>
-                                                    <i class="fas fa-trash"></i> Delete
+                                                <button type="submit" class="btn-action btn-delete <?= $is_locked ? 'disabled-btn' : '' ?>" <?= $is_locked ? 'disabled title="Cannot delete: linked to a job"' : 'title="Delete"' ?>>
+                                                    <i class="fa-solid fa-trash-can"></i>
                                                 </button>
                                             </form>
                                         </div>

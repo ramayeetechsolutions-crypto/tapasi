@@ -414,9 +414,18 @@ $years = range($current_year - 2, $current_year + 1);
             font-weight: 500;
         }
         .summary-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+            color: #ffffff !important;
             border-radius: 10px;
+            border: none !important;
+            cursor: pointer;
+        }
+        .summary-card *,
+        .summary-card h5,
+        .summary-card h2,
+        .summary-card p,
+        .summary-card i {
+            color: #ffffff !important;
         }
         .section-header {
             background-color: #34495e;
