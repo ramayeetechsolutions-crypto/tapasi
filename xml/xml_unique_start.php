@@ -289,9 +289,77 @@ if (isset($_SESSION['uq_flash_msg'])) {
     unset($_SESSION['uq_flash_msg'], $_SESSION['uq_flash_type']);
 }
 
+function checkDuplicateXmlJob($mysqli, $exclude_job_id, $journal_str, $procs) {
+    $normJournal = strtolower(trim((string)$journal_str));
+    if ($normJournal === '') return false;
+    $normProc = function($v) {
+        $s = strtolower(trim((string)$v));
+        return ($s === '-' || $s === '') ? '' : $s;
+    };
+    $target_procs = [
+        'nlm'         => $normProc($procs['nlm'] ?? ''),
+        'jats'        => $normProc($procs['jats'] ?? ''),
+        'clockss'     => $normProc($procs['clockss'] ?? ''),
+        'scielo'      => $normProc($procs['scielo'] ?? ''),
+        'ebsco'       => $normProc($procs['ebsco'] ?? ''),
+        'pubmed'      => $normProc($procs['pubmed'] ?? ''),
+        'biblat'      => $normProc($procs['biblat'] ?? ''),
+        'doaj'        => $normProc($procs['doaj'] ?? ''),
+        'html'        => $normProc($procs['html'] ?? ''),
+        'new_html'    => $normProc($procs['new_html'] ?? ''),
+        'direct_html' => $normProc($procs['direct_html'] ?? '')
+    ];
+
+    $dup_sql = "SELECT j.job_id, cjt.journal_name_client, j.journal_issue,
+                       cjt.nlm, cjt.jats, cjt.clockss, cjt.scielo, cjt.ebsco,
+                       cjt.pubmed, cjt.biblat, cjt.doaj, cjt.html, cjt.new_html, cjt.direct_html
+                FROM jobs j
+                JOIN job_master jm ON j.process_id = jm.job_id
+                LEFT JOIN unique_xml_jobs cjt ON cjt.job_id = j.job_id
+                WHERE jm.job_name LIKE '%XML%'
+                  AND j.job_id != ?";
+    $stmt_dup = $mysqli->prepare($dup_sql);
+    if (!$stmt_dup) return false;
+    $stmt_dup->bind_param("i", $exclude_job_id);
+    $stmt_dup->execute();
+    $res = $stmt_dup->get_result();
+    $is_dup = false;
+    while ($r = $res->fetch_assoc()) {
+        $rowJournal = trim((string)($r['journal_name_client'] ?? ''));
+        if ($rowJournal === '') {
+            $rowJournal = trim((string)($r['journal_issue'] ?? ''));
+        }
+        if (strtolower($rowJournal) !== $normJournal) {
+            continue;
+        }
+        $all_match = true;
+        foreach ($target_procs as $col => $val) {
+            if ($normProc($r[$col] ?? '') !== $val) {
+                $all_match = false;
+                break;
+            }
+        }
+        if ($all_match) {
+            $is_dup = true;
+            break;
+        }
+    }
+    $stmt_dup->close();
+    return $is_dup;
+}
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'check_duplicate') {
+        header('Content-Type: application/json');
+        $dup_job_id = isset($_POST['job_id']) && $_POST['job_id'] !== '' ? (int)$_POST['job_id'] : 0;
+        $dup_journal = trim(trim($_POST['journal'] ?? '') . ' ' . trim($_POST['issue'] ?? ''));
+        $is_dup = checkDuplicateXmlJob($mysqli, $dup_job_id, $dup_journal, $_POST);
+        echo json_encode(['duplicate' => $is_dup]);
+        exit;
+    }
     
     if ($action === 'save_job') {
         $job_id = isset($_POST['job_id']) && $_POST['job_id'] !== '' ? (int)$_POST['job_id'] : 0;
@@ -350,6 +418,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $job_date = !empty($rec_date) ? date('Y-m-d', strtotime($rec_date)) : date('Y-m-d');
         $journal_issue_combined = trim($journal . ' ' . $issue);
+
+        if (checkDuplicateXmlJob($mysqli, $job_id, $journal_issue_combined, $_POST)) {
+            $_SESSION['uq_flash_msg'] = "Duplicate Entry! Same Journal / Issue with the same Process values (NLM to Direct HTML) already exists.";
+            $_SESSION['uq_flash_type'] = "danger";
+            header("Location: " . ($_SERVER['REQUEST_URI'] ?? 'xml_unique_start.php'));
+            exit;
+        }
 
         $mysqli->begin_transaction();
         try {
@@ -2706,6 +2781,53 @@ if ($results && $results->num_rows > 0) {
             assignForm.addEventListener('submit', function() {
                 const selects = this.querySelectorAll('select');
                 selects.forEach(s => s.disabled = false);
+            });
+        }
+
+        function showTopRightToast(message, type = 'danger') {
+            let container = document.getElementById('uqToastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'uqToastContainer';
+                container.style.cssText = 'position: fixed; top: 15px; right: 15px; z-index: 1090; max-width: 380px;';
+                document.body.appendChild(container);
+            }
+            const bgClass = type === 'success' ? 'bg-success' : 'bg-danger';
+            const toast = document.createElement('div');
+            toast.className = `toast show align-items-center text-white ${bgClass} border-0 mb-2 shadow`;
+            toast.setAttribute('role', 'alert');
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body fw-medium" style="font-size: 13px;">
+                        <i class="fas fa-exclamation-triangle me-2"></i>${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" aria-label="Close"></button>
+                </div>`;
+            toast.querySelector('.btn-close').addEventListener('click', () => toast.remove());
+            container.appendChild(toast);
+            setTimeout(() => { if (toast.parentNode) toast.remove(); }, 4500);
+        }
+
+        const jobForm = document.getElementById('jobForm');
+        if (jobForm) {
+            let dupVerified = false;
+            jobForm.addEventListener('submit', async function(e) {
+                if (dupVerified) return;
+                e.preventDefault();
+                const fd = new FormData(jobForm);
+                fd.set('action', 'check_duplicate');
+                try {
+                    const resp = await fetch(window.location.pathname, { method: 'POST', body: fd });
+                    const data = await resp.json();
+                    if (data && data.duplicate) {
+                        showTopRightToast('Duplicate Entry! Same Journal / Issue with the same Process values (NLM to Direct HTML) already exists.', 'danger');
+                        return;
+                    }
+                } catch (err) {
+                    // Fallback to server-side validation on submit
+                }
+                dupVerified = true;
+                jobForm.submit();
             });
         }
     });
