@@ -179,12 +179,12 @@ require 'header.php';
                                 <tr>
                                     <td><?= $row['sales_date'] ?></td>
                                     <td class="fw-bold"><?= htmlspecialchars($displayName) ?></td>
-                                    <td class="fw-bold">$<?= number_format($row['amt_monthly']) ?></td>
-                                    <td>$<?= number_format($row['amt_bimonthly']) ?></td>
-                                    <td class="text-danger fw-bold">$<?= number_format($row['amt_triannual']) ?></td>
-                                    <td>$<?= number_format($row['amt_quarterly']) ?></td>
-                                    <td>$<?= number_format($row['amt_biannually']) ?></td>
-                                    <td class="text-success fw-bold">$<?= number_format($row['amt_annually']) ?></td>
+                                    <td class="fw-bold">₹<?= number_format($row['amt_monthly']) ?></td>
+                                    <td>₹<?= number_format($row['amt_bimonthly']) ?></td>
+                                    <td class="text-danger fw-bold">₹<?= number_format($row['amt_triannual']) ?></td>
+                                    <td>₹<?= number_format($row['amt_quarterly']) ?></td>
+                                    <td>₹<?= number_format($row['amt_biannually']) ?></td>
+                                    <td class="text-success fw-bold">₹<?= number_format($row['amt_annually']) ?></td>
                                     <td>
                                         <div class="btn-group">
                                             <a href="?edit_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-primary p-1" title="Edit"><i class="fas fa-edit"></i></a>

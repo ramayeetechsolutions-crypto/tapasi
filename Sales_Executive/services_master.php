@@ -222,12 +222,12 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
             $counts = [
                 ['Total', (int)($stats_row['total_cnt'] ?? 0), 'bg-primary'],
                 ['Active', (int)($stats_row['active_cnt'] ?? 0), 'bg-success'],
-                ['Inactive', (int)($stats_row['inactive_cnt'] ?? 0), 'bg-secondary'],
-                ['Categories', (int)($stats_row['cat_cnt'] ?? 0), 'bg-warning']
+                ['Inactive', (int)($stats_row['inactive_cnt'] ?? 0), 'bg-danger text-white'],
+                ['Categories', (int)($stats_row['cat_cnt'] ?? 0), 'bg-warning text-white']
             ];
             foreach($counts as $c): ?>
             <div class="col-md-3">
-                <div class="stats-card <?= $c[2] ?>">
+                <div class="stats-card <?= $c[2] ?> text-white">
                     <h4 class="mb-0"><?= $c[1] ?></h4>
                     <small><?= $c[0] ?></small>
                 </div>

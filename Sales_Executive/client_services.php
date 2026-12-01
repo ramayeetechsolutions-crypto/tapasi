@@ -23,16 +23,16 @@ function getClients($mysqli) {
   return $mysqli->query($sql)->fetch_all(MYSQLI_ASSOC);
 }
 
-// Fetch services currently assigned to a specific client
-function getClientServices($mysqli, $client_id) {
-  $services = [];
-  $sql = "SELECT service_name FROM client_services WHERE client_id = ? AND is_active = TRUE";
+// Fetch clients currently assigned to a specific service
+function getServiceClients($mysqli, $service_name) {
+  $client_ids = [];
+  $sql = "SELECT client_id FROM client_services WHERE service_name = ? AND is_active = TRUE";
   $stmt = $mysqli->prepare($sql);
-  $stmt->bind_param("i", $client_id);
+  $stmt->bind_param("s", $service_name);
   $stmt->execute();
   $res = $stmt->get_result();
-  while($row = $res->fetch_assoc()) { $services[] = $row['service_name']; }
-  return $services;
+  while($row = $res->fetch_assoc()) { $client_ids[] = (int)$row['client_id']; }
+  return $client_ids;
 }
 
 // Fetch all available services from Master, grouped by category
@@ -50,31 +50,45 @@ function getAllServicesFromMaster($mysqli) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = $_POST['action'] ?? '';
  
-  // 1. Bulk Save Services for a Client
-  if ($action === 'save_services') {
-    $client_id = (int)$_POST['client_id'];
-    $client_name = $_POST['client_name'];
-    $selected_services = $_POST['services'] ?? [];
-    
+  // 1. Bulk Save Clients for a Service
+  if ($action === 'save_service_clients') {
+    $service_name = trim($_POST['service_name'] ?? '');
+    $selected_client_ids = array_map('intval', $_POST['client_ids'] ?? []);
+
+    if ($service_name === '') {
+      redirect_with(['msg' => 'Please select a valid service', 'type' => 'danger']);
+    }
+
     $mysqli->begin_transaction();
     try {
-      // Deactivate current ones to refresh the list
-      $mysqli->query("UPDATE client_services SET is_active = FALSE WHERE client_id = $client_id");
+      // Deactivate current mappings for this service to refresh the list
+      $deact = $mysqli->prepare("UPDATE client_services SET is_active = FALSE WHERE service_name = ?");
+      $deact->bind_param("s", $service_name);
+      $deact->execute();
+
       $all_master_services = getAllServicesFromMaster($mysqli);
-      
+      $category = '';
+      foreach ($all_master_services as $cat => $services) {
+        if (in_array($service_name, $services, true)) { $category = $cat; break; }
+      }
+
+      $client_map = [];
+      foreach (getClients($mysqli) as $c) {
+        $client_map[(int)$c['client_id']] = $c['client_name'];
+      }
+
       $stmt = $mysqli->prepare("INSERT INTO client_services (client_id, client_name, service_name, service_category, is_active, status) 
-                                VALUES (?, ?, ?, ?, TRUE, 'Active') ON DUPLICATE KEY UPDATE is_active = TRUE");
-      
-      foreach ($selected_services as $service_name) {
-        $category = '';
-        foreach ($all_master_services as $cat => $services) { 
-            if (in_array($service_name, $services)) { $category = $cat; break; } 
-        }
-        $stmt->bind_param("isss", $client_id, $client_name, $service_name, $category);
+                                VALUES (?, ?, ?, ?, TRUE, 'Active') 
+                                ON DUPLICATE KEY UPDATE is_active = TRUE, client_name = VALUES(client_name), service_category = VALUES(service_category)");
+
+      foreach ($selected_client_ids as $cid) {
+        if (!isset($client_map[$cid])) continue;
+        $cname = $client_map[$cid];
+        $stmt->bind_param("isss", $cid, $cname, $service_name, $category);
         $stmt->execute();
       }
       $mysqli->commit();
-      redirect_with(['msg' => 'Services updated successfully', 'type' => 'success', 'client_id' => $client_id]);
+      redirect_with(['msg' => 'Clients updated successfully', 'type' => 'success']);
     } catch (Exception $e) {
       $mysqli->rollback();
       redirect_with(['msg' => 'Error: ' . $e->getMessage(), 'type' => 'danger']);
@@ -103,16 +117,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // --- PREPARE DATA FOR FILTERS & DISPLAY ---
-$selected_client_id = (int)($_GET['client_id'] ?? 0);
-$client_name = '';
-if ($selected_client_id > 0) {
-  $res = $mysqli->query("SELECT client_name FROM client_master WHERE client_id = $selected_client_id");
-  if ($row = $res->fetch_assoc()) $client_name = $row['client_name'];
-}
+$selected_service_name = trim($_GET['service_name'] ?? '');
 
 $clients = getClients($mysqli);
 $all_master_services = getAllServicesFromMaster($mysqli);
-$client_services = $selected_client_id > 0 ? getClientServices($mysqli, $selected_client_id) : [];
+$service_clients = $selected_service_name !== '' ? getServiceClients($mysqli, $selected_service_name) : [];
 
 // --- DYNAMIC FILTERING LOGIC ---
 $q = trim($_GET['q'] ?? '');
@@ -173,25 +182,29 @@ require 'header.php';
         </div>
     <?php endif; ?>
 
-    <!-- 1. STEP: SELECT CLIENT -->
+    <!-- 1. STEP: SELECT SERVICE -->
     <div class="card mb-4 border-start border-primary border-4">
       <div class="card-body">
         <form method="get" class="row align-items-center">
             <div class="col-md-5">
-                <label class="form-label fw-bold">Select Client</label>
-                <select class="form-select select2" name="client_id" onchange="this.form.submit()">
-                    <option value="">-- Choose a Client --</option>
-                    <?php foreach($clients as $c): ?>
-                        <option value="<?= $c['client_id'] ?>" <?= $selected_client_id == $c['client_id'] ? 'selected' : '' ?>>
-                            <?= h($c['client_name']) ?> (<?= h($c['country']) ?>)
-                        </option>
+                <label class="form-label fw-bold">Select Service</label>
+                <select class="form-select select2" name="service_name" onchange="this.form.submit()">
+                    <option value="">-- Choose a Service --</option>
+                    <?php foreach($all_master_services as $cat => $services): ?>
+                        <optgroup label="<?= h($cat) ?>">
+                            <?php foreach($services as $s): ?>
+                                <option value="<?= h($s) ?>" <?= $selected_service_name === $s ? 'selected' : '' ?>>
+                                    <?= h($s) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </optgroup>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-7">
-                <?php if($client_name): ?>
+                <?php if($selected_service_name !== ''): ?>
                     <div class="alert alert-light border mb-0 py-2 mt-4">
-                        <i class="fas fa-info-circle me-2 text-primary"></i> Currently editing: <strong><?= h($client_name) ?></strong>
+                        <i class="fas fa-info-circle me-2 text-primary"></i> Currently editing: <strong><?= h($selected_service_name) ?></strong>
                     </div>
                 <?php endif; ?>
             </div>
@@ -199,35 +212,32 @@ require 'header.php';
       </div>
     </div>
 
-    <!-- 2. STEP: MANAGE SERVICES (Visible when client selected) -->
-    <?php if($selected_client_id > 0): ?>
+    <!-- 2. STEP: MANAGE CLIENTS (Visible when service selected) -->
+    <?php if($selected_service_name !== ''): ?>
     <div class="card mb-5 border-start border-success border-4 shadow">
       <div class="card-header text-white fw-bold" style="background-color: #6c757d !important; background: #6c757d !important;">
-        <i class="fas fa-check-double me-2"></i> Assign Services to <?= h($client_name) ?>
+        <i class="fas fa-check-double me-2"></i> Assign Clients to <?= h($selected_service_name) ?>
       </div>
       <div class="card-body">
         <form method="post">
-          <input type="hidden" name="action" value="save_services">
-          <input type="hidden" name="client_id" value="<?= $selected_client_id ?>">
-          <input type="hidden" name="client_name" value="<?= h($client_name) ?>">
+          <input type="hidden" name="action" value="save_service_clients">
+          <input type="hidden" name="service_name" value="<?= h($selected_service_name) ?>">
           
           <div class="row">
-          <?php foreach($all_master_services as $cat => $services): ?>
-            <div class="col-12"><div class="category-header mb-3 mt-4"><?= h($cat) ?></div></div>
-                <?php foreach($services as $s): $checked = in_array($s, $client_services); ?>
-                <div class="col-md-3 mb-2">
-                    <div class="form-check p-2 border rounded shadow-sm <?= $checked ? 'bg-success-subtle border-success' : 'bg-white' ?>">
-                        <input class="form-check-input ms-1" type="checkbox" name="services[]" value="<?= h($s) ?>" <?= $checked ? 'checked' : '' ?>>
-                        <label class="form-check-label ms-2 fw-semibold" style="font-size:0.85rem;"><?= h($s) ?></label>
-                    </div>
+            <div class="col-12"><div class="category-header mb-3 mt-2">Active Clients</div></div>
+            <?php foreach($clients as $c): $cid = (int)$c['client_id']; $checked = in_array($cid, $service_clients, true); ?>
+            <div class="col-md-3 mb-2">
+                <div class="form-check p-2 border rounded shadow-sm <?= $checked ? 'bg-success-subtle border-success' : 'bg-white' ?>">
+                    <input class="form-check-input ms-1" type="checkbox" id="client_chk_<?= $cid ?>" name="client_ids[]" value="<?= $cid ?>" <?= $checked ? 'checked' : '' ?>>
+                    <label class="form-check-label ms-2 fw-semibold" for="client_chk_<?= $cid ?>" style="font-size:0.85rem;"><?= h($c['client_name']) ?></label>
                 </div>
-                <?php endforeach; ?>
-          <?php endforeach; ?>
+            </div>
+            <?php endforeach; ?>
           </div>
           <hr>
           <div class="mt-3">
               <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm">
-                  <i class="fas fa-save me-2"></i>Update Services for <?= h($client_name) ?>
+                  <i class="fas fa-save me-2"></i>Update Clients for <?= h($selected_service_name) ?>
               </button>
               <a href="client_services.php" class="btn btn-outline-secondary px-4 ms-2">Cancel</a>
           </div>

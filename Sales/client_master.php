@@ -517,8 +517,30 @@ if ($currencyResult) {
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
 $sort = $_GET['sort'] ?? 'default';
-$sortable =['default','client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'remarks', 'nda', 'date'];
-if (!in_array($sort, $sortable, true)) $sort = 'default';
+$sortOptions = [
+    'default'          => ['label' => 'Default Order (YOJ / Currency / Status)', 'col' => ''],
+    'country'          => ['label' => 'Sort by Country',          'col' => 'cm.country'],
+    'currency'         => ['label' => 'Sort by Currency',         'col' => 'cm.currency'],
+    'payment'          => ['label' => 'Sort by Payment',          'col' => 'cm.payment'],
+    'frequency'        => ['label' => 'Sort by Frequency',        'col' => 'cm.frequency'],
+    'yoj'              => ['label' => 'Sort by YOJ',              'col' => 'cm.date'],
+    'initial'          => ['label' => 'Sort by Initial',          'col' => 'cm.initial'],
+    'client_name'      => ['label' => 'Sort by Client Name',      'col' => 'cm.client_name'],
+    'team_client_name' => ['label' => 'Sort by Team Client Name', 'col' => 'cm.team_client_name'],
+    'company_name'     => ['label' => 'Sort by Invoice Name',     'col' => 'cm.company_name'],
+    'address'          => ['label' => 'Sort by Invoice Address',  'col' => 'cm.address'],
+    'gst_no'           => ['label' => 'Sort by GST No.',          'col' => 'cm.gst_no'],
+    'invoice_email'    => ['label' => 'Sort by Email Invoice',    'col' => 'cm.invoice_email'],
+    'email_files'      => ['label' => 'Sort by Email Files',      'col' => 'cm.email_files'],
+    'email'            => ['label' => 'Sort by Payment Queries',  'col' => 'cm.email'],
+    'link'             => ['label' => 'Sort by Link',             'col' => 'cm.link'],
+    'phone'            => ['label' => 'Sort by Contact Number',   'col' => 'cm.phone'],
+    'contact_person'   => ['label' => 'Sort by Contact Person',   'col' => 'cm.contact_person'],
+    'payment_mode'     => ['label' => 'Sort by Pay Mode',         'col' => 'cm.payment_mode'],
+    'remarks'          => ['label' => 'Sort by Remarks',          'col' => 'cm.remarks'],
+    'status'           => ['label' => 'Sort by Status',           'col' => 'cm.status'],
+];
+if (!array_key_exists($sort, $sortOptions)) $sort = 'default';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
@@ -561,7 +583,8 @@ if ($sort === 'default') {
         cm.client_name ASC,
         cm.client_id ASC";
 } else {
-    $sql .= " ORDER BY $sort $dir";
+    $orderCol = $sortOptions[$sort]['col'];
+    $sql .= " ORDER BY $orderCol $dir";
 }
 
 $clients = false;
@@ -995,8 +1018,8 @@ require 'header.php';
                 <div class="col-md-3">
                     <select name="sort" class="form-select form-select-sm">
                         
-                        <?php foreach($sortable as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= $s === 'default' ? 'Default Order (YOJ / Currency / Status)' : 'Sort by ' . ucwords(str_replace('_',' ',$s)) ?></option>
+                        <?php foreach($sortOptions as $sKey => $sInfo): ?>
+                            <option value="<?= $sKey ?>" <?= $sort===$sKey?'selected':'' ?>><?= h($sInfo['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
