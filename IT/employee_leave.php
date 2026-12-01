@@ -356,6 +356,12 @@ include 'header.php';
         } elseif ($status_filter == 'rejected') {
             $status_condition = " AND la.status = 'Rejected'";
         }
+        $month_filter = $_GET['month'] ?? 'all';
+        $month_condition = "";
+        if ($month_filter != 'all' && is_numeric($month_filter) && (int)$month_filter >= 1 && (int)$month_filter <= 12) {
+            $month_condition = " AND MONTH(la.from_date) = " . (int)$month_filter;
+        }
+
         ?>
 
         <!-- Filter Controls Form -->
@@ -383,8 +389,21 @@ include 'header.php';
                                 <option value="rejected" <?= $status_filter == 'rejected' ? 'selected' : '' ?>>Rejected</option>
                             </select>
                         </div>
+                        <!-- Month Filter -->
+                        <div class="d-flex align-items-center gap-1">
+                            <label class="small text-muted fw-bold mb-0 text-nowrap">Month:</label>
+                            <select name="month" class="form-select form-select-sm" style="width: auto; min-width: 120px;" onchange="this.form.submit()">
+                                <option value="all" <?= $month_filter == 'all' ? 'selected' : '' ?>>All Months</option>
+                                <?php
+                                $months_list = ['1'=>'January','2'=>'February','3'=>'March','4'=>'April','5'=>'May','6'=>'June','7'=>'July','8'=>'August','9'=>'September','10'=>'October','11'=>'November','12'=>'December'];
+                                foreach ($months_list as $m_num => $m_name):
+                                ?>
+                                    <option value="<?= $m_num ?>" <?= (string)$month_filter === (string)$m_num ? 'selected' : '' ?>><?= $m_name ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
 
-                        <?php if ($status_filter != 'all' || ($type_filter != 'all' && !empty($type_filter))): ?>
+                        <?php if ($status_filter != 'all' || ($type_filter != 'all' && !empty($type_filter)) || ($month_filter != 'all' && !empty($month_filter))): ?>
                             <a href="<?= basename($_SERVER['PHP_SELF']) ?>" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset Filters">
                                 <i class="fas fa-undo me-1"></i>Reset
                             </a>
@@ -421,7 +440,7 @@ include 'header.php';
                               WHERE la.employee_username = '$employee_username' 
                               AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission') 
                               $status_condition
-                              $type_condition
+                              $type_condition $month_condition
                               ORDER BY la.from_date DESC";
                             $result = $mysqli->query($query);
 

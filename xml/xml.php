@@ -44,7 +44,42 @@ if (!empty($filter_processes)) {
 }
 
 $filter_job_status = trim($_GET['job_status'] ?? '');
+$filter_job_statuses = (array)($_GET['job_statuses'] ?? []);
+if (!empty($filter_job_status) && empty($filter_job_statuses)) {
+    $filter_job_statuses = [$filter_job_status];
+}
+$filter_job_statuses = array_values(array_filter(array_map('trim', $filter_job_statuses), fn($v) => $v !== ''));
+
+$status_btn_text = '';
+if (!empty($filter_job_statuses)) {
+    if (count($filter_job_statuses) <= 2) {
+        $status_btn_text = implode(', ', $filter_job_statuses);
+    } else {
+        $status_btn_text = count($filter_job_statuses) . ' Statuses Selected';
+    }
+}
+
+$months_list = [
+    '1' => 'January', '2' => 'February', '3' => 'March', '4' => 'April',
+    '5' => 'May', '6' => 'June', '7' => 'July', '8' => 'August',
+    '9' => 'September', '10' => 'October', '11' => 'November', '12' => 'December'
+];
 $filter_month = trim($_GET['month'] ?? '');
+$filter_months = (array)($_GET['months'] ?? []);
+if (!empty($filter_month) && empty($filter_months)) {
+    $filter_months = [$filter_month];
+}
+$filter_months = array_values(array_unique(array_filter(array_map('intval', $filter_months), fn($m) => $m >= 1 && $m <= 12)));
+
+$month_btn_text = '';
+if (!empty($filter_months)) {
+    if (count($filter_months) <= 2) {
+        $m_names = array_map(fn($m) => $months_list[(string)$m] ?? (string)$m, $filter_months);
+        $month_btn_text = implode(', ', $m_names);
+    } else {
+        $month_btn_text = count($filter_months) . ' Months Selected';
+    }
+}
 $filter_date_from = trim($_GET['date_from'] ?? '');
 $filter_date_to = trim($_GET['date_to'] ?? '');
 $filter_tat = strtolower(trim($_GET['tat'] ?? ''));
@@ -374,7 +409,18 @@ function fetchData() {
     $filter_processes = array_filter(array_map('trim', $filter_processes));
 
     $filter_job_status = trim($_GET['job_status'] ?? '');
+    $filter_job_statuses = (array)($_GET['job_statuses'] ?? []);
+    if (!empty($filter_job_status) && empty($filter_job_statuses)) {
+        $filter_job_statuses = [$filter_job_status];
+    }
+    $filter_job_statuses = array_values(array_filter(array_map('trim', $filter_job_statuses), fn($v) => $v !== ''));
+
     $filter_month = trim($_GET['month'] ?? '');
+    $filter_months = (array)($_GET['months'] ?? []);
+    if (!empty($filter_month) && empty($filter_months)) {
+        $filter_months = [$filter_month];
+    }
+    $filter_months = array_values(array_unique(array_filter(array_map('intval', $filter_months), fn($m) => $m >= 1 && $m <= 12)));
     $filter_date_from = trim($_GET['date_from'] ?? '');
     $filter_date_to = trim($_GET['date_to'] ?? '');
     $filter_tat = strtolower(trim($_GET['tat'] ?? ''));
@@ -393,7 +439,7 @@ function fetchData() {
     $types = '';
     
     // Completely remove 'Despatched' jobs from this page so they move to the Upload Page unless Completed / Despatched is explicitly filtered or toggle is ON
-    if (!$show_completed && $filter_job_status !== 'Despatched' && $filter_job_status !== 'Completed') {
+    if (!$show_completed && !in_array('Despatched', $filter_job_statuses, true) && !in_array('Completed', $filter_job_statuses, true)) {
         $base_query .= " AND (u.job_status IS NULL OR u.job_status != 'Despatched')";
         $base_query .= " AND (u.status IS NULL OR u.status != 'Completed')";
     }
@@ -440,7 +486,7 @@ function fetchData() {
         }
     }
 
-    if (!empty($filter_job_status)) {
+    if (!empty($filter_job_statuses)) {
         $unassigned_tasks = "(
             (u.nlm_user IS NULL OR u.nlm_user = '' OR u.nlm_user = '-' OR u.nlm_user = 'N/A' OR u.nlm_user = 'NA') AND
             (u.jats_user IS NULL OR u.jats_user = '' OR u.jats_user = '-' OR u.jats_user = 'N/A' OR u.jats_user = 'NA') AND
@@ -459,23 +505,32 @@ function fetchData() {
             (u.QC_user IS NULL OR u.QC_user = '' OR u.QC_user = '-' OR u.QC_user = 'N/A' OR u.QC_user = 'NA')
         )";
 
-        if (strcasecmp($filter_job_status, 'Need to assign') === 0 || strcasecmp($filter_job_status, 'Need to Assign') === 0) {
-            $base_query .= " AND (u.job_status = 'Need to Assign' OR u.job_status = 'Need to assign' OR u.job_status IS NULL OR u.job_status = '' OR u.job_status = '-' OR ($unassigned_tasks AND (u.job_status != 'Despatched' AND u.job_status != 'Rework/Correction' AND u.job_status != 'Sample')))";
-        } elseif (strcasecmp($filter_job_status, 'Inprocess') === 0) {
-            $base_query .= " AND ((u.job_status = 'Inprocess' OR u.job_status = 'In Progress' OR u.status = 'Inprocess' OR u.status = 'In Progress') AND NOT $unassigned_tasks)";
-        } else {
-            $base_query .= " AND (u.job_status = ? OR u.status = ?)";
-            $params[] = $filter_job_status;
-            $params[] = $filter_job_status;
-            $types .= "ss";
+        $status_or = [];
+        foreach ($filter_job_statuses as $f_status) {
+            if (strcasecmp($f_status, 'Need to assign') === 0 || strcasecmp($f_status, 'Need to Assign') === 0) {
+                $status_or[] = "(u.job_status = 'Need to Assign' OR u.job_status = 'Need to assign' OR u.job_status IS NULL OR u.job_status = '' OR u.job_status = '-' OR ($unassigned_tasks AND (u.job_status != 'Despatched' AND u.job_status != 'Rework/Correction' AND u.job_status != 'Sample')))";
+            } elseif (strcasecmp($f_status, 'Inprocess') === 0) {
+                $status_or[] = "((u.job_status = 'Inprocess' OR u.job_status = 'In Progress' OR u.status = 'Inprocess' OR u.status = 'In Progress') AND NOT $unassigned_tasks)";
+            } else {
+                $status_or[] = "(u.job_status = ? OR u.status = ?)";
+                $params[] = $f_status;
+                $params[] = $f_status;
+                $types .= "ss";
+            }
+        }
+        if (!empty($status_or)) {
+            $base_query .= " AND (" . implode(" OR ", $status_or) . ")";
         }
     }
 
-    // Month filter (1 to 12)
-    if (!empty($filter_month)) {
-        $base_query .= " AND MONTH(COALESCE(u.rec_date, j.job_date)) = ?";
-        $params[] = (int)$filter_month;
-        $types .= "i";
+    // Month filter (1 to 12) - Multi-select
+    if (!empty($filter_months)) {
+        $m_placeholders = implode(',', array_fill(0, count($filter_months), '?'));
+        $base_query .= " AND MONTH(COALESCE(u.rec_date, j.job_date)) IN ($m_placeholders)";
+        foreach ($filter_months as $fm) {
+            $params[] = (int)$fm;
+            $types .= "i";
+        }
     }
 
     if (!empty($filter_date_from)) {
@@ -858,14 +913,13 @@ function fetchData() {
                     <div class="col-md-3">
                         <div class="dropdown w-100" id="procDropdownWrap" style="position: relative;">
                             <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
-                                    type="button" id="processDropdownBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" 
-                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 8px; cursor: pointer;">
+                                    type="button" id="processDropdownBtn" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; cursor: pointer;">
                                 <span id="processDropdownText" class="text-truncate me-1">
                                     <?= !empty($process_btn_text) ? h($process_btn_text) : 'Sort by Process' ?>
                                 </span>
-                                <i class="fas fa-chevron-down text-muted" style="font-size: 10px;"></i>
                             </button>
-                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="processDropdownMenu" aria-labelledby="processDropdownBtn" style="max-height: 280px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="processDropdownMenu" aria-labelledby="processDropdownBtn" style="top: 100%; left: 0; margin-top: 2px; max-height: 420px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
                                 <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
                                     <span class="text-muted fw-bold" style="font-size: 11px;">SELECT PROCESSES</span>
                                     <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearProcessesLink" style="font-size: 11px;">Clear</a>
@@ -876,8 +930,8 @@ function fetchData() {
                                 foreach ($available_processes as $p_opt): 
                                     $p_checked = in_array(strtolower($p_opt), $selected_processes_lower);
                                 ?>
-                                <li class="px-2 py-1">
-                                    <div class="form-check">
+                                <li class="px-2" style="padding-top: 2px; padding-bottom: 2px;">
+                                    <div class="form-check mb-0">
                                         <input class="form-check-input process-check-item" type="checkbox" name="processes[]" value="<?= h($p_opt) ?>" id="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" <?= $p_checked ? 'checked' : '' ?>>
                                         <label class="form-check-label w-100" for="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" style="cursor: pointer;">
                                             <?= h($p_opt) ?>
@@ -889,32 +943,67 @@ function fetchData() {
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <select name="job_status" class="form-select">
-                            <option value="">Filter by Job Status</option>
-                            <option value="Need to assign" <?= strcasecmp($filter_job_status, 'Need to assign') === 0 ? 'selected' : '' ?>>Need to assign</option>
-                            <option value="Query" <?= strcasecmp($filter_job_status, 'Query') === 0 ? 'selected' : '' ?>>Query</option>
-                            <option value="Rework/Correction" <?= strcasecmp($filter_job_status, 'Rework/Correction') === 0 ? 'selected' : '' ?>>Rework/Correction</option>
-                            <option value="Sample" <?= strcasecmp($filter_job_status, 'Sample') === 0 ? 'selected' : '' ?>>Sample</option>
-                            <option value="Hold" <?= strcasecmp($filter_job_status, 'Hold') === 0 ? 'selected' : '' ?>>Hold</option>
-                            <option value="Inprocess" <?= strcasecmp($filter_job_status, 'Inprocess') === 0 ? 'selected' : '' ?>>Inprocess</option>
-                            <option value="Despatched" <?= strcasecmp($filter_job_status, 'Despatched') === 0 ? 'selected' : '' ?>>Despatched</option>
-                            <option value="PNR" <?= strcasecmp($filter_job_status, 'PNR') === 0 ? 'selected' : '' ?>>PNR</option>
-                        </select>
+                        <div class="dropdown w-100" id="statusDropdownWrap" style="position: relative;">
+                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
+                                    type="button" id="statusDropdownBtn" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; cursor: pointer;">
+                                <span id="statusDropdownText" class="text-truncate me-1">
+                                    <?= !empty($status_btn_text) ? h($status_btn_text) : 'Filter by Job Status' ?>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="statusDropdownMenu" aria-labelledby="statusDropdownBtn" style="top: 100%; left: 0; margin-top: 2px; max-height: 420px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
+                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT JOB STATUS</span>
+                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearStatusesLink" style="font-size: 11px;">Clear</a>
+                                </li>
+                                <?php 
+                                $available_statuses = ['Need to assign', 'Query', 'Rework/Correction', 'Sample', 'Hold', 'Inprocess', 'Despatched', 'PNR'];
+                                $selected_statuses_lower = array_map('strtolower', $filter_job_statuses);
+                                foreach ($available_statuses as $s_opt): 
+                                    $s_checked = in_array(strtolower($s_opt), $selected_statuses_lower);
+                                    $s_id = 's_check_' . preg_replace('/[^a-zA-Z0-9]/', '_', $s_opt);
+                                ?>
+                                <li class="px-2" style="padding-top: 2px; padding-bottom: 2px;">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input status-check-item" type="checkbox" name="job_statuses[]" value="<?= h($s_opt) ?>" id="<?= $s_id ?>" <?= $s_checked ? 'checked' : '' ?>>
+                                        <label class="form-check-label w-100" for="<?= $s_id ?>" style="cursor: pointer;">
+                                            <?= h($s_opt) ?>
+                                        </label>
+                                    </div>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
                     </div>
                     <div class="col-md-2">
-                        <select name="month" class="form-select">
-                            <option value="">Filter by Month</option>
-                            <?php 
-                            $months_list = [
-                                '1' => 'January', '2' => 'February', '3' => 'March', '4' => 'April',
-                                '5' => 'May', '6' => 'June', '7' => 'July', '8' => 'August',
-                                '9' => 'September', '10' => 'October', '11' => 'November', '12' => 'December'
-                            ];
-                            foreach ($months_list as $mnum => $mname):
-                            ?>
-                                <option value="<?= $mnum ?>" <?= $filter_month === (string)$mnum ? 'selected' : '' ?>><?= $mname ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <div class="dropdown w-100" id="monthDropdownWrap" style="position: relative;">
+                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
+                                    type="button" id="monthDropdownBtn" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; cursor: pointer;">
+                                <span id="monthDropdownText" class="text-truncate me-1">
+                                    <?= !empty($month_btn_text) ? h($month_btn_text) : 'Filter by Month' ?>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="monthDropdownMenu" aria-labelledby="monthDropdownBtn" style="top: 100%; left: 0; margin-top: 2px; max-height: 420px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
+                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT MONTHS</span>
+                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearMonthsLink" style="font-size: 11px;">Clear</a>
+                                </li>
+                                <?php foreach ($months_list as $mnum => $mname): 
+                                    $m_checked = in_array((int)$mnum, $filter_months, true);
+                                    $m_id = 'm_check_' . $mnum;
+                                ?>
+                                <li class="px-2" style="padding-top: 2px; padding-bottom: 2px;">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input month-check-item" type="checkbox" name="months[]" value="<?= $mnum ?>" data-label="<?= h($mname) ?>" id="<?= $m_id ?>" <?= $m_checked ? 'checked' : '' ?>>
+                                        <label class="form-check-label w-100" for="<?= $m_id ?>" style="cursor: pointer;">
+                                            <?= h($mname) ?>
+                                        </label>
+                                    </div>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
                     </div>
 
                     <div class="col-md-3">
@@ -1038,43 +1127,88 @@ function fetchData() {
         window.location.search = params.toString();
     }
 
-    function updateProcessButtonText() {
+    function updateMultiDropdownText(itemSelector, textSelector, defaultLabel, pluralSuffix) {
         let checked = [];
-        $('.process-check-item:checked').each(function() {
-            checked.push($(this).val());
+        $(itemSelector + ':checked').each(function() {
+            checked.push($(this).data('label') || $(this).val());
         });
         if (checked.length === 0) {
-            $('#processDropdownText').text('Sort by Process');
+            $(textSelector).text(defaultLabel);
         } else if (checked.length <= 2) {
-            $('#processDropdownText').text(checked.join(', '));
+            $(textSelector).text(checked.join(', '));
         } else {
-            $('#processDropdownText').text(checked.length + ' Processes Selected');
+            $(textSelector).text(checked.length + ' ' + pluralSuffix + ' Selected');
         }
     }
 
-    $(document).ready(function() {
-        $('#processDropdownBtn').on('click', function(e) {
-            e.stopPropagation();
-            $('#processDropdownMenu').toggleClass('show');
-            $(this).attr('aria-expanded', $('#processDropdownMenu').hasClass('show'));
-        });
-        $('#processDropdownMenu').on('click', function(e) {
-            e.stopPropagation();
-        });
-        $(document).on('click', function(e) {
-            if (!$(e.target).closest('#procDropdownWrap').length) {
-                $('#processDropdownMenu').removeClass('show');
-                $('#processDropdownBtn').attr('aria-expanded', 'false');
-            }
+    function syncMonthToDateInputs() {
+        const $dateFrom = $('input[name="date_from"]');
+        const $dateTo = $('input[name="date_to"]');
+        if (!$dateFrom.length || !$dateTo.length) return;
+
+        let selectedMonths = [];
+        $('.month-check-item:checked').each(function() {
+            const m = parseInt($(this).val(), 10);
+            if (!isNaN(m) && m >= 1 && m <= 12) selectedMonths.push(m);
         });
 
-        $(document).on('change', '.process-check-item', function() {
-            updateProcessButtonText();
+        if (selectedMonths.length === 0) {
+            $dateFrom.val('');
+            $dateTo.val('');
+            return;
+        }
+
+        const year = new Date().getFullYear();
+        const minMonth = Math.min(...selectedMonths);
+        const maxMonth = Math.max(...selectedMonths);
+        const pad = n => String(n).padStart(2, '0');
+        const lastDay = new Date(year, maxMonth, 0).getDate();
+
+        $dateFrom.val(`${year}-${pad(minMonth)}-01`);
+        $dateTo.val(`${year}-${pad(maxMonth)}-${pad(lastDay)}`);
+    }
+
+    $(document).ready(function() {
+        const multiDropdowns = [
+            { wrapSel: '#procDropdownWrap',   btnSel: '#processDropdownBtn', menuSel: '#processDropdownMenu', itemSel: '.process-check-item', clearSel: '#clearProcessesLink', textSel: '#processDropdownText', defLabel: 'Sort by Process', plural: 'Processes' },
+            { wrapSel: '#statusDropdownWrap', btnSel: '#statusDropdownBtn',  menuSel: '#statusDropdownMenu',  itemSel: '.status-check-item',  clearSel: '#clearStatusesLink',  textSel: '#statusDropdownText',  defLabel: 'Filter by Job Status', plural: 'Statuses' },
+            { wrapSel: '#monthDropdownWrap',  btnSel: '#monthDropdownBtn',   menuSel: '#monthDropdownMenu',   itemSel: '.month-check-item',   clearSel: '#clearMonthsLink',    textSel: '#monthDropdownText',   defLabel: 'Filter by Month', plural: 'Months', isMonth: true }
+        ];
+
+        multiDropdowns.forEach(cfg => {
+            $(cfg.btnSel).on('click', function(e) {
+                e.stopPropagation();
+                multiDropdowns.forEach(other => {
+                    if (other.menuSel !== cfg.menuSel) {
+                        $(other.menuSel).removeClass('show');
+                        $(other.btnSel).attr('aria-expanded', 'false');
+                    }
+                });
+                $(cfg.menuSel).toggleClass('show');
+                $(this).attr('aria-expanded', $(cfg.menuSel).hasClass('show'));
+            });
+            $(cfg.menuSel).on('click', function(e) {
+                e.stopPropagation();
+            });
+            $(document).on('change', cfg.itemSel, function() {
+                updateMultiDropdownText(cfg.itemSel, cfg.textSel, cfg.defLabel, cfg.plural);
+                if (cfg.isMonth) syncMonthToDateInputs();
+            });
+            $(cfg.clearSel).on('click', function(e) {
+                e.preventDefault();
+                $(cfg.itemSel).prop('checked', false);
+                updateMultiDropdownText(cfg.itemSel, cfg.textSel, cfg.defLabel, cfg.plural);
+                if (cfg.isMonth) syncMonthToDateInputs();
+            });
         });
-        $('#clearProcessesLink').on('click', function(e) {
-            e.preventDefault();
-            $('.process-check-item').prop('checked', false);
-            updateProcessButtonText();
+
+        $(document).on('click', function(e) {
+            multiDropdowns.forEach(cfg => {
+                if (!$(e.target).closest(cfg.wrapSel).length) {
+                    $(cfg.menuSel).removeClass('show');
+                    $(cfg.btnSel).attr('aria-expanded', 'false');
+                }
+            });
         });
 
         let ajaxParams = new URLSearchParams(window.location.search);
