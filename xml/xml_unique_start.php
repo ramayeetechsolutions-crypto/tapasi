@@ -52,7 +52,7 @@ function formatDateTime($datetime, $format = 'd-m-Y') {
     return $dateObj ? $dateObj->format($format) : h($datetime);
 }
 
-// Function to determine cell color class for user assignment
+// Function to determine cell color class for user assignment (supports single & comma-separated multi-TM)
 function getUserColorClass($val) {
     $v = trim((string)$val);
     
@@ -64,12 +64,18 @@ function getUserColorClass($val) {
     if ($v === '' || $v === '-') {
         return 'bg-primary text-white fw-bold'; 
     }
-    // If it has a checkmark or completed text, make it Green
-    if (strpos($v, '✓') !== false || strpos(strtolower($v), 'done') !== false || strpos(strtolower($v), 'completed') !== false) {
-        return 'bg-cell-completed'; 
+    // Split by comma for multi-TM support: Green only if ALL assigned TMs are completed
+    $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
+    if (empty($tokens)) {
+        return 'bg-primary text-white fw-bold';
     }
-    // Default assigned color (Orange)
-    return 'bg-cell-assigned'; 
+    foreach ($tokens as $tok) {
+        $low = strtolower($tok);
+        if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
+            return 'bg-cell-assigned';
+        }
+    }
+    return 'bg-cell-completed'; 
 }
 
 function renderUserVal($val) {
@@ -86,16 +92,19 @@ function renderUserVal($val) {
         return 'Assign';
     }
     
-    $parts = preg_split('/[\/\s]+/', $v);
-    $possible_username = $parts[0];
-
-    if (!empty($possible_username) && isset($emp_lookup[$possible_username])) {
-        $name = $emp_lookup[$possible_username];
-        $v = preg_replace('/^' . preg_quote($possible_username, '/') . '/', $name, $v, 1);
+    $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== ''));
+    $mapped = [];
+    foreach ($tokens as $tok) {
+        $parts = preg_split('/[\/\s]+/', $tok);
+        $possible_username = $parts[0] ?? '';
+        if (!empty($possible_username) && isset($emp_lookup[$possible_username])) {
+            $name = $emp_lookup[$possible_username];
+            $tok = preg_replace('/^' . preg_quote($possible_username, '/') . '/', $name, $tok, 1);
+        }
+        $mapped[] = h($tok);
     }
-    // --------------------------------------------------------
 
-    return h($v);
+    return implode(', ', $mapped);
 }
 
 // Helper to determine the actual rendered status for all 15 task columns of a job
@@ -155,7 +164,19 @@ function getJobTaskStatusList($row) {
 }
 
 // Strict check: Returns true ONLY if ALL assigned & required tasks are 100% completed (has ✓, done, completed)
-// If even ONE assigned task is unassigned ('-' / Assign) or in-progress (no checkmark), returns FALSE
+// If even ONE assigned task (or one TM in a multi-TM task) is unassigned or in-progress, returns FALSE
+function isTaskTokenListCompleted($val) {
+    $tokens = array_values(array_filter(array_map('trim', explode(',', (string)$val)), fn($t) => $t !== '' && $t !== '-'));
+    if (empty($tokens)) return false;
+    foreach ($tokens as $tok) {
+        $low = strtolower($tok);
+        if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
+            return false;
+        }
+    }
+    return true;
+}
+
 function isJobFullyCompleted($taskValues) {
     if (empty($taskValues) || !is_array($taskValues)) {
         return false;
@@ -181,8 +202,8 @@ function isJobFullyCompleted($taskValues) {
         if ($v === '' || $v === '-') {
             return false;
         }
-        // If in progress without checkmark, job is NOT completed
-        if (strpos($v, '✓') === false && strpos(strtolower($v), 'done') === false && strpos(strtolower($v), 'completed') === false) {
+        // If any assigned TM in this task is not completed, job is NOT completed
+        if (!isTaskTokenListCompleted($v)) {
             return false;
         }
     }
@@ -191,18 +212,18 @@ function isJobFullyCompleted($taskValues) {
         return false;
     }
     
-    // 2. Optional Tasks (Image, Table, WPContent): If assigned to someone, they must be completed with ✓
+    // 2. Optional Tasks (Image, Table, WPContent): If assigned to someone, all assigned TMs must be completed with ✓
     foreach (['valImg', 'valTbl', 'valWp'] as $k) {
         $v = trim((string)($taskValues[$k] ?? ''));
         if ($v === 'N/A' || $v === 'NA' || $v === '-' || $v === '') {
             continue; // Not assigned for this job
         }
-        if (strpos($v, '✓') === false && strpos(strtolower($v), 'done') === false && strpos(strtolower($v), 'completed') === false) {
+        if (!isTaskTokenListCompleted($v)) {
             return false;
         }
     }
     
-    // 3. QC Check: If QC is assigned, it must be completed with ✓. If QC is explicitly marked as N/A, it is skipped.
+    // 3. QC Check: If QC is assigned, all assigned QC users must be completed with ✓. If QC is explicitly marked as N/A, it is skipped.
     $qc = trim((string)($taskValues['valQc'] ?? ''));
     if ($qc === 'N/A' || $qc === 'NA') {
         // QC explicitly not needed for this job -> allowed as completed
@@ -210,7 +231,7 @@ function isJobFullyCompleted($taskValues) {
         if ($qc === '' || $qc === '-') {
             return false;
         }
-        if (strpos($qc, '✓') === false && strpos(strtolower($qc), 'done') === false && strpos(strtolower($qc), 'completed') === false) {
+        if (!isTaskTokenListCompleted($qc)) {
             return false;
         }
     }
@@ -525,22 +546,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Assign Job POST logic
     elseif ($action === 'assign_job') {
         $job_id = isset($_POST['job_id']) ? (int)$_POST['job_id'] : 0;
+
+        // Fetch existing task values so already-completed TM tokens (e.g. TPS007/01-12/10 ✓) are preserved
+        $existing_row = [];
+        if ($job_id > 0) {
+            $ex_res = $mysqli->query("SELECT * FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
+            if ($ex_res) $existing_row = $ex_res->fetch_assoc() ?: [];
+        }
+
+        $resolveAssignInput = function($postKey, $dbCol) use ($existing_row) {
+            $raw = $_POST[$postKey] ?? '';
+            if (is_array($raw)) {
+                $vals = array_values(array_filter(array_map('trim', $raw), fn($v) => $v !== ''));
+                if (empty($vals)) return '';
+                if (in_array('N/A', $vals, true) && count($vals) === 1) return 'N/A';
+                $vals = array_values(array_filter($vals, fn($v) => $v !== 'N/A'));
+                if (empty($vals)) return 'N/A';
+
+                // Map existing tokens by username so completed tokens aren't overwritten
+                $existing_map = [];
+                $ex_tokens = array_filter(array_map('trim', explode(',', (string)($existing_row[$dbCol] ?? ''))));
+                foreach ($ex_tokens as $et) {
+                    $eu = trim(explode('/', $et)[0]);
+                    if ($eu !== '') $existing_map[$eu] = $et;
+                }
+                $out = [];
+                foreach ($vals as $u) {
+                    $out[] = $existing_map[$u] ?? $u;
+                }
+                return implode(', ', $out);
+            }
+            return trim((string)$raw);
+        };
         
-        $img_u    = trim($_POST['image_user'] ?? '');
-        $tbl_u    = trim($_POST['table_user'] ?? '');
-        $wp_u     = trim($_POST['wp_user'] ?? '');
-        $nlm_u     = trim($_POST['nlm_user'] ?? '');
-        $jats_u    = trim($_POST['jats_user'] ?? '');
-        $clockss_u = trim($_POST['clockss_user'] ?? '');
-        $html_u    = trim($_POST['html_user'] ?? '');
-        $nhtml_u   = trim($_POST['new_html_user'] ?? '');
-        $dhtml_u   = trim($_POST['direct_html_user'] ?? '');
-        $scielo_u  = trim($_POST['scielo_user'] ?? '');
-        $ebsco_u   = trim($_POST['ebsco_user'] ?? '');
-        $pubmed_u  = trim($_POST['pubmed_user'] ?? '');
-        $biblat_u  = trim($_POST['biblat_user'] ?? '');
-        $doaj_u    = trim($_POST['doaj_user'] ?? '');
-        $qc_u      = trim($_POST['qc_user'] ?? '');
+        $img_u     = $resolveAssignInput('image_user', 'Image_user');
+        $tbl_u     = $resolveAssignInput('table_user', 'Table_user');
+        $wp_u      = $resolveAssignInput('wp_user', 'WPContent_user');
+        $nlm_u     = $resolveAssignInput('nlm_user', 'nlm_user');
+        $jats_u    = $resolveAssignInput('jats_user', 'jats_user');
+        $clockss_u = $resolveAssignInput('clockss_user', 'clockss_user');
+        $html_u    = $resolveAssignInput('html_user', 'HTML_user');
+        $nhtml_u   = $resolveAssignInput('new_html_user', 'new_html_user');
+        $dhtml_u   = $resolveAssignInput('direct_html_user', 'direct_html_user');
+        $scielo_u  = $resolveAssignInput('scielo_user', 'Scielo_user');
+        $ebsco_u   = $resolveAssignInput('ebsco_user', 'ebsco_user');
+        $pubmed_u  = $resolveAssignInput('pubmed_user', 'pubmed_user');
+        $biblat_u  = $resolveAssignInput('biblat_user', 'biblat_user');
+        $doaj_u    = $resolveAssignInput('doaj_user', 'doaj_user');
+        $qc_u      = $resolveAssignInput('qc_user', 'QC_user');
 
         if ($job_id > 0) {
             // Check if QC or all assignments are completed
@@ -2624,20 +2677,36 @@ if ($results && $results->num_rows > 0) {
                         <p class="text-muted small mb-3"><i class="fas fa-info-circle"></i> Select the responsible team member for each sub-task. Dropdowns are disabled automatically if the task is not applicable to this job. <strong>(Assigning tasks will set the Job Status to 'Inprocess')</strong></p>
                         
                         <?php 
-                        // Helper to generate Dropdown quickly 
+                        // Helper to generate Multi-Select Checkbox Dropdown for TM assignment
                         function renderUserDropdown($name, $id, $label, $tm_users) {
                             $html = '<div class="col-md-4 mb-3">';
                             $html .= '<label class="form-label fw-bold">'.h($label).'</label>';
-                            $html .= '<select name="'.h($name).'" id="'.h($id).'" class="form-select form-select-sm">';
-                            $html .= '<option value="">-- Unassigned --</option>';
-                            foreach($tm_users as $tm) {
-                                // Extract Value and Display format
+                            $html .= '<div class="dropdown w-100 assign-multi-wrap" id="'.$id.'_wrap" style="position: relative;">';
+                            $html .= '<button type="button" id="'.$id.'_btn" class="btn btn-white border form-select text-start text-truncate assign-multi-btn" style="background-color: #fff; height: 31px; font-size: 12.5px; padding: 4px 24px 4px 8px;">';
+                            $html .= '<span id="'.$id.'_text" class="text-truncate">-- Unassigned --</span>';
+                            $html .= '</button>';
+                            $html .= '<input type="hidden" name="'.h($name).'[]" id="'.$id.'_na" value="" disabled>';
+                            $html .= '<ul class="dropdown-menu p-2 shadow-sm assign-multi-menu" id="'.$id.'_menu" style="top: 100%; left: 0; margin-top: 2px; min-width: 100%; width: max-content; max-height: none; overflow-y: visible; font-size: 11.5px; z-index: 1095;">';
+                            $html .= '<li class="d-flex justify-content-between align-items-center px-2 pb-1 mb-1 border-bottom">';
+                            $html .= '<span class="text-muted fw-bold" style="font-size: 10.5px;">SELECT TMs</span>';
+                            $html .= '<a href="javascript:void(0)" class="text-danger small text-decoration-none assign-clear-link" data-target="'.$id.'" style="font-size: 10.5px;">Clear</a>';
+                            $html .= '</li>';
+                            foreach($tm_users as $idx => $tm) {
                                 $val = is_array($tm) ? $tm['username'] : $tm;
                                 $display = is_array($tm) ? $tm['name'] . ' (' . $tm['username'] . ')' : $tm;
-                                $html .= '<option value="'.h($val).'">'.h($display).'</option>';
+                                $chkId = $id . '_tm_' . $idx;
+                                $html .= '<li class="px-2" style="padding-top: 0; padding-bottom: 0; line-height: 1.25;">';
+                                $html .= '<div class="form-check mb-0">';
+                                $html .= '<input class="form-check-input assign-tm-check" type="checkbox" name="'.h($name).'[]" value="'.h($val).'" data-label="'.h(is_array($tm) ? $tm['name'] : $tm).'" data-target="'.$id.'" id="'.$chkId.'">';
+                                $html .= '<label class="form-check-label w-100 text-nowrap" for="'.$chkId.'" style="cursor: pointer;">'.h($display).'</label>';
+                                $html .= '</div></li>';
                             }
-                            $html .= '<option value="N/A">N/A</option>';
-                            $html .= '</select></div>';
+                            $html .= '<li class="px-2 border-top mt-1 pt-1">';
+                            $html .= '<div class="form-check mb-0">';
+                            $html .= '<input class="form-check-input assign-na-check" type="checkbox" name="'.h($name).'[]" value="N/A" data-label="N/A" data-target="'.$id.'" id="'.$id.'_tm_na">';
+                            $html .= '<label class="form-check-label w-100 text-muted" for="'.$id.'_tm_na" style="cursor: pointer;">N/A</label>';
+                            $html .= '</div></li>';
+                            $html .= '</ul></div></div>';
                             return $html;
                         }
                         ?>
@@ -2778,9 +2847,52 @@ if ($results && $results->num_rows > 0) {
 
         const assignForm = document.getElementById('assignForm');
         if(assignForm) {
+            document.querySelectorAll('.assign-multi-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (this.disabled) return;
+                    const menu = this.parentElement.querySelector('.assign-multi-menu');
+                    document.querySelectorAll('.assign-multi-menu').forEach(m => { if (m !== menu) m.classList.remove('show'); });
+                    if (menu) menu.classList.toggle('show');
+                });
+            });
+            document.querySelectorAll('.assign-multi-menu').forEach(m => {
+                m.addEventListener('click', e => e.stopPropagation());
+            });
+            document.addEventListener('click', () => {
+                document.querySelectorAll('.assign-multi-menu').forEach(m => m.classList.remove('show'));
+            });
+            document.querySelectorAll('.assign-tm-check').forEach(chk => {
+                chk.addEventListener('change', function() {
+                    const id = this.dataset.target;
+                    const naChk = document.getElementById(id + '_tm_na');
+                    if (this.checked && naChk) naChk.checked = false;
+                    updateAssignMultiText(id);
+                });
+            });
+            document.querySelectorAll('.assign-na-check').forEach(chk => {
+                chk.addEventListener('change', function() {
+                    const id = this.dataset.target;
+                    if (this.checked) {
+                        document.querySelectorAll('.assign-tm-check[data-target="' + id + '"]').forEach(c => c.checked = false);
+                    }
+                    updateAssignMultiText(id);
+                });
+            });
+            document.querySelectorAll('.assign-clear-link').forEach(lnk => {
+                lnk.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const id = this.dataset.target;
+                    document.querySelectorAll('.assign-tm-check[data-target="' + id + '"]').forEach(c => c.checked = false);
+                    const naChk = document.getElementById(id + '_tm_na');
+                    if (naChk) naChk.checked = false;
+                    updateAssignMultiText(id);
+                });
+            });
             assignForm.addEventListener('submit', function() {
-                const selects = this.querySelectorAll('select');
-                selects.forEach(s => s.disabled = false);
+                document.querySelectorAll('.assign-tm-check, .assign-na-check').forEach(el => {
+                    if (el.checked) el.disabled = false;
+                });
             });
         }
 
@@ -2954,9 +3066,37 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
         modal.show();
     }
 
+    function updateAssignMultiText(id) {
+        const btnText = document.getElementById(id + '_text');
+        const naHidden = document.getElementById(id + '_na');
+        const btn = document.getElementById(id + '_btn');
+        if (!btnText || !btn) return;
+        if (btn.disabled && naHidden && !naHidden.disabled && naHidden.value === 'N/A') {
+            btnText.textContent = 'N/A';
+            return;
+        }
+        const naChk = document.getElementById(id + '_tm_na');
+        if (naChk && naChk.checked) {
+            btnText.textContent = 'N/A';
+            return;
+        }
+        const checked = [];
+        document.querySelectorAll('.assign-tm-check[data-target="' + id + '"]:checked').forEach(el => {
+            checked.push(el.dataset.label || el.value);
+        });
+        if (checked.length === 0) {
+            btnText.textContent = '-- Unassigned --';
+        } else if (checked.length <= 2) {
+            btnText.textContent = checked.join(', ');
+        } else {
+            btnText.textContent = checked.length + ' TMs Selected';
+        }
+    }
+
     // Logic to populate and conditionally enable fields in the Assignment Modal
     function openAssignModal(btn) {
         document.getElementById('assignJobId').value = btn.dataset.jobId;
+        document.querySelectorAll('.assign-multi-menu').forEach(m => m.classList.remove('show'));
         
         // Checks if there's a valid data entry showing the task needs assignment
         const isValValid = (val) => {
@@ -2965,34 +3105,42 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
             return v !== '' && v !== '-' && v !== 'n/a' && v !== 'na';
         };
 
-        // Safely set values and disable them if there's no dependent valid count/status
+        // Safely set multi-TM checkbox values and disable button if task is not applicable
         const setSelectVal = (id, assignedUser, taskValue) => {
-            const el = document.getElementById(id);
-            if (el) {
-                // Remove raw dash UI for initial selection process, and handle N/A accurately
-                const u = (assignedUser || '').trim();
-                if (u.toLowerCase() === 'n/a' || u.toLowerCase() === 'na') {
-                    el.value = 'N/A';
-                } else if (u === '-') {
-                    el.value = '';
-                } else {
-                    el.value = u;
-                }
-                
-                // Toggle disabled attribute dynamically based on provided column status validation
-                if (taskValue !== undefined) {
-                    if (isValValid(taskValue)) {
-                        el.disabled = false;
-                    } else {
-                        // Mark it as automatically unneeded (N/A)
-                        el.value = 'N/A';
-                        el.disabled = true;
-                    }
-                } else {
-                    // Task without an explicit row metric, leave enabled manually
-                    el.disabled = false; 
-                }
+            const btnEl = document.getElementById(id + '_btn');
+            const naHidden = document.getElementById(id + '_na');
+            const naChk = document.getElementById(id + '_tm_na');
+            const tmChks = document.querySelectorAll('.assign-tm-check[data-target="' + id + '"]');
+            if (!btnEl) return;
+
+            tmChks.forEach(c => { c.checked = false; c.disabled = false; });
+            if (naChk) { naChk.checked = false; naChk.disabled = false; }
+            if (naHidden) { naHidden.value = ''; naHidden.disabled = true; }
+
+            const u = (assignedUser || '').trim();
+            if (u.toLowerCase() === 'n/a' || u.toLowerCase() === 'na') {
+                if (naChk) naChk.checked = true;
+            } else if (u !== '' && u !== '-') {
+                const tokens = u.split(',').map(s => s.trim()).filter(Boolean);
+                tokens.forEach(tok => {
+                    const uname = tok.split('/')[0].trim();
+                    tmChks.forEach(c => {
+                        if (c.value === uname) c.checked = true;
+                    });
+                });
             }
+
+            if (taskValue !== undefined && !isValValid(taskValue)) {
+                tmChks.forEach(c => { c.checked = false; c.disabled = true; });
+                if (naChk) { naChk.checked = false; naChk.disabled = true; }
+                if (naHidden) { naHidden.value = 'N/A'; naHidden.disabled = false; }
+                btnEl.disabled = true;
+                btnEl.style.backgroundColor = '#e9ecef';
+            } else {
+                btnEl.disabled = false;
+                btnEl.style.backgroundColor = '#fff';
+            }
+            updateAssignMultiText(id);
         };
 
         // Bind assigned user data alongside the database "value" dependencies
