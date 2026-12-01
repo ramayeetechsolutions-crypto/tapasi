@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Kolkata');
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -8,6 +9,19 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php';
+$mysqli->query("SET time_zone = '+05:30'");
+
+$_rec_col = $mysqli->query("SHOW COLUMNS FROM unique_xml_jobs LIKE 'rec_date'");
+if ($_rec_col && ($_rec_row = $_rec_col->fetch_assoc()) && strtolower($_rec_row['Type']) === 'date') {
+    $mysqli->query("ALTER TABLE unique_xml_jobs MODIFY COLUMN `rec_date` DATETIME NULL");
+}
+
+foreach (['path' => 'TEXT NULL', 'image_path' => 'TEXT NULL'] as $_col => $_def) {
+    $_chk = $mysqli->query("SHOW COLUMNS FROM unique_xml_jobs LIKE '$_col'");
+    if ($_chk && $_chk->num_rows === 0) {
+        $mysqli->query("ALTER TABLE unique_xml_jobs ADD COLUMN `$_col` $_def");
+    }
+}
 
 $emp_lookup = [];
 $emp_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master");
@@ -269,6 +283,12 @@ if ($cl_res) {
     }
 }
 
+if (isset($_SESSION['uq_flash_msg'])) {
+    $message = $_SESSION['uq_flash_msg'];
+    $message_type = $_SESSION['uq_flash_type'] ?? 'success';
+    unset($_SESSION['uq_flash_msg'], $_SESSION['uq_flash_type']);
+}
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
@@ -280,7 +300,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rec_date = !empty($rec_date_raw) ? date('Y-m-d H:i:s', strtotime($rec_date_raw)) : null;
         
         $client_id = (int)($_POST['client_id'] ?? 0);
+        $mail_subject = trim($_POST['mail_subject'] ?? '');
         $journal = trim($_POST['journal'] ?? '');
+        $path = trim($_POST['path'] ?? '');
         $issue = trim($_POST['issue'] ?? '');
         $no_articles = trim($_POST['no_articles'] ?? '');
         
@@ -323,6 +345,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $inst_to_image = trim($_POST['inst_to_image'] ?? '');
+        $image_path = trim($_POST['image_path'] ?? '');
         $remarks = trim($_POST['remarks'] ?? '');
 
         $job_date = !empty($rec_date) ? date('Y-m-d', strtotime($rec_date)) : date('Y-m-d');
@@ -350,32 +373,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $stmt_proc->close();
 
-                // Insert into jobs (syncing article count and dispatch_date)
-                $sql = "INSERT INTO jobs (client_id, process_id, job_date, journal_issue, article, dispatch_date) VALUES (?, ?, ?, ?, ?, ?)";
+                // Insert into jobs (syncing article count, mail_subject and dispatch_date)
+                $sql = "INSERT INTO jobs (client_id, process_id, job_date, journal_issue, mail_subject, article, dispatch_date) VALUES (?, ?, ?, ?, ?, ?, ?)";
                 $stmt = $mysqli->prepare($sql);
-                $stmt->bind_param("iissss", $client_id, $process_id, $job_date, $journal_issue_combined, $no_articles, $despatched_date);
+                $stmt->bind_param("iisssss", $client_id, $process_id, $job_date, $journal_issue_combined, $mail_subject, $no_articles, $despatched_date);
                 $stmt->execute();
                 $job_id = $stmt->insert_id;
                 $stmt->close();
                 
                 $sql_track = "INSERT INTO unique_xml_jobs (
-                    job_id, rec_date, journal_name_client, issue, articles, 
+                    job_id, rec_date, journal_name_client, path, issue, articles, 
                     nlm, jats, clockss, scielo, ebsco, pubmed, biblat, doaj, 
                     html, new_html, direct_html, 
-                    tat_to_client, missed_tat, instruction_to_image, remarks, job_status, despatched_date, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    tat_to_client, missed_tat, instruction_to_image, image_path, remarks, job_status, despatched_date, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 
                 $stmt_t = $mysqli->prepare($sql_track);
-                $stmt_t->bind_param("issssssssssssssssssssss", $job_id, $rec_date, $journal, $issue, $no_articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_to_client, $missed_tat, $inst_to_image, $remarks, $job_status, $despatched_date, $current_user);
+                $stmt_t->bind_param("issssssssssssssssssssssss", $job_id, $rec_date, $journal, $path, $issue, $no_articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_to_client, $missed_tat, $inst_to_image, $image_path, $remarks, $job_status, $despatched_date, $current_user);
                 $stmt_t->execute();
                 $stmt_t->close();
                 
                 $message = "New XML Job added successfully!";
             } else {
-                // EDIT EXISTING JOB - Sync both article count and dispatch_date into jobs
-                $sql = "UPDATE jobs SET client_id = ?, job_date = ?, journal_issue = ?, article = ?, dispatch_date = ? WHERE job_id = ?";
+                // EDIT EXISTING JOB - Sync article count, mail_subject and dispatch_date into jobs
+                $sql = "UPDATE jobs SET client_id = ?, job_date = ?, journal_issue = ?, mail_subject = ?, article = ?, dispatch_date = ? WHERE job_id = ?";
                 $stmt = $mysqli->prepare($sql);
-                $stmt->bind_param("issssi", $client_id, $job_date, $journal_issue_combined, $no_articles, $despatched_date, $job_id);
+                $stmt->bind_param("isssssi", $client_id, $job_date, $journal_issue_combined, $mail_subject, $no_articles, $despatched_date, $job_id);
                 $stmt->execute();
                 $stmt->close();
                 
@@ -388,25 +411,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 if ($has_tracking) {
                     $sql_track = "UPDATE unique_xml_jobs SET 
-                            rec_date = ?, journal_name_client = ?, issue = ?, articles = ?,
+                            rec_date = ?, journal_name_client = ?, path = ?, issue = ?, articles = ?,
                             nlm = ?, jats = ?, clockss = ?, scielo = ?, ebsco = ?, pubmed = ?, biblat = ?, doaj = ?, 
                             html = ?, new_html = ?, direct_html = ?, 
-                            tat_to_client = ?, missed_tat = ?, instruction_to_image = ?, remarks = ?, job_status = ?, despatched_date = ?,
+                            tat_to_client = ?, missed_tat = ?, instruction_to_image = ?, image_path = ?, remarks = ?, job_status = ?, despatched_date = ?,
                             updated_at = NOW(), updated_by = ? 
                             WHERE job_id = ?";
                     $stmt_t = $mysqli->prepare($sql_track);
-                    $stmt_t->bind_param("ssssssssssssssssssssssi", $rec_date, $journal, $issue, $no_articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_to_client, $missed_tat, $inst_to_image, $remarks, $job_status, $despatched_date, $current_user, $job_id);
+                    $stmt_t->bind_param("ssssssssssssssssssssssssi", $rec_date, $journal, $path, $issue, $no_articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_to_client, $missed_tat, $inst_to_image, $image_path, $remarks, $job_status, $despatched_date, $current_user, $job_id);
                     $stmt_t->execute();
                     $stmt_t->close();
                 } else {
                     $sql_track = "INSERT INTO unique_xml_jobs (
-                        job_id, rec_date, journal_name_client, issue, articles, 
+                        job_id, rec_date, journal_name_client, path, issue, articles, 
                         nlm, jats, clockss, scielo, ebsco, pubmed, biblat, doaj, 
                         html, new_html, direct_html, 
-                        tat_to_client, missed_tat, instruction_to_image, remarks, job_status, despatched_date, created_by
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                        tat_to_client, missed_tat, instruction_to_image, image_path, remarks, job_status, despatched_date, created_by
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                     $stmt_t = $mysqli->prepare($sql_track);
-                    $stmt_t->bind_param("issssssssssssssssssssss", $job_id, $rec_date, $journal, $issue, $no_articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_to_client, $missed_tat, $inst_to_image, $remarks, $job_status, $despatched_date, $current_user);
+                    $stmt_t->bind_param("issssssssssssssssssssssss", $job_id, $rec_date, $journal, $path, $issue, $no_articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_to_client, $missed_tat, $inst_to_image, $image_path, $remarks, $job_status, $despatched_date, $current_user);
                     $stmt_t->execute();
                     $stmt_t->close();
                 }
@@ -419,6 +442,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = "Error saving job: " . $e->getMessage();
             $message_type = "danger";
         }
+        $_SESSION['uq_flash_msg'] = $message;
+        $_SESSION['uq_flash_type'] = $message_type;
+        header("Location: " . ($_SERVER['REQUEST_URI'] ?? 'xml_unique_start.php'));
+        exit;
     } 
     // Assign Job POST logic
     elseif ($action === 'assign_job') {
@@ -444,12 +471,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Check if QC or all assignments are completed
             $all_done = (strpos($qc_u, '✓') !== false);
 
-            // Check current status to preserve Rework/Correction
+            // Check current status to preserve Rework/Correction and Sample
             $curr_stat_res = $mysqli->query("SELECT job_status FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
             $curr_status = ($curr_stat_res && $cs_row = $curr_stat_res->fetch_assoc()) ? trim((string)$cs_row['job_status']) : '';
 
-            if ($curr_status === 'Rework/Correction') {
-                $new_status = 'Rework/Correction';
+            if ($curr_status === 'Rework/Correction' || $curr_status === 'Sample') {
+                $new_status = $curr_status;
             } else {
                 $new_status = $all_done ? 'Despatched' : 'Inprocess';
             }
@@ -469,7 +496,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $upd_stmt->execute();
                 $upd_stmt->close();
 
-                if ($all_done && $curr_status !== 'Rework/Correction') {
+                if ($all_done && $curr_status !== 'Rework/Correction' && $curr_status !== 'Sample') {
                     $mysqli->query("UPDATE jobs SET dispatch_date = CURDATE() WHERE job_id = $job_id");
                 }
 
@@ -512,7 +539,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $search = trim($_GET['search'] ?? '');
 $filter_client = trim($_GET['client'] ?? '');
 $filter_process = trim($_GET['process'] ?? '');
+$filter_processes = (array)($_GET['processes'] ?? []);
+if (!empty($filter_process) && empty($filter_processes)) {
+    $filter_processes = [$filter_process];
+}
+$filter_processes = array_filter(array_map('trim', $filter_processes));
+
+$process_btn_text = '';
+if (!empty($filter_processes)) {
+    if (count($filter_processes) <= 2) {
+        $process_btn_text = implode(', ', $filter_processes);
+    } else {
+        $process_btn_text = count($filter_processes) . ' Processes Selected';
+    }
+}
+
 $filter_job_status = trim($_GET['job_status'] ?? '');
+$filter_job_statuses = (array)($_GET['job_statuses'] ?? []);
+if (!empty($filter_job_status) && empty($filter_job_statuses)) {
+    $filter_job_statuses = [$filter_job_status];
+}
+$filter_job_statuses = array_values(array_filter(array_map('trim', $filter_job_statuses), fn($v) => $v !== ''));
+
+$status_btn_text = '';
+if (!empty($filter_job_statuses)) {
+    if (count($filter_job_statuses) <= 2) {
+        $status_btn_text = implode(', ', $filter_job_statuses);
+    } else {
+        $status_btn_text = count($filter_job_statuses) . ' Statuses Selected';
+    }
+}
+
+$months_list = [
+    '1' => 'January', '2' => 'February', '3' => 'March', '4' => 'April',
+    '5' => 'May', '6' => 'June', '7' => 'July', '8' => 'August',
+    '9' => 'September', '10' => 'October', '11' => 'November', '12' => 'December'
+];
+$filter_month = trim($_GET['month'] ?? '');
+$filter_months = (array)($_GET['months'] ?? []);
+if (!empty($filter_month) && empty($filter_months)) {
+    $filter_months = [$filter_month];
+}
+$filter_months = array_values(array_unique(array_filter(array_map('intval', $filter_months), fn($m) => $m >= 1 && $m <= 12)));
+
+$month_btn_text = '';
+if (!empty($filter_months)) {
+    if (count($filter_months) <= 2) {
+        $m_names = array_map(fn($m) => $months_list[(string)$m] ?? (string)$m, $filter_months);
+        $month_btn_text = implode(', ', $m_names);
+    } else {
+        $month_btn_text = count($filter_months) . ' Months Selected';
+    }
+}
 $filter_date_from = trim($_GET['date_from'] ?? '');
 $filter_date_to = trim($_GET['date_to'] ?? '');
 $filter_tat = strtolower(trim($_GET['tat'] ?? ''));
@@ -565,26 +643,66 @@ $process_col_map = [
     'new html' => 'cjt.new_html',
     'direct html' => 'cjt.direct_html'
 ];
-if ($filter_process) {
-    $clean_proc = strtolower(trim($filter_process));
-    if (isset($process_col_map[$clean_proc])) {
-        $pcol = $process_col_map[$clean_proc];
-        $where[] = "($pcol IS NOT NULL AND $pcol != '' AND $pcol != '-' AND $pcol != '0')";
-    } else {
-        $where[] = "jm.job_name = ?";
-        $params[] = $filter_process;
-        $types .= "s";
+if (!empty($filter_processes)) {
+    $proc_or = [];
+    foreach ($filter_processes as $fp) {
+        $clean_proc = strtolower(trim($fp));
+        if (isset($process_col_map[$clean_proc])) {
+            $pcol = $process_col_map[$clean_proc];
+            $proc_or[] = "($pcol IS NOT NULL AND $pcol != '' AND $pcol != '-' AND $pcol != '0')";
+        } else {
+            $proc_or[] = "jm.job_name = '" . $mysqli->real_escape_string($fp) . "'";
+        }
+    }
+    if (!empty($proc_or)) {
+        $where[] = "(" . implode(" OR ", $proc_or) . ")";
     }
 }
 
-// Job Status filter (Query, Rework/Correction, Hold, Inprocess, Despatched, PNR)
-if ($filter_job_status) {
-    if (strcasecmp($filter_job_status, 'Inprocess') === 0) {
-        $where[] = "(cjt.job_status = 'Inprocess' OR cjt.job_status = 'In Progress')";
-    } else {
-        $where[] = "cjt.job_status = ?";
-        $params[] = $filter_job_status;
-        $types .= "s";
+// Job Status filter (Need to assign, Query, Rework/Correction, Sample, Hold, Inprocess, Despatched, PNR) - Multi-select
+if (!empty($filter_job_statuses)) {
+    $unassigned_tasks = "(
+        (cjt.nlm_user IS NULL OR cjt.nlm_user = '' OR cjt.nlm_user = '-' OR cjt.nlm_user = 'N/A' OR cjt.nlm_user = 'NA') AND
+        (cjt.jats_user IS NULL OR cjt.jats_user = '' OR cjt.jats_user = '-' OR cjt.jats_user = 'N/A' OR cjt.jats_user = 'NA') AND
+        (cjt.clockss_user IS NULL OR cjt.clockss_user = '' OR cjt.clockss_user = '-' OR cjt.clockss_user = 'N/A' OR cjt.clockss_user = 'NA') AND
+        (cjt.HTML_user IS NULL OR cjt.HTML_user = '' OR cjt.HTML_user = '-' OR cjt.HTML_user = 'N/A' OR cjt.HTML_user = 'NA') AND
+        (cjt.new_html_user IS NULL OR cjt.new_html_user = '' OR cjt.new_html_user = '-' OR cjt.new_html_user = 'N/A' OR cjt.new_html_user = 'NA') AND
+        (cjt.direct_html_user IS NULL OR cjt.direct_html_user = '' OR cjt.direct_html_user = '-' OR cjt.direct_html_user = 'N/A' OR cjt.direct_html_user = 'NA') AND
+        (cjt.Scielo_user IS NULL OR cjt.Scielo_user = '' OR cjt.Scielo_user = '-' OR cjt.Scielo_user = 'N/A' OR cjt.Scielo_user = 'NA') AND
+        (cjt.ebsco_user IS NULL OR cjt.ebsco_user = '' OR cjt.ebsco_user = '-' OR cjt.ebsco_user = 'N/A' OR cjt.ebsco_user = 'NA') AND
+        (cjt.pubmed_user IS NULL OR cjt.pubmed_user = '' OR cjt.pubmed_user = '-' OR cjt.pubmed_user = 'N/A' OR cjt.pubmed_user = 'NA') AND
+        (cjt.biblat_user IS NULL OR cjt.biblat_user = '' OR cjt.biblat_user = '-' OR cjt.biblat_user = 'N/A' OR cjt.biblat_user = 'NA') AND
+        (cjt.doaj_user IS NULL OR cjt.doaj_user = '' OR cjt.doaj_user = '-' OR cjt.doaj_user = 'N/A' OR cjt.doaj_user = 'NA') AND
+        (cjt.Image_user IS NULL OR cjt.Image_user = '' OR cjt.Image_user = '-' OR cjt.Image_user = 'N/A' OR cjt.Image_user = 'NA') AND
+        (cjt.Table_user IS NULL OR cjt.Table_user = '' OR cjt.Table_user = '-' OR cjt.Table_user = 'N/A' OR cjt.Table_user = 'NA') AND
+        (cjt.WPContent_user IS NULL OR cjt.WPContent_user = '' OR cjt.WPContent_user = '-' OR cjt.WPContent_user = 'N/A' OR cjt.WPContent_user = 'NA') AND
+        (cjt.QC_user IS NULL OR cjt.QC_user = '' OR cjt.QC_user = '-' OR cjt.QC_user = 'N/A' OR cjt.QC_user = 'NA')
+    )";
+
+    $status_or = [];
+    foreach ($filter_job_statuses as $f_status) {
+        if (strcasecmp($f_status, 'Need to assign') === 0 || strcasecmp($f_status, 'Need to Assign') === 0) {
+            $status_or[] = "(cjt.job_status = 'Need to Assign' OR cjt.job_status = 'Need to assign' OR cjt.job_status IS NULL OR cjt.job_status = '' OR cjt.job_status = '-' OR ($unassigned_tasks AND (cjt.job_status != 'Despatched' AND cjt.job_status != 'Rework/Correction' AND cjt.job_status != 'Sample')))";
+        } elseif (strcasecmp($f_status, 'Inprocess') === 0) {
+            $status_or[] = "((cjt.job_status = 'Inprocess' OR cjt.job_status = 'In Progress') AND NOT $unassigned_tasks)";
+        } else {
+            $status_or[] = "cjt.job_status = ?";
+            $params[] = $f_status;
+            $types .= "s";
+        }
+    }
+    if (!empty($status_or)) {
+        $where[] = "(" . implode(" OR ", $status_or) . ")";
+    }
+}
+
+// Month filter (1 to 12) - Multi-select
+if (!empty($filter_months)) {
+    $m_placeholders = implode(',', array_fill(0, count($filter_months), '?'));
+    $where[] = "MONTH(COALESCE(cjt.rec_date, j.job_date)) IN ($m_placeholders)";
+    foreach ($filter_months as $fm) {
+        $params[] = (int)$fm;
+        $types .= "i";
     }
 }
 
@@ -617,12 +735,12 @@ $where_sql = $where ? "WHERE " . implode(" AND ", $where) : "";
 
 // 2. Second: Fetch fresh, updated data for the table display
 $sql = "SELECT 
-    j.job_id, j.job_date, j.client_id, c.client_name, c.team_client_name, j.journal_issue, j.article,
+    j.job_id, j.job_date, j.client_id, c.client_name, c.team_client_name, j.journal_issue, j.mail_subject, j.article,
     jm.job_name AS process, j.dispatch_date,
-    cjt.rec_date, cjt.journal_name_client, cjt.issue, cjt.articles,
+    cjt.rec_date, cjt.journal_name_client, cjt.path, cjt.issue, cjt.articles,
     cjt.nlm, cjt.jats, cjt.clockss, cjt.scielo, cjt.ebsco, cjt.pubmed, cjt.biblat, cjt.doaj,
     cjt.html, cjt.new_html, cjt.direct_html, cjt.html_status,
-    cjt.tat_to_client, cjt.missed_tat, cjt.instruction_to_image, cjt.remarks, cjt.job_status, cjt.despatched_date,
+    cjt.tat_to_client, cjt.missed_tat, cjt.instruction_to_image, cjt.image_path, cjt.remarks, cjt.job_status, cjt.despatched_date,
     cjt.Image_user, cjt.Table_user, cjt.WPContent_user, 
     cjt.nlm_user, cjt.jats_user, cjt.clockss_user, 
     cjt.Scielo_user, cjt.ebsco_user, cjt.pubmed_user, cjt.biblat_user, cjt.doaj_user, 
@@ -665,8 +783,9 @@ if ($results && $results->num_rows > 0) {
             $stats['xml_pending']++;
         }
 
-        // Separate jobs: Rework/Correction jobs go to bottom table, all other jobs stay in top table
-        if (trim((string)($row['job_status'] ?? '')) === 'Rework/Correction') {
+        // Separate jobs: Rework/Correction and Sample jobs go to bottom table, all other jobs stay in top table
+        $job_st_clean = trim((string)($row['job_status'] ?? ''));
+        if ($job_st_clean === 'Rework/Correction' || $job_st_clean === 'Sample') {
             $rework_jobs[] = $row;
         } else {
             $main_jobs[] = $row;
@@ -1226,10 +1345,10 @@ if ($results && $results->num_rows > 0) {
         <div class="card mb-3 shadow-sm border">
             <div class="card-body p-2">
                 <form method="get" class="row g-2 compact-filter align-items-end">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" name="search" placeholder="Sort by ID/Client/Article" value="<?= h($search) ?>" class="form-control">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="client" class="form-select">
                             <option value="">Sort by Client</option>
                             <?php foreach ($page_clients as $pc): 
@@ -1240,31 +1359,99 @@ if ($results && $results->num_rows > 0) {
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <select name="process" class="form-select">
-                            <option value="">Sort by Process</option>
-                            <option value="NLM" <?= strcasecmp($filter_process, 'NLM') === 0 ? 'selected' : '' ?>>NLM</option>
-                            <option value="JATS" <?= strcasecmp($filter_process, 'JATS') === 0 ? 'selected' : '' ?>>JATS</option>
-                            <option value="Clockss" <?= strcasecmp($filter_process, 'Clockss') === 0 ? 'selected' : '' ?>>Clockss</option>
-                            <option value="Scielo" <?= strcasecmp($filter_process, 'Scielo') === 0 ? 'selected' : '' ?>>Scielo</option>
-                            <option value="EBSCO" <?= strcasecmp($filter_process, 'EBSCO') === 0 ? 'selected' : '' ?>>EBSCO</option>
-                            <option value="PubMed" <?= strcasecmp($filter_process, 'PubMed') === 0 ? 'selected' : '' ?>>PubMed</option>
-                            <option value="Biblat" <?= strcasecmp($filter_process, 'Biblat') === 0 ? 'selected' : '' ?>>Biblat</option>
-                            <option value="DOAJ" <?= strcasecmp($filter_process, 'DOAJ') === 0 ? 'selected' : '' ?>>DOAJ</option>
-                            <option value="HTML" <?= strcasecmp($filter_process, 'HTML') === 0 ? 'selected' : '' ?>>HTML</option>
-                            <option value="New HTML" <?= strcasecmp($filter_process, 'New HTML') === 0 ? 'selected' : '' ?>>New HTML</option>
-                            <option value="Direct HTML" <?= strcasecmp($filter_process, 'Direct HTML') === 0 ? 'selected' : '' ?>>Direct HTML</option>
-                        </select>
+                        <div class="dropdown w-100" id="procDropdownWrap" style="position: relative;">
+                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
+                                    type="button" id="processDropdownBtn" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; cursor: pointer;">
+                                <span id="processDropdownText" class="text-truncate me-1">
+                                    <?= !empty($process_btn_text) ? h($process_btn_text) : 'Sort by Process' ?>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="processDropdownMenu" aria-labelledby="processDropdownBtn" style="top: 100%; left: 0; margin-top: 2px; max-height: 420px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
+                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT PROCESSES</span>
+                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearProcessesLink" style="font-size: 11px;">Clear</a>
+                                </li>
+                                <?php 
+                                $available_processes = ['NLM', 'JATS', 'Clockss', 'Scielo', 'EBSCO', 'PubMed', 'Biblat', 'DOAJ', 'HTML', 'New HTML', 'Direct HTML'];
+                                $selected_processes_lower = array_map('strtolower', $filter_processes);
+                                foreach ($available_processes as $p_opt): 
+                                    $p_checked = in_array(strtolower($p_opt), $selected_processes_lower);
+                                ?>
+                                <li class="px-2" style="padding-top: 2px; padding-bottom: 2px;">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input process-check-item" type="checkbox" name="processes[]" value="<?= h($p_opt) ?>" id="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" <?= $p_checked ? 'checked' : '' ?>>
+                                        <label class="form-check-label w-100" for="p_check_<?= preg_replace('/[^a-zA-Z0-9]/', '_', $p_opt) ?>" style="cursor: pointer;">
+                                            <?= h($p_opt) ?>
+                                        </label>
+                                    </div>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
                     </div>
                     <div class="col-md-3">
-                        <select name="job_status" class="form-select">
-                            <option value="">Filter by Job Status</option>
-                            <option value="Query" <?= strcasecmp($filter_job_status, 'Query') === 0 ? 'selected' : '' ?>>Query</option>
-                            <option value="Rework/Correction" <?= strcasecmp($filter_job_status, 'Rework/Correction') === 0 ? 'selected' : '' ?>>Rework/Correction</option>
-                            <option value="Hold" <?= strcasecmp($filter_job_status, 'Hold') === 0 ? 'selected' : '' ?>>Hold</option>
-                            <option value="Inprocess" <?= strcasecmp($filter_job_status, 'Inprocess') === 0 ? 'selected' : '' ?>>Inprocess</option>
-                            <option value="Despatched" <?= strcasecmp($filter_job_status, 'Despatched') === 0 ? 'selected' : '' ?>>Despatched</option>
-                            <option value="PNR" <?= strcasecmp($filter_job_status, 'PNR') === 0 ? 'selected' : '' ?>>PNR</option>
-                        </select>
+                        <div class="dropdown w-100" id="statusDropdownWrap" style="position: relative;">
+                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
+                                    type="button" id="statusDropdownBtn" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; cursor: pointer;">
+                                <span id="statusDropdownText" class="text-truncate me-1">
+                                    <?= !empty($status_btn_text) ? h($status_btn_text) : 'Filter by Job Status' ?>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="statusDropdownMenu" aria-labelledby="statusDropdownBtn" style="top: 100%; left: 0; margin-top: 2px; max-height: 420px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
+                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT JOB STATUS</span>
+                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearStatusesLink" style="font-size: 11px;">Clear</a>
+                                </li>
+                                <?php 
+                                $available_statuses = ['Need to assign', 'Query', 'Rework/Correction', 'Sample', 'Hold', 'Inprocess', 'Despatched', 'PNR'];
+                                $selected_statuses_lower = array_map('strtolower', $filter_job_statuses);
+                                foreach ($available_statuses as $s_opt): 
+                                    $s_checked = in_array(strtolower($s_opt), $selected_statuses_lower);
+                                    $s_id = 's_check_' . preg_replace('/[^a-zA-Z0-9]/', '_', $s_opt);
+                                ?>
+                                <li class="px-2" style="padding-top: 2px; padding-bottom: 2px;">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input status-check-item" type="checkbox" name="job_statuses[]" value="<?= h($s_opt) ?>" id="<?= $s_id ?>" <?= $s_checked ? 'checked' : '' ?>>
+                                        <label class="form-check-label w-100" for="<?= $s_id ?>" style="cursor: pointer;">
+                                            <?= h($s_opt) ?>
+                                        </label>
+                                    </div>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="dropdown w-100" id="monthDropdownWrap" style="position: relative;">
+                            <button class="btn btn-white border form-select text-start text-truncate d-flex justify-content-between align-items-center" 
+                                    type="button" id="monthDropdownBtn" aria-expanded="false" 
+                                    style="background-color: #fff; height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; cursor: pointer;">
+                                <span id="monthDropdownText" class="text-truncate me-1">
+                                    <?= !empty($month_btn_text) ? h($month_btn_text) : 'Filter by Month' ?>
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu p-2 shadow-sm w-100" id="monthDropdownMenu" aria-labelledby="monthDropdownBtn" style="top: 100%; left: 0; margin-top: 2px; max-height: 420px; overflow-y: auto; font-size: 12.5px; z-index: 9999;">
+                                <li class="d-flex justify-content-between align-items-center px-2 py-1 mb-1 border-bottom">
+                                    <span class="text-muted fw-bold" style="font-size: 11px;">SELECT MONTHS</span>
+                                    <a href="javascript:void(0)" class="text-danger small text-decoration-none" id="clearMonthsLink" style="font-size: 11px;">Clear</a>
+                                </li>
+                                <?php foreach ($months_list as $mnum => $mname): 
+                                    $m_checked = in_array((int)$mnum, $filter_months, true);
+                                    $m_id = 'm_check_' . $mnum;
+                                ?>
+                                <li class="px-2" style="padding-top: 2px; padding-bottom: 2px;">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input month-check-item" type="checkbox" name="months[]" value="<?= $mnum ?>" data-label="<?= h($mname) ?>" id="<?= $m_id ?>" <?= $m_checked ? 'checked' : '' ?>>
+                                        <label class="form-check-label w-100" for="<?= $m_id ?>" style="cursor: pointer;">
+                                            <?= h($mname) ?>
+                                        </label>
+                                    </div>
+                                </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
                     </div>
 
                     <div class="col-md-3">
@@ -1313,8 +1500,10 @@ if ($results && $results->num_rows > 0) {
                             <tr>
                                 <th class="sticky-col-1">S.No</th>
                                 <th class="sticky-col-2">Rec Date (Time)</th>
+                                <th>Mail Subject</th>
                                 <th class="sticky-col-3">Client Name</th>
                                 <th class="sticky-col-4">Journal / Issue</th>
+                                <th>Path</th>
                                 <th>No.of Article</th>
                                 
                                 <th>NLM</th>
@@ -1334,6 +1523,7 @@ if ($results && $results->num_rows > 0) {
                                 <th class="border-missed-tat">Missed TAT</th>
                                 
                                 <th>Img Inst.</th>
+                                <th>Image Path</th>
 
                                 <th>Image</th>
                                 <th>Table</th>
@@ -1463,8 +1653,10 @@ if ($results && $results->num_rows > 0) {
                             <tr>
                                 <td class="fw-bold sticky-col-1"><?= $i ?></td>
                                 <td class="sticky-col-2"><?= $is_tracked ? formatDateTime($row['rec_date'], 'd-M-Y H:i') : '-' ?></td>
+                                <td class="text-start" title="<?= h($row['mail_subject'] ?? '') ?>"><?= !empty($row['mail_subject']) ? h($row['mail_subject']) : '-' ?></td>
                                 <td class="text-primary fw-bold text-start sticky-col-3" title="<?= h($row['team_client_name'] ?: $row['client_name']) ?>"><?= h($row['team_client_name'] ?: $row['client_name']) ?></td>
                                 <td class="text-start sticky-col-4" title="<?= h($row['journal_issue']) ?>"><?= h($row['journal_issue']) ?: '-' ?></td>
+                                <td class="text-start" title="<?= h($row['path'] ?? '') ?>"><?= !empty($row['path']) ? h($row['path']) : '-' ?></td>
                                 <td><span class="fw-bold text-dark" style="font-size: 12px;"><?= h($row['article']) ?: '-' ?></span></td>
                                 
                                 
@@ -1592,6 +1784,7 @@ if ($results && $results->num_rows > 0) {
 </td>
                                
                                 <td><?= h($row['instruction_to_image']) ?: '-' ?></td>
+                                <td class="text-start" title="<?= h($row['image_path'] ?? '') ?>"><?= !empty($row['image_path']) ? h($row['image_path']) : '-' ?></td>
                               
                                 <!-- Exact Columns Assigned Users -->
                                 <?php if($is_tracked): 
@@ -1661,7 +1854,9 @@ if ($results && $results->num_rows > 0) {
                                             data-job-id="<?= $row['job_id'] ?>"
                                             data-client-id="<?= $row['client_id'] ?>"
                                             data-rec-date="<?= $recDateRaw ?>"
+                                            data-mail-subject="<?= h($row['mail_subject'] ?? '') ?>"
                                             data-journal="<?= h(!empty($row['journal_issue']) ? $row['journal_issue'] : trim(($row['journal_name_client'] ?? '') . ' ' . ($row['issue'] ?? ''))) ?>"
+                                            data-path="<?= h($row['path'] ?? '') ?>"
                                             data-articles="<?= h($row['articles'] ?? '') ?>"
                                             data-nlm="<?= h($row['nlm'] ?? '') ?>"
                                             data-jats="<?= h($row['jats'] ?? '') ?>"
@@ -1679,6 +1874,7 @@ if ($results && $results->num_rows > 0) {
                                             data-job-status="<?= h($row['job_status'] ?? '') ?>"
                                             data-despatched-date="<?= !empty($row['despatched_date']) ? date('Y-m-d\TH:i', strtotime($row['despatched_date'])) : '' ?>"
                                             data-instruction="<?= h($row['instruction_to_image'] ?? '') ?>"
+                                            data-image-path="<?= h($row['image_path'] ?? '') ?>"
                                             data-remarks="<?= h($row['remarks'] ?? '') ?>">
                                             <i class="fas fa-edit"></i>
                                         </button>
@@ -1731,7 +1927,7 @@ if ($results && $results->num_rows > 0) {
                             </tr>
                             <?php endforeach; else: ?>
                             <tr>
-                                <td colspan="30" class="text-center py-4 text-muted">
+                                <td colspan="33" class="text-center py-4 text-muted">
                                     <i class="fas fa-inbox fa-2x mb-2"></i>
                                     <h6>No XML jobs found</h6>
                                     <p class="mb-0">Try adjusting your filters or add a new job.</p>
@@ -1743,8 +1939,10 @@ if ($results && $results->num_rows > 0) {
                             <tr>
                                 <td class="sticky-col-1 fw-bold text-center"></td>
                                 <td class="sticky-col-2 fw-bold text-center"></td>
+                                <td class="fw-bold text-center"></td>
                                 <td class="sticky-col-3 fw-bold text-center"></td>
                                 <td class="sticky-col-4 fw-bold text-center text-uppercase">TOTAL</td>
+                                <td class="fw-bold text-center"></td>
                                 <td class="fw-bold text-center text-dark" style="font-size: 12px;"><?= $tot_articles > 0 ? $tot_articles : '-' ?></td>
                                 
                                 <td><span class="badge-cyan fw-bold"><?= $tot_nlm > 0 ? $tot_nlm : '-' ?></span></td>
@@ -1782,6 +1980,7 @@ if ($results && $results->num_rows > 0) {
                                 <td>-</td>
                                 <td>-</td>
                                 <td>-</td>
+                                <td>-</td>
                                 <td class="sticky-act-col"></td>
                             </tr>
                         </tfoot>
@@ -1793,7 +1992,7 @@ if ($results && $results->num_rows > 0) {
         <!-- Reworks and Corrections Data Table -->
         <div class="card shadow-sm border mt-4 mb-4">
             <div class="card-header py-2 d-flex justify-content-between align-items-center" style="background-color: #5e6b77; color: #ffffff;">
-                <h6 class="mb-0 fw-bold" style="font-size: 14px;"><i class="fas fa-tools me-2"></i>Reworks and Corrections</h6>
+                <h6 class="mb-0 fw-bold" style="font-size: 14px;"><i class="fas fa-tools me-2"></i>Reworks, Corrections & Samples</h6>
                 <span class="badge bg-light text-dark fw-bold"><?= count($rework_jobs) ?> Records</span>
             </div>
             <div class="card-body p-0">
@@ -1803,8 +2002,10 @@ if ($results && $results->num_rows > 0) {
                             <tr>
                                 <th class="sticky-col-1">S.No</th>
                                 <th class="sticky-col-2">Rec Date (Time)</th>
+                                <th>Mail Subject</th>
                                 <th class="sticky-col-3">Client Name</th>
                                 <th class="sticky-col-4">Journal / Issue</th>
+                                <th>Path</th>
                                 <th>No.of Article</th>
                                 
                                 <th>NLM</th>
@@ -1824,6 +2025,7 @@ if ($results && $results->num_rows > 0) {
                                 <th class="border-missed-tat">Missed TAT</th>
                                 
                                 <th>Img Inst.</th>
+                                <th>Image Path</th>
 
                                 <th>Image</th>
                                 <th>Table</th>
@@ -1899,8 +2101,10 @@ if ($results && $results->num_rows > 0) {
                             <tr class="<?= $is_rework_done ? 'row-rework-completed' : '' ?>">
                                 <td class="fw-bold sticky-col-1"><?= $k ?></td>
                                 <td class="sticky-col-2"><?= $is_tracked ? formatDateTime($row['rec_date'], 'd-M-Y H:i') : '-' ?></td>
+                                <td class="text-start" title="<?= h($row['mail_subject'] ?? '') ?>"><?= !empty($row['mail_subject']) ? h($row['mail_subject']) : '-' ?></td>
                                 <td class="text-primary fw-bold text-start sticky-col-3" title="<?= h($row['team_client_name'] ?: $row['client_name']) ?>"><?= h($row['team_client_name'] ?: $row['client_name']) ?></td>
                                 <td class="text-start sticky-col-4" title="<?= h($row['journal_issue']) ?>"><?= h($row['journal_issue']) ?: '-' ?></td>
+                                <td class="text-start" title="<?= h($row['path'] ?? '') ?>"><?= !empty($row['path']) ? h($row['path']) : '-' ?></td>
                                 <td><span class="fw-bold text-dark" style="font-size: 12px;"><?= h($row['article']) ?: '-' ?></span></td>
                                 
                                 <td>
@@ -1960,7 +2164,11 @@ if ($results && $results->num_rows > 0) {
                                     <?php else: ?><span class="text-muted">-</span><?php endif; ?>
                                 </td>  
                                 <td>
-                                    <span class="badge" style="background-color: #6f42c1; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Rework/Correction</span>
+                                    <?php if (trim((string)($row['job_status'] ?? '')) === 'Sample'): ?>
+                                        <span class="badge" style="background-color: #0dcaf0; color: #000; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Sample</span>
+                                    <?php else: ?>
+                                        <span class="badge" style="background-color: #6f42c1; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Rework/Correction</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="fw-bold"><?= $is_tracked && !empty($row['tat_to_client']) ? formatDateTime($row['tat_to_client'], 'd-M-Y') : '-' ?></td>
                                 <td class="border-missed-tat">
@@ -1984,6 +2192,7 @@ if ($results && $results->num_rows > 0) {
                                 </td>
                                 
                                 <td><?= h($row['instruction_to_image']) ?: '-' ?></td>
+                                <td class="text-start" title="<?= h($row['image_path'] ?? '') ?>"><?= !empty($row['image_path']) ? h($row['image_path']) : '-' ?></td>
                               
                                 <!-- Exact Columns Assigned Users -->
                                 <?php if($is_tracked): 
@@ -2052,7 +2261,9 @@ if ($results && $results->num_rows > 0) {
                                             data-job-id="<?= $row['job_id'] ?>"
                                             data-client-id="<?= $row['client_id'] ?>"
                                             data-rec-date="<?= $recDateRaw ?>"
+                                            data-mail-subject="<?= h($row['mail_subject'] ?? '') ?>"
                                             data-journal="<?= h(!empty($row['journal_issue']) ? $row['journal_issue'] : trim(($row['journal_name_client'] ?? '') . ' ' . ($row['issue'] ?? ''))) ?>"
+                                            data-path="<?= h($row['path'] ?? '') ?>"
                                             data-articles="<?= h($row['articles'] ?? '') ?>"
                                             data-nlm="<?= h($row['nlm'] ?? '') ?>"
                                             data-jats="<?= h($row['jats'] ?? '') ?>"
@@ -2070,6 +2281,7 @@ if ($results && $results->num_rows > 0) {
                                             data-job-status="<?= h($row['job_status'] ?? '') ?>"
                                             data-despatched-date="<?= !empty($row['despatched_date']) ? date('Y-m-d\TH:i', strtotime($row['despatched_date'])) : '' ?>"
                                             data-instruction="<?= h($row['instruction_to_image'] ?? '') ?>"
+                                            data-image-path="<?= h($row['image_path'] ?? '') ?>"
                                             data-remarks="<?= h($row['remarks'] ?? '') ?>">
                                             <i class="fas fa-edit"></i>
                                         </button>
@@ -2122,7 +2334,7 @@ if ($results && $results->num_rows > 0) {
                             </tr>
                             <?php endforeach; else: ?>
                             <tr>
-                                <td colspan="38" class="text-center py-4 text-muted">
+                                <td colspan="41" class="text-center py-4 text-muted">
                                     <i class="fas fa-inbox fa-2x mb-2"></i>
                                     <h6>No Reworks and Corrections records found</h6>
                                 </td>
@@ -2152,11 +2364,15 @@ if ($results && $results->num_rows > 0) {
                     <div class="modal-body py-3 bg-light">
                         <!-- Row 1 -->
                         <div class="row g-2 mb-3">
-                            <div class="col-md-3">
+                            <div class="col-md-4">
                                 <label class="form-label ">Rec. Date & Time *</label>
                                 <input type="datetime-local" name="rec_date" id="rec_date" class="form-control form-control-sm" onchange="updateTAT()" required>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Mail Subject</label>
+                                <input type="text" name="mail_subject" id="modalMailSubject" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-4">
                                 <label class="form-label">Client Name *</label>
                                 <select name="client_id" id="modalClientId" class="form-select form-select-sm" required>
                                     <option value="">Select Client...</option>
@@ -2176,19 +2392,26 @@ if ($results && $results->num_rows > 0) {
                                     ?>
                                 </select>
                             </div>
-                            <div class="col-md-6">
+                        </div>
+
+                        <!-- Row 2 -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
                                 <label class="form-label">Journal / Issue</label>
                                 <input type="text" name="journal" id="modalJournal" class="form-control form-control-sm">
                             </div>
-                        </div>
-
-
-                            <!-- Row 2 -->
-                        <div class="row g-2 mb-3">
-                            <div class="col-md-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Path</label>
+                                <input type="text" name="path" id="modalPath" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-4">
                                 <label class="form-label">No. Articles</label>
                                 <input type="text" name="no_articles" id="modalNoArticles" class="form-control form-control-sm">
                             </div>
+                        </div>
+
+                        <!-- Row 3 -->
+                        <div class="row g-2 mb-3">
                             <div class="col-md-3">
                                 <label class="form-label">NLM</label>
                                 <input type="text" name="nlm" id="modalNlm" class="form-control form-control-sm">
@@ -2201,38 +2424,34 @@ if ($results && $results->num_rows > 0) {
                                 <label class="form-label">Clockss</label>
                                 <input type="text" name="clockss" id="modalClockss" class="form-control form-control-sm">
                             </div>
-                        </div>
-
-                        <!-- Row 2.1 -->
-                        <div class="row g-2 mb-3">
                             <div class="col-md-3">
                                 <label class="form-label">Scielo</label>
                                 <input type="text" name="scielo" id="modalScielo" class="form-control form-control-sm">
                             </div>
-                            <div class="col-md-3">
+                        </div>
+
+                        <!-- Row 4 -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
                                 <label class="form-label">EBSCO</label>
                                 <input type="text" name="ebsco" id="modalEbsco" class="form-control form-control-sm">
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-4">
                                 <label class="form-label">PubMed</label>
                                 <input type="text" name="pubmed" id="modalPubmed" class="form-control form-control-sm">
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-4">
                                 <label class="form-label">Biblat</label>
                                 <input type="text" name="biblat" id="modalBiblat" class="form-control form-control-sm">
                             </div>
                         </div>
 
-                        <!-- Row 2.2 -->
+                        <!-- Row 5 -->
                         <div class="row g-2 mb-3">
                             <div class="col-md-3">
                                 <label class="form-label">DOAJ</label>
                                 <input type="text" name="doaj" id="modalDoaj" class="form-control form-control-sm">
                             </div>
-                        </div>
-
-                        <!-- Row 3 -->
-                        <div class="row g-2 mb-3">
                             <div class="col-md-3">
                                 <label class="form-label">HTML</label>
                                 <input type="text" name="html" id="modalHtml" class="form-control form-control-sm">
@@ -2245,14 +2464,14 @@ if ($results && $results->num_rows > 0) {
                                 <label class="form-label">Direct HTML</label>
                                 <input type="text" name="direct_html" id="modalDirectHtml" class="form-control form-control-sm">
                             </div>
+                        </div>
+
+                        <!-- Row 6 -->
+                        <div class="row g-2 mb-3">
                             <div class="col-md-3">
                                 <label class="form-label">TAT to Client</label>
                                 <input type="date" name="tat_to_client" id="modalTat" class="form-control form-control-sm">
                             </div>
-                        </div>
-
-                        <!-- Row 4 -->
-                        <div class="row g-2 mb-3">
                             <div class="col-md-3">
                                 <label class="form-label">Missed TAT</label>
                                 <input type="text" name="missed_tat" id="modalMissedTat" class="form-control form-control-sm">
@@ -2263,6 +2482,7 @@ if ($results && $results->num_rows > 0) {
                                     <option value="">Select...</option>
                                     <option value="Query">Query</option>
                                     <option value="Rework/Correction">Rework/Correction</option>
+                                    <option value="Sample">Sample</option>
                                     <option value="Hold">Hold</option>
                                     <option value="Inprocess">Inprocess</option>
                                     <option value="Despatched">Despatched</option>
@@ -2273,7 +2493,11 @@ if ($results && $results->num_rows > 0) {
                                 <label class="form-label">Despatched Date</label>
                                 <input type="datetime-local" name="despatched_date" id="modalDespatchedDate" class="form-control form-control-sm">
                             </div>
-                            <div class="col-md-3">
+                        </div>
+
+                        <!-- Row 7 -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
                                 <label class="form-label">Inst. to Image</label>
                                 <select name="inst_to_image" id="modalInstruction" class="form-select form-select-sm">
                                     <option value="">Select...</option>
@@ -2282,6 +2506,10 @@ if ($results && $results->num_rows > 0) {
                                     <option value="Figures Only">Figures Only</option>
                                     <option value="No Images">No Images</option>
                                 </select>
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label">Image Path</label>
+                                <input type="text" name="image_path" id="modalImagePath" class="form-control form-control-sm">
                             </div>
                         </div>
                         
@@ -2374,8 +2602,105 @@ if ($results && $results->num_rows > 0) {
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+    // Update Multi-Select Dropdown Button Labels dynamically based on checked items
+    function updateMultiDropdownText(itemSelector, textId, defaultLabel, pluralSuffix) {
+        const checked = [];
+        document.querySelectorAll(itemSelector + ':checked').forEach(el => {
+            checked.push(el.dataset.label || el.value);
+        });
+        const btnText = document.getElementById(textId);
+        if (!btnText) return;
+        if (checked.length === 0) {
+            btnText.textContent = defaultLabel;
+        } else if (checked.length <= 2) {
+            btnText.textContent = checked.join(', ');
+        } else {
+            btnText.textContent = checked.length + ' ' + pluralSuffix + ' Selected';
+        }
+    }
+
+    function syncMonthToDateInputs() {
+        const dateFromInput = document.querySelector('input[name="date_from"]');
+        const dateToInput = document.querySelector('input[name="date_to"]');
+        if (!dateFromInput || !dateToInput) return;
+
+        const selectedMonths = [];
+        document.querySelectorAll('.month-check-item:checked').forEach(el => {
+            const m = parseInt(el.value, 10);
+            if (!isNaN(m) && m >= 1 && m <= 12) selectedMonths.push(m);
+        });
+
+        if (selectedMonths.length === 0) {
+            dateFromInput.value = '';
+            dateToInput.value = '';
+            return;
+        }
+
+        const year = new Date().getFullYear();
+        const minMonth = Math.min(...selectedMonths);
+        const maxMonth = Math.max(...selectedMonths);
+        const pad = n => String(n).padStart(2, '0');
+        const lastDay = new Date(year, maxMonth, 0).getDate();
+
+        dateFromInput.value = `${year}-${pad(minMonth)}-01`;
+        dateToInput.value = `${year}-${pad(maxMonth)}-${pad(lastDay)}`;
+    }
+
     // Enable all selects automatically upon submitting so disabled inputs accurately submit 'N/A' to DB
     document.addEventListener("DOMContentLoaded", function() {
+        const multiDropdowns = [
+            { btnId: 'processDropdownBtn', menuId: 'processDropdownMenu', itemSel: '.process-check-item', clearId: 'clearProcessesLink', textId: 'processDropdownText', defLabel: 'Sort by Process', plural: 'Processes' },
+            { btnId: 'statusDropdownBtn',  menuId: 'statusDropdownMenu',  itemSel: '.status-check-item',  clearId: 'clearStatusesLink',  textId: 'statusDropdownText',  defLabel: 'Filter by Job Status', plural: 'Statuses' },
+            { btnId: 'monthDropdownBtn',   menuId: 'monthDropdownMenu',   itemSel: '.month-check-item',   clearId: 'clearMonthsLink',    textId: 'monthDropdownText',   defLabel: 'Filter by Month', plural: 'Months', isMonth: true }
+        ];
+
+        multiDropdowns.forEach(cfg => {
+            const btn = document.getElementById(cfg.btnId);
+            const menu = document.getElementById(cfg.menuId);
+            if (btn && menu) {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    multiDropdowns.forEach(other => {
+                        if (other.menuId !== cfg.menuId) {
+                            const om = document.getElementById(other.menuId);
+                            if (om) om.classList.remove('show');
+                        }
+                    });
+                    menu.classList.toggle('show');
+                });
+                menu.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                });
+            }
+
+            document.querySelectorAll(cfg.itemSel).forEach(el => {
+                el.addEventListener('change', function() {
+                    updateMultiDropdownText(cfg.itemSel, cfg.textId, cfg.defLabel, cfg.plural);
+                    if (cfg.isMonth) syncMonthToDateInputs();
+                });
+            });
+
+            const clearLink = document.getElementById(cfg.clearId);
+            if (clearLink) {
+                clearLink.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    document.querySelectorAll(cfg.itemSel).forEach(el => el.checked = false);
+                    updateMultiDropdownText(cfg.itemSel, cfg.textId, cfg.defLabel, cfg.plural);
+                    if (cfg.isMonth) syncMonthToDateInputs();
+                });
+            }
+        });
+
+        document.addEventListener('click', function(e) {
+            multiDropdowns.forEach(cfg => {
+                const btn = document.getElementById(cfg.btnId);
+                const menu = document.getElementById(cfg.menuId);
+                if (btn && menu && !btn.contains(e.target) && !menu.contains(e.target)) {
+                    menu.classList.remove('show');
+                }
+            });
+        });
+
         const assignForm = document.getElementById('assignForm');
         if(assignForm) {
             assignForm.addEventListener('submit', function() {
@@ -2452,7 +2777,9 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
             document.getElementById('modalClientId').value = btn.dataset.clientId;
             
             document.getElementById('rec_date').value = btn.dataset.recDate || '';
+            document.getElementById('modalMailSubject').value = btn.dataset.mailSubject || '';
             document.getElementById('modalJournal').value = btn.dataset.journal || '';
+            document.getElementById('modalPath').value = btn.dataset.path || '';
             document.getElementById('modalNoArticles').value = btn.dataset.articles || '';
 
             document.getElementById('modalNlm').value = btn.dataset.nlm || '';
@@ -2471,6 +2798,7 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
             document.getElementById('modalMissedTat').value = btn.dataset.missedTat || '';
             document.getElementById('modalJobStatus').value = btn.dataset.jobStatus || '';
             document.getElementById('modalDespatchedDate').value = btn.dataset.despatchedDate || '';
+            document.getElementById('modalImagePath').value = btn.dataset.imagePath || '';
             document.getElementById('modalRemarks').value = btn.dataset.remarks || '';
 
             // Handle Instruction Select - Safely match case variations like "both" vs "Both"

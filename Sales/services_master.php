@@ -152,22 +152,35 @@ $q = $_GET['q'] ?? '';
 $cat_f = $_GET['category_filter'] ?? '';
 $status_f = $_GET['status_filter'] ?? ''; // New variable for Status filter
 
-$sql = "SELECT * FROM services_master WHERE (service_name LIKE ? OR category LIKE ?)";
+$where_sql = "(service_name LIKE ? OR category LIKE ?)";
 
 if ($cat_f !== '') {
-    $sql .= " AND category='" . $mysqli->real_escape_string($cat_f) . "'";
+    $where_sql .= " AND category='" . $mysqli->real_escape_string($cat_f) . "'";
 }
 if ($status_f !== '') {
-    $sql .= " AND is_active='" . (int)$status_f . "'";
+    $where_sql .= " AND is_active='" . (int)$status_f . "'";
 }
 
-$sql .= " ORDER BY category, service_name";
+$sql = "SELECT * FROM services_master WHERE $where_sql ORDER BY category, service_name";
 
 $stmt = $mysqli->prepare($sql);
 $term = "%$q%";
 $stmt->bind_param("ss", $term, $term);
 $stmt->execute();
 $services = $stmt->get_result();
+
+// Dynamic Dashboard Statistics (reflecting active filters)
+$stats_sql = "SELECT 
+                COUNT(*) as total_cnt,
+                COUNT(CASE WHEN is_active = 1 THEN 1 END) as active_cnt,
+                COUNT(CASE WHEN is_active = 0 THEN 1 END) as inactive_cnt,
+                COUNT(DISTINCT CASE WHEN category != '' THEN category END) as cat_cnt
+              FROM services_master WHERE $where_sql";
+$stmt_stats = $mysqli->prepare($stats_sql);
+$stmt_stats->bind_param("ss", $term, $term);
+$stmt_stats->execute();
+$stats_row = $stmt_stats->get_result()->fetch_assoc();
+$stmt_stats->close();
 
 $categories =[];
 $res = $mysqli->query("SELECT DISTINCT category FROM services_master WHERE category != '' ORDER BY category");
@@ -206,12 +219,16 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
         <!-- Statistics Row -->
         <div class="row g-2 mb-3">
             <?php
-            $counts = [['Total', "SELECT COUNT(*) FROM services_master", 'bg-primary'],['Active', "SELECT COUNT(*) FROM services_master WHERE is_active=1", 'bg-success'],['Categories',"SELECT COUNT(DISTINCT service_id) FROM client_services WHERE is_active=1", 'bg-warning']
+            $counts = [
+                ['Total', (int)($stats_row['total_cnt'] ?? 0), 'bg-primary'],
+                ['Active', (int)($stats_row['active_cnt'] ?? 0), 'bg-success'],
+                ['Inactive', (int)($stats_row['inactive_cnt'] ?? 0), 'bg-danger text-white'],
+                ['Categories', (int)($stats_row['cat_cnt'] ?? 0), 'bg-warning text-white']
             ];
-            foreach($counts as $c): $val = @$mysqli->query($c[1])->fetch_row()[0] ?? 0; ?>
-            <div class="col-md-4">
-                <div class="stats-card <?= $c[2] ?>">
-                    <h4 class="mb-0"><?= $val ?></h4>
+            foreach($counts as $c): ?>
+            <div class="col-md-3">
+                <div class="stats-card <?= $c[2] ?> text-white">
+                    <h4 class="mb-0"><?= $c[1] ?></h4>
                     <small><?= $c[0] ?></small>
                 </div>
             </div>

@@ -59,7 +59,7 @@ $jobs = $jobs_query->fetch_all(MYSQLI_ASSOC);
 $records_sql = "SELECT s.*, j.job_name 
                 FROM sales_calculations s 
                 LEFT JOIN job_master j ON s.service_identifier = j.job_id 
-                ORDER BY s.sales_date DESC";
+                ORDER BY s.sales_date DESC, s.id DESC";
 $records = $mysqli->query($records_sql);
 
 require 'header.php'; 
@@ -115,7 +115,7 @@ require 'header.php';
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-bold text-success">Monthly (Base)</label>
+                            <label class="form-label fw-bold">Monthly (Base)</label>
                             <input type="number" step="0.01" name="amt_monthly" id="amt_monthly" class="form-control fw-bold" value="<?= $edit_data['amt_monthly'] ?? '' ?>" required>
                         </div>
 
@@ -126,7 +126,7 @@ require 'header.php';
                                 <input type="number" name="amt_bimonthly" id="amt_bimonthly" class="form-control bg-light" value="<?= $edit_data['amt_bimonthly'] ?? '' ?>" readonly>
                             </div>
                             <div class="col-6 mb-2">
-                                <label class="small fw-bold text-danger">Tri-ann (/4)</label>
+                                <label class="small fw-bold">Tri-ann (/4)</label>
                                 <input type="number" name="amt_triannual" id="amt_triannual" class="form-control bg-light" value="<?= $edit_data['amt_triannual'] ?? '' ?>" readonly>
                             </div>
                             <div class="col-6 mb-2">
@@ -138,7 +138,7 @@ require 'header.php';
                                 <input type="number" name="amt_biannually" id="amt_biannually" class="form-control bg-light" value="<?= $edit_data['amt_biannually'] ?? '' ?>" readonly>
                             </div>
                             <div class="col-12">
-                                <label class="small fw-bold text-primary">Annual (/12)</label>
+                                <label class="small fw-bold">Annual (/12)</label>
                                 <input type="number" name="amt_annually" id="amt_annually" class="form-control bg-light" value="<?= $edit_data['amt_annually'] ?? '' ?>" readonly>
                             </div>
                         </div>
@@ -152,8 +152,9 @@ require 'header.php';
         <!-- GRID COLUMN -->
         <div class="col-lg-8">
             <div class="card shadow">
-                <div class="card-header bg-header-grey text-white">
-                    <h5 class="mb-0"><i class="fas fa-list me-2"></i> Saved Calculations</h5>
+                <div class="card-header bg-header-grey text-white d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+                    <h5 class="mb-0 fw-bold text-white"><i class="fas fa-list me-2"></i> Saved Calculations</h5>
+                    <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $records ? $records->num_rows : 0 ?></span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -178,12 +179,12 @@ require 'header.php';
                                 <tr>
                                     <td><?= $row['sales_date'] ?></td>
                                     <td class="fw-bold"><?= htmlspecialchars($displayName) ?></td>
-                                    <td class="fw-bold">$<?= number_format($row['amt_monthly']) ?></td>
-                                    <td>$<?= number_format($row['amt_bimonthly']) ?></td>
-                                    <td class="text-danger fw-bold">$<?= number_format($row['amt_triannual']) ?></td>
-                                    <td>$<?= number_format($row['amt_quarterly']) ?></td>
-                                    <td>$<?= number_format($row['amt_biannually']) ?></td>
-                                    <td class="text-success fw-bold">$<?= number_format($row['amt_annually']) ?></td>
+                                    <td class="fw-bold">₹<?= number_format($row['amt_monthly']) ?></td>
+                                    <td>₹<?= number_format($row['amt_bimonthly']) ?></td>
+                                    <td>₹<?= number_format($row['amt_triannual']) ?></td>
+                                    <td>₹<?= number_format($row['amt_quarterly']) ?></td>
+                                    <td>₹<?= number_format($row['amt_biannually']) ?></td>
+                                    <td>₹<?= number_format($row['amt_annually']) ?></td>
                                     <td>
                                         <div class="btn-group">
                                             <a href="?edit_id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-primary p-1" title="Edit"><i class="fas fa-edit"></i></a>

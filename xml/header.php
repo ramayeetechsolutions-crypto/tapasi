@@ -305,7 +305,7 @@ if ($row = $result->fetch_assoc()) {
             transform: rotate(180deg);
         }
 
-        .dropdown-menu {
+        .user-menu .dropdown-menu {
             position: absolute;
             top: 100%;
             right: 0;
@@ -322,10 +322,18 @@ if ($row = $result->fetch_assoc()) {
             padding: 0;
         }
 
-        .dropdown-menu.active {
+        .user-menu .dropdown-menu.active {
             opacity: 1;
             visibility: visible;
             transform: translateY(0);
+        }
+
+        /* Support standard Bootstrap dropdowns across all pages */
+        .dropdown-menu.show {
+            opacity: 1 !important;
+            visibility: visible !important;
+            transform: none !important;
+            display: block !important;
         }
 
         .dropdown-menu li {

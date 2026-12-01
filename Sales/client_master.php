@@ -516,9 +516,31 @@ if ($currencyResult) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
-$sortable =['client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'remarks', 'nda', 'date'];
-if (!in_array($sort, $sortable, true)) $sort = 'created_date';
+$sort = $_GET['sort'] ?? 'default';
+$sortOptions = [
+    'default'          => ['label' => 'Default Order', 'col' => ''],
+    'country'          => ['label' => 'Sort by Country',          'col' => 'cm.country'],
+    'currency'         => ['label' => 'Sort by Currency',         'col' => 'cm.currency'],
+    'payment'          => ['label' => 'Sort by Payment',          'col' => 'cm.payment'],
+    'frequency'        => ['label' => 'Sort by Frequency',        'col' => 'cm.frequency'],
+    'yoj'              => ['label' => 'Sort by YOJ',              'col' => 'cm.date'],
+    'initial'          => ['label' => 'Sort by Initial',          'col' => 'cm.initial'],
+    'client_name'      => ['label' => 'Sort by Client Name',      'col' => 'cm.client_name'],
+    'team_client_name' => ['label' => 'Sort by Team Client Name', 'col' => 'cm.team_client_name'],
+    'company_name'     => ['label' => 'Sort by Invoice Name',     'col' => 'cm.company_name'],
+    'address'          => ['label' => 'Sort by Invoice Address',  'col' => 'cm.address'],
+    'gst_no'           => ['label' => 'Sort by GST No.',          'col' => 'cm.gst_no'],
+    'invoice_email'    => ['label' => 'Sort by Email Invoice',    'col' => 'cm.invoice_email'],
+    'email_files'      => ['label' => 'Sort by Email Files',      'col' => 'cm.email_files'],
+    'email'            => ['label' => 'Sort by Payment Queries',  'col' => 'cm.email'],
+    'link'             => ['label' => 'Sort by Link',             'col' => 'cm.link'],
+    'phone'            => ['label' => 'Sort by Contact Number',   'col' => 'cm.phone'],
+    'contact_person'   => ['label' => 'Sort by Contact Person',   'col' => 'cm.contact_person'],
+    'payment_mode'     => ['label' => 'Sort by Pay Mode',         'col' => 'cm.payment_mode'],
+    'remarks'          => ['label' => 'Sort by Remarks',          'col' => 'cm.remarks'],
+    'status'           => ['label' => 'Sort by Status',           'col' => 'cm.status'],
+];
+if (!array_key_exists($sort, $sortOptions)) $sort = 'default';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
@@ -542,7 +564,12 @@ if ($cond) {
     $sql .= " AND " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'default') {
+    $sql .= " ORDER BY cm.client_id ASC";
+} else {
+    $orderCol = $sortOptions[$sort]['col'];
+    $sql .= " ORDER BY $orderCol $dir";
+}
 
 $clients = false;
 $error = '';
@@ -975,8 +1002,8 @@ require 'header.php';
                 <div class="col-md-3">
                     <select name="sort" class="form-select form-select-sm">
                         
-                        <?php foreach($sortable as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>>Sort by <?= ucwords(str_replace('_',' ',$s)) ?></option>
+                        <?php foreach($sortOptions as $sKey => $sInfo): ?>
+                            <option value="<?= $sKey ?>" <?= $sort===$sKey?'selected':'' ?>><?= h($sInfo['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -989,7 +1016,11 @@ require 'header.php';
     </div>
 
     <!-- Table Container -->
-    <div class="card">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-header-grey d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+            <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Client List</h6>
+            <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $clients ? $clients->num_rows : 0 ?></span>
+        </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="clientTable">

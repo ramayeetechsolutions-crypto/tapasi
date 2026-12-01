@@ -126,6 +126,12 @@ if ($employee_filter != 'all' && !empty($employee_filter)) {
     $employee_condition = "AND la.employee_username = '$safe_emp'";
 }
 
+$month_filter = $_GET['month'] ?? 'all';
+$month_condition = "";
+if ($month_filter != 'all' && is_numeric($month_filter) && (int)$month_filter >= 1 && (int)$month_filter <= 12) {
+    $month_condition = "AND MONTH(la.from_date) = " . (int)$month_filter;
+}
+
 // Fetch employee list for filter dropdown
 $emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name 
                       FROM employee_master em 
@@ -149,6 +155,7 @@ if ($emp_dropdown_result && $emp_dropdown_result->num_rows > 0) {
 // Helper query params for tab links
 $type_param = ($type_filter != 'all' && !empty($type_filter)) ? '&type=' . urlencode($type_filter) : '';
 $emp_param = ($employee_filter != 'all' && !empty($employee_filter)) ? '&employee=' . urlencode($employee_filter) : '';
+$month_param = ($month_filter != 'all' && !empty($month_filter)) ? '&month=' . urlencode($month_filter) : '';
 
 // --- 3. HANDLE EXCEL DOWNLOAD ---
 if (isset($_GET['download']) && $_GET['download'] == 'excel') {
@@ -177,6 +184,7 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
                    $status_condition
                    $type_condition
                    $employee_condition
+                   $month_condition
                    ORDER BY la.from_date DESC, la.id DESC";
     
     $excel_result = $mysqli->query($excel_query);
@@ -444,26 +452,26 @@ include 'header.php';
     <!-- Status Filter Tabs & Filter Controls -->
     <div class="card mb-4 border-0 shadow-sm">
         <div class="card-body py-2">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div class="status-filter">
                     <ul class="nav nav-tabs border-0 mb-0">
                         <li class="nav-item">
-                            <a class="nav-link <?= $status_filter == 'all' ? 'active' : '' ?>" href="?status=all<?= $type_param ?><?= $emp_param ?>">
+                            <a class="nav-link <?= $status_filter == 'all' ? 'active' : '' ?>" href="?status=all<?= $type_param ?><?= $emp_param ?><?= $month_param ?>">
                                 All Claims (<?= ($stats['pending_count'] + $stats['approved_count'] + $stats['rejected_count']) ?? 0 ?>)
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= $status_filter == 'pending' ? 'active' : '' ?>" href="?status=pending<?= $type_param ?><?= $emp_param ?>">
+                            <a class="nav-link <?= $status_filter == 'pending' ? 'active' : '' ?>" href="?status=pending<?= $type_param ?><?= $emp_param ?><?= $month_param ?>">
                                 Pending (<?= $stats['pending_count'] ?? 0 ?>)
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= $status_filter == 'approved' ? 'active' : '' ?>" href="?status=approved<?= $type_param ?><?= $emp_param ?>">
+                            <a class="nav-link <?= $status_filter == 'approved' ? 'active' : '' ?>" href="?status=approved<?= $type_param ?><?= $emp_param ?><?= $month_param ?>">
                                 Approved (<?= $stats['approved_count'] ?? 0 ?>)
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= $status_filter == 'rejected' ? 'active' : '' ?>" href="?status=rejected<?= $type_param ?><?= $emp_param ?>">
+                            <a class="nav-link <?= $status_filter == 'rejected' ? 'active' : '' ?>" href="?status=rejected<?= $type_param ?><?= $emp_param ?><?= $month_param ?>">
                                 Rejected (<?= $stats['rejected_count'] ?? 0 ?>)
                             </a>
                         </li>
@@ -475,7 +483,7 @@ include 'header.php';
                     <!-- Type Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
-                        <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 125px;" onchange="this.form.submit()">
+                        <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
                             <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
                             <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                             <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
@@ -485,7 +493,7 @@ include 'header.php';
                     <!-- Status Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap">Status:</label>
-                        <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 120px;" onchange="this.form.submit()">
+                        <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
                             <option value="all" <?= $status_filter == 'all' ? 'selected' : '' ?>>All Status</option>
                             <option value="pending" <?= $status_filter == 'pending' ? 'selected' : '' ?>>Pending</option>
                             <option value="approved" <?= $status_filter == 'approved' ? 'selected' : '' ?>>Approved</option>
@@ -496,7 +504,7 @@ include 'header.php';
                     <!-- Employee Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap">Employee:</label>
-                        <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 160px;" onchange="this.form.submit()">
+                        <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 135px;" onchange="this.form.submit()">
                             <option value="all">All Employees</option>
                             <?php foreach ($employee_list as $emp): ?>
                                 <option value="<?= htmlspecialchars($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
@@ -505,8 +513,21 @@ include 'header.php';
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    <!-- Month Filter -->
+                    <div class="d-flex align-items-center gap-1">
+                        <label class="small text-muted fw-bold mb-0 text-nowrap">Month:</label>
+                        <select name="month" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                            <option value="all" <?= $month_filter == 'all' ? 'selected' : '' ?>>All Months</option>
+                            <?php
+                            $months_list = ['1'=>'January','2'=>'February','3'=>'March','4'=>'April','5'=>'May','6'=>'June','7'=>'July','8'=>'August','9'=>'September','10'=>'October','11'=>'November','12'=>'December'];
+                            foreach ($months_list as $m_num => $m_name):
+                            ?>
+                                <option value="<?= $m_num ?>" <?= (string)$month_filter === (string)$m_num ? 'selected' : '' ?>><?= $m_name ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
 
-                    <?php if ($status_filter != 'all' || ($type_filter != 'all' && !empty($type_filter)) || ($employee_filter != 'all' && !empty($employee_filter))): ?>
+                    <?php if ($status_filter != 'all' || ($type_filter != 'all' && !empty($type_filter)) || ($employee_filter != 'all' && !empty($employee_filter)) || ($month_filter != 'all' && !empty($month_filter))): ?>
                         <a href="<?= basename($_SERVER['PHP_SELF']) ?>" class="btn btn-outline-secondary btn-sm py-1 px-2" title="Reset Filters">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
@@ -612,6 +633,7 @@ include 'header.php';
                                $status_condition
                                $type_condition
                                $employee_condition
+                   $month_condition
                                ORDER BY la.from_date DESC, la.id DESC";
                         
                         $result = $mysqli->query($query);

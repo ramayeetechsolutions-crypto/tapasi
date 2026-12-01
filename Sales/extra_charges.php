@@ -334,7 +334,17 @@ if ($mode === 'edit') {
 // SEARCH & FETCH DATA FOR DISPLAY
 // ---------------------------------------------------------
 $searchQuery = trim($_GET['q'] ?? '');
+$filterProcess = trim($_GET['process'] ?? '');
+$filterParticular = trim($_GET['particular'] ?? '');
 $whereClause = "1=1";
+
+$particularOptions = [];
+$partRes = $mysqli->query("SELECT DISTINCT particular FROM extra_charges WHERE particular IS NOT NULL AND TRIM(particular) != '' ORDER BY particular ASC");
+if ($partRes) {
+    while ($pr = $partRes->fetch_assoc()) {
+        $particularOptions[] = $pr['particular'];
+    }
+}
 
 if ($searchQuery !== '') {
     $q_esc = $mysqli->real_escape_string($searchQuery);
@@ -342,12 +352,22 @@ if ($searchQuery !== '') {
         ec.client_name LIKE '%$q_esc%' OR 
         ec.sales_incharge LIKE '%$q_esc%' OR 
         ec.particular LIKE '%$q_esc%' OR 
-        ec.process LIKE '%$q_esc%' OR 
+        (ec.process = '$q_esc' OR ec.process LIKE '$q_esc+%' OR ec.process LIKE '%+$q_esc' OR ec.process LIKE '%+$q_esc+%') OR 
         ec.article_details LIKE '%$q_esc%' OR 
         ec.remarks LIKE '%$q_esc%' OR 
         ec.send_confirm_team LIKE '%$q_esc%' OR 
         ec.description LIKE '%$q_esc%'
     )";
+}
+
+if ($filterProcess !== '') {
+    $p_esc = $mysqli->real_escape_string($filterProcess);
+    $whereClause .= " AND (ec.process = '$p_esc' OR ec.process LIKE '$p_esc+%' OR ec.process LIKE '%+$p_esc' OR ec.process LIKE '%+$p_esc+%')";
+}
+
+if ($filterParticular !== '') {
+    $part_esc = $mysqli->real_escape_string($filterParticular);
+    $whereClause .= " AND ec.particular = '$part_esc'";
 }
 
 $sql = "SELECT ec.*, cm.country, cm.currency 
@@ -600,11 +620,30 @@ require 'header.php';
         <div class="card shadow-sm border-0 mb-4 animate__animated animate__fadeIn">
             <div class="card-body p-3">
                 <form method="get" class="row g-2 align-items-end" action="extra_charges.php">
-                    <div class="col-md-8">
-                        
-                        <input type="text" name="q" class="form-control" placeholder="Sort by Client, Sales Incharge, Particular, Process, Team, Article, Remarks..." value="<?= h($searchQuery) ?>">
+                    <div class="col-md-4">
+                        <input type="text" name="q" class="form-control" placeholder="Search by Client, Sales Incharge, Particular, Team, Article, Remarks..." value="<?= h($searchQuery) ?>">
                     </div>
-                    <div class="col-md-4 d-flex gap-2">
+                    <div class="col-md-3">
+                        <select name="particular" class="form-select">
+                            <option value="">-- Sort by Particulars --</option>
+                            <?php foreach($particularOptions as $partOpt): ?>
+                                <option value="<?= h($partOpt) ?>" <?= strcasecmp($filterParticular, $partOpt) === 0 ? 'selected' : '' ?>>
+                                    <?= h($partOpt) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select name="process" class="form-select">
+                            <option value="">-- Sort by Process --</option>
+                            <?php foreach($processes as $proc): ?>
+                                <option value="<?= h($proc['job_name']) ?>" <?= strcasecmp($filterProcess, $proc['job_name']) === 0 ? 'selected' : '' ?>>
+                                    <?= h($proc['job_name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
                         <button type="submit" class="btn btn-primary flex-grow-1 shadow-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
                         <a href="extra_charges.php" class="btn btn-outline-secondary flex-grow-1 shadow-sm"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>

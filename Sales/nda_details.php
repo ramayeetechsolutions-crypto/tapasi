@@ -603,6 +603,7 @@ if ($res_countries) {
 $q = trim($_GET['q'] ?? '');
 $filter_nda = $_GET['nda_status'] ?? '';
 $filter_country = trim($_GET['country'] ?? '');
+$filter_prev_status = trim($_GET['previous_status'] ?? '');
 $filter_status = $_GET['client_status'] ?? '';
 $from_year = $_GET['from_year'] ?? '';
 $to_year = $_GET['to_year'] ?? '';
@@ -624,18 +625,7 @@ $sortMap =[
 ];
 $orderBy = $sortMap[$sort];
 
-// Status is calculated from the signed year (To Year)
-$ref_year = 0;
-if ($to_year !== '' && is_numeric($to_year)) {
-    $ref_year = (int)$to_year;
-} elseif ($from_year !== '' && is_numeric($from_year)) {
-    $ref_year = (int)date('Y');
-}
-if ($ref_year > 0) {
-    $status_expr = "IF(EXISTS(SELECT 1 FROM nda_details y WHERE y.client_id = cm.client_id AND COALESCE(NULLIF(y.signed_year, ''), YEAR(y.signed_date)) = $ref_year), 'Active', 'Inactive')";
-} else {
-    $status_expr = "cm.status";
-}
+$status_expr = "cm.status";
 
 $sql = "SELECT 
             nd.id as nda_id, cm.client_id, cm.client_name, cm.company_name, cm.email, cm.phone, cm.country, $status_expr as client_status,
@@ -697,7 +687,15 @@ if ($filter_country !== '') {
     $types .= "s";
 }
 
-// 7. Client Status Filter (Active / Inactive)
+// 7. Previous Status Filter
+if ($filter_prev_status !== '') {
+    $cond[] = "((nd.previous_status IS NOT NULL AND nd.previous_status != '' AND LOWER(nd.previous_status) = LOWER(?)) OR ((nd.previous_status IS NULL OR nd.previous_status = '') AND LOWER(cm.previous_status) = LOWER(?)))";
+    $params[] = $filter_prev_status;
+    $params[] = $filter_prev_status;
+    $types .= "ss";
+}
+
+// 8. Client Status Filter (Active / Inactive)
 if ($filter_status === 'Active' || $filter_status === 'Inactive') {
     $cond[] = "$status_expr = ?";
     $params[] = $filter_status;
@@ -1013,7 +1011,17 @@ require 'header.php';
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small">Previous Status</label>
-                        <input type="text" name="previous_status" id="previous_status_input" class="form-control form-control-sm" value="<?= h($editClient['previous_status'] ?? '') ?>" placeholder="Enter previous status">
+                        <?php $prevVal = trim($editClient['previous_status'] ?? ''); ?>
+                        <select name="previous_status" id="previous_status_input" class="form-select form-select-sm">
+                            <option value="">-- Select Previous Status --</option>
+                            <option value="Active" <?= strcasecmp($prevVal, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                            <option value="Inactive" <?= strcasecmp($prevVal, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
+                            <option value="Passive" <?= strcasecmp($prevVal, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
+                            <option value="Partially Active" <?= strcasecmp($prevVal, 'Partially Active') === 0 ? 'selected' : '' ?>>Partially Active</option>
+                            <?php if ($prevVal !== '' && !in_array(strtolower($prevVal), ['active', 'inactive', 'passive', 'partially active'], true)): ?>
+                                <option value="<?= h($prevVal) ?>" selected><?= h($prevVal) ?></option>
+                            <?php endif; ?>
+                        </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small">Current Status</label>
@@ -1138,6 +1146,17 @@ require 'header.php';
                     </select>
                 </div>
                 
+                <!-- Previous Status Filter -->
+                <div class="col-xl-2 col-lg-3 col-md-4">
+                    <select name="previous_status" class="form-select form-select-sm">
+                        <option value="">Filter by Previous Status</option>
+                        <option value="Active" <?= strcasecmp($filter_prev_status, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
+                        <option value="Inactive" <?= strcasecmp($filter_prev_status, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
+                        <option value="Passive" <?= strcasecmp($filter_prev_status, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
+                        <option value="Partially Active" <?= strcasecmp($filter_prev_status, 'Partially Active') === 0 ? 'selected' : '' ?>>Partially Active</option>
+                    </select>
+                </div>
+
                 <!-- Client Status (Active / Inactive) -->
                 <div class="col-xl-2 col-lg-3 col-md-4">
                     <select name="client_status" class="form-select form-select-sm">
@@ -1285,10 +1304,15 @@ require 'header.php';
                             <td class="text-center border-end"><?= !empty($row['country']) ? h($row['country']) : '-' ?></td>
                             <td class="text-center border-end"><?= !empty($row['previous_status']) ? h($row['previous_status']) : '-' ?></td>
                             <td class="text-center border-end">
-                                <span class="badge bg-<?= strtolower($row['client_status'] ?? '') == 'active' ? 'success' : 'secondary' ?>"><?= h($row['client_status'] ?? 'Unknown') ?></span>
+                                <?php
+                                    $cs_lower = strtolower($row['client_status'] ?? '');
+                                    $cs_badge = $cs_lower === 'active' ? 'bg-success' : ($cs_lower === 'inactive' ? 'bg-danger' : ($cs_lower === 'passive' ? '' : 'bg-secondary'));
+                                    $cs_style = $cs_lower === 'passive' ? 'style="background-color: #fd7e14; color: #fff;"' : '';
+                                ?>
+                                <span class="badge <?= $cs_badge ?>" <?= $cs_style ?>><?= h($row['client_status'] ?? 'Unknown') ?></span>
                             </td>
                             <td class="text-center border-end">
-                                <span class="badge bg-<?= strtolower($row['nda_status']) === 'yes' ? 'success' : 'light text-dark border' ?>"><?= strtolower($row['nda_status']) === 'yes' ? 'Signed' : 'No' ?></span>
+                                <span class="badge bg-<?= strtolower($row['nda_status']) === 'yes' ? 'success' : 'secondary' ?>"><?= strtolower($row['nda_status']) === 'yes' ? 'Signed' : 'No' ?></span>
                             </td>
                             <td class="text-center border-end">
                                 <?= strtolower($row['revision_amount_status']) === 'yes' ? '<span class="text-warning fw-bold"><i class="fas fa-check"></i></span>' : '<span class="text-muted">-</span>' ?>

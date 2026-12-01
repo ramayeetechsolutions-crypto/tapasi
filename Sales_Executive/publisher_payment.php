@@ -277,7 +277,7 @@ if ($empFilter !== '') {
 }
 
 // 4. Sort Order
-$orderBy = "pp.id DESC"; // Default
+$orderBy = "pp.year DESC, FIELD(LOWER(LEFT(TRIM(pp.month), 3)), 'jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec') DESC, pp.id DESC"; // Default
 if ($sortBy === 'client_asc') {
     $orderBy = "pp.publisher_name ASC, pp.id DESC";
 } elseif ($sortBy === 'emp_asc') {

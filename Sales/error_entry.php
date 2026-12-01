@@ -309,6 +309,10 @@ $filter_team = trim($_GET['team'] ?? '');
 $filter_department = trim($_GET['department'] ?? '');
 $filter_error_type = trim($_GET['error_type'] ?? '');
 $filter_yn = trim($_GET['yn'] ?? '');
+$filter_error_made_by = trim($_GET['error_made_by'] ?? '');
+$filter_error_taken_by = trim($_GET['error_taken_by'] ?? '');
+$filter_from_month = trim($_GET['from_month'] ?? '');
+$filter_to_month = trim($_GET['to_month'] ?? '');
 
 // Build query
 $sql = "SELECT id, week, error_date, team, department, error_taken_by, internal_external, client_name, article, error_type, error_subtype, yn, error_made_by, reason, error_photo, status, created_date 
@@ -354,6 +358,30 @@ if ($filter_yn === 'Yes' || $filter_yn === 'No') {
     $types .= 's';
 }
 
+if ($filter_error_made_by !== '') {
+    $cond[] = "error_made_by = ?";
+    $params[] = $filter_error_made_by;
+    $types .= 's';
+}
+
+if ($filter_error_taken_by !== '') {
+    $cond[] = "error_taken_by = ?";
+    $params[] = $filter_error_taken_by;
+    $types .= 's';
+}
+
+if ($filter_from_month !== '') {
+    $cond[] = "DATE_FORMAT(error_date, '%Y-%m') >= ?";
+    $params[] = $filter_from_month;
+    $types .= 's';
+}
+
+if ($filter_to_month !== '') {
+    $cond[] = "DATE_FORMAT(error_date, '%Y-%m') <= ?";
+    $params[] = $filter_to_month;
+    $types .= 's';
+}
+
 if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
@@ -371,6 +399,9 @@ if (!empty($types)) {
 
 // Get unique values for filter dropdowns
 $unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' ORDER BY client_name");
+$unique_made_by = $mysqli->query("SELECT DISTINCT error_made_by FROM error_log WHERE error_made_by != '' ORDER BY error_made_by");
+$unique_taken_by = $mysqli->query("SELECT DISTINCT error_taken_by FROM error_log WHERE error_taken_by != '' ORDER BY error_taken_by");
+$unique_months = $mysqli->query("SELECT DISTINCT DATE_FORMAT(error_date, '%Y-%m') as ym, DATE_FORMAT(error_date, '%M (%Y)') as label FROM error_log WHERE error_date IS NOT NULL AND YEAR(error_date) > 0 ORDER BY ym DESC");
 
 if (!$entries) $entries = false;
 ?>
@@ -720,7 +751,7 @@ if (!$entries) $entries = false;
                  <button type="button" class="btn btn-warning btn-sm text-black" data-bs-toggle="modal" data-bs-target="#importModal">
                     <i class="fas fa-file-import me-1"></i> Import Excel
                 </button>
-                <a href="error_entry.php?mode=add" class="btn btn-success btn-sm me-2">
+                <a href="error_entry.php?mode=add" class="btn btn-warning btn-sm text-black ms-1">
                     <i class="fas fa-plus me-1"></i> Add New Entry
                 </a>
             </div>
@@ -776,6 +807,42 @@ if (!$entries) $entries = false;
                             <option value="No" <?= $filter_yn === 'No' ? 'selected' : '' ?>>No</option>
                         </select>
                     </div>
+
+                    <div class="col-md-2">
+                        <select name="error_made_by" class="form-select form-select-sm">
+                            <option value="">Sort by Error Made By</option>
+                            <?php if($unique_made_by && $unique_made_by->num_rows > 0): $unique_made_by->data_seek(0); while($mb = $unique_made_by->fetch_assoc()): ?>
+                                <option value="<?= h($mb['error_made_by']) ?>" <?= $filter_error_made_by === $mb['error_made_by'] ? 'selected' : '' ?>><?= h($mb['error_made_by']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <select name="error_taken_by" class="form-select form-select-sm">
+                            <option value="">Sort by Error Taken By</option>
+                            <?php if($unique_taken_by && $unique_taken_by->num_rows > 0): $unique_taken_by->data_seek(0); while($tb = $unique_taken_by->fetch_assoc()): ?>
+                                <option value="<?= h($tb['error_taken_by']) ?>" <?= $filter_error_taken_by === $tb['error_taken_by'] ? 'selected' : '' ?>><?= h($tb['error_taken_by']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <select name="from_month" class="form-select form-select-sm">
+                            <option value="">From Month</option>
+                            <?php if($unique_months && $unique_months->num_rows > 0): $unique_months->data_seek(0); while($m = $unique_months->fetch_assoc()): ?>
+                                <option value="<?= h($m['ym']) ?>" <?= $filter_from_month === $m['ym'] ? 'selected' : '' ?>><?= h($m['label']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <select name="to_month" class="form-select form-select-sm">
+                            <option value="">To Month</option>
+                            <?php if($unique_months && $unique_months->num_rows > 0): $unique_months->data_seek(0); while($m = $unique_months->fetch_assoc()): ?>
+                                <option value="<?= h($m['ym']) ?>" <?= $filter_to_month === $m['ym'] ? 'selected' : '' ?>><?= h($m['label']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
                     
                     <div class="col-md-2 d-flex gap-1">
                         <button type="submit" class="btn btn-primary btn-sm flex-grow-1 text-nowrap">
@@ -789,7 +856,11 @@ if (!$entries) $entries = false;
             </div>
         </div>
 
-        <div class="card">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-header-grey d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+                <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Error Log Entries</h6>
+                <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $entries ? $entries->num_rows : 0 ?></span>
+            </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0" id="errorLogTable">
