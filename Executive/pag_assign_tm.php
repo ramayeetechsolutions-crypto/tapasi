@@ -216,13 +216,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $col = 'pag_status_col';
     }
     
-    // Check both statuses to decide main job status
+    // Check statuses to decide main job status (auto-move only when both TS and TS_FQA are Completed)
     $current_word = ($target_type === 'word') ? $new_status : ($curr_data['word_status'] ?? 'Need to Assign');
     $current_pag = ($target_type === 'pag') ? $new_status : ($curr_data['pag_status_col'] ?? 'Need to Assign');
     $current_table = $curr_data['table_status'] ?? '';
+    $current_ts_fqa = ($target_type === 'ts_fqa') ? $new_status : ($curr_data['ts_fqa_status'] ?? 'Need to Assign');
 
     $main_status = 'In Progress';
-    if (in_array($current_word, ['Completed', 'W-Complete', 'ID_Complete']) && $current_pag === 'Completed' && $current_table === 'Completed') {
+    if (
+        in_array($current_word, ['Completed', 'W-Complete', 'ID_Complete']) &&
+        $current_pag === 'Completed' &&
+        $current_table === 'Completed' &&
+        in_array($current_ts_fqa, ['FQA completed', 'FQA Completed', 'Completed'])
+    ) {
         $main_status = 'Completed'; // Move to TS Report
     }
     
@@ -270,6 +276,12 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
         if ($val === '') {
             $stmt = $mysqli->prepare("UPDATE pag SET $field = NULL, last_updated = NOW() WHERE id = ?");
             $stmt->bind_param("i", $pag_id);
+        } elseif ($field === 'assigned_to_table') {
+            $stmt = $mysqli->prepare("UPDATE pag SET assigned_to_table = ?, table_status = CASE WHEN table_status IN ('Need to Assign', '') OR table_status IS NULL THEN 'In Progress' ELSE table_status END, status = CASE WHEN status = 'Need to Assign' THEN 'In Progress' ELSE status END, last_updated = NOW() WHERE id = ?");
+            $stmt->bind_param("si", $val, $pag_id);
+        } elseif ($field === 'assigned_to_table_fqa') {
+            $stmt = $mysqli->prepare("UPDATE pag SET assigned_to_table_fqa = ?, table_fqa_status = CASE WHEN table_fqa_status IN ('Need to Assign', '') OR table_fqa_status IS NULL THEN 'FQA in progress' ELSE table_fqa_status END, status = CASE WHEN status = 'Need to Assign' THEN 'In Progress' ELSE status END, last_updated = NOW() WHERE id = ?");
+            $stmt->bind_param("si", $val, $pag_id);
         } else {
             $stmt = $mysqli->prepare("UPDATE pag SET $field = ?, last_updated = NOW() WHERE id = ?");
             $stmt->bind_param("si", $val, $pag_id);
@@ -1067,6 +1079,14 @@ require 'header.php';
                                         </select>
                                     </td>
                                     <!-- Tables (Count, Status Dropdown, Assign TM & Times) -->
+                                    <?php
+                                        $table_stat = $row['table_status'] ?? 'Need to Assign';
+                                        $table_done = ($table_stat === 'Completed');
+                                        $table_inprogress = (!$table_done && !empty($row['assigned_to_table']));
+                                        $table_badge_cls = 'pending';
+                                        if ($table_done) { $table_badge_cls = 'completed'; }
+                                        elseif ($table_inprogress) { $table_badge_cls = 'in-progress'; }
+                                    ?>
                                 <td class="assignment-cell" style="padding: 8px; vertical-align: top; min-width: 130px;">
                                     <!-- Count Input -->
                                     <div class="mb-1">
@@ -1081,6 +1101,21 @@ require 'header.php';
                                             <option value="Completed" <?= (($row['table_status'] ?? '') == 'Completed') ? 'selected' : '' ?>>Completed</option>
                                         </select>
                                     </div>
+
+                                    <!-- Assigned TM Display if present -->
+                                    <?php if (!empty($row['assigned_to_table'])): ?>
+                                        <div class="tm-badge <?= $table_badge_cls ?> mb-1" title="Tables TM">
+                                            <i class="fas fa-table"></i> <?= h($row['assigned_to_table']) ?>
+                                        </div>
+                                        <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
+                                            <i class="fas fa-user" style="color: #198754 !important;"></i>
+                                            <?php 
+                                            $found_name = '';
+                                            foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_table']) { $found_name = $tm['employee_name']; break; } }
+                                            echo h($found_name ?: $row['assigned_to_table']);
+                                            ?>
+                                        </small>
+                                    <?php endif; ?>
                                     
                                     <!-- NEW ASSIGN TM DROPDOWN -->
                                     <div class="mb-1">
@@ -1594,7 +1629,7 @@ require 'header.php';
 
         // Inline Field Editor (For Time and Counts)
         function updateInlineField(pagId, field, value, element = null) {
-            if (field === 'assigned_to_table') {
+            if (field === 'assigned_to_table' || field === 'assigned_to_table_fqa') {
                 const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                 const currentUsername = <?= json_encode($current_username) ?>;
                 const assignedVal = element ? (element.getAttribute('data-assigned') || '').trim() : '';
@@ -1632,20 +1667,21 @@ require 'header.php';
                 hideLoading();
                 if (data.success) { 
                     showNotification('success', 'Updated successfully!'); 
-                    if (field === 'assigned_to_table' && element) {
+                    if ((field === 'assigned_to_table' || field === 'assigned_to_table_fqa') && element) {
                         element.setAttribute('data-assigned', value);
                         element.setAttribute('data-previous', value);
+                        setTimeout(() => { window.location.reload(); }, 500);
                     }
                 } else { 
                     showNotification('danger', 'Update failed: ' + (data.message || 'Unknown error')); 
-                    if (field === 'assigned_to_table' && element) {
+                    if ((field === 'assigned_to_table' || field === 'assigned_to_table_fqa') && element) {
                         element.value = element.getAttribute('data-assigned') || '';
                     }
                 }
             }).catch(error => { 
                 hideLoading(); 
                 console.error('Error:', error); 
-                if (field === 'assigned_to_table' && element) {
+                if ((field === 'assigned_to_table' || field === 'assigned_to_table_fqa') && element) {
                     element.value = element.getAttribute('data-assigned') || '';
                 }
             });

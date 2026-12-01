@@ -886,7 +886,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td>
                                 <?php 
                                     $qc_stage_val = ($row['qc_crx_stage'] === 'Moved') ? '' : ($row['qc_crx_stage'] ?? '');
-                                    if ($is_crx_moved && !empty($qc_stage_val)) {
+                                    if (!empty($qc_stage_val)) {
                                         echo h($qc_stage_val);
                                     } else {
                                         echo '—';
@@ -895,7 +895,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             </td>
 <!-- PAG_CRX_Stage Column (Stage + Member only, NO TIME - ONLY FOR QC_CRX JOBS) -->
                             <td>
-                                <?php if ($is_crx_moved && !empty($row['pag_crx_stage'])): ?>
+                                <?php if (!empty($row['pag_crx_stage'])): ?>
                                     <div class="fw-semibold"><?= h($row['pag_crx_stage']) ?></div>
                                     <?php if (!empty($row['pag_crx_assigned_to'])): 
                                         $tm_name = $emp_map[$row['pag_crx_assigned_to']] ?? '';
@@ -913,7 +913,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <!-- IMG_TAB_Stage Column (ONLY FOR QC_CRX JOBS) -->
                             <td>
                                 <?php 
-                                    if ($is_crx_moved && !empty($row['img_tab_stage'])) {
+                                    if (!empty($row['img_tab_stage'])) {
                                         echo h($row['img_tab_stage']);
                                     } else {
                                         echo '—';

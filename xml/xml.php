@@ -767,40 +767,69 @@ function fetchData() {
             transition: background-color 0.1s ease;
         }
 
-        /* 5. Sticky Columns for Unassigned Jobs with Exact Widths (No Gaps, No Overlap) */
-        table.dataTable thead th:nth-child(1), table.dataTable tbody td:nth-child(1) {
+        /* 5. Sticky Columns for Unassigned Jobs (S.No, Rec Date, Client Name, Journal/Issue; Mail Subject scrolls) */
+        html body #xmlJobsTable thead th:nth-child(3) {
+            position: sticky !important; top: 0 !important; left: auto !important; z-index: 20 !important;
+            width: auto !important; min-width: 140px !important; max-width: none !important;
+        }
+        html body #xmlJobsTable tbody td:nth-child(3) {
+            position: static !important; left: auto !important; z-index: auto !important;
+            width: auto !important; min-width: 140px !important; max-width: none !important;
+        }
+        html body #xmlJobsTable thead th:nth-child(1), html body #xmlJobsTable tbody td:nth-child(1) {
             position: sticky !important; left: 0 !important;
             width: 45px !important; min-width: 45px !important; max-width: 45px !important;
             box-sizing: border-box !important;
         }
-        table.dataTable thead th:nth-child(2), table.dataTable tbody td:nth-child(2) {
+        html body #xmlJobsTable thead th:nth-child(2), html body #xmlJobsTable tbody td:nth-child(2) {
             position: sticky !important; left: 45px !important;
             width: 140px !important; min-width: 140px !important; max-width: 140px !important;
             box-sizing: border-box !important;
         }
-        table.dataTable thead th:nth-child(3), table.dataTable tbody td:nth-child(3) {
+        html body #xmlJobsTable thead th:nth-child(4), html body #xmlJobsTable tbody td:nth-child(4) {
             position: sticky !important; left: 185px !important;
-            width: 135px !important; min-width: 135px !important; max-width: 135px !important;
-            box-sizing: border-box !important;
-        }
-        table.dataTable thead th:nth-child(4), table.dataTable tbody td:nth-child(4) {
-            position: sticky !important; left: 320px !important;
             width: 140px !important; min-width: 140px !important; max-width: 140px !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+        }
+        html body #xmlJobsTable thead th:nth-child(5), html body #xmlJobsTable tbody td:nth-child(5) {
+            position: sticky !important; left: 325px !important;
+            width: 145px !important; min-width: 145px !important; max-width: 145px !important;
             border-right: 1px solid #dee2e6 !important;
             box-sizing: border-box !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
         }
 
         /* Fixed background for sticky columns to avoid see-through/overlap */
-        table.dataTable tbody tr:nth-child(even) td:nth-child(-n+4) { background-color: #f2f4f6 !important; }
-        table.dataTable tbody tr:nth-child(odd) td:nth-child(-n+4) { background-color: #ffffff !important; }
-        table.dataTable tbody tr:hover td:nth-child(-n+4) { background-color: #c4cbd3 !important; }
+        html body #xmlJobsTable tbody tr:nth-child(even) td:nth-child(1),
+        html body #xmlJobsTable tbody tr:nth-child(even) td:nth-child(2),
+        html body #xmlJobsTable tbody tr:nth-child(even) td:nth-child(4),
+        html body #xmlJobsTable tbody tr:nth-child(even) td:nth-child(5) { background-color: #f2f4f6 !important; }
+        html body #xmlJobsTable tbody tr:nth-child(odd) td:nth-child(1),
+        html body #xmlJobsTable tbody tr:nth-child(odd) td:nth-child(2),
+        html body #xmlJobsTable tbody tr:nth-child(odd) td:nth-child(4),
+        html body #xmlJobsTable tbody tr:nth-child(odd) td:nth-child(5) { background-color: #ffffff !important; }
+        html body #xmlJobsTable tbody tr:hover td:nth-child(1),
+        html body #xmlJobsTable tbody tr:hover td:nth-child(2),
+        html body #xmlJobsTable tbody tr:hover td:nth-child(4),
+        html body #xmlJobsTable tbody tr:hover td:nth-child(5) { background-color: #c4cbd3 !important; }
 
-        table.dataTable tbody td:nth-child(-n+4) {
+        html body #xmlJobsTable tbody td:nth-child(1),
+        html body #xmlJobsTable tbody td:nth-child(2),
+        html body #xmlJobsTable tbody td:nth-child(4),
+        html body #xmlJobsTable tbody td:nth-child(5) {
             z-index: 10 !important;
         }
 
-        /* Apply z-index only to the first 4 headers */
-        table.dataTable thead th:nth-child(-n+4) {
+        /* Apply z-index only to the 4 sticky headers */
+        html body #xmlJobsTable thead th:nth-child(1),
+        html body #xmlJobsTable thead th:nth-child(2),
+        html body #xmlJobsTable thead th:nth-child(4),
+        html body #xmlJobsTable thead th:nth-child(5) {
             position: sticky !important;
             top: 0 !important;
             z-index: 120 !important;
@@ -1049,8 +1078,10 @@ function fetchData() {
                         <tr>
                             <th>S.No</th>
                             <th>Rec Date (Time)</th>
+                            <th>Mail Subject</th>
                             <th>Client Name</th>
                             <th>Journal / Issue</th>
+                            <th>Path</th>
                             <th>No.of Article</th>
                             <th>NLM</th>
                             <th>JATS</th>
@@ -1067,6 +1098,7 @@ function fetchData() {
                             <th>TAT</th>
                             <th class="border-missed-tat">Missed TAT</th>
                             <th>Img Inst.</th>
+                            <th>Image Path</th>
                             <!-- Task Columns -->
                             <th>Image</th>
                             <th>Table</th>
@@ -1240,6 +1272,11 @@ function fetchData() {
                     }
                 },
                 { 
+                    data: 'mail_subject', 
+                    className: "text-start", 
+                    render: data => `<div style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${data ? String(data).replace(/"/g, '&quot;') : ''}">${data || '-'}</div>` 
+                },
+                { 
                     data: 'client_name', 
                     className: "text-start fw-bold text-primary", 
                     render: data => `<div style="max-width: 115px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${data ? data.replace(/"/g, '&quot;') : ''}">${data || '-'}</div>` 
@@ -1248,6 +1285,11 @@ function fetchData() {
                     data: 'journal_issue', 
                     className: "text-start", 
                     render: data => `<div style="max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${data ? data.replace(/"/g, '&quot;') : ''}">${data || '-'}</div>` 
+                },
+                { 
+                    data: 'path', 
+                    className: "text-start", 
+                    render: data => `<div style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${data ? String(data).replace(/"/g, '&quot;') : ''}">${data || '-'}</div>` 
                 },
                 { data: 'articles', render: data => `<span class="fw-bold text-dark" style="font-size: 12px;">${data || '-'}</span>` },
                 
@@ -1331,6 +1373,11 @@ function fetchData() {
                     }
                 },
                 { data: 'instruction_to_image', render: (data, type, row) => `<input type="text" id="instruction_${row.id}" class="form-control form-control-sm" style="min-width:120px;" value="${(data||'').replace(/"/g, '&quot;')}">` },
+                { 
+                    data: 'image_path', 
+                    className: "text-start", 
+                    render: data => `<div style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${data ? String(data).replace(/"/g, '&quot;') : ''}">${data || '-'}</div>` 
+                },
 
                 // Task Columns mapping with 3-Step Flow (Full Cell Coloring - Including Blue for Assign)
                 ...[
