@@ -294,7 +294,7 @@ require 'header.php';
 
                 <div class="col-auto">
                     <button type="submit" class="btn btn-primary btn-sm px-3">
-                        <i class="fas fa-filter me-1"></i> Apply
+                        <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
                     <a href="wk_report.php" class="btn btn-outline-secondary btn-sm ms-1">
                         <i class="fas fa-undo me-1"></i> Reset
