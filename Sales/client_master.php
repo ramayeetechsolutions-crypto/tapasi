@@ -518,7 +518,7 @@ $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
 $sort = $_GET['sort'] ?? 'default';
 $sortOptions = [
-    'default'          => ['label' => 'Default Order (YOJ / Currency / Status)', 'col' => ''],
+    'default'          => ['label' => 'Default Order', 'col' => ''],
     'country'          => ['label' => 'Sort by Country',          'col' => 'cm.country'],
     'currency'         => ['label' => 'Sort by Currency',         'col' => 'cm.currency'],
     'payment'          => ['label' => 'Sort by Payment',          'col' => 'cm.payment'],
@@ -565,23 +565,7 @@ if ($cond) {
 }
 
 if ($sort === 'default') {
-    $sql .= " ORDER BY
-        CAST(NULLIF(cm.date, '') AS UNSIGNED) DESC,
-        CASE
-            WHEN LOWER(TRIM(cm.country)) = 'india-tn' AND UPPER(TRIM(cm.currency)) = 'INR' THEN 1
-            WHEN LOWER(TRIM(cm.country)) = 'india' AND UPPER(TRIM(cm.currency)) = 'INR' THEN 2
-            WHEN UPPER(TRIM(cm.currency)) = 'USD' THEN 3
-            WHEN UPPER(TRIM(cm.currency)) IN ('EURO', 'EUR') THEN 4
-            ELSE 5
-        END ASC,
-        CASE
-            WHEN LOWER(TRIM(cm.status)) = 'active' THEN 1
-            WHEN LOWER(TRIM(cm.status)) = 'inactive' THEN 2
-            WHEN LOWER(TRIM(cm.status)) = 'passive' THEN 3
-            ELSE 4
-        END ASC,
-        cm.client_name ASC,
-        cm.client_id ASC";
+    $sql .= " ORDER BY cm.client_id ASC";
 } else {
     $orderCol = $sortOptions[$sort]['col'];
     $sql .= " ORDER BY $orderCol $dir";
