@@ -30,116 +30,6 @@ function calculateExperience($joining_date) {
     return $years . ' Y ' . $months . ' M';
 }
 
-if (!function_exists('getFiscalWeeks')) {
-    function getFiscalWeeks($fy_year) {
-        $cur_start = new DateTime("$fy_year-04-01");
-        $fy_end = new DateTime(($fy_year + 1) . "-03-31");
-        $weeks = [];
-        $w = 1;
-        while ($cur_start <= $fy_end) {
-            $w_start = $cur_start->format('Y-m-d');
-            $end = clone $cur_start;
-            while ($end->format('N') != 6 && $end < $fy_end) {
-                $end->modify('+1 day');
-            }
-            $w_end = $end->format('Y-m-d');
-            $weeks[$w] = [
-                'week' => $w,
-                'start' => $w_start,
-                'end' => $w_end,
-                'year' => $fy_year
-            ];
-            $cur_start = clone $end;
-            while ($cur_start->format('N') != 1 && $cur_start <= $fy_end) {
-                $cur_start->modify('+1 day');
-            }
-            $w++;
-        }
-        return $weeks;
-    }
-}
-
-if (!function_exists('calculateFiscalWeekNumber')) {
-    function calculateFiscalWeekNumber($dateStr) {
-        if (!$dateStr) return 1;
-        $d = new DateTime($dateStr);
-        $year = (int)$d->format('Y');
-        $month = (int)$d->format('m');
-        $fiscalStart = ($month < 4) ? new DateTime(($year - 1) . '-04-01') : new DateTime($year . '-04-01');
-        if ($d < $fiscalStart) return 1;
-        $cur = clone $fiscalStart;
-        $sundays = 0;
-        while ($cur < $d) {
-            if ($cur->format('w') == 0) $sundays++;
-            $cur->modify('+1 day');
-        }
-        return (1 + $sundays);
-    }
-}
-
-if (!function_exists('calculateWorkingDays')) {
-    function calculateWorkingDays($start_date, $end_date) {
-        if (empty($start_date) || empty($end_date)) return 1;
-
-        // 1. Annual Fixed-Date Holidays (every year on the same date):
-        $annual_holidays = [
-            '01-01', // New Year
-            '01-15', // Pongal
-            '01-16', // Thiruvalluvar Day
-            '01-26', // Republic Day
-            '05-01', // Labour Day
-            '08-15', // Independence Day
-            '10-02', // Gandhi Jayanti
-        ];
-        $annual_map = array_flip($annual_holidays);
-
-        // 2. Variable/Floating Holidays by Year (Ayudha Pooja & Diwali):
-        $floating_holidays = [
-            // 2026
-            '2026-10-19', // Ayudha Pooja
-            '2026-11-07', // Diwali
-            '2026-11-08', // Diwali (Sunday)
-            // 2027
-            '2027-10-09', // Ayudha Pooja
-            '2027-10-29', // Diwali
-            '2027-10-30', // Diwali
-            // 2028
-            '2028-09-28', // Ayudha Pooja
-            '2028-10-17', // Diwali
-            // 2029
-            '2029-10-16', // Ayudha Pooja
-            '2029-11-05', // Diwali
-            // 2030
-            '2030-10-06', // Ayudha Pooja
-            '2030-10-26', // Diwali
-        ];
-        $floating_map = array_flip($floating_holidays);
-
-        $start_dt = new DateTime($start_date);
-        $end_dt = new DateTime($end_date);
-
-        if ($start_dt > $end_dt) {
-            return 1;
-        }
-
-        $working_days = 0;
-        $cur = clone $start_dt;
-        while ($cur <= $end_dt) {
-            $day_of_week = (int)$cur->format('w'); // 0 = Sunday
-            $ymd = $cur->format('Y-m-d');
-            $md = $cur->format('m-d');
-
-            // Skip Sundays (0), annual fixed holidays, and floating holidays
-            if ($day_of_week !== 0 && !isset($annual_map[$md]) && !isset($floating_map[$ymd])) {
-                $working_days++;
-            }
-            $cur->modify('+1 day');
-        }
-
-        return max(1, $working_days);
-    }
-}
-
 // Get current team leader's team_id
 $team_leader_team = null;
 $team_leader_name = ''; // Added to store TL name
@@ -157,11 +47,13 @@ if ($current_username) {
     $stmt->close();
 }
 
-// Calculate Default Financial Week (Starts April 1st)
+// Calculate Default Financial Week (Starting from First Monday of April)
 $today = new DateTime();
 $curr_y = (int)$today->format('Y');
 if ((int)$today->format('n') < 4) { $curr_y--; } // If Jan-Mar, use previous year's April
-$default_week = calculateFiscalWeekNumber($today->format('Y-m-d'));
+$fy_start_date = new DateTime("first monday of april $curr_y");
+$days_passed = $fy_start_date->diff($today)->days;
+$default_week = floor($days_passed / 7) + 1;
 
 // Get parameters
 $start_date_param = trim($_GET['start_date'] ?? '');
@@ -176,19 +68,21 @@ if (!empty($start_date_param) && !empty($end_date_param)) {
     $s_dt = new DateTime($start_date);
     $fy_calc_y = (int)$s_dt->format('Y');
     if ((int)$s_dt->format('n') < 4) { $fy_calc_y--; }
-    $week = calculateFiscalWeekNumber($start_date);
+    $fy_s = new DateTime("first monday of april $fy_calc_y");
+    $days_p = $fy_s->diff($s_dt)->days;
+    $week = floor($days_p / 7) + 1;
     $year = $fy_calc_y;
 } else {
-    $year = (int)($_GET['year'] ?? $curr_y);
     $week = (int)($_GET['week'] ?? $default_week);
-    $fy_weeks = getFiscalWeeks($year);
-    if (isset($fy_weeks[$week])) {
-        $start_date = $fy_weeks[$week]['start'];
-        $end_date = $fy_weeks[$week]['end'];
-    } else {
-        $start_date = date('Y-m-d');
-        $end_date = date('Y-m-d');
+    $year = (int)($_GET['year'] ?? date('Y'));
+    $dto = new DateTime("first monday of april $year");
+    $week_offset = $week - 1;
+    if ($week_offset > 0) {
+        $dto->modify("+$week_offset weeks");
     }
+    $start_date = $dto->format('Y-m-d');
+    $dto->modify('+5 days'); // Monday to Saturday (6 days)
+    $end_date = $dto->format('Y-m-d');
 }
 
 $week_str = "Week " . (int)$week . ", " . (int)$year;
@@ -259,7 +153,7 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
     
     // Title
     echo '<table>';
-    echo '<tr><td colspan="14" class="title">Meeting Report</td></tr>';
+    echo '<tr><td colspan="14" class="title">PRODUCTION REPORT</td></tr>';
     echo '<tr><td colspan="14" class="subtitle">Week: ' . $week . ', Year: ' . $year . '</td></tr>';
     echo '<tr><td colspan="14" class="subtitle">Team: ' . $team_leader_team_name . '</td></tr>';
     echo '<tr><td colspan="14">&nbsp;</td></tr>';
@@ -370,42 +264,11 @@ if ($teams_filter_res) {
     while ($t = $teams_filter_res->fetch_assoc()) { $teams_filter_list[] = $t; }
 }
 
-// --- NEW LOGIC START: TL Name-a kandupudikkom (TL & TM rendu perukkum orey team data show aaga) ---
-$safe_name = $mysqli->real_escape_string($team_leader_name); // Logged in person's name
-$actual_tl_name = ''; // Default 
-
-$is_tl = false;
-if (!empty($safe_name)) {
-    // 1. Logged in person TL ah nu check panrom
-    $tl_check = $mysqli->query("SELECT 1 FROM employee_master WHERE reporting_manager='$safe_name' AND status='Active' LIMIT 1");
-    if ($tl_check && $tl_check->num_rows > 0) {
-        $is_tl = true;
-        $actual_tl_name = $safe_name; // Avaru TL na, avaru name thaan actual TL name
-    } else {
-        // 2. Logged in person TM ah irundha, avangoda TL (reporting_manager) yaru nu database-la irundhu edukkurom
-        $rm_check = $mysqli->query("SELECT reporting_manager FROM employee_master WHERE employee_name='$safe_name' AND status='Active' LIMIT 1");
-        if ($rm_check && $rm_check->num_rows > 0) {
-            $rm_row = $rm_check->fetch_assoc();
-            if (!empty($rm_row['reporting_manager'])) {
-                $actual_tl_name = $mysqli->real_escape_string($rm_row['reporting_manager']);
-            }
-        }
-    }
-}
-
-// Dropdown-la avanga Team Members Name mattum vara madhiri restrict panrom
-$emp_filter_sql = "SELECT employee_id, employee_name, employee_username FROM employee_master WHERE status = 'Active' AND employee_name NOT LIKE '%Selvarani%'";
-if (!empty($actual_tl_name)) {
-    $emp_filter_sql .= " AND reporting_manager = '$actual_tl_name'";
-}
-$emp_filter_sql .= " ORDER BY employee_username ASC, employee_name ASC";
-
-$all_emp_filter_res = $mysqli->query($emp_filter_sql);
+$all_emp_filter_res = $mysqli->query("SELECT employee_id, employee_name, employee_username FROM employee_master WHERE status = 'Active' AND employee_name NOT LIKE '%Selvarani%' ORDER BY employee_username ASC, employee_name ASC");
 $all_emp_filter_list = [];
 if ($all_emp_filter_res) {
     while ($e = $all_emp_filter_res->fetch_assoc()) { $all_emp_filter_list[] = $e; }
 }
-// --- NEW LOGIC END ---
 
 $all_proc_filter_res = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status = 'Active' ORDER BY process_name");
 $all_proc_filter_list = [];
@@ -425,16 +288,24 @@ if ($pm_result) {
     }
 }
 
-// Fetch Employees for Table & Chart (Avanga team data mattum varum)
+// Fetch Employees (Filtered by reporting_manager to match Assignment Page, or filtered by selection)
 $emp_conds = ["em.status = 'Active'"];
+
+$safe_name = $mysqli->real_escape_string($team_leader_name);
+$is_tl = false;
+if (!empty($safe_name)) {
+    $tl_check = $mysqli->query("SELECT 1 FROM employee_master WHERE reporting_manager='$safe_name' AND status='Active' LIMIT 1");
+    if ($tl_check && $tl_check->num_rows > 0) {
+        $is_tl = true;
+    }
+}
 
 if (!empty($employee_id)) {
     $emp_conds[] = "em.employee_id = " . (int)$employee_id;
 } elseif (!empty($team_id)) {
     $emp_conds[] = "em.team_id = " . (int)$team_id;
-} elseif (!empty($actual_tl_name)) {
-    // 3. Table & Chart-ku actual TL name vechu filter panrom (Idhu TL & TM rendu perukkume work aagum)
-    $emp_conds[] = "em.reporting_manager = '$actual_tl_name'";
+} elseif ($is_tl) {
+    $emp_conds[] = "em.reporting_manager = '$safe_name'";
 }
 
 if (!empty($process)) {
@@ -477,50 +348,31 @@ while ($row = $achieved_res->fetch_assoc()) {
 // 4. Fetch Errors (Fixed Week Match & mapping by Name)
 $formatted_week = sprintf("%02d", $week); // converts 7 to '07'
 $error_sql = "SELECT error_made_by,
-                     SUM(CASE WHEN LOWER(internal_external) = 'internal' THEN 1 ELSE 0 END) as internal_errors,
-                     SUM(CASE WHEN LOWER(internal_external) = 'external' THEN 1 ELSE 0 END) as external_errors
+                     SUM(CASE WHEN internal_external = 'Internal' THEN 1 ELSE 0 END) as internal_errors,
+                     SUM(CASE WHEN internal_external = 'External' THEN 1 ELSE 0 END) as external_errors
               FROM error_log
               WHERE ((week = '$week_str' OR week LIKE '%$week%' OR week LIKE '%$formatted_week%') OR (error_date BETWEEN '$start_date' AND '$end_date')) AND status = 'Active'
               GROUP BY error_made_by";
 $error_res = $mysqli->query($error_sql);
 $employee_errors = [];
 while ($row = $error_res->fetch_assoc()) {
-    $err_emp = (string)($row['error_made_by'] ?? '');
-    if ($err_emp !== '') {
-        $employee_errors[$err_emp] = $row;
-    }
+    $employee_errors[$row['error_made_by']] = $row;
 }
 
 // ADDED: Fetch process-wise targets & achieved for accurate "Sum of Process %" calculation
 $pw_targets_sql = "SELECT t1.tm_id, t1.process_id, t1.target_limit FROM daily_targets_xml t1 INNER JOIN (SELECT tm_id, process_id, MAX(id) as latest_id FROM daily_targets_xml GROUP BY tm_id, process_id) t2 ON t1.id = t2.latest_id";
 $pw_targets_res = $mysqli->query($pw_targets_sql);
 $pw_targets = [];
-if ($pw_targets_res) {
-    while($r = $pw_targets_res->fetch_assoc()) { 
-        $t_mid = (string)($r['tm_id'] ?? '');
-        $p_id = (string)($r['process_id'] ?? '');
-        if ($t_mid !== '' && $p_id !== '') {
-            $pw_targets[$t_mid][$p_id] = $r['target_limit']; 
-        }
-    }
-}
+while($r = $pw_targets_res->fetch_assoc()) { $pw_targets[$r['tm_id']][$r['process_id']] = $r['target_limit']; }
 
 $pw_achieved_sql = "SELECT tm_id, process_id, SUM(achieved_target) as proc_achieved FROM daily_achieved_xml WHERE target_date BETWEEN '$start_date' AND '$end_date' GROUP BY tm_id, process_id";
 $pw_achieved_res = $mysqli->query($pw_achieved_sql);
 $pw_achieved = [];
-if ($pw_achieved_res) {
-    while($r = $pw_achieved_res->fetch_assoc()) { 
-        $t_mid = (string)($r['tm_id'] ?? '');
-        $p_id = (string)($r['process_id'] ?? '');
-        if ($t_mid !== '' && $p_id !== '') {
-            $pw_achieved[$t_mid][$p_id] = $r['proc_achieved']; 
-        }
-    }
-}
+while($r = $pw_achieved_res->fetch_assoc()) { $pw_achieved[$r['tm_id']][$r['process_id']] = $r['proc_achieved']; }
 
 $sts = strtotime($start_date);
 $ets = strtotime($end_date);
-$num_days = calculateWorkingDays($start_date, $end_date);
+$num_days = max(1, floor(($ets - $sts) / 86400) + 1);
 
 // 5. Process data and calculations
 $performance_data = [];
@@ -547,9 +399,9 @@ foreach ($employees_res as $emp) {
     }
     $emp['process_display_name'] = !empty($mapped_names) ? implode(', ', array_unique($mapped_names)) : 'Unassigned';
             
-            // Target Pages = Daily Target Limit * Working Days (excluding Sundays & Holidays)
+            // Used employee_id instead of username to fetch the mapped target correctly
             $emp_id = $emp['employee_id'];
-            $emp['target_pages'] = ($employee_targets[$emp_id] ?? 0) * $num_days;
+            $emp['target_pages'] = $employee_targets[$emp_id] ?? 0;
             
             $emp['achieved_pages'] = $employee_achieved[$emp_id] ?? 0;
 
@@ -633,54 +485,13 @@ if ($team_stats['avg_production'] > 0) {
 } else {
     $team_stats['avg_accuracy'] = 0;
 }
-
-// Compute Dynamic Header & Chart Period Label
-$start_m_d = date('m-d', strtotime($start_date));
-$end_m_d   = date('m-d', strtotime($end_date));
-$start_y   = (int)date('Y', strtotime($start_date));
-$end_y     = (int)date('Y', strtotime($end_date));
-
-$period_label = '';
-if ($start_m_d === '04-01' && $end_m_d === '03-31' && $end_y === ($start_y + 1)) {
-    // 1. Financial Year (e.g., 2026 - 2027 (April - March))
-    $period_label = "{$start_y} - {$end_y} (April - March)";
-} else {
-    $first_day = date('Y-m-01', strtotime($start_date));
-    $last_day  = date('Y-m-t', strtotime($start_date));
-    if ($start_date === $first_day && $end_date === $last_day) {
-        // 2. Exact Month (e.g., October 2026)
-        $period_label = date('F Y', strtotime($start_date));
-    } elseif (date('Y-m', strtotime($start_date)) === date('Y-m', strtotime($end_date)) && (strtotime($end_date) - strtotime($start_date)) > 7 * 86400) {
-        // 3. Date range inside same month
-        $period_label = date('F Y', strtotime($start_date));
-    } else {
-        // 4. Week
-        if (!empty($week)) {
-            $period_label = "Week {$week}, {$year}";
-        } else {
-            $period_label = date('d-M-Y', strtotime($start_date)) . ' to ' . date('d-M-Y', strtotime($end_date));
-        }
-    }
-}
-
-// Find Selected Employee Name if filtered
-$selected_employee_label = '';
-if (!empty($employee_id)) {
-    foreach ($all_emp_filter_list as $emp_item) {
-        if ((string)$emp_item['employee_id'] === (string)$employee_id) {
-            $e_code = !empty($emp_item['employee_username']) ? " (" . $emp_item['employee_username'] . ")" : "";
-            $selected_employee_label = " - " . $emp_item['employee_name'] . $e_code;
-            break;
-        }
-    }
-}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meeting Report - Team <?= h($team_leader_team_name) ?></title>
+    <title>Production Report - Team <?= h($team_leader_team_name) ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -714,18 +525,7 @@ if (!empty($employee_id)) {
             align-items: center;
             gap: 10px;
         }
-        .stat-card { 
-            border-radius: 10px; 
-            padding: 20px; 
-            text-align: center; 
-            color: white !important; 
-            transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease;
-            cursor: pointer;
-        }
-        .stat-card:hover {
-            transform: translateY(-8px);
-            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.2);
-        }
+        .stat-card { border-radius: 10px; padding: 20px; text-align: center; color: white !important; }
         .stat-card.employees { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
         .stat-card.target { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
         .stat-card.achieved { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
@@ -740,71 +540,20 @@ if (!empty($employee_id)) {
             overflow-y: auto;
         }
 
-        .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-            width: 100% !important;
-            margin-bottom: 0 !important;
-        }
-
-        .table th,
         .table thead th {
-            background-color: var(--ash, #5e6b77) !important;
+            background-color: var(--ash, #6c757d) !important;
             font-weight: bold;
             font-size: 0.85rem;
             text-transform: uppercase;
             letter-spacing: 0.025em;
             color: white !important;
             padding: 0.8rem 0.5rem;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-top: 1px solid #dee2e6 !important;
+            border: 1px solid #5a6268 !important;
             white-space: nowrap;
             /* ADDED: Sticky properties to freeze the header */
             position: sticky;
             top: 0;
             z-index: 10;
-        }
-
-        .table td,
-        .table tbody td {
-            vertical-align: middle !important;
-            border-bottom: 1px solid #dee2e6 !important;
-        }
-
-        /* Alternating mild ash and white rows matching UQ Process */
-        .table tbody tr:nth-child(even) td:not(.bg-warning):not(.bg-danger) {
-            background-color: #f2f4f6 !important;
-        }
-        .table tbody tr:nth-child(odd) td:not(.bg-warning):not(.bg-danger) {
-            background-color: #ffffff !important;
-        }
-        .table tbody tr:hover td:not(.bg-warning):not(.bg-danger) {
-            background-color: #e9ecef !important;
-        }
-
-        /* Sticky S.No column row background sync */
-        .table tbody tr:nth-child(even) td.sticky-col-1 {
-            background-color: #f2f4f6 !important;
-        }
-        .table tbody tr:nth-child(odd) td.sticky-col-1 {
-            background-color: #ffffff !important;
-        }
-        .table tbody tr:hover td.sticky-col-1 {
-            background-color: #e9ecef !important;
-        }
-
-        /* Preserve summary row and error highlight styling */
-        .table tbody tr.table-secondary td {
-            background-color: #e2e3e5 !important;
-            font-weight: bold;
-        }
-        .table tbody tr td.bg-warning {
-            background-color: #ffc000 !important;
-            color: #000000 !important;
-        }
-        .table tbody tr td.bg-danger {
-            background-color: #ff0000 !important;
-            color: #ffffff !important;
         }
         .team-badge { font-size: 1.2em; padding: 10px 20px; }
         .chart-container { height: 400px; }
@@ -819,8 +568,8 @@ if (!empty($employee_id)) {
         <!-- Header with Title -->
         <div class="page-title-container">
             <div>
-                <h4 class="mb-1 text-white"><i class="fas fa-file-alt me-2"></i>Meeting Report</h4>
-                <p class="text-white-50 mb-0 small">Team: <?= h($team_leader_team_name) ?> | <?= h($period_label) ?> (<?= date('d-m-Y', strtotime($start_date)) ?> to <?= date('d-m-Y', strtotime($end_date)) ?>)<?= !empty($selected_employee_label) ? ' | ' . h(ltrim($selected_employee_label, ' - ')) : '' ?></p>
+                <h4 class="mb-1 text-white"><i class="fas fa-file-alt me-2"></i>PRODUCTION REPORT</h4>
+                <p class="text-white-50 mb-0 small">Team: <?= h($team_leader_team_name) ?> | Week <?= $week ?>, <?= $year ?> (<?= date('d-m-Y', strtotime($start_date)) ?> to <?= date('d-m-Y', strtotime($end_date)) ?>)</p>
             </div>
         </div>
 
@@ -872,71 +621,20 @@ if (!empty($employee_id)) {
                     <select id="week_selector" class="form-select form-select-sm">
                         <option value="">Custom Date</option>
                         <?php
-                        $current_month = (int)date('n');
-                        $fy_yr = (int)date('Y');
+                        $current_month = date('n');
+                        $fy_yr = date('Y');
                         if ($current_month < 4) { $fy_yr--; }
-                        $fiscal_weeks = getFiscalWeeks($fy_yr);
-                        foreach ($fiscal_weeks as $fw) {
-                            $w = $fw['week'];
-                            $w_start = $fw['start'];
-                            $w_end = $fw['end'];
-                            $w_start_fmt = date('d-M-y', strtotime($w_start));
-                            $w_end_fmt = date('d-M-y', strtotime($w_end));
+                        $dto_filter = new DateTime("first monday of april $fy_yr");
+                        for ($w = 1; $w <= 52; $w++) {
+                            $w_start = $dto_filter->format('Y-m-d');
+                            $w_start_dmy = $dto_filter->format('d-m-Y');
+                            $end_dto = clone $dto_filter;
+                            $end_dto->modify('+5 days');
+                            $w_end = $end_dto->format('Y-m-d');
                             $val = "{$w_start}|{$w_end}";
                             $selected = ($val === "$start_date|$end_date" || ((int)$week === $w && empty($start_date_param))) ? 'selected' : '';
-                            echo "<option value='{$val}' {$selected} data-week='{$w}' data-year='{$fy_yr}'>Week {$w} ({$w_start_fmt} to {$w_end_fmt})</option>";
-                        }
-                        ?>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label fw-semibold">Select Month</label>
-                    <select id="month_selector" class="form-select form-select-sm">
-                        <option value="">Select Month</option>
-                        <?php
-                        $fy_base = date('Y');
-                        if (date('n') < 4) { $fy_base--; }
-                        $fy_months = [
-                            ['m' => 4, 'y' => $fy_base, 'name' => 'April'],
-                            ['m' => 5, 'y' => $fy_base, 'name' => 'May'],
-                            ['m' => 6, 'y' => $fy_base, 'name' => 'June'],
-                            ['m' => 7, 'y' => $fy_base, 'name' => 'July'],
-                            ['m' => 8, 'y' => $fy_base, 'name' => 'August'],
-                            ['m' => 9, 'y' => $fy_base, 'name' => 'September'],
-                            ['m' => 10, 'y' => $fy_base, 'name' => 'October'],
-                            ['m' => 11, 'y' => $fy_base, 'name' => 'November'],
-                            ['m' => 12, 'y' => $fy_base, 'name' => 'December'],
-                            ['m' => 1, 'y' => $fy_base + 1, 'name' => 'January'],
-                            ['m' => 2, 'y' => $fy_base + 1, 'name' => 'February'],
-                            ['m' => 3, 'y' => $fy_base + 1, 'name' => 'March']
-                        ];
-                        foreach ($fy_months as $fym) {
-                            $m_str = str_pad($fym['m'], 2, '0', STR_PAD_LEFT);
-                            $y_str = $fym['y'];
-                            $m_start = "{$y_str}-{$m_str}-01";
-                            $last_day = date('t', strtotime($m_start));
-                            $m_end = "{$y_str}-{$m_str}-{$last_day}";
-                            $val = "{$m_start}|{$m_end}";
-                            $selected = ($val === "$start_date|$end_date") ? 'selected' : '';
-                            echo "<option value='{$val}' {$selected}>{$fym['name']} {$y_str}</option>";
-                        }
-                        ?>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label fw-semibold">Select Year</label>
-                    <select id="year_selector" class="form-select form-select-sm">
-                        <option value="">Select Year</option>
-                        <?php
-                        $curr_fy_start = (int)date('Y');
-                        if ((int)date('n') < 4) { $curr_fy_start--; }
-                        for ($fy = $curr_fy_start + 1; $fy >= $curr_fy_start - 3; $fy--) {
-                            $fy_next = $fy + 1;
-                            $fy_start_date = "$fy-04-01";
-                            $fy_end_date = "$fy_next-03-31";
-                            $val = "{$fy_start_date}|{$fy_end_date}";
-                            $selected = ($val === "$start_date|$end_date") ? 'selected' : '';
-                            echo "<option value='{$val}' {$selected}>{$fy} - {$fy_next} (April - March)</option>";
+                            echo "<option value='{$val}' {$selected} data-week='{$w}' data-year='{$fy_yr}'>Week {$w} ({$w_start_dmy})</option>";
+                            $dto_filter->modify('+1 week');
                         }
                         ?>
                     </select>
@@ -976,9 +674,9 @@ if (!empty($employee_id)) {
                 </div>
                 <input type="hidden" name="week" id="hidden_week" value="<?= h($week) ?>">
                 <input type="hidden" name="year" id="hidden_year" value="<?= h($year) ?>">
-                <div class="col-md-4 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="xml_weekly_report.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-primary btn-sm me-2"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="xml_weekly_report.php" class="btn btn-secondary btn-sm"><i class="fas fa-times me-1"></i> Clear Filters</a>
                 </div>
             </form>
         </div>
@@ -993,7 +691,7 @@ if (!empty($employee_id)) {
                     <table class="table table-bordered table-hover">
                         <thead>
                             <tr>
-                                <th class="sticky-col-1">S.No</th>
+                                <th>S.No</th>
                                 <th>ID</th>
                                 <th>Name</th>
                                 <th>Exp</th>
@@ -1016,24 +714,24 @@ if (!empty($employee_id)) {
                                 <?php $counter = 1; ?>
                                 <?php foreach($performance_data as $emp): ?>
                                 <tr class="text-center align-middle">
-                                    <td class="fw-bold sticky-col-1"><?= $counter++ ?></td>
+                                    <td class="fw-bold"><?= $counter++ ?></td>
                                     <td><?= h($emp['employee_username']) ?></td>
                                     <td class="text-start text-nowrap"><?= h($emp['employee_name']) ?></td>
                                     <td><?= h($emp['experience']) ?></td>
-                                    <td><?= h($emp['process_display_name'] ?? 'Unassigned') ?></td>
+                                    <td class="fw-bold"><?= h($emp['process_display_name'] ?? 'Unassigned') ?></td>
                                     <td><?= number_format($emp['target_pages']) ?></td>
                                     <td><?= number_format($emp['achieved_pages']) ?></td>
                                     <td><?= number_format($emp['production_percentage'], 1) ?>%</td>
                                     
-                                    <!-- Colors matching ce_meeting: yellow (#ffc000) for int error, red (#ff0000) for ext error -->
-                                    <td class="fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= $emp['internal_errors'] ?></td>
-                                    <td class="fw-bold text-danger"><?= $emp['internal_error_points'] ?></td>
+                                    <!-- Colors based on excel logic: yellow for int error, red for ext error -->
+                                    <td class="<?= $emp['internal_errors'] > 0 ? 'bg-warning text-dark fw-bold' : '' ?>"><?= $emp['internal_errors'] ?></td>
+                                    <td class="<?= $emp['internal_error_points'] > 0 ? 'bg-warning text-dark' : '' ?>"><?= $emp['internal_error_points'] ?></td>
                                     
-                                    <td class="fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= $emp['external_errors'] ?></td>
-                                    <td class="fw-bold text-danger"><?= $emp['external_error_points'] ?></td>
+                                    <td class="<?= $emp['external_errors'] > 0 ? 'bg-danger text-white fw-bold' : '' ?>"><?= $emp['external_errors'] ?></td>
+                                    <td class="<?= $emp['external_error_points'] > 0 ? 'bg-danger text-white' : '' ?>"><?= $emp['external_error_points'] ?></td>
                                     
                                     <td class="fw-bold"><?= number_format($emp['net_prod_percentage'], 1) ?></td>
-                                    <td class="fw-bold"><?= number_format($emp['accuracy_percentage'], 2) ?>%</td>
+                                    <td><?= number_format($emp['accuracy_percentage'], 2) ?>%</td>
                                     <td class="p-1">
                                         <input type="text" class="form-control form-control-sm text-center" name="leave[<?= h($emp['employee_username']) ?>]" value="0" style="min-width: 60px;">
                                     </td>
@@ -1078,7 +776,7 @@ if (!empty($employee_id)) {
         <!-- Performance Chart (CHART NEXT) -->
         <div class="card mb-4">
             <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Performance Chart - <?= h($period_label . $selected_employee_label) ?></h5>
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Performance Chart - Week <?= $week ?>, <?= $year ?></h5>
             </div>
             <div class="card-body">
                 <div class="chart-container">
@@ -1098,8 +796,6 @@ if (!empty($employee_id)) {
                 var dates = val.split('|');
                 $('input[name="start_date"]').val(dates[0]);
                 $('input[name="end_date"]').val(dates[1]);
-                $('#month_selector').val('');
-                $('#year_selector').val('');
                 var selectedWeek = $(this).find('option:selected').data('week');
                 var selectedYear = $(this).find('option:selected').data('year');
                 if (selectedWeek) {
@@ -1111,69 +807,17 @@ if (!empty($employee_id)) {
             }
         });
 
-        // Auto-fill Start and End dates when a Month is selected
-        $('#month_selector').change(function() {
-            var val = $(this).val();
-            if (val) {
-                var dates = val.split('|');
-                $('input[name="start_date"]').val(dates[0]);
-                $('input[name="end_date"]').val(dates[1]);
-                $('#week_selector').val('');
-                $('#year_selector').val('');
-                $('#hidden_week').val('');
-            }
-        });
-
-        // Auto-fill Start and End dates when a Year is selected
-        $('#year_selector').change(function() {
-            var val = $(this).val();
-            if (val) {
-                var dates = val.split('|');
-                $('input[name="start_date"]').val(dates[0]);
-                $('input[name="end_date"]').val(dates[1]);
-                $('#week_selector').val('');
-                $('#month_selector').val('');
-                $('#hidden_week').val('');
-            }
-        });
-
         // Calculate dynamic maximum for Y axis so values like 121.5% have proper headroom
         const netProdData = <?= json_encode($chart_net_prod) ?>;
         const accuracyData = <?= json_encode($chart_accuracy) ?>;
         const allValues = [...netProdData, ...accuracyData].map(Number).filter(v => !isNaN(v));
         const maxVal = allValues.length ? Math.max(...allValues) : 100;
-        const computedYMax = Math.max(120, Math.ceil((maxVal + 18) / 20) * 20);
-
-        // Plugin to display percentage on top of each bar
-        const barTopLabelPlugin = {
-            id: 'barTopLabelPlugin',
-            afterDatasetsDraw(chart) {
-                const ctx = chart.ctx;
-                chart.data.datasets.forEach((dataset, datasetIndex) => {
-                    const meta = chart.getDatasetMeta(datasetIndex);
-                    if (!meta.hidden) {
-                        meta.data.forEach((element, index) => {
-                            const val = dataset.data[index];
-                            if (val !== undefined && val !== null && !isNaN(val) && val > 0) {
-                                ctx.save();
-                                ctx.font = 'bold 11px sans-serif';
-                                ctx.fillStyle = '#1e293b';
-                                ctx.textAlign = 'center';
-                                ctx.textBaseline = 'bottom';
-                                ctx.fillText(val + '%', element.x, element.y - 3);
-                                ctx.restore();
-                            }
-                        });
-                    }
-                });
-            }
-        };
+        const computedYMax = Math.max(120, Math.ceil((maxVal + 10) / 20) * 20);
 
         // Performance Chart
         const ctx = document.getElementById('performanceChart').getContext('2d');
         const performanceChart = new Chart(ctx, {
             type: 'bar',
-            plugins: [barTopLabelPlugin],
             data: {
                 labels: <?= json_encode($chart_labels) ?>,
                 datasets: [{
@@ -1221,7 +865,7 @@ if (!empty($employee_id)) {
                     },
                     title: {
                         display: true,
-                        text: <?= json_encode('Performance Comparison - ' . $period_label . $selected_employee_label) ?>
+                        text: 'Performance Comparison - Week <?= $week ?>, <?= $year ?>'
                     }
                 }
             }

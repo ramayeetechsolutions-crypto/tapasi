@@ -14,36 +14,8 @@ if (!isset($_SESSION['itname']) && !isset($_SESSION['infoname']) && !isset($_SES
 $currentPage = basename($_SERVER['PHP_SELF']);
 $username = htmlspecialchars($_SESSION['username'] ?? 'User');
 
-// Fetch employee name from DB
-$displayName = $_SESSION['ename'] ?? '';
-if (empty($displayName) || $displayName === $username) {
-    if (!isset($mysqli)) {
-        require_once __DIR__ . '/../db.php';
-    }
-    if (isset($mysqli)) {
-        $u_val = $_SESSION['username'] ?? '';
-        $nStmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE employee_username = ? LIMIT 1");
-        if ($nStmt) {
-            $nStmt->bind_param("s", $u_val);
-            $nStmt->execute();
-            $nRes = $nStmt->get_result();
-            if ($nRow = $nRes->fetch_assoc()) {
-                if (!empty($nRow['employee_name'])) {
-                    $displayName = $nRow['employee_name'];
-                    $_SESSION['ename'] = $displayName;
-                }
-            }
-            $nStmt->close();
-        }
-    }
-}
-if (empty($displayName)) {
-    $displayName = $username;
-}
-
 // Helper arrays to keep parent menu highlighted when a child page is active
-$myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
-$employeePages = ['employee_master.php', 'employee_add.php'];
+$myAccountPages = ['employee_regby_emp.php', 'employee.php'];
 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
 $reportPages = ['error_entry_team.php', 'error_entry.php'];
 ?>
@@ -311,49 +283,12 @@ $reportPages = ['error_entry_team.php', 'error_entry.php'];
                 color: var(--white);
             }
         }
-
-        /* Zebra Striping & Table Row Colors matching UQ Process */
-        .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-        }
-        .table thead th,
-        table thead th {
-            border-bottom: 1px solid #dee2e6 !important;
-            border-top: 1px solid #dee2e6 !important;
-        }
-        .table td,
-        .table tbody td,
-        table tbody td {
-            vertical-align: middle !important;
-            border-bottom: 1px solid #dee2e6 !important;
-        }
-        .table:not(.details-table) tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
-        table:not(.details-table) tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
-        .table:not(.details-table).table-striped tbody tr:nth-of-type(odd) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
-        .table-striped:not(.details-table) tbody tr:nth-of-type(odd) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value) {
-            background-color: #f8f9fa !important;
-        }
-        .table:not(.details-table) tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
-        table:not(.details-table) tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
-        .table:not(.details-table).table-striped tbody tr:nth-of-type(even) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value),
-        .table-striped:not(.details-table) tbody tr:nth-of-type(even) > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.field-name):not(.field-value) {
-            background-color: #ffffff !important;
-        }
-
-        .table tbody tr:hover td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
-        table tbody tr:hover td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
-        .table-hover tbody tr:hover td:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
-        .table.table-hover tbody tr:hover > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *),
-        .table-hover tbody tr:hover > *:not(.bg-primary):not(.bg-success):not(.bg-danger):not(.bg-warning):not(.bg-info):not(.table-success):not(.table-danger):not(.table-warning):not(.table-info):not(.table-secondary):not(.details-table *) {
-            background-color: #e8f4fd !important;
-        }
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
 </head>
 
-<body class="it-module">
+<body>
     <!-- Header -->
     <header>
         <div class="header-container">
@@ -383,20 +318,8 @@ $reportPages = ['error_entry_team.php', 'error_entry.php'];
                             <i class="fas fa-user-circle"></i> My Account
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Update Profile</a></li>
-                            <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> Verify Details</a></li>
-                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-calendar-check"></i> Permission & OT</a></li>
-                        </ul>
-                    </li>
-
-                    <!-- Employee -->
-                    <li>
-                        <a href="#" onclick="return false;"
-                            class="<?php echo (in_array($currentPage, $employeePages)) ? 'active' : ''; ?>">
-                            <i class="fas fa-user-tie"></i> Employee
-                        </a>
-                        <ul class="nav-dropdown">
-                            <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
+                            <li><a href="employee_regby_emp.php"><i class="fas fa-user-edit"></i> Update Profile</a></li>
+                            <li><a href="employee.php"><i class="fas fa-check-circle"></i> Verify Details</a></li>
                         </ul>
                     </li>
 
@@ -407,8 +330,8 @@ $reportPages = ['error_entry_team.php', 'error_entry.php'];
                             <i class="fas fa-tools"></i> System
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>"><i class="fas fa-desktop"></i> System Details</a></li>
-                            <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
+                            <li><a href="my_system_details.php"><i class="fas fa-desktop"></i> System Details</a></li>
+                            <li><a href="ticketmanagementexecutive.php"><i class="fas fa-headset"></i> Complaints</a></li>
                         </ul>
                     </li>
 
@@ -419,7 +342,7 @@ $reportPages = ['error_entry_team.php', 'error_entry.php'];
                             <i class="fas fa-file-invoice"></i> Reports
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="error_entry_team.php" class="<?= $currentPage === 'error_entry_team.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
+                            <li><a href="error_entry_team.php"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
                         </ul>
                     </li>
 
@@ -431,14 +354,8 @@ $reportPages = ['error_entry_team.php', 'error_entry.php'];
                 <!-- User Profile Menu -->
                 <ul class="nav-menu">
                     <li>
-                        <?php 
-                        $user_role = $_SESSION["role_name"] ?? '';
-                        $is_it_tl = ($user_role !== 'TM');
-                        $user_badge = $is_it_tl ? 'IT TL' : 'IT TM';
-                        ?>
-                        <a href="#" onclick="return false;"><i class="fas fa-user-circle"></i> <?= $user_badge ?> - <?php echo $username; ?></a>
+                        <a href="#" onclick="return false;"><i class="fas fa-user-circle"></i> IT - <?php echo $username; ?></a>
                         <ul class="nav-dropdown" style="left: auto; right: 0; border-radius: 8px;">
-                            <li><a href="change_password.php"><i class="fas fa-key"></i> Change Password</a></li>
                             <li><a href="../logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
                         </ul>
                     </li>

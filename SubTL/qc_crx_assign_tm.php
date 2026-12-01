@@ -68,9 +68,8 @@ $check_columns = [
     'pag_crx_assigned_to' => "VARCHAR(100) NULL DEFAULT NULL",
     'pag_crx_start_time' => "TIME NULL DEFAULT NULL",
     'pag_crx_end_time' => "TIME NULL DEFAULT NULL",
-    'pag_crx_count' => "VARCHAR(50) NULL DEFAULT '0'",
     'img_tab_stage' => "VARCHAR(100) NULL DEFAULT NULL",
-    'is_moved' => "TINYINT(1) NOT NULL DEFAULT 0"
+    'is_moved' => "TINYINT(1) DEFAULT 0"
 ];
 foreach ($check_columns as $col => $definition) {
     $check = $mysqli->query("SHOW COLUMNS FROM qc_crx LIKE '$col'");
@@ -78,6 +77,8 @@ foreach ($check_columns as $col => $definition) {
         $mysqli->query("ALTER TABLE qc_crx ADD COLUMN $col $definition");
     }
 }
+// Auto-migrate old 'Moved' data to the new is_moved column
+$mysqli->query("UPDATE qc_crx SET is_moved = 1, qc_crx_stage = NULL WHERE qc_crx_stage = 'Moved'");
 
 // --- AUTO SYNC JOBS FROM JOBS TABLE INTO QC_CRX ---
 $mysqli->query("INSERT IGNORE INTO qc_crx (job_id, date, client, journal_issue, article, process, status, created_at, last_updated)
@@ -128,7 +129,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['qc_start_time', 'qc_end_time', 'dispatch_date', 'upload_by', 'path', 'priority', 'qc_crx_stage', 'pag_crx_stage', 'pag_crx_assigned_to', 'pag_crx_start_time', 'pag_crx_end_time', 'img_tab_stage', 'pag_crx_count'];
+    $allowed_fields = ['qc_start_time', 'qc_end_time', 'dispatch_date', 'upload_by', 'path', 'priority', 'qc_crx_stage', 'pag_crx_stage', 'pag_crx_assigned_to', 'pag_crx_start_time', 'pag_crx_end_time', 'img_tab_stage'];
     if (in_array($field, $allowed_fields)) {
         if ($field === 'pag_crx_assigned_to' && !$is_tl_or_subtl && $val !== '') {
             $chk_stmt = $mysqli->prepare("SELECT pag_crx_assigned_to FROM qc_crx WHERE id = ?");
@@ -337,29 +338,6 @@ if ($emp_filter_res) {
     }
 }
 
-// Only TS/QC team members for filter section dropdowns
-$ts_filter_tms = [];
-$res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
-                                FROM employee_master em 
-                                WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
-                                  AND em.status = 'Active' 
-                                  AND (
-                                      FIND_IN_SET('3', em.process) 
-                                      OR FIND_IN_SET('20', em.process) 
-                                      OR FIND_IN_SET('68', em.process) 
-                                      OR FIND_IN_SET('67', em.process) 
-                                      OR FIND_IN_SET('9', em.process) 
-                                      OR em.process = 'TS' 
-                                      OR em.team_id = 5
-                                  ) 
-                                  AND em.employee_username != 'TPS026' 
-                                ORDER BY em.employee_name ASC");
-if ($res_ts_filter) {
-    while ($ts_row = $res_ts_filter->fetch_assoc()) {
-        $ts_filter_tms[] = $ts_row;
-    }
-}
-
 $emp_map = [];
 $emp_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master");
 if ($emp_res) {
@@ -503,7 +481,7 @@ $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC'
 // 3. THE CRITICAL CONDITION: PAG phase OR LE phase must be 'Completed'
 $where_conditions = [
     "(qc.status IN ('Completed', 'Done') OR EXISTS (SELECT 1 FROM qc q_chk WHERE q_chk.job_id = qc.job_id AND q_chk.status IN ('Completed', 'Done')))",
-    "(COALESCE(qc.is_moved, 0) = 0 AND (qc.qc_crx_stage IS NULL OR qc.qc_crx_stage != 'Moved'))",
+    "(qc.is_moved = 0 OR qc.is_moved IS NULL)",
     "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'CE+TS', 'CE+TS+XML', 'TS', 'TS+XML', 'LE', 'CE+LE', 'CE+LE+XML', 'CE+PAG+LE')",
     "(
         EXISTS (SELECT 1 FROM pag WHERE pag.job_id = qc.job_id AND (pag.status = 'Completed' OR pag.status = 'Done'))
@@ -593,7 +571,7 @@ $qc_query = "SELECT qc.*,
                     pag.created_at as pag_received_date,
                     pag.done_by as pag_table_done_by,
                     pag.assigned_to_pag as pag_assigned_to,
-                    pag.eq, pag.pages, pag.images, pag.tables_count, pag.table_status, pag.assigned_to_table, pag.assigned_to_table_fqa, pag.status as pag_status,
+                    pag.eq, pag.pages, pag.images, pag.tables_count, pag.status as pag_status,
                     q_orig.assigned_to_qc as orig_qc_tm, q_orig.status as orig_qc_status,
                     qc.rtat, qc.atat,
                     (SELECT upload_by FROM job_uploads WHERE job_id = j.job_id ORDER BY id DESC LIMIT 1) as job_upload_by,
@@ -681,117 +659,10 @@ require 'header.php';
         .filter-section { background: white; border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem; border: 1px solid #e2e8f0; }
         .table-container { background: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
         .table { margin-bottom: 0; }
-        /* Grid Table Styles - Matching xml/xml_unique_start.php (Single 1px #dee2e6 lines) */
-        .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-        }
-        .table th,
-        .table thead th,
-        .table-sticky-assign thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border-top: 1px solid #dee2e6 !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-right: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            font-weight: 600;
-            font-size: 11px !important;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-            padding: 6px 8px !important;
-            white-space: nowrap;
-            text-align: center;
-            vertical-align: middle;
-            box-shadow: none !important;
-        }
-        .table th:first-child,
-        .table thead th:first-child,
-        .table-sticky-assign thead th:first-child {
-            border-left: 1px solid #dee2e6 !important;
-        }
-        
-        .table td,
-        .table tbody td,
-        .table-sticky-assign tbody td {
-            vertical-align: middle !important;
-            padding: 4px 6px !important;
-            font-size: 10px !important;
-            color: #334155 !important;
-            border-top: none !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-right: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            text-align: center;
-            white-space: nowrap;
-            line-height: 1.25 !important;
-        }
-        .table td:first-child,
-        .table tbody td:first-child,
-        .table-sticky-assign tbody td:first-child {
-            border-left: 1px solid #dee2e6 !important;
-        }
-
-        .table tbody td *,
-        .table-sticky-assign tbody td * {
-            font-size: 10px !important;
-        }
-
-        .table tbody td small,
-        .table-sticky-assign tbody td small {
-            font-size: 9px !important;
-            line-height: 1.1 !important;
-        }
-
-        .table .badge,
-        .table-sticky-assign .badge {
-            font-size: 10px !important;
-            padding: 2px 6px !important;
-            font-weight: 600 !important;
-            border-radius: 4px !important;
-        }
-
-        .table th.sticky-assign-col-last,
-        .table thead th.sticky-assign-col-last,
-        .table td.sticky-assign-col-last,
-        .table tbody td.sticky-assign-col-last,
-        .sticky-assign-col-last {
-            border-right: 1px solid #dee2e6 !important;
-        }
-        
-        .table> :not(caption)>*>*,
-        .table-sticky-assign> :not(caption)>*>*,
-        .table-striped>tbody>tr:nth-of-type(odd)>*,
-        .table-striped>tbody>tr:nth-of-type(even)>* {
-            --bs-table-accent-bg: transparent !important;
-            box-shadow: none !important;
-        }
-
-        /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
-        .table tbody tr:nth-child(even) td,
-        .table-sticky-assign tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td,
-        .table-sticky-assign tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td,
-        .table-sticky-assign tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell,
-        .table-sticky-assign tbody tr:hover td.sticky-assign-col,
-        .table-sticky-assign tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
-        }
+        .table thead th { background-color: #707981 !important; color: white !important; font-weight: bold; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.025em; padding: 0.8rem 0.5rem; border: 1px solid #5a6268 !important; white-space: nowrap; }
+        .table tbody td { padding: 0.6rem 0.4rem; font-size: 0.75rem; color: #334155; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
+        .table tbody tr:hover { background-color: #f8fafc; }
+        .table tbody tr.assigned { background-color: #fdf2f8; }
         .status-badge { display: inline-block; padding: 0.2rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 500; }
         .status-pending { background: #fef3c7; color: #92400e; }
         .status-progress { background: #dbeafe; color: #1e40af; }
@@ -805,31 +676,10 @@ require 'header.php';
         .text-truncate { max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .empty-state { text-align: center; padding: 3rem; }
         .empty-state i { font-size: 3rem; color: #cbd5e1; margin-bottom: 1rem; }
-        .due-date {
-            font-size: 11px !important;
-            font-weight: 600 !important;
-            padding: 2px 7px !important;
-            border-radius: 4px !important;
-            letter-spacing: 0.01em !important;
-            box-shadow: none !important;
-            border: 1px solid transparent !important;
-            display: inline-flex !important;
-            align-items: center !important;
-            gap: 4px !important;
-            line-height: 1.3 !important;
-            white-space: nowrap !important;
-        }
-        
-        .due-date.urgent,
-        .due-date.warning {
-            background-color: #fee2e2 !important;
-            color: #dc2626 !important;
-        }
-        
-        .due-date.normal {
-            background-color: #dcfce7 !important;
-            color: #15803d !important;
-        }
+        .due-date { font-weight: 500; }
+        .due-date.urgent { color: #dc2626; }
+        .due-date.warning { color: #d97706; }
+        .due-date.normal { color: #059669; }
         .assignment-cell { min-width: 160px; }
         .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); display: none; justify-content: center; align-items: center; z-index: 9999; }
         .loading-overlay.active { display: flex; }
@@ -949,7 +799,7 @@ require 'header.php';
                     <label class="form-label small">Employee</label>
                     <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
-                        <?php foreach ($ts_filter_tms as $emp): ?>
+                        <?php foreach ($all_employees as $emp): ?>
                             <option value="<?= h($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($emp['employee_name']) ?> (<?= h($emp['employee_username']) ?>)
                             </option>
@@ -960,7 +810,7 @@ require 'header.php';
                     <label class="form-label small">QC TM</label>
                     <select name="qc_tm" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
-                        <?php foreach ($ts_filter_tms as $tm): ?>
+                        <?php foreach ($tms as $tm): ?>
                             <option value="<?= h($tm['employee_username']) ?>" 
                                 <?= $qc_tm_filter == $tm['employee_username'] ? 'selected' : '' ?>>
                                 <?= h($tm['employee_name']) ?>
@@ -998,15 +848,15 @@ require 'header.php';
         <!-- Main Grid/Table -->
         <div class="table-container">
             <div class="table-responsive">
-                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1200px; border-collapse: separate; border-spacing: 0;">
+                <table class="table table-hover table-bordered" style="min-width: 1200px; border-collapse: collapse;">
                     <thead>
                         <tr>
-                            <th>LE Moved Dt</th>
-                            <th>CE Moved Dt</th>
-                            <th>Rec. Date</th>
+                            <th>LE moved Date</th>
+                            <th>CE moved Date</th>
+                            <th>Recevied Date</th>
                             <th>Client</th>
                             <th>Journal</th>
-                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
+                            <th>Articles</th>
                             <th>EQN</th>
                             <th>Pages</th>
                             <th>Images</th>
@@ -1018,12 +868,12 @@ require 'header.php';
                             <th>Due Date</th>
                             <th>R-TAT</th>
                             <th>A-TAT</th>
+                            <th>Dispatch Date</th>
+                            <th>Upload By</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
                             <th>IMG_TAB_Stage</th>
                             <th>Path</th>
-                            <th>Dispatch Date</th>
-                            <th>Upload By</th>
                             <th>Priority</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
@@ -1035,17 +885,6 @@ require 'header.php';
                                 $has_qc = !empty($row['assigned_to_qc']);
                                 $row_class = $has_qc ? 'assigned' : '';
                                 $qc_stat = $row['status'] ?? 'Need to Assign';
-
-                                // Due date color coding
-                                $days_remaining = $row['days_remaining'] ?? 0;
-                                $due_class = '';
-                                if ($days_remaining <= 2) {
-                                    $due_class = 'urgent';
-                                } elseif ($days_remaining < 4) {
-                                    $due_class = 'warning';
-                                } else {
-                                    $due_class = 'normal';
-                                }
                             ?>
                                 <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>">
                                     <!-- Date Fields -->
@@ -1056,31 +895,13 @@ require 'header.php';
                                     <!-- Job Info -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
                                     <td><?= h($row['journal_issue'] ?? $row['jobs_issue'] ?? 'N/A') ?></td>
-                                    <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['article'] ?? $row['jobs_article'] ?? '') ?>"><?= h($row['article'] ?? $row['jobs_article'] ?? 'N/A') ?></td>
+                                    <td><?= h($row['article'] ?? $row['jobs_article'] ?? 'N/A') ?></td>
                                     
                                     <!-- Counts -->
                                     <td><?= h($row['eq'] ?? '0') ?></td>
                                     <td><?= h($row['pages'] ?? '0') ?></td>
                                     <td><?= h($row['images'] ?? '0') ?></td>
-                                    <!-- Tables Column with Status and Member -->
-                                    <?php 
-                                        $tbl_cnt = !empty($row['tables_count']) ? $row['tables_count'] : '0';
-                                        $tbl_stat = !empty($row['table_status']) ? $row['table_status'] : ($tbl_cnt > 0 ? 'Completed' : 'Pending');
-                                        $tbl_done = in_array($tbl_stat, ['Completed', 'Done']);
-                                        $tbl_cls = $tbl_done ? 'bg-success' : 'bg-secondary';
-                                        $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
-                                    ?>
-                                    <td>
-                                        <span class="badge <?= $tbl_cls ?>"><?= h($tbl_stat) ?></span>
-                                        <?php if (!empty($tbl_emp)): 
-                                            $tbl_name = $emp_map[$tbl_emp] ?? '';
-                                            $tbl_display = $tbl_name ? h($tbl_name) . " (" . h($tbl_emp) . ")" : h($tbl_emp);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $tbl_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <td><?= h($row['tables_count'] ?? '0') ?></td>
                                     
                                     <!-- Other Statuses -->
                                     <?php 
@@ -1153,42 +974,42 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Tail Columns -->
-                                    <td>
-                                        <?php 
-                                        $due = $row['job_due_date'] ?? $row['due_date'] ?? '';
-                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
-                                        ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
-                                                <?= formatDate(substr($due, 0, 10)) ?>
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="text-muted">—</span>
-                                        <?php endif; ?>
-                                    </td>
+                                    <td><?= !empty($row['job_due_date'] ?? $row['due_date']) ? formatDate(substr($row['job_due_date'] ?? $row['due_date'], 0, 10)) : '—' ?></td>
                                     <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
                                     <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
+                                    
+                                    <!-- Dispatch Date -->
+                                    <td>
+                                        <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
+                                    </td>
+                                    
+                                    <!-- Upload By Dropdown -->
+                                    <td>
+                                        <select class="form-select form-select-sm p-1" style="min-width: 100px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'upload_by', this.value)">
+                                            <option value="">Select TM</option>
+                                            <?php foreach ($tms as $tm): ?>
+                                                <option value="<?= h($tm['employee_username']) ?>" <?= (($row['upload_by'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
+                                                    <?= h($tm['employee_name']) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </td>
                                     
                                     <!-- QC_CRX_Stage Column -->
                                     <td>
                                         <select class="form-select form-select-sm p-1" style="min-width: 130px; font-size: 11px; <?= getStageSelectStyle($row['qc_crx_stage'] ?? '') ?>" 
-                                                onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'qc_crx_stage', this.value); if(this.value === 'Moved') { setTimeout(() => window.location.reload(), 500); }">
+                                                onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'qc_crx_stage', this.value);">
                                             <option value="">Select</option>
                                             <option value="QC_CRX" <?= (($row['qc_crx_stage'] ?? '') == 'QC_CRX') ? 'selected' : '' ?>>QC_CRX</option>
                                             <option value="QC_Complete" <?= (($row['qc_crx_stage'] ?? '') == 'QC_Complete') ? 'selected' : '' ?>>QC_Complete</option>
                                             <option value="QC_RECRX" <?= (($row['qc_crx_stage'] ?? '') == 'QC_RECRX') ? 'selected' : '' ?>>QC_RECRX</option>
                                             <option value="QC_RECRX_COMPLETE" <?= (($row['qc_crx_stage'] ?? '') == 'QC_RECRX_COMPLETE') ? 'selected' : '' ?>>QC_RECRX_COMPLETE</option>
-                                            <option value="Moved" <?= (($row['qc_crx_stage'] ?? '') == 'Moved') ? 'selected' : '' ?>>Moved</option>
                                         </select>
                                     </td>
 
                                     <!-- PAG_CRX_Stage Column -->
                                     <td style="min-width: 180px; vertical-align: top; padding: 6px;">
                                         <div class="space-y-1">
-                                            <!-- Count Input -->
-                                            <div class="mb-1">
-                                                <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['pag_crx_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pag_crx_count', this.value)">
-                                            </div>
-
                                             <!-- Stage Dropdown -->
                                             <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; width: 100%; height: 22px; <?= getStageSelectStyle($row['pag_crx_stage'] ?? '') ?>" 
                                                     onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'pag_crx_stage', this.value)">
@@ -1203,7 +1024,7 @@ require 'header.php';
                                                     data-previous="<?= h($row['pag_crx_assigned_to'] ?? '') ?>"
                                                     onchange="updateInlineField(<?= $row['id'] ?>, 'pag_crx_assigned_to', this.value, this)">
                                                 <option value="">Assign PAG-CRX</option>
-                                                <?php foreach ($ts_filter_tms as $tm): ?>
+                                                <?php foreach ($tms as $tm): ?>
                                                     <option value="<?= h($tm['employee_username']) ?>" <?= (($row['pag_crx_assigned_to'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
                                                         <?= h($tm['employee_name']) ?>
                                                     </option>
@@ -1250,23 +1071,6 @@ require 'header.php';
                                     ?>
                                     <td>
                                         <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
-                                    </td>
-                                    
-                                    <!-- Dispatch Date -->
-                                    <td>
-                                        <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
-                                    </td>
-                                    
-                                    <!-- Upload By Dropdown -->
-                                    <td>
-                                        <select class="form-select form-select-sm p-1" style="min-width: 100px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'upload_by', this.value)">
-                                            <option value="">Select TM</option>
-                                            <?php foreach ($ts_filter_tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= (($row['upload_by'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
                                     </td>
                                     
                                     <!-- Priority Dropdown -->
@@ -1411,18 +1215,18 @@ require 'header.php';
         function saveScrollPositions() {
             const tableResp = document.querySelector('.table-responsive');
             if (tableResp) {
-                sessionStorage.setItem('tl_qc_crx_assign_table_x', tableResp.scrollLeft);
-                sessionStorage.setItem('tl_qc_crx_assign_table_y', tableResp.scrollTop);
+                sessionStorage.setItem('subtl_qccrx_assign_table_x', tableResp.scrollLeft);
+                sessionStorage.setItem('subtl_qccrx_assign_table_y', tableResp.scrollTop);
             }
-            sessionStorage.setItem('tl_qc_crx_assign_win_x', window.scrollX || 0);
-            sessionStorage.setItem('tl_qc_crx_assign_win_y', window.scrollY || 0);
+            sessionStorage.setItem('subtl_qccrx_win_x', window.scrollX || 0);
+            sessionStorage.setItem('subtl_qccrx_win_y', window.scrollY || 0);
         }
 
         function restoreScrollPositions() {
-            const tableX = sessionStorage.getItem('tl_qc_crx_assign_table_x');
-            const tableY = sessionStorage.getItem('tl_qc_crx_assign_table_y');
-            const winX = sessionStorage.getItem('tl_qc_crx_assign_win_x');
-            const winY = sessionStorage.getItem('tl_qc_crx_assign_win_y');
+            const tableX = sessionStorage.getItem('subtl_qccrx_assign_table_x');
+            const tableY = sessionStorage.getItem('subtl_qccrx_assign_table_y');
+            const winX = sessionStorage.getItem('subtl_qccrx_win_x');
+            const winY = sessionStorage.getItem('subtl_qccrx_win_y');
             
             const tableResp = document.querySelector('.table-responsive');
             if (tableResp && tableX !== null) {
@@ -1439,7 +1243,7 @@ require 'header.php';
             const tableResp = document.querySelector('.table-responsive');
             if (tableResp) {
                 tableResp.addEventListener('scroll', () => {
-                    sessionStorage.setItem('tl_qc_crx_assign_table_x', tableResp.scrollLeft);
+                    sessionStorage.setItem('subtl_qccrx_assign_table_x', tableResp.scrollLeft);
                 }, { passive: true });
             }
         });

@@ -156,65 +156,15 @@ if (!$entries) {
             max-width: 1600px;
             margin: 0 auto;
         }
-        /* Grid Table Styles - Matching xml/xml_unique_start.php (Horizontal lines only, no vertical lines) */
-        .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-            width: 100% !important;
-            margin-bottom: 0 !important;
-        }
-        
-        .table th,
         .table thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border-top: 1px solid #dee2e6 !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            border-right: none !important;
-            font-weight: 600;
-            font-size: 12.5px;
+            background-color: #707981 !important;
+            font-weight: bold;
+            font-size: 0.85rem;
             text-transform: uppercase;
             letter-spacing: 0.025em;
-            padding: 8px 10px;
-            white-space: nowrap;
-            text-align: center;
-            vertical-align: middle;
-        }
-        
-        .table td,
-        .table tbody td {
-            vertical-align: middle;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            color: #334155;
-            border-top: none !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            border-right: none !important;
-            text-align: center;
-            white-space: nowrap;
-        }
-        
-        /* Visible Zebra Striping matching xml/xml_unique_start.php */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
+            color: white !important;
+            padding: 0.8rem 0.5rem;
+            border: 1px solid #5a6268 !important;
         }
         .table td {
             vertical-align: middle;
@@ -251,65 +201,8 @@ if (!$entries) {
             border: 1px solid #dee2e6;
             padding: 8px;
         }
-        /* Grid Table Styles - Matching xml/xml_unique_start.php (Horizontal lines only, no vertical lines) */
-        .table {
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-            width: 100% !important;
-            margin-bottom: 0 !important;
-        }
-        
-        .table th,
         .table thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border-top: 1px solid #dee2e6 !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            border-right: none !important;
-            font-weight: 600;
-            font-size: 12.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-            padding: 8px 10px;
-            white-space: nowrap;
-            text-align: center;
-            vertical-align: middle;
-        }
-        
-        .table td,
-        .table tbody td {
-            vertical-align: middle;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            color: #334155;
-            border-top: none !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-left: none !important;
-            border-right: none !important;
-            text-align: center;
-            white-space: nowrap;
-        }
-        
-        /* Visible Zebra Striping matching xml/xml_unique_start.php */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
+            border-bottom: 2px solid #dee2e6;
         }
         .table-striped tbody tr:nth-of-type(odd) {
             background-color: rgba(0, 0, 0, 0.02);
@@ -406,10 +299,10 @@ if (!$entries) {
                     </div>
                     <div class="col-md-12 mt-2">
                         <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="error_entry.php" class="btn btn-outline-secondary btn-sm me-2">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="error_entry.php" class="btn btn-secondary btn-sm me-2">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                         <span class="text-muted">
                             <i class="fas fa-info-circle me-1"></i>
@@ -428,8 +321,8 @@ if (!$entries) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover table-bordered align-middle mb-0 table-striped" id="errorLogTable">
-                        <thead>
+                    <table class="table table-hover align-middle mb-0 table-striped" id="errorLogTable">
+                        <thead class="table-light">
                             <tr>
                                 <th width="50">S.No</th>
                                 <th width="100">Week</th>

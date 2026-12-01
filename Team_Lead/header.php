@@ -758,17 +758,8 @@ if ($row = $result->fetch_assoc()) {
             
             <!-- Left Side Navigation -->
             <nav class="main-nav" id="mainNav">
-                <?php
-                $masterPages = ['job_master.php', 'process_master.php', 'team_view.php', 'add_team_member.php'];
-                $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
-                $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
-                $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php'];
-                $jobsPages = ['job_management.php', 'tm_queries.php'];
-                $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
-                ?>
                 <ul class="nav-menu">
-                    <li><a href="dashboard_tl.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li><a href="dashboard_tl.php" class="<?php echo ($currentPage == 'dashboard') ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
                     
                     <!-- Master Main Menu -->
                      <!--li>
@@ -781,64 +772,64 @@ if ($row = $result->fetch_assoc()) {
                     </li-->
                 <!-- Master -->
                   <li>
-                    <a href="#" class="<?= in_array($currentPage, $masterPages) ? 'active' : '' ?>"><i class="fas fa-sitemap"></i> Master</a>
+                    <a href="#"><i class="fas fa-sitemap"></i> Master</a>
                     <ul class="nav-dropdown">
-                        <li><a href="job_master.php" class="<?= $currentPage === 'job_master.php' ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Job</a></li>
-                        <li><a href="process_master.php" class="<?= $currentPage === 'process_master.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Process</a></li>
-                        <li><a href="team_view.php" class="<?= in_array($currentPage, ['team_view.php', 'add_team_member.php']) ? 'active' : '' ?>"><i class="fas fa-users"></i> Team</a></li>
+                        <li><a href="job_master.php"><i class="fas fa-briefcase"></i> Job</a></li>
+                        <li><a href="process_master.php"><i class="fas fa-diagram-project"></i> Process</a></li>
+                        <li><a href="team_view.php"><i class="fas fa-users"></i> Team</a></li>
                     </ul>
                 </li>
                 <!-- My Account -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $myAccountPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> My Account</a>
+    <a href="#"><i class="fas fa-briefcase"></i> My Account</a>
     <ul class="nav-dropdown">
-        <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Update</a></li>
-        <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Verify</a></li>
-        <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Permission/OT</a></li>
+        <li><a href="employee_regby_emp.php"><i class="fas fa-users"></i> Update</a></li>
+        <li><a href="employee.php"><i class="fas fa-tasks"></i> Verify</a></li>
+        <li><a href="employee_leave.php"><i class="fas fa-tasks"></i> Permission/OT</a></li>
          </ul>
 </li>
 <!-- Employee -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee</a>
+    <a href="#"><i class="fas fa-user-tie"></i> Employee</a>
     <ul class="nav-dropdown">
-        <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
-        <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
-         <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> OT Approvals</a></li>
+        <li><a href="employee_master.php"><i class="fas fa-id-card"></i> Profile</a></li>
+        <li><a href="target_assignment.php"><i class="fas fa-bullseye"></i> Target</a></li>
+         <li><a href="teamleader_ot_approval.php"><i class="fas fa-bullseye"></i> OT Approvals</a></li>
     </ul>
 </li>
 <!-- System -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $systemPages) ? 'active' : '' ?>"><i class="fas fa-tools"></i> System</a>
+    <a href="#"><i class="fas fa-tools"></i> System</a>
     <ul class="nav-dropdown">
         <li>
-            <a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>">
+            <a href="my_system_details.php">
                 <i class="fas fa-desktop"></i>System Details
             </a>
         </li>
-        <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
+        <li><a href="ticketmanagementexecutive.php"><i class="fas fa-headset"></i> Complaints</a></li>
     </ul>
     
 </li>
 <!-- Reports -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Reports</a>
+    <a href="#"><i class="fas fa-file-invoice"></i> Reports</a>
     <ul class="nav-dropdown">
     <li>
-        <a href="client_report.php" class="<?= $currentPage === 'client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
-         <li><a href="team_count_report.php" class="<?= $currentPage === 'team_count_report.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Team Report</a></li>
+        <a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
+         <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Team Report</a></li>
              <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'CE_report.php' ? 'active' : '' ?>" href="CE_report.php">
+        <a class="nav-link" href="CE_report.php">
             <i class="fa fa-line-chart"></i> Reports
         </a>
     </li>
 
          <li class="nav-item">
-            <a class="nav-link <?= $currentPage === 'error_entry_team.php' ? 'active' : '' ?>" href="error_entry_team.php">
+            <a class="nav-link" href="error_entry_team.php">
                 <i class="fa fa-calculator"></i> Error Log (Team)
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link <?= $currentPage === 'error_view_sales.php' ? 'active' : '' ?>" href="error_view_sales.php">
+            <a class="nav-link" href="error_view_sales.php">
                 <i class="fa fa-calculator"></i> Error Log (Sales)
             </a>
         </li>
@@ -848,56 +839,56 @@ if ($row = $result->fetch_assoc()) {
 <!-- Job Management (UQ Team Only - other teams show till Reports) -->
 <?php if ($team == 2): ?>
 <li>
-    <a href="#" class="<?= in_array($currentPage, $jobsPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Jobs</a>
+    <a href="#"><i class="fas fa-briefcase"></i> Jobs</a>
     <ul class="nav-dropdown">
         <li><a href="job_management.php" class="<?= $currentPage === 'job_management.php' ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> Input & Output</a></li>
-        <li><a href="tm_queries.php" class="<?= $currentPage === 'tm_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> Queries</a></li>
+        <li><a href="tm_queries.php"><i class="fas fa-question-circle"></i> Queries</a></li>
     </ul>
 </li>
 <?php include __DIR__ . '/../uq_tl_nav.php'; ?>
 <?php endif; ?>
 <?php if (($tl==3) and ($team==3)): ?>
 <li>
-<a href="#" class="<?= in_array($currentPage, $xmlPages) ? 'active' : '' ?>"><i class="fas fa-cogs"></i> XML Jobs</a>
+<a href="#"><i class="fas fa-cogs"></i> XML Jobs</a>
     <ul class="nav-dropdown">
     
 <li class="nav-item">
        <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'template_master.php' ? 'active' : '' ?>" href="template_master.php">
+        <a class="nav-link <?= $currentPage === 'template_master.php'?>" href="template_master.php">
             <i class="fa fa-line-chart"></i> Template Master
         </a>
     </li> 
     <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'specialty.php' ? 'active' : '' ?>" href="specialty.php">
+        <a class="nav-link <?= $currentPage === 'specialty.php'?>" href="specialty.php">
             <i class="fa fa-line-chart"></i> Speciality Master
         </a>
     </li>
-        <a class="nav-link <?= $currentPage === 'xml_clients.php' ? 'active' : '' ?>" href="xml_clients.php">
+        <a class="nav-link <?= $currentPage === 'xml_clients.php'?>" href="xml_clients.php">
             <i class="fa fa-line-chart"></i> XML Clients
         </a>
     </li>
      <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'pubcode.php' ? 'active' : '' ?>" href="pubcode.php">
+        <a class="nav-link <?= $currentPage === 'pubcode.php'?>" href="pubcode.php">
             <i class="fa fa-line-chart"></i> Pub Code
         </a>
     </li>
      <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'journal_master.php' ? 'active' : '' ?>" href="journal_master.php">
+        <a class="nav-link <?= $currentPage === 'journal_master.php'?>" href="journal_master.php">
             <i class="fa fa-line-chart"></i> New Journals
         </a>
     </li>
      <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'xml_unique_start.php' ? 'active' : '' ?>" href="xml_unique_start.php">
+        <a class="nav-link <?= $currentPage === 'xml_unique_start.php'?>" href="xml_unique_start.php">
             <i class="fa fa-line-chart"></i> Unique XML Jobs
         </a>
     </li>
      <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'unassigned_xml_jobs.php' ? 'active' : '' ?>" href="unassigned_xml_jobs.php">
+        <a class="nav-link <?= $currentPage === 'unassigned_xml_jobs.php'?>" href="unassigned_xml_jobs.php">
             <i class="fa fa-line-chart"></i> XML Jobs
         </a>
     </li>
     <li class="nav-item">
-        <a class="nav-link <?= $currentPage === 'alljobs_xml.php' ? 'active' : '' ?>" href="alljobs_xml.php">
+        <a class="nav-link <?= $currentPage === 'alljobs_xml.php'?>" href="alljobs_xml.php">
             <i class="fa fa-line-chart"></i> All XML Jobs
         </a>
     </li>
@@ -1010,195 +1001,6 @@ if ($row = $result->fetch_assoc()) {
                 }
             });
         });
-
-        // Sticky Columns Support for TL/SubTL/Executive Assign & Report Pages (From S.No until Journal field, except WK Report)
-        function applyStickyAssignColumns() {
-            if (window.location.pathname.indexOf('wk_report') !== -1) return;
-
-            var isAssignPage = window.location.pathname.indexOf('assign') !== -1 || window.location.pathname.indexOf('alljobs') !== -1;
-            var isReportPage = window.location.pathname.indexOf('jobmgmt_') !== -1 || window.location.pathname.indexOf('report') !== -1;
-            var tables = document.querySelectorAll('.table-sticky-assign' + (isAssignPage || isReportPage ? ', .table-responsive table, .table-container table' : ''));
-            if (!tables || tables.length === 0) return;
-
-            var processedTables = new Set();
-
-            tables.forEach(function(table) {
-                if (processedTables.has(table)) return;
-                processedTables.add(table);
-
-                var thead = table.querySelector('thead');
-                if (!thead) return;
-                var headerTr = thead.querySelector('tr');
-                if (!headerTr) return;
-                var ths = Array.from(headerTr.children);
-                if (ths.length === 0) return;
-
-                // 1. Locate the Journal column index (Freeze until Journal field from S.No)
-                var journalIndex = -1;
-                for (var i = 0; i < ths.length; i++) {
-                    var text = ths[i].textContent.trim().toUpperCase();
-                    if (text === 'JOURNAL' || text.indexOf('JOURNAL') !== -1) {
-                        journalIndex = i;
-                        break;
-                    }
-                }
-                if (journalIndex === -1 && !table.classList.contains('table-sticky-assign')) {
-                    return;
-                }
-                if (journalIndex === -1) {
-                    // Fallback: If no Journal column, try Client or default to 4 (S.No to Client/Journal)
-                    for (var i = 0; i < ths.length; i++) {
-                        var text = ths[i].textContent.trim().toUpperCase();
-                        if (text === 'CLIENT' || text.indexOf('CLIENT') !== -1) {
-                            journalIndex = i;
-                            break;
-                        }
-                    }
-                }
-                if (journalIndex === -1) {
-                    journalIndex = Math.min(4, ths.length - 1);
-                }
-
-                var freezeIndex = journalIndex;
-                table.classList.add('table-sticky-assign');
-
-                // Ensure thead and tbody have proper stacking contexts so headers stay on top when scrolling vertically
-                if (thead) {
-                    thead.style.setProperty('position', 'sticky', 'important');
-                    thead.style.setProperty('top', '0', 'important');
-                    thead.style.setProperty('z-index', '150', 'important');
-                }
-                var tbody = table.querySelector('tbody');
-                if (tbody) {
-                    tbody.style.setProperty('position', 'relative', 'important');
-                    tbody.style.setProperty('z-index', '1', 'important');
-                }
-
-                // If Articles column exists in the table, keep standard 135px width formatting
-                for (var i = 0; i < ths.length; i++) {
-                    var text = ths[i].textContent.trim().toUpperCase();
-                    if ((text === 'ARTICLES' || text === 'ARTICLE') || (text.indexOf('ARTICLE') !== -1 && text.indexOf('COUNT') === -1)) {
-                        ths[i].classList.add('col-article');
-                        ths[i].style.setProperty('width', '135px', 'important');
-                        ths[i].style.setProperty('min-width', '135px', 'important');
-                        ths[i].style.setProperty('max-width', '135px', 'important');
-                        
-                        var tbodyRows = table.querySelectorAll('tbody tr');
-                        tbodyRows.forEach(function(row) {
-                            if (row.children[i]) {
-                                var c = row.children[i];
-                                c.classList.add('col-article');
-                                c.style.setProperty('width', '135px', 'important');
-                                c.style.setProperty('min-width', '135px', 'important');
-                                c.style.setProperty('max-width', '135px', 'important');
-                            }
-                        });
-                        break;
-                    }
-                }
-
-                // 2. Measure cumulative left offsets
-                var leftOffsets = [];
-                var acc = 0;
-                for (var i = 0; i <= freezeIndex; i++) {
-                    leftOffsets[i] = acc;
-                    acc += ths[i].offsetWidth;
-                }
-
-                // 3. Apply sticky left to header cells (0 to freezeIndex)
-                for (var i = 0; i < ths.length; i++) {
-                    var th = ths[i];
-                    if (i <= freezeIndex) {
-                        th.classList.add('sticky-assign-col');
-                        th.style.setProperty('position', 'sticky', 'important');
-                        th.style.setProperty('top', '0', 'important');
-                        th.style.setProperty('left', leftOffsets[i] + 'px', 'important');
-                        th.style.setProperty('z-index', (i === freezeIndex ? '165' : '160'), 'important');
-                        th.style.setProperty('background-color', '#5e6b77', 'important');
-                        th.style.setProperty('color', '#ffffff', 'important');
-                        if (i === freezeIndex) {
-                            th.classList.add('sticky-assign-col-last');
-                        } else {
-                            th.classList.remove('sticky-assign-col-last');
-                        }
-                    } else {
-                        th.classList.remove('sticky-assign-col', 'sticky-assign-col-last');
-                        th.style.setProperty('position', 'sticky', 'important');
-                        th.style.setProperty('top', '0', 'important');
-                        th.style.removeProperty('left');
-                        th.style.setProperty('z-index', '150', 'important');
-                        th.style.setProperty('background-color', '#5e6b77', 'important');
-                        th.style.setProperty('color', '#ffffff', 'important');
-                    }
-                }
-
-                // 4. Apply sticky left to all tbody rows (0 to freezeIndex) with White & Light Ash zebra striping
-                var rows = table.querySelectorAll('tbody tr');
-                rows.forEach(function(row, rowIdx) {
-                    var isEven = (rowIdx % 2 === 1); // Row 1 (0) = White, Row 2 (1) = Light Ash
-                    var rowBg = isEven ? '#f2f4f6' : '#ffffff';
-                    if (row.classList.contains('row-dark-purple') || row.classList.contains('row-purple')) {
-                        rowBg = '#d8b4fe';
-                    } else if (row.classList.contains('row-light-purple')) {
-                        rowBg = '#f3e8ff';
-                    }
-                    var cells = row.children;
-                    for (var i = 0; i < cells.length; i++) {
-                        var cell = cells[i];
-                        if (i <= freezeIndex) {
-                            cell.classList.add('sticky-assign-col', 'sticky-assign-cell');
-                            cell.style.setProperty('position', 'sticky', 'important');
-                            cell.style.setProperty('left', leftOffsets[i] + 'px', 'important');
-                            cell.style.setProperty('z-index', (i === freezeIndex ? '15' : '10'), 'important');
-                            cell.style.setProperty('background-color', rowBg, 'important');
-                            if (i === freezeIndex) {
-                                cell.classList.add('sticky-assign-col-last');
-                            } else {
-                                cell.classList.remove('sticky-assign-col-last');
-                            }
-                        } else {
-                            cell.classList.remove('sticky-assign-col', 'sticky-assign-cell', 'sticky-assign-col-last');
-                            cell.style.removeProperty('position');
-                            cell.style.removeProperty('left');
-                            cell.style.removeProperty('z-index');
-                            cell.style.removeProperty('background-color');
-                        }
-                    }
-
-                    // Hover interaction for sticky columns
-                    if (!row.dataset.stickyHoverBound) {
-                        row.dataset.stickyHoverBound = '1';
-                        row.addEventListener('mouseenter', function() {
-                            var hoverBg = '#e9ecef';
-                            if (this.classList.contains('row-dark-purple') || this.classList.contains('row-purple')) {
-                                hoverBg = '#c49bfb';
-                            } else if (this.classList.contains('row-light-purple')) {
-                                hoverBg = '#ede9fe';
-                            }
-                            var sCells = this.querySelectorAll('.sticky-assign-col, .sticky-assign-cell');
-                            sCells.forEach(function(sc) { sc.style.setProperty('background-color', hoverBg, 'important'); });
-                        });
-                        row.addEventListener('mouseleave', function() {
-                            var curEven = (Array.from(this.parentNode.children).indexOf(this) % 2 === 1);
-                            var bg = curEven ? '#f2f4f6' : '#ffffff';
-                            if (this.classList.contains('row-dark-purple') || this.classList.contains('row-purple')) {
-                                bg = '#d8b4fe';
-                            } else if (this.classList.contains('row-light-purple')) {
-                                bg = '#f3e8ff';
-                            }
-                            var sCells = this.querySelectorAll('.sticky-assign-col, .sticky-assign-cell');
-                            sCells.forEach(function(sc) { sc.style.setProperty('background-color', bg, 'important'); });
-                        });
-                    }
-                });
-            });
-        }
-
-        window.addEventListener('DOMContentLoaded', applyStickyAssignColumns);
-        window.addEventListener('load', applyStickyAssignColumns);
-        window.addEventListener('resize', applyStickyAssignColumns);
-        setTimeout(applyStickyAssignColumns, 200);
-        setTimeout(applyStickyAssignColumns, 600);
     </script>
 </body>
 </html>

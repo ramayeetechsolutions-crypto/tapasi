@@ -382,11 +382,11 @@ if (!$keyboards) {
         <div class="card mb-4">
             <div class="card-body">
                 <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search keyboards..." value="<?= h($q) ?>">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Available" <?= $fstatus === 'Available' ? 'selected' : '' ?>>Available</option>
@@ -394,7 +394,7 @@ if (!$keyboards) {
                             <option value="In-Repair" <?= $fstatus === 'In-Repair' ? 'selected' : '' ?>>In-Repair</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="purchase_date" <?= $sort === 'purchase_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="model" <?= $sort === 'model' ? 'selected' : '' ?>>Sort by Model</option>
@@ -407,12 +407,12 @@ if (!$keyboards) {
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Ascending</option>
                         </select>
                     </div>
-                    <div class="col-md-3 d-flex align-items-center gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                    <div class="col-md-12 mt-2">
+                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="keyboard.php" class="btn btn-outline-secondary btn-sm text-nowrap">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="keyboard.php" class="btn btn-secondary btn-sm">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                     </div>
                 </form>

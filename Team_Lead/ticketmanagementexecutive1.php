@@ -598,7 +598,7 @@ if ($current_user_name) {
                             <option value="Closed" <?= $statusFilter === 'Closed' ? 'selected' : '' ?>>Closed</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <select name="sort_by" class="form-select">
                             <option value="complaint_date" <?= $sortBy === 'complaint_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="severity" <?= $sortBy === 'severity' ? 'selected' : '' ?>>Sort by Severity</option>
@@ -612,9 +612,9 @@ if ($current_user_name) {
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Oldest First</option>
                         </select>
                     </div>
-                    <div class="col-md-3 d-flex align-items-center gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <a href="ticketmanagementexecutive.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-search me-1"></i> Search</button>
+                        <a href="ticketmanagementexecutive.php" class="btn btn-secondary ms-2"><i class="fas fa-times"></i></a>
                     </div>
                 </form>
             </div>
@@ -682,6 +682,7 @@ if ($current_user_name) {
                                             <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
                                                 <i class="fas fa-edit"></i>
                                             </a>
+                                            <?php if($row['status'] === 'Pending'): ?>
                                             <form method="post" style="display:inline;">
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="id" value="<?= $row['id'] ?>">
@@ -689,6 +690,7 @@ if ($current_user_name) {
                                                     <i class="fas fa-trash"></i>
                                                 </button>
                                             </form>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>

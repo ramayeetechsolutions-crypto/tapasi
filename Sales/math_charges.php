@@ -127,7 +127,7 @@ require 'header.php';
         <!-- ================= LEFT: FORM (ADD / EDIT) ================= -->
         <div class="col-md-3">
             <div class="card shadow-sm h-100">
-                <div class="card-header text-white py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
+                <div class="card-header <?= $editData ? 'bg-warning text-dark' : 'bg-secondary text-white' ?> py-3">
                     <h6 class="mb-0">
                         <i class="fas <?= $editData ? 'fa-edit' : 'fa-plus-circle' ?> me-2"></i>
                         <?= $editData ? 'Update Math Charge' : 'Add Math Charge' ?>
@@ -280,7 +280,7 @@ require 'header.php';
                         <tbody>
                             <?php if ($rates->num_rows > 0): ?>
                                 <?php while($r = $rates->fetch_assoc()): ?>
-                                <tr>
+                                <tr class="<?= ($editData && $editData['id'] == $r['id']) ? 'table-warning' : '' ?>">
                                     <td class="py-3">
                                         <div class="fw-bold text-dark"><?= htmlspecialchars($r['service_type']) ?></div>
                                         <small class="text-muted"><?= htmlspecialchars($r['currency']) ?></small>
@@ -288,16 +288,11 @@ require 'header.php';
                                     <td class="text-start fw-bold text-primary"><?= htmlspecialchars($r['category_name']) ?></td>
                                     <td>
                                         <?php 
-                                            $badge_class = 'bg-success text-white';
-                                            $badge_style = '';
-                                            if($r['complexity'] == 'Medium') {
-                                                $badge_class = 'text-white';
-                                                $badge_style = 'style="background-color: #fd7e14 !important; color: #ffffff !important; font-weight: 600;"';
-                                            } elseif($r['complexity'] == 'Complex') {
-                                                $badge_class = 'bg-danger text-white';
-                                            }
+                                            $badge = 'bg-success';
+                                            if($r['complexity'] == 'Medium') $badge = 'bg-warning text-dark';
+                                            if($r['complexity'] == 'Complex') $badge = 'bg-danger';
                                         ?>
-                                        <span class="badge <?= $badge_class ?>" <?= $badge_style ?>><?= htmlspecialchars($r['complexity']) ?></span>
+                                        <span class="badge <?= $badge ?>"><?= htmlspecialchars($r['complexity']) ?></span>
                                     </td>
                                     <td class="fw-bold"><?= $r['eqn_from'] ?> - <?= $r['eqn_to'] ?></td>
                                     <td><?= $r['rate_year'] ?></td>

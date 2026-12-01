@@ -339,7 +339,7 @@ LEFT JOIN
 LEFT JOIN 
     designation_master d ON e.designation_id = d.designation_id 
 WHERE 
-    (e.reporting_manager = '$emp_username' OR e.employee_username = '$emp_username')";
+    e.reporting_manager = '$emp_username' OR e.employee_username = '$emp_username'";
     
 $cond=[];$params=[];$types='';
 
@@ -509,7 +509,6 @@ require 'header.php';
         <?php if ($mode === 'edit'): ?>
         
         <!-- Edit Form Header Banner -->
-        <div class="mx-auto" style="max-width:1200px;">
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-top: 0 !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <div>
                 <h1 class="mb-0" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
@@ -524,7 +523,7 @@ require 'header.php';
             </div>
         </div>
 
-        <div class="card p-4">
+        <div class="card p-4 mx-auto" style="max-width:1200px;">
             <form method="post" class="row g-3" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="employee_id" value="<?= $editRow['employee_id'] ?>">
@@ -664,8 +663,6 @@ require 'header.php';
             </form>
         </div>
 
-        </div>
-
         <?php else: ?>
 
         <!-- View Mode Header Banner (Ash matching Navbar) -->
@@ -676,9 +673,9 @@ require 'header.php';
                 </h1>
             </div>
             <div>
-                <a href="employee_add.php" class="btn btn-success btn-header-action text-white">
-                    <i class="fas fa-plus-circle text-white"></i>
-                    <span class="text-white">Add Employee</span>
+                <a href="employee_add.php" class="btn btn-header-action">
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Add Employee</span>
                 </a>
             </div>
         </div>
@@ -715,10 +712,10 @@ require 'header.php';
                     </div> -->
                     <div class="col-md-auto d-flex gap-2">
                         <button type="submit" class="btn btn-primary btn-sm text-nowrap">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                            <i class="fas fa-search me-1"></i> Search
                         </button>
-                        <a href="employee_master.php" class="btn btn-outline-secondary btn-sm text-nowrap">
-                            <i class="fas fa-undo me-1"></i> Reset
+                        <a href="employee_master.php" class="btn btn-secondary btn-sm text-nowrap">
+                            <i class="fas fa-times me-1"></i> Clear
                         </a>
                     </div>
                 </form>
@@ -732,7 +729,7 @@ require 'header.php';
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th width="50" class="fw-bold">S. No.
+                                <th width="50">S. No.
                                     <a href="?<?= http_build_query(array_merge($_GET, ['sort' => 'employee_id', 'dir' => $sort == 'employee_id' && $dir == 'asc' ? 'desc' : 'asc'])) ?>" class="text-white">
                                         <i class="fas fa-sort<?= $sort == 'employee_id' ? ($dir == 'asc' ? '-up' : '-down') : '' ?>"></i>
                                     </a>

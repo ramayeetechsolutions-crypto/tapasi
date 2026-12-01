@@ -441,13 +441,12 @@ require 'header.php';
         <!-- Form for adding/editing jobs -->
         <?php if ($mode === 'add' || $mode === 'edit'): ?>
 
-            <div class="mx-auto compact-form" style="max-width:700px;">
             <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
                 <h5 class="mb-0 text-white"><?= $mode === 'edit' ? 'Edit' : 'Add' ?> Job</h5>
                 <a href="jobs.php" class="btn btn-sm btn-secondary">Back</a>
             </div>
 
-            <div class="card">
+            <div class="card mx-auto compact-form" style="max-width:700px;">
                 <div class="card-body">
                     <form method="post" autocomplete="off">
                         <input type="hidden" name="action" value="<?= $mode ?>" />
@@ -500,7 +499,6 @@ require 'header.php';
                     </form>
                 </div>
             </div>
-            </div>
 
         <!-- Main job list display -->
         <?php else: ?>
@@ -528,8 +526,8 @@ require 'header.php';
                     </select>
                 </div> -->
                 <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="jobs.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                    <a href="jobs.php" class="btn btn-secondary btn-sm">Clear</a>
                 </div>
             </form>
 

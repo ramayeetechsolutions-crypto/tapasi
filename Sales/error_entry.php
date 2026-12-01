@@ -30,26 +30,6 @@ function redirect_with($params =[]) {
     exit;
 }
 
-function calculateFiscalWeek($dateStr) {
-    if (!$dateStr) return '';
-    try {
-        $d = new DateTime($dateStr);
-        $year = (int)$d->format('Y');
-        $month = (int)$d->format('m');
-        $fiscalStart = ($month < 4) ? new DateTime(($year - 1) . '-04-01') : new DateTime($year . '-04-01');
-        if ($d < $fiscalStart) return 'Week 1';
-        $cur = clone $fiscalStart;
-        $sundays = 0;
-        while ($cur < $d) {
-            if ($cur->format('w') == 0) $sundays++;
-            $cur->modify('+1 day');
-        }
-        return 'Week ' . (1 + $sundays);
-    } catch (Exception $e) {
-        return 'Week 1';
-    }
-}
-
 // Fetch dropdown data from master tables
 // Departments fetch from team_master as requested
 $departments_from_master = $mysqli->query("SELECT team_name AS department_name FROM team_master WHERE status = 'Active' ORDER BY team_name");
@@ -309,10 +289,6 @@ $filter_team = trim($_GET['team'] ?? '');
 $filter_department = trim($_GET['department'] ?? '');
 $filter_error_type = trim($_GET['error_type'] ?? '');
 $filter_yn = trim($_GET['yn'] ?? '');
-$filter_error_made_by = trim($_GET['error_made_by'] ?? '');
-$filter_error_taken_by = trim($_GET['error_taken_by'] ?? '');
-$filter_from_month = trim($_GET['from_month'] ?? '');
-$filter_to_month = trim($_GET['to_month'] ?? '');
 
 // Build query
 $sql = "SELECT id, week, error_date, team, department, error_taken_by, internal_external, client_name, article, error_type, error_subtype, yn, error_made_by, reason, error_photo, status, created_date 
@@ -358,35 +334,11 @@ if ($filter_yn === 'Yes' || $filter_yn === 'No') {
     $types .= 's';
 }
 
-if ($filter_error_made_by !== '') {
-    $cond[] = "error_made_by = ?";
-    $params[] = $filter_error_made_by;
-    $types .= 's';
-}
-
-if ($filter_error_taken_by !== '') {
-    $cond[] = "error_taken_by = ?";
-    $params[] = $filter_error_taken_by;
-    $types .= 's';
-}
-
-if ($filter_from_month !== '') {
-    $cond[] = "DATE_FORMAT(error_date, '%Y-%m') >= ?";
-    $params[] = $filter_from_month;
-    $types .= 's';
-}
-
-if ($filter_to_month !== '') {
-    $cond[] = "DATE_FORMAT(error_date, '%Y-%m') <= ?";
-    $params[] = $filter_to_month;
-    $types .= 's';
-}
-
 if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY error_date DESC, id DESC";
+$sql .= " ORDER BY id DESC";
 
 if (!empty($types)) {
     $stmt = $mysqli->prepare($sql);
@@ -399,9 +351,6 @@ if (!empty($types)) {
 
 // Get unique values for filter dropdowns
 $unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' ORDER BY client_name");
-$unique_made_by = $mysqli->query("SELECT DISTINCT error_made_by FROM error_log WHERE error_made_by != '' ORDER BY error_made_by");
-$unique_taken_by = $mysqli->query("SELECT DISTINCT error_taken_by FROM error_log WHERE error_taken_by != '' ORDER BY error_taken_by");
-$unique_months = $mysqli->query("SELECT DISTINCT DATE_FORMAT(error_date, '%Y-%m') as ym, DATE_FORMAT(error_date, '%M (%Y)') as label FROM error_log WHERE error_date IS NOT NULL AND YEAR(error_date) > 0 ORDER BY ym DESC");
 
 if (!$entries) $entries = false;
 ?>
@@ -474,38 +423,6 @@ if (!$entries) $entries = false;
         .table td {
             vertical-align: middle;
         }
-        /* Sticky Actions Column */
-        .table thead th.sticky-actions-col,
-        .table th.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 10 !important;
-            background-color: #6c757d !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.15) !important;
-            white-space: nowrap;
-        }
-        .table tbody tr:nth-child(odd) td.sticky-actions-col,
-        .table tr:nth-child(odd) td.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 5 !important;
-            background-color: #f8f9fa !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
-            white-space: nowrap;
-        }
-        .table tbody tr:nth-child(even) td.sticky-actions-col,
-        .table tr:nth-child(even) td.sticky-actions-col {
-            position: sticky !important;
-            right: 0 !important;
-            z-index: 5 !important;
-            background-color: #ffffff !important;
-            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
-            white-space: nowrap;
-        }
-        .table-hover tbody tr:hover td.sticky-actions-col,
-        .table tbody tr:hover td.sticky-actions-col {
-            background-color: #e8f4fd !important;
-        }
         .card {
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
             border: 1px solid rgba(0, 0, 0, 0.125);
@@ -573,7 +490,7 @@ if (!$entries) $entries = false;
                             <div class="mb-3">
                                 <label for="week" class="form-label">Week <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="week" name="week" 
-                                       value="<?= h($editEntry['week'] ?? ($mode === 'add' ? calculateFiscalWeek(date('Y-m-d')) : '')) ?>" 
+                                       value="<?= h($editEntry['week'] ?? '') ?>" 
                                        placeholder="e.g., Week 1, Jan-2024" required>
                             </div>
                         </div>
@@ -581,7 +498,7 @@ if (!$entries) $entries = false;
                             <div class="mb-3">
                                 <label for="error_date" class="form-label">Date</label>
                                 <input type="date" class="form-control" id="error_date" name="error_date" 
-                                       value="<?= h($editEntry['error_date'] ?? ($mode === 'add' ? date('Y-m-d') : '')) ?>">
+                                       value="<?= h($editEntry['error_date'] ?? '') ?>">
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -751,7 +668,7 @@ if (!$entries) $entries = false;
                  <button type="button" class="btn btn-warning btn-sm text-black" data-bs-toggle="modal" data-bs-target="#importModal">
                     <i class="fas fa-file-import me-1"></i> Import Excel
                 </button>
-                <a href="error_entry.php?mode=add" class="btn btn-warning btn-sm text-black ms-1">
+                <a href="error_entry.php?mode=add" class="btn btn-success btn-sm me-2">
                     <i class="fas fa-plus me-1"></i> Add New Entry
                 </a>
             </div>
@@ -761,7 +678,7 @@ if (!$entries) $entries = false;
             <div class="card-body">
                 <form method="get" class="row g-3 align-items-center" id="searchForm">
                     <div class="col-md-2">
-                        <select name="client_name" class="form-select form-select-sm">
+                        <select name="client_name" class="form-select form-select-sm select2-sm">
                             <option value="">Sort by Client</option>
                             <?php if($unique_clients && $unique_clients->num_rows > 0): $unique_clients->data_seek(0); while($client = $unique_clients->fetch_assoc()): ?>
                                 <option value="<?= h($client['client_name']) ?>" <?= $filter_client === $client['client_name'] ? 'selected' : '' ?>><?= h($client['client_name']) ?></option>
@@ -771,7 +688,7 @@ if (!$entries) $entries = false;
                     
                     <!-- SORT BY TEAM -->
                     <div class="col-md-2">
-                        <select name="team" class="form-select form-select-sm">
+                        <select name="team" class="form-select form-control-sm">
                             <option value="">Sort by Team</option>
                             <option value="WK" <?= $filter_team === 'WK' ? 'selected' : '' ?>>WK</option>
                             <option value="UQ" <?= $filter_team === 'UQ' ? 'selected' : '' ?>>UQ</option>
@@ -780,7 +697,7 @@ if (!$entries) $entries = false;
 
                     <!-- SORT BY DEPT -->
                     <div class="col-md-2">
-                        <select name="department" class="form-select form-select-sm">
+                        <select name="department" class="form-select form-control-sm select2-sm">
                             <option value="">Sort by Dept</option>
                             <?php if($departments_from_master && $departments_from_master->num_rows > 0): $departments_from_master->data_seek(0); while($dept_row = $departments_from_master->fetch_assoc()): ?>
                                 <option value="<?= h($dept_row['department_name']) ?>" <?= $filter_department === $dept_row['department_name'] ? 'selected' : '' ?>><?= h($dept_row['department_name']) ?></option>
@@ -789,7 +706,7 @@ if (!$entries) $entries = false;
                     </div>
 
                     <div class="col-md-2">
-                        <select name="error_type" class="form-select form-select-sm">
+                        <select name="error_type" class="form-select form-control-sm">
                             <option value="">Sort by Error Types</option>
                             <?php 
                                 $types_list =['NA', 'Acknowledgement Issue', 'Technical Issue', 'Missed TAT'];
@@ -801,66 +718,23 @@ if (!$entries) $entries = false;
                     </div>
                     
                     <div class="col-md-2">
-                        <select name="yn" class="form-select form-select-sm">
+                        <select name="yn" class="form-select form-control-sm">
                             <option value="">Sort by Y/N</option>
                             <option value="Yes" <?= $filter_yn === 'Yes' ? 'selected' : '' ?>>Yes</option>
                             <option value="No" <?= $filter_yn === 'No' ? 'selected' : '' ?>>No</option>
                         </select>
                     </div>
-
-                    <div class="col-md-2">
-                        <select name="error_made_by" class="form-select form-select-sm">
-                            <option value="">Sort by Error Made By</option>
-                            <?php if($unique_made_by && $unique_made_by->num_rows > 0): $unique_made_by->data_seek(0); while($mb = $unique_made_by->fetch_assoc()): ?>
-                                <option value="<?= h($mb['error_made_by']) ?>" <?= $filter_error_made_by === $mb['error_made_by'] ? 'selected' : '' ?>><?= h($mb['error_made_by']) ?></option>
-                            <?php endwhile; endif; ?>
-                        </select>
-                    </div>
-
-                    <div class="col-md-2">
-                        <select name="error_taken_by" class="form-select form-select-sm">
-                            <option value="">Sort by Error Taken By</option>
-                            <?php if($unique_taken_by && $unique_taken_by->num_rows > 0): $unique_taken_by->data_seek(0); while($tb = $unique_taken_by->fetch_assoc()): ?>
-                                <option value="<?= h($tb['error_taken_by']) ?>" <?= $filter_error_taken_by === $tb['error_taken_by'] ? 'selected' : '' ?>><?= h($tb['error_taken_by']) ?></option>
-                            <?php endwhile; endif; ?>
-                        </select>
-                    </div>
-
-                    <div class="col-md-2">
-                        <select name="from_month" class="form-select form-select-sm">
-                            <option value="">From Month</option>
-                            <?php if($unique_months && $unique_months->num_rows > 0): $unique_months->data_seek(0); while($m = $unique_months->fetch_assoc()): ?>
-                                <option value="<?= h($m['ym']) ?>" <?= $filter_from_month === $m['ym'] ? 'selected' : '' ?>><?= h($m['label']) ?></option>
-                            <?php endwhile; endif; ?>
-                        </select>
-                    </div>
-
-                    <div class="col-md-2">
-                        <select name="to_month" class="form-select form-select-sm">
-                            <option value="">To Month</option>
-                            <?php if($unique_months && $unique_months->num_rows > 0): $unique_months->data_seek(0); while($m = $unique_months->fetch_assoc()): ?>
-                                <option value="<?= h($m['ym']) ?>" <?= $filter_to_month === $m['ym'] ? 'selected' : '' ?>><?= h($m['label']) ?></option>
-                            <?php endwhile; endif; ?>
-                        </select>
-                    </div>
                     
-                    <div class="col-md-2 d-flex gap-1">
-                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1 text-nowrap">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <i class="fas fa-search me-1"></i> Filter
                         </button>
-                        <a href="error_entry.php" class="btn btn-outline-secondary btn-sm flex-grow-1 text-nowrap">
-                            <i class="fas fa-undo me-1"></i> Reset
-                        </a>
                     </div>
                 </form>
             </div>
         </div>
 
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-header-grey d-flex justify-content-between align-items-center py-3" style="background-color: #6c757d !important; background: #6c757d !important;">
-                <h6 class="mb-0 fw-bold text-white"><i class="fas fa-list-ul me-2"></i> Error Log Entries</h6>
-                <span class="badge bg-white text-dark rounded-pill shadow-sm px-3 py-2">Total Records: <?= $entries ? $entries->num_rows : 0 ?></span>
-            </div>
+        <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0" id="errorLogTable">
@@ -881,7 +755,7 @@ if (!$entries) $entries = false;
                                 <th>Error Made by</th>
                                 <th>Reason</th>
                                 <th class="text-center export-remove">Photo</th>
-                                <th class="text-center export-remove sticky-actions-col">Actions</th>
+                                <th class="text-center export-remove">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -934,7 +808,7 @@ if (!$entries) $entries = false;
                                             <span class="text-muted" title="No photo"><i class="fas fa-image" style="opacity: 0.2; font-size:1.5rem;"></i></span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-center export-remove sticky-actions-col">
+                                    <td class="text-center export-remove">
                                         <div class="btn-group btn-group-sm" role="group">
                                             <a href="error_entry.php?mode=edit&id=<?= (int)$row['id'] ?>" class="btn btn-warning" title="Edit Entry">
                                                 <i class="fas fa-edit"></i>
@@ -972,7 +846,7 @@ if (!$entries) $entries = false;
     <div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
+                <div class="modal-header bg-info text-white">
                     <h5 class="modal-title" id="importModalLabel">
                         <i class="fas fa-file-import me-2"></i>Import Error Log Data
                     </h5>
@@ -1013,56 +887,9 @@ if (!$entries) $entries = false;
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
-        function updateWeekFromDate() {
-            const dateInput = document.getElementById('error_date');
-            const weekInput = document.getElementById('week');
-            if (!dateInput || !weekInput) return;
-            
-            const dateVal = dateInput.value;
-            if (dateVal) {
-                const parts = dateVal.split('-');
-                if (parts.length === 3) {
-                    const y = parseInt(parts[0], 10);
-                    const m = parseInt(parts[1], 10);
-                    const d = parseInt(parts[2], 10);
-                    
-                    const startYear = (m < 4) ? (y - 1) : y;
-                    const fiscalStart = new Date(startYear, 3, 1);
-                    const targetDate = new Date(y, m - 1, d);
-                    
-                    if (targetDate < fiscalStart) {
-                        weekInput.value = 'Week 1';
-                        return;
-                    }
-                    
-                    let sundays = 0;
-                    let cur = new Date(fiscalStart);
-                    while (cur < targetDate) {
-                        if (cur.getDay() === 0) {
-                            sundays++;
-                        }
-                        cur.setDate(cur.getDate() + 1);
-                    }
-                    
-                    const weekNo = 1 + sundays;
-                    weekInput.value = 'Week ' + weekNo;
-                }
-            }
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
             $('.select2').select2({ width: '100%', allowClear: true, tags: true });
             $('.select2-sm').select2({ width: '100%', minimumResultsForSearch: 10 });
-
-            const dateEl = document.getElementById('error_date');
-            const weekEl = document.getElementById('week');
-            if (dateEl) {
-                dateEl.addEventListener('change', updateWeekFromDate);
-                dateEl.addEventListener('input', updateWeekFromDate);
-                if (dateEl.value && (!weekEl || !weekEl.value.trim())) {
-                    updateWeekFromDate();
-                }
-            }
         });
 
         // Generate Sample CSV Template for Download

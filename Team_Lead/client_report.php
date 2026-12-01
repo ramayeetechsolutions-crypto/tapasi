@@ -258,52 +258,14 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
             max-width: 1400px;
             margin: 0 auto;
         }
-                /* Grid Table Styles - Matching xml/xml_unique_start.php */
-        .table th,
-        .table thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border: 1px solid #dee2e6 !important;
-            font-weight: 600;
-            font-size: 12.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-            padding: 8px 10px;
-            white-space: nowrap;
-            text-align: center;
+        .table th {
+            /* background-color: #2c3e50; */
+             background-color: #5e6b77 !important;
+            color: white;
+            border: none;
+        }
+        .table td {
             vertical-align: middle;
-        }
-        
-        .table td,
-        .table tbody td {
-            vertical-align: middle;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            color: #334155;
-            border: 1px solid #dee2e6 !important;
-            text-align: center;
-            white-space: nowrap;
-        }
-        
-        /* Visible Zebra Striping matching xml/xml_unique_start.php */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
         }
         .card {
             box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
@@ -365,19 +327,19 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
         <!-- Filter Card -->
         <div class="card filter-card mb-4">
             <div class="card-body">
-                <form method="get" class="row g-3 align-items-end">
-                    <div class="col-auto">
-                        <label class="form-label mb-1 text-nowrap"><i class="fas fa-calendar me-1"></i> From Date</label>
-                        <input type="date" name="from_date" class="form-control form-control-sm" style="width: 140px;" value="<?= h($from_date) ?>">
+                <form method="get" class="row g-3 align-items-center">
+                    <div class="col-md-2">
+                        <label class="form-label mb-1"><i class="fas fa-calendar me-1"></i> From Date</label>
+                        <input type="date" name="from_date" class="form-control form-control-sm" value="<?= h($from_date) ?>">
                     </div>
                     
-                    <div class="col-auto">
-                        <label class="form-label mb-1 text-nowrap"><i class="fas fa-calendar me-1"></i> To Date</label>
-                        <input type="date" name="to_date" class="form-control form-control-sm" style="width: 140px;" value="<?= h($to_date) ?>">
+                    <div class="col-md-2">
+                        <label class="form-label mb-1"><i class="fas fa-calendar me-1"></i> To Date</label>
+                        <input type="date" name="to_date" class="form-control form-control-sm" value="<?= h($to_date) ?>">
                     </div>
                     
-                    <div class="col-md-2 col-auto" style="min-width: 160px;">
-                        <label class="form-label mb-1 text-nowrap"><i class="fas fa-cogs me-1"></i> Process</label>
+                    <div class="col-md-3">
+                        <label class="form-label mb-1"><i class="fas fa-cogs me-1"></i> Process</label>
                         <select name="process_id" class="form-select form-select-sm">
                             <option value="0">All Processes</option>
                             <?php foreach ($processes as $process): ?>
@@ -388,19 +350,22 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
                         </select>
                     </div>
                     
-                    <div class="col-md col-12">
-                        <label class="form-label mb-1 text-nowrap"><i class="fas fa-search me-1"></i> Search</label>
+                    <div class="col-md-3">
+                        <label class="form-label mb-1"><i class="fas fa-search me-1"></i> Search</label>
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search issue or article..." value="<?= h($q) ?>">
                     </div>
                     
-                    <div class="col-auto d-flex align-items-center gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
-                        </button>
-                        <a href="client_report.php" class="btn btn-outline-secondary btn-sm text-nowrap">
-                            <i class="fas fa-undo me-1"></i> Reset
-                        </a>
+                    <div class="col-md-2">
+                        <label class="form-label mb-1">&nbsp;</label>
+                        <div class="d-flex">
+                            <button type="submit" class="btn btn-primary btn-sm me-2">
+                                <i class="fas fa-filter me-1"></i> Filter
+                            </button>
+                            <a href="my_jobs.php" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-times me-1"></i> Clear
+                            </a>
+                        </div>
                     </div>
                     
                     <div class="col-md-12 mt-3">
@@ -426,13 +391,13 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover table-bordered align-middle mb-0 table-sticky-assign" id="jobsTable" style="border-collapse: separate; border-spacing: 0;">
-                        <thead>
+                    <table class="table table-hover align-middle mb-0" id="jobsTable">
+                        <thead class="table-light">
                             <tr>
                                 <th width="60">ID</th>
                                 <th width="100">Date</th>
                                 <th>Journal Issue</th>
-                                <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Article</th>
+                                <th>Article</th>
                                 <th width="100">Process</th>
                                 <th width="120">Assigned To</th>
                                 <th width="100">Due Date</th>
@@ -453,7 +418,7 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
                                     <td>
                                         <?= h($row['journal_issue']) ?>
                                     </td>
-                                    <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['article'] ?? '') ?>">
+                                    <td>
                                         <?= h($row['article']) ?>
                                     </td>
                                     <td>

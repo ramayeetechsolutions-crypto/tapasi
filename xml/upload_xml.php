@@ -194,7 +194,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'download_client_month_excel')
         die("Please select a client.");
     }
 
-    $where = "j.job_status = 'Despatched' AND (j.job_status != 'Rework/Correction' AND j.job_status != 'Sample') AND (COALESCE(NULLIF(c.team_client_name, ''), NULLIF(c.client_name, ''), NULLIF(j.journal_name_client, ''), '-') COLLATE utf8mb4_bin) = ?";
+    $where = "j.job_status = 'Despatched' AND (COALESCE(NULLIF(c.team_client_name, ''), NULLIF(c.client_name, ''), NULLIF(j.journal_name_client, ''), '-') COLLATE utf8mb4_bin) = ?";
     $params = [$client];
     $types = "s";
 
@@ -385,14 +385,14 @@ if (isset($_GET['action']) && $_GET['action'] === 'fetch_jobs') {
                 END) as has_scielo,
                 a.id as article_id, 
                 COALESCE(NULLIF(a.article_name, ''), NULLIF(j.articles, ''), '-') as article_name, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.nlm, ''), '-') ELSE COALESCE(NULLIF(j.nlm, ''), NULLIF(j.xml_status, ''), '-') END as nlm, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.jats, ''), '-') ELSE COALESCE(NULLIF(j.jats, ''), '-') END as jats, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.clockss, ''), '-') ELSE COALESCE(NULLIF(j.clockss, ''), '-') END as clockss, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.scielo, ''), '-') ELSE COALESCE(NULLIF(j.scielo, ''), NULLIF(j.scielo_ebsco_status, ''), '-') END as scielo, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.ebsco, ''), '-') ELSE COALESCE(NULLIF(j.ebsco, ''), '-') END as ebsco, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.pubmed, ''), '-') ELSE COALESCE(NULLIF(j.pubmed, ''), NULLIF(j.pubmed_biblat_status, ''), '-') END as pubmed, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.biblat, ''), '-') ELSE COALESCE(NULLIF(j.biblat, ''), '-') END as biblat, 
-                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.doaj, ''), '-') ELSE COALESCE(NULLIF(j.doaj, ''), '-') END as doaj, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.nlm, ''), '-') ELSE COALESCE(NULLIF(j.xml_status, ''), '-') END as nlm, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.jats, ''), '-') ELSE '-' END as jats, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.clockss, ''), '-') ELSE '-' END as clockss, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.scielo, ''), '-') ELSE COALESCE(NULLIF(j.scielo_ebsco_status, ''), '-') END as scielo, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.ebsco, ''), '-') ELSE '-' END as ebsco, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.pubmed, ''), '-') ELSE COALESCE(NULLIF(j.pubmed_biblat_status, ''), '-') END as pubmed, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.biblat, ''), '-') ELSE '-' END as biblat, 
+                CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.doaj, ''), '-') ELSE '-' END as doaj, 
                 CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.html_1, ''), '-') ELSE COALESCE(NULLIF(j.html, ''), '-') END as html_1, 
                 CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.new_html, ''), '-') ELSE COALESCE(NULLIF(j.new_html, ''), '-') END as new_html, 
                 CASE WHEN a.id IS NOT NULL THEN COALESCE(NULLIF(a.direct_html, ''), '-') ELSE COALESCE(NULLIF(j.direct_html, ''), '-') END as direct_html, 
@@ -401,7 +401,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'fetch_jobs') {
             LEFT JOIN jobs jb ON j.job_id = jb.job_id
             LEFT JOIN client_master c ON jb.client_id = c.client_id
             LEFT JOIN xml_job_articles a ON j.id = a.xml_job_id
-            WHERE j.job_status = 'Despatched' AND (j.job_status != 'Rework/Correction' AND j.job_status != 'Sample') 
+            WHERE j.job_status = 'Despatched' 
             ORDER BY 
                 j.updated_at DESC, 
                 j.id DESC, 
@@ -440,12 +440,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'fetch_jobs') {
                 $row['is_first'] = false;
             }
 
-            // Force pubmed/biblat/doaj value to display as 1 if present for article-level rows
-            if (!empty($row['article_id'])) {
-                if (!empty($row['pubmed']) && $row['pubmed'] !== '-') $row['pubmed'] = '1';
-                if (!empty($row['biblat']) && $row['biblat'] !== '-') $row['biblat'] = '1';
-                if (!empty($row['doaj']) && $row['doaj'] !== '-') $row['doaj'] = '1';
-            }
+            // Force pubmed/biblat/doaj value to display as 1 if present
+            if (!empty($row['pubmed']) && $row['pubmed'] !== '-') $row['pubmed'] = '1';
+            if (!empty($row['biblat']) && $row['biblat'] !== '-') $row['biblat'] = '1';
+            if (!empty($row['doaj']) && $row['doaj'] !== '-') $row['doaj'] = '1';
 
             $data[] = $row;
         }
@@ -463,7 +461,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_job_details') {
     try {
         $job_id = (int)$_GET['job_id'];
         
-        $stmt = $mysqli->prepare("SELECT id, job_id, Billed, despatched_date, nlm, jats, clockss, scielo, ebsco, pubmed, biblat, doaj, html, new_html, direct_html FROM unique_xml_jobs WHERE id = ?");
+        $stmt = $mysqli->prepare("SELECT id, job_id, Billed, despatched_date FROM unique_xml_jobs WHERE id = ?");
         $stmt->bind_param("i", $job_id);
         $stmt->execute();
         $job = $stmt->get_result()->fetch_assoc();
@@ -516,29 +514,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_job_details') {
         if ($procs) {
             foreach ($map as $db_key => $form_val) {
                 if (!empty($procs[$db_key])) {
-                    $job['checked_processes'][] = $form_val;
-                }
-            }
-        }
-
-        // Also auto-check processes from unique_xml_jobs (entered in UQ Process)
-        $parent_proc_map = [
-            'nlm'         => 'nlm',
-            'jats'        => 'jats',
-            'clockss'     => 'clockss',
-            'scielo'      => 'scielo',
-            'ebsco'       => 'ebsco',
-            'pubmed'      => 'pubmed',
-            'biblat'      => 'biblat',
-            'doaj'        => 'doaj',
-            'html'        => 'html_1',
-            'new_html'    => 'new_html',
-            'direct_html' => 'direct_html'
-        ];
-        foreach ($parent_proc_map as $p_col => $form_val) {
-            $val = trim((string)($job[$p_col] ?? ''));
-            if ($val !== '' && $val !== '-' && $val !== '0' && strtolower($val) !== 'n/a' && strtolower($val) !== 'na') {
-                if (!in_array($form_val, $job['checked_processes'], true)) {
                     $job['checked_processes'][] = $form_val;
                 }
             }
@@ -741,7 +716,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_all_issues') {
             FROM unique_xml_jobs j
             LEFT JOIN jobs jb ON j.job_id = jb.job_id
             LEFT JOIN client_master c ON jb.client_id = c.client_id
-            WHERE j.job_status = 'Despatched' AND (j.job_status != 'Rework/Correction' AND j.job_status != 'Sample')
+            WHERE j.job_status = 'Despatched'
         ";
         if (!empty($client)) {
             $sql .= " AND (c.team_client_name = ? OR c.client_name = ? OR j.journal_name_client = ?)";
@@ -982,9 +957,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             width: 100% !important;
             white-space: nowrap;
         } 
-        table.dataTable thead {
-            position: static !important;
-        }
         
         /* 2. STICKY HEADERS (Top Layer) */
         table.dataTable thead th { 
@@ -995,7 +967,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             text-transform: uppercase; 
             font-size: 12.5px;
             position: sticky !important; 
-            top: 0 !important; 
+            top: 0; 
             z-index: 20 !important; 
             border-top: 1px solid #dee2e6 !important;
             border-bottom: 1px solid #dee2e6 !important;
@@ -1008,17 +980,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         /* 3. STICKY COLUMNS (First 3 Columns Locked with Exact Widths) */
         table.dataTable thead th:nth-child(1), table.dataTable tbody td:nth-child(1) { 
-            position: sticky !important; left: 0 !important;
+            position: sticky !important; left: 0;
             width: 110px !important; min-width: 110px !important; max-width: 110px !important; box-sizing: border-box !important;
             overflow: hidden; text-overflow: ellipsis;
         }
         table.dataTable thead th:nth-child(2), table.dataTable tbody td:nth-child(2) { 
-            position: sticky !important; left: 110px !important;
+            position: sticky !important; left: 110px;
             width: 200px !important; min-width: 200px !important; max-width: 200px !important; box-sizing: border-box !important;
             overflow: hidden; text-overflow: ellipsis;
         }
         table.dataTable thead th:nth-child(3), table.dataTable tbody td:nth-child(3) { 
-            position: sticky !important; left: 310px !important;
+            position: sticky !important; left: 310px;
             border-right: 1px solid #dee2e6 !important;
             width: 180px !important; min-width: 180px !important; max-width: 180px !important; box-sizing: border-box !important;
             overflow: hidden; text-overflow: ellipsis;
@@ -1028,11 +1000,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             z-index: 10 !important;
         }
         table.dataTable thead th:nth-child(-n+3) { 
-            position: sticky !important;
-            top: 0 !important;
-            z-index: 120 !important; 
+            z-index: 30 !important; 
             background-color: #5e6b77 !important; 
-            color: #ffffff !important;
         }
 
         /* 4. Group differentiation styling (Issue-wise colors) */
@@ -1050,10 +1019,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         table.dataTable tbody tr:hover td {
             background-color: #c4cbd3 !important; 
             cursor: pointer;
-            transition: background-color 0.1s ease;
         }
         table.dataTable tbody tr:hover td:nth-child(-n+3) {
-            background-color: #e9ecef !important;
+            background-color: #c4cbd3 !important;
         }
 
         /* 6. Base Cell Controls */
@@ -1159,12 +1127,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 
                 <!-- Filter & Clear Buttons -->
                 <div class="col-md-12 d-flex justify-content-end gap-2 mt-3 border-top pt-3">
-                    <button type="button" id="clearFilterBtn" class="btn btn-outline-secondary btn-sm px-4 fw-bold shadow-sm">
-                            <i class="fas fa-undo me-1"></i> Reset
-                        </button>
+                    <button type="button" id="clearFilterBtn" class="btn btn-secondary btn-sm px-4 fw-bold shadow-sm">
+                        <i class="bi bi-x-circle me-1"></i> Clear
+                    </button>
                     <button type="button" id="applyFilterBtn" class="btn btn-primary btn-sm px-4 fw-bold shadow-sm">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
-                        </button>
+                        <i class="bi bi-funnel-fill me-1"></i> Filter
+                    </button>
                     <button type="button" id="downloadMonthlyExcelBtn" class="btn btn-success btn-sm px-4 fw-bold shadow-sm text-white">
                         <i class="bi bi-file-earmark-excel me-1"></i> Download Client Excel
                     </button>

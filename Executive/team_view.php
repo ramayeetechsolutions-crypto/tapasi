@@ -175,7 +175,7 @@ $sql = "
     <link rel="stylesheet" href="https://cdn.datatables.net/v/bs5/dt-1.13.6/datatables.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <!-- Global Tapasi Stylesheet -->
-    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
+    <link rel="stylesheet" href="../custom_style.css">
     
     <style>
         .job-master-container {
@@ -196,14 +196,12 @@ $sql = "
             padding: 12px 15px;
         }
         
-        #teamTable > tbody > tr.team-leader-row {
-            transition: background-color 0.2s ease;
+        #teamTable tbody tr {
+            transition: background-color 0.3s ease;
         }
         
-        #teamTable > tbody > tr.team-leader-row:hover > td,
-        .team-leader-row:hover > td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
+        #teamTable tbody tr:hover {
+            background-color: #f5f7fa;
         }
         
         /* Team Leader Row Styling */
@@ -211,106 +209,9 @@ $sql = "
             background-color: #f8f9fa;
             font-weight: 600;
         }
-
-        /* Child Row Styling - prevent entire expanded row from turning blue/grey on hover */
-        #teamTable > tbody > tr:not(.team-leader-row),
-        #teamTable > tbody > tr:not(.team-leader-row) > td,
-        #teamTable > tbody > tr:not(.team-leader-row):hover,
-        #teamTable > tbody > tr:not(.team-leader-row):hover > td,
-        #teamTable tbody tr.child,
-        #teamTable tbody tr.child:hover,
-        #teamTable tbody tr.child > td,
-        #teamTable tbody tr.child:hover > td,
-        #teamTable tbody tr.shown + tr > td,
-        #teamTable tbody tr.shown + tr:hover > td {
-            background-color: transparent !important;
-            cursor: default !important;
-            box-shadow: none !important;
-        }
-
-        /* Inner Table Styling for Detail View */
-        .inner-table {
-            border: 1px solid #e9ecef;
-            border-radius: 6px;
-            background-color: white;
-            margin-bottom: 0;
-            border-collapse: separate !important;
-            border-spacing: 0 !important;
-        }
-        .inner-table thead,
-        .inner-table thead tr,
-        .inner-table thead th,
-        .inner-table thead.table-light,
-        .inner-table thead.table-light tr,
-        .inner-table thead.table-light th,
-        .inner-table th {
-            background-color: #5e6b77 !important;
-            background: #5e6b77 !important;
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            border-bottom: 2px solid #4a545e !important;
-            border-right: 1px solid #4a545e !important;
-            padding: 10px 14px !important;
-            box-shadow: none !important;
-            --bs-table-bg: #5e6b77 !important;
-            --bs-table-accent-bg: transparent !important;
-        }
-
-        .inner-table thead:hover,
-        .inner-table thead tr:hover,
-        .inner-table thead th:hover,
-        .inner-table thead:hover th,
-        .inner-table thead tr:hover th,
-        .inner-table thead tr:hover td,
-        #teamTable tbody tr:hover .inner-table thead,
-        #teamTable tbody tr:hover .inner-table thead th,
-        #teamTable tbody tr.child:hover .inner-table thead,
-        #teamTable tbody tr.child:hover .inner-table thead th,
-        #teamTable tbody tr:not(.child):hover .inner-table thead th {
-            background-color: #5e6b77 !important;
-            background: #5e6b77 !important;
-            color: #ffffff !important;
-            box-shadow: none !important;
-            --bs-table-bg: #5e6b77 !important;
-            --bs-table-accent-bg: transparent !important;
-            cursor: default !important;
-        }
-        .inner-table thead th:last-child,
-        .inner-table thead.table-light th:last-child,
-        .inner-table th:last-child {
-            border-right: none !important;
-        }
-        .inner-table thead tr th:first-child,
-        .inner-table thead.table-light tr th:first-child {
-            border-top-left-radius: 6px;
-        }
-        .inner-table thead tr th:last-child,
-        .inner-table thead.table-light tr th:last-child {
-            border-top-right-radius: 6px;
-        }
-        .inner-table td,
-        .inner-table tbody tr td {
-            vertical-align: middle;
-            border-bottom: 1px solid #f1f3f5;
-            background-color: #ffffff !important;
-            background: #ffffff !important;
-            color: #212529 !important;
-            transition: background-color 0.15s ease !important;
-        }
-        .inner-table tbody tr {
-            transition: background-color 0.15s ease !important;
-        }
-        .inner-table tbody tr:hover td,
-        .inner-table tbody tr:hover > td,
-        table.inner-table tbody tr:hover td,
-        table.inner-table tbody tr:hover > td,
-        #teamTable .inner-table tbody tr:hover td,
-        #teamTable .inner-table tbody tr:hover > td {
-            background-color: #c4cbd3 !important;
-            background: #c4cbd3 !important;
-            color: #212529 !important;
-            box-shadow: none !important;
-            cursor: pointer !important;
+        
+        .team-leader-row:hover {
+            background-color: #e9ecef !important;
         }
 
         /* Expand/Collapse Icon */
@@ -517,13 +418,13 @@ $sql = "
                     </a>
                 </div>
             <?php else: ?>
-                <table id="teamTable" class="table table-striped table-hover align-middle w-100">
+                <table id="teamTable" class="table table-striped table-hover">
                     <thead>
                         <tr>
                             <th class="text-center" style="width: 50px;"></th> 
-                            <th style="width: 25%;" title="Click to sort by Team Leader">Team Leader</th>
-                            <th style="width: 18%;" title="Click to sort by Team Size">Team Size</th>
-                            <th style="width: 57%;" title="Team Details (Non-sortable)">Team Details</th>
+                            <th>Team Leader</th>
+                            <th>Team Size</th>
+                            <th>Team Details</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -582,14 +483,14 @@ $sql = "
                     
                     listHtml += '<h6 class="fw-bold mb-3 text-secondary">Team Members & Assigned Processes:</h6>';
                     
-                    listHtml += '<div class="table-responsive shadow-sm rounded w-100" style="overflow-x: auto;">' +
-                                '<table class="table table-hover inner-table w-100" style="table-layout: fixed; width: 100%;">' +
-                                '<thead style="background-color: #5e6b77 !important; color: #ffffff !important;">' +
+                    listHtml += '<div class="table-responsive shadow-sm rounded">' +
+                                '<table class="table table-hover inner-table w-100">' +
+                                '<thead class="table-light">' +
                                     '<tr>' +
-                                        '<th class="text-center fw-bold" style="width: 50px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">S.No</th>' +
-                                        '<th style="width: 120px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Employee ID</th>' +
-                                        '<th style="width: 170px; background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Name</th>' +
-                                        '<th style="background-color: #5e6b77 !important; color: #ffffff !important; border-bottom: 2px solid #4a545e !important; box-shadow: none !important;">Process Details</th>' +
+                                        '<th class="text-center" style="width: 60px;">S.No</th>' +
+                                        '<th style="width: 130px;">Employee ID</th>' +
+                                        '<th>Name</th>' +
+                                        '<th>Process Details</th>' +
                                     '</tr>' +
                                 '</thead>' +
                                 '<tbody>';
@@ -604,15 +505,15 @@ $sql = "
                         var processBadges = '<span class="text-muted small fw-bold">Unassigned</span>';
                         if (mappedProcesses.length > 0) {
                             processBadges = mappedProcesses.map(function(p) {
-                                return '<span class="process-badge"><i class="fas fa-cogs me-1"></i> ' + p + '</span>';
+                                return '<span class="process-badge me-2 mb-1 d-inline-block"><i class="fas fa-cogs me-1"></i> ' + p + '</span>';
                             }).join('');
                         }
                         
                         listHtml += '<tr>' +
-                            '<td class="text-center fw-bold">' + (index + 1) + '</td>' +
+                            '<td class="text-center fw-bold text-muted">' + (index + 1) + '</td>' +
                             '<td><span class="team-badge">' + execUsername + '</span></td>' +
                             '<td><div class="d-flex align-items-center"><i class="fas fa-user text-success me-2"></i> <strong>' + execName + '</strong></div></td>' +
-                            '<td class="process-details-cell"><div class="process-badges-container d-flex flex-wrap align-items-center gap-1">' + processBadges + '</div></td>' +
+                            '<td>' + processBadges + '</td>' +
                         '</tr>';
                     });
                     
@@ -656,9 +557,6 @@ $sql = "
                     { 
                         data: 'team_leader',
                         render: function(data, type, row) {
-                            if (type === 'sort' || type === 'type') {
-                                return data ? data.toLowerCase() : '';
-                            }
                             if (!data) return '<span class="text-muted">Unknown</span>';
                             
                             return '<div class="d-flex align-items-center">' +
@@ -676,31 +574,21 @@ $sql = "
                     },
                     { 
                         data: 'executives',
-                        type: 'num',
                         render: function(data, type, row) {
-                            var teamSize = 0;
-                            if (row.team_size !== undefined && row.team_size !== null) {
-                                teamSize = parseInt(row.team_size, 10) || 0;
-                            } else if (data && data.trim() !== '') {
-                                var executivesArray = data.split('|||').filter(function(item) {
-                                    return item.trim() !== '';
-                                });
-                                teamSize = executivesArray.length;
+                            if (!data || data.trim() === '') {
+                                return '<span class="badge bg-secondary team-size-badge">0 members</span>';
                             }
                             
-                            if (type === 'sort' || type === 'type') {
-                                return teamSize;
-                            }
-
-                            if (teamSize === 0) {
-                                return '<div class="d-flex align-items-center">' +
-                                    '<span class="badge bg-secondary team-size-badge me-2">0 members</span>' +
-                                    '<div class="small text-muted"><i class="fas fa-times-circle text-secondary"></i> Empty</div>' +
-                                '</div>';
-                            }
+                            var executivesArray = data.split('|||').filter(function(item) {
+                                return item.trim() !== '';
+                            });
                             
+                            var teamSize = executivesArray.length;
                             var badgeClass = '';
-                            if (teamSize <= 3) {
+                            
+                            if (teamSize === 0) {
+                                badgeClass = 'bg-secondary';
+                            } else if (teamSize <= 3) {
                                 badgeClass = 'bg-warning';
                             } else if (teamSize <= 7) {
                                 badgeClass = 'bg-info';
@@ -718,7 +606,6 @@ $sql = "
                     },
                     { 
                         data: 'executives',
-                        orderable: false,
                         render: function(data, type, row) {
                             if (!data || data.trim() === '') {
                                 return '<div class="text-muted">' +
@@ -818,7 +705,7 @@ $sql = "
                     icon.removeClass('fa-minus-circle text-danger').addClass('fa-plus-circle text-success');
                     localStorage.removeItem('expandedTeam_SubTL'); // Close panna memory la irunthu thookidrom
                 } else {
-                    row.child(formatTeamDetails(rowData), 'child').show();
+                    row.child(formatTeamDetails(rowData)).show();
                     tr.addClass('shown');
                     icon.removeClass('fa-plus-circle text-success').addClass('fa-minus-circle text-danger');
                     if(rowData && rowData.team_leader_username) {

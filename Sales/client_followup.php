@@ -93,20 +93,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Ensure is_followup column exists
-$checkCol = $mysqli->query("SHOW COLUMNS FROM `publisher_master` LIKE 'is_followup'");
-if ($checkCol && $checkCol->num_rows === 0) {
-    $mysqli->query("ALTER TABLE `publisher_master` ADD COLUMN `is_followup` TINYINT(1) DEFAULT 0 AFTER `status`");
-}
-
 // ---------------------------------------------------------
 // 1. DASHBOARD STATISTICS
 // ---------------------------------------------------------
-$followup_pm_filter = "(pm.is_followup = 1 OR pm.id IN (SELECT DISTINCT client_id FROM client_followup_history))";
-$total_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE $followup_pm_filter")->fetch_row()[0] ?? 0;
-$active_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE pm.status='Active' AND $followup_pm_filter")->fetch_row()[0] ?? 0;
-$inactive_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE (pm.status='Inactive' OR pm.status='inactive') AND $followup_pm_filter")->fetch_row()[0] ?? 0;
-$passive_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master pm WHERE (pm.status='Passive' OR pm.status='passive') AND $followup_pm_filter")->fetch_row()[0] ?? 0;
+$total_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master")->fetch_row()[0] ?? 0;
+$active_publishers = $mysqli->query("SELECT COUNT(*) FROM publisher_master WHERE status='Active'")->fetch_row()[0] ?? 0;
 $today = date('Y-m-d');
 $followup_today = $mysqli->query("SELECT COUNT(*) FROM client_followup_history WHERE followup_date = '$today'")->fetch_row()[0] ?? 0;
 $overdue_followups = $mysqli->query("SELECT COUNT(DISTINCT client_id) FROM client_followup_history WHERE next_followup_date < '$today' AND next_followup_date IS NOT NULL")->fetch_row()[0] ?? 0;
@@ -198,142 +189,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// ---------------------------------------------------------
-// 5. HANDLE MOVE TO CLIENT MASTER
-// ---------------------------------------------------------
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'move_to_client') {
-    $id = (int)($_POST['id'] ?? 0);
-    if ($id > 0) {
-        $stmt = $mysqli->prepare("SELECT * FROM publisher_master WHERE id = ?");
-        $stmt->bind_param("i", $id);
-        $stmt->execute();
-        $pub = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        
-        if ($pub) {
-            $client_name = !empty($pub['publisher_name']) ? trim($pub['publisher_name']) : (!empty($pub['name']) ? trim($pub['name']) : 'Client ' . $pub['id']);
-            $company_name = !empty($pub['publisher_name']) ? trim($pub['publisher_name']) : $client_name;
-            
-            // Check if client already exists in client_master
-            $check = $mysqli->prepare("SELECT client_id FROM client_master WHERE client_name = ? COLLATE utf8mb4_general_ci OR company_name = ? COLLATE utf8mb4_general_ci");
-            $check->bind_param("ss", $client_name, $company_name);
-            $check->execute();
-            if ($check->get_result()->num_rows > 0) {
-                $check->close();
-                header("Location: client_master.php?msg=" . urlencode("Client '{$client_name}' already exists in Client Master.") . "&type=warning");
-                exit;
-            }
-            $check->close();
-            
-            $remarks_text = !empty($pub['designation']) ? "Designation: " . $pub['designation'] : '';
-            $country = trim($pub['country'] ?? '');
-            $currency = (strcasecmp($country, 'India') === 0 || strcasecmp($country, 'ind') === 0 || empty($country)) ? 'INR' : 'USD';
-            
-            $insert = $mysqli->prepare("INSERT INTO client_master 
-                (client_name, company_name, contact_person, email, phone, country, currency, link, remarks, template, tds_percentage, igst, status, created_date) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 'Active', NOW())");
-            
-            $contact_person = $pub['contact_person'] ?? '';
-            $email = $pub['email'] ?? '';
-            $phone = $pub['contact_no'] ?? '';
-            $link = $pub['link'] ?? '';
-            
-            $insert->bind_param("sssssssss", 
-                $client_name,
-                $company_name,
-                $contact_person,
-                $email,
-                $phone,
-                $country,
-                $currency,
-                $link,
-                $remarks_text
-            );
-            
-            if ($insert->execute()) {
-                // Also update publisher_master status to Active
-                $upd_pub = $mysqli->prepare("UPDATE publisher_master SET status = 'Active' WHERE id = ?");
-                $upd_pub->bind_param("i", $id);
-                $upd_pub->execute();
-                $upd_pub->close();
-                
-                header("Location: client_master.php?msg=" . urlencode("Publisher '{$client_name}' successfully copied to Client Master.") . "&type=success");
-                exit;
-            } else {
-                redirect_with(['msg' => 'Error moving to Client Master: ' . $insert->error, 'type' => 'danger']);
-            }
-            $insert->close();
-        } else {
-            redirect_with(['msg' => 'Publisher not found.', 'type' => 'danger']);
-        }
-    }
-}
-
 require 'header.php'; 
 ?>
 <style>
-    /* Table layout optimization for instant rendering & smooth scrolling */
-    .table {
-        font-size: 0.82rem;
-    }
     .table thead th {
         background-color: #6c757d !important;
         color: white !important;
         border-bottom: none !important;
-        font-size: 0.8rem !important;
-        padding: 8px 10px !important;
-        vertical-align: middle !important;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-        white-space: nowrap !important;
     }
-    .table tbody td {
-        font-size: 0.8rem !important;
-        padding: 7px 10px !important;
-        vertical-align: middle !important;
-    }
-    /* Hardware-accelerated fast rendering for 800+ rows (zero lag/hang) */
-    .table tbody tr {
-        content-visibility: auto;
-        contain-intrinsic-size: 0 42px;
-    }
-    /* Sticky Action Column */
-    .table thead th.sticky-actions-col {
-        position: sticky !important;
-        right: 0 !important;
-        z-index: 10 !important;
-        background-color: #6c757d !important;
-        box-shadow: -2px 0 6px rgba(0, 0, 0, 0.15) !important;
-        width: 105px !important;
-        min-width: 105px !important;
-    }
-    .table tbody td.sticky-actions-col {
-        position: sticky !important;
-        right: 0 !important;
-        z-index: 5 !important;
-        background-color: #ffffff !important;
-        box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08) !important;
-        width: 105px !important;
-        min-width: 105px !important;
-    }
-    .table-hover tbody tr:hover td.sticky-actions-col {
-        background-color: #f8fafc !important;
-    }
-
-    /* Column Width Optimization - Ensure all data and headers are completely shown */
-    .col-sno { width: 50px !important; min-width: 50px !important; text-align: center; }
-    .col-country { min-width: 95px !important; white-space: nowrap; }
-    .col-publisher { min-width: 220px !important; white-space: normal !important; line-height: 1.3 !important; }
-    .col-contact-no { min-width: 150px !important; white-space: nowrap; }
-    .col-email { min-width: 220px !important; white-space: nowrap; }
-    .col-person { min-width: 170px !important; white-space: nowrap; }
-    .col-designation { min-width: 140px !important; white-space: nowrap; }
-    .col-link { min-width: 220px !important; white-space: nowrap; }
-    .col-next-date { min-width: 110px !important; white-space: nowrap; }
-    .col-last-action { min-width: 100px !important; white-space: nowrap; }
-    .col-remarks { min-width: 110px !important; text-align: center; white-space: nowrap; }
-    .col-status { min-width: 100px !important; text-align: center; white-space: nowrap; }
-    .col-action { width: 105px !important; min-width: 105px !important; }
 </style>
 <?php
 
@@ -341,7 +204,7 @@ require 'header.php';
 // FETCH COUNTRIES FOR DROPDOWN
 // ---------------------------------------------------------
 $countries =[];
-$res_countries = $mysqli->query("SELECT DISTINCT pm.country FROM publisher_master pm WHERE pm.country IS NOT NULL AND pm.country != '' AND (pm.is_followup = 1 OR pm.id IN (SELECT DISTINCT client_id FROM client_followup_history)) ORDER BY pm.country ASC");
+$res_countries = $mysqli->query("SELECT DISTINCT country FROM publisher_master WHERE country IS NOT NULL AND country != '' ORDER BY country ASC");
 if ($res_countries) {
     while ($row_c = $res_countries->fetch_assoc()) {
         $countries[] = $row_c['country'];
@@ -353,26 +216,17 @@ if ($res_countries) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $filter_country = trim($_GET['country'] ?? '');
-$filter_remarks = trim($_GET['remarks'] ?? '');
-$filter_status = trim($_GET['status'] ?? ($_GET['client_status'] ?? ''));
+$filter_status = trim($_GET['status'] ?? '');
 $sort = $_GET['sort'] ?? 'last_followup';
 $current_date = date('Y-m-d');
 
-// Support legacy parameter where remarks was passed in 'status'
-$known_remarks = ['Interested', 'Call Back Later', 'Not Pickup', 'Voice Message', 'Not Interested'];
-if (empty($filter_remarks) && in_array($filter_status, $known_remarks, true)) {
-    $filter_remarks = $filter_status;
-    $filter_status = '';
-}
-
 $sql = "SELECT pm.*, 
-        pm.status as client_status,
         (SELECT MAX(followup_date) FROM client_followup_history WHERE client_id = pm.id) as last_followup,
         (SELECT next_followup_date FROM client_followup_history WHERE client_id = pm.id ORDER BY followup_date DESC, created_at DESC LIMIT 1) as next_followup_date,
         (SELECT followup_status FROM client_followup_history WHERE client_id = pm.id ORDER BY followup_date DESC, created_at DESC LIMIT 1) as last_status
         FROM publisher_master pm";
 
-$where_conds = ["(pm.is_followup = 1 OR pm.id IN (SELECT DISTINCT client_id FROM client_followup_history))"];
+$where_conds = [];
 
 // Expanded Search Filter Logic
 if ($q !== '') {
@@ -394,12 +248,12 @@ if ($filter_country !== '') {
     $where_conds[] = "pm.country = '$c_esc'";
 }
 
-// Remarks Filter
-if ($filter_remarks !== '') {
-    $remarks_esc = $mysqli->real_escape_string($filter_remarks);
+// Status Filter
+if ($filter_status !== '') {
+    $status_esc = $mysqli->real_escape_string($filter_status);
     $where_conds[] = "pm.id IN (
         SELECT client_id FROM client_followup_history 
-        WHERE followup_status = '$remarks_esc'
+        WHERE followup_status = '$status_esc'
         AND (client_id, followup_date) IN (
             SELECT client_id, MAX(followup_date) 
             FROM client_followup_history 
@@ -408,27 +262,17 @@ if ($filter_remarks !== '') {
     )";
 }
 
-// Status Filter (Active, Passive, Inactive)
-if ($filter_status !== '') {
-    $status_esc = $mysqli->real_escape_string($filter_status);
-    $where_conds[] = "LOWER(pm.status) = LOWER('$status_esc')";
-}
-
 if (!empty($where_conds)) {
     $sql .= " WHERE " . implode(" AND ", $where_conds);
 }
 
 // Sorting logic
-$highlight = (int)($_GET['highlight'] ?? 0);
-
-if ($highlight > 0) {
-    $sql .= " ORDER BY (pm.id = $highlight) DESC, pm.updated_at DESC, last_followup DESC, pm.id DESC";
-} elseif ($sort === 'last_status') {
+if ($sort === 'last_status') {
     $sql .= " ORDER BY last_status";
 } elseif ($sort === 'publisher_name') {
-    $sql .= " ORDER BY pm.publisher_name";
+    $sql .= " ORDER BY publisher_name";
 } else {
-    $sql .= " ORDER BY pm.updated_at DESC, last_followup DESC, pm.id DESC";
+    $sql .= " ORDER BY last_followup DESC";
 }
 
 $publishers = $mysqli->query($sql);
@@ -450,12 +294,10 @@ $publishers = $mysqli->query($sql);
 
     <!-- DASHBOARD STATS -->
     <div class="row mb-4">
-        <div class="col-md-2"><div class="card bg-primary text-white p-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
-        <div class="col-md-2"><div class="card bg-success text-white p-3"><h5><?= $active_publishers ?></h5>Active</div></div>
-        <div class="col-md-2"><div class="card bg-secondary text-white p-3"><h5><?= $inactive_publishers ?></h5>Inactive</div></div>
-        <div class="col-md-2"><div class="card text-white p-3" style="background-color:#fd7e14;"><h5><?= $passive_publishers ?></h5>Passive</div></div>
-        <div class="col-md-2"><div class="card bg-info text-white p-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
-        <div class="col-md-2"><div class="card bg-danger text-white p-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
+        <div class="col-md-3"><div class="card bg-primary text-white p-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
+        <div class="col-md-3"><div class="card bg-success text-white p-3"><h5><?= $active_publishers ?></h5>Active</div></div>
+        <div class="col-md-3"><div class="card bg-info text-white p-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
+        <div class="col-md-3"><div class="card bg-danger text-white p-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
     </div>
 
     <?php if (!empty($_GET['msg'])): ?>
@@ -480,28 +322,27 @@ $publishers = $mysqli->query($sql);
                 </div>
 
                 <div class="col-md-2">
-                    <select name="remarks" class="form-select">
-                        <option value="">Sort by Remarks</option>
-                        <option value="Interested" <?= $filter_remarks === 'Interested' ? 'selected' : '' ?>>Interested</option>
-                        <option value="Call Back Later" <?= $filter_remarks === 'Call Back Later' ? 'selected' : '' ?>>Call Back Later</option>
-                        <option value="Not Pickup" <?= $filter_remarks === 'Not Pickup' ? 'selected' : '' ?>>Not Pickup</option>
-                        <option value="Voice Message" <?= $filter_remarks === 'Voice Message' ? 'selected' : '' ?>>Voice Message</option>
-                        <option value="Not Interested" <?= $filter_remarks === 'Not Interested' ? 'selected' : '' ?>>Not Interested</option>
+                    <select name="status" class="form-select">
+                        <option value="">Sort by Status</option>
+                        <option value="Interested" <?= $filter_status === 'Interested' ? 'selected' : '' ?>>Interested</option>
+                        <option value="Call Back Later" <?= $filter_status === 'Call Back Later' ? 'selected' : '' ?>>Call Back Later</option>
+                        <option value="Not Pickup" <?= $filter_status === 'Not Pickup' ? 'selected' : '' ?>>Not Pickup</option>
+                        <option value="Voice Message" <?= $filter_status === 'Voice Message' ? 'selected' : '' ?>>Voice Message</option>
+                        <option value="Not Interested" <?= $filter_status === 'Not Interested' ? 'selected' : '' ?>>Not Interested</option>
                     </select>
                 </div>
 
-                <div class="col-md-2">
-                    <select name="status" class="form-select">
-                        <option value="">Sort by Status</option>
-                        <option value="Active" <?= strcasecmp($filter_status, 'Active') === 0 ? 'selected' : '' ?>>Active</option>
-                        <option value="Passive" <?= strcasecmp($filter_status, 'Passive') === 0 ? 'selected' : '' ?>>Passive</option>
-                        <option value="Inactive" <?= strcasecmp($filter_status, 'Inactive') === 0 ? 'selected' : '' ?>>Inactive</option>
+                <!--div class="col-md-2">
+                    <select name="sort" class="form-select">
+                        <option value="last_followup" <?= $sort==='last_followup'?'selected':'' ?>>Sort by Last Action</option>
+                        <option value="publisher_name" <?= $sort==='publisher_name'?'selected':'' ?>>Sort by Name</option>
+                        <option value="last_status" <?= $sort==='last_status'?'selected':'' ?>>Sort by Status</option>
                     </select>
-                </div>
+                </div-->
                 
                 <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-grow-1"><i class="fas fa-filter me-1"></i>Apply Filters</button>
-                    <a href="client_followup.php" class="btn btn-outline-secondary flex-grow-1"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <button type="submit" class="btn btn-primary flex-grow-1"><i class="fas fa-filter me-1"></i>Filter</button>
+                    <a href="client_followup.php" class="btn btn-outline-secondary flex-grow-1"><i class="fas fa-times me-1"></i>Reset</a>
                 </div>
             </form>
         </div>
@@ -510,22 +351,21 @@ $publishers = $mysqli->query($sql);
     <!-- TABLE -->
     <div class="card shadow border-0">
         <div class="table-responsive">
-            <table class="table table-hover table-sm align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 text-nowrap">
                 <thead>
                     <tr>
-                        <th class="col-sno text-center">S.No</th>
-                        <th class="col-country">Country</th>
-                        <th class="col-publisher">Publisher Name</th>
-                        <th class="col-contact-no">Contact No.</th>
-                        <th class="col-email">E-mail</th>
-                        <th class="col-person">Contact Person</th>
-                        <th class="col-designation">Designation</th>
-                        <th class="col-link">Link</th>
-                        <th class="col-next-date">Next Follow-up</th>
-                        <th class="col-last-action">Last Action</th>
-                        <th class="col-remarks text-center">Remarks</th>
-                        <th class="col-status text-center">Status</th>
-                        <th class="text-end sticky-actions-col col-action">Action</th>
+                        <th>S.No</th>
+                        <th>Country</th>
+                        <th>Publisher Name</th>
+                        <th>Contact No.</th>
+                        <th>E-mail</th>
+                        <th>Contact Person</th>
+                        <th>Designation</th>
+                        <th>Link</th>
+                        <th>Next Follow-up</th>
+                        <th>Last Action</th>
+                        <th>Status</th>
+                        <th class="text-end">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -534,42 +374,42 @@ $publishers = $mysqli->query($sql);
                         $i=0; 
                         while ($row = $publishers->fetch_assoc()): $i=$i+1;
                     ?>
-                    <tr <?= ($highlight > 0 && $row['id'] == $highlight) ? 'class="table-warning"' : '' ?> onclick="openFollowup(<?= $row['id'] ?>, '<?= h(addslashes($row['publisher_name'])) ?>')" style="cursor:pointer">
-                        <td class="text-center col-sno"><?= $i;?></td>
-                        <td class="col-country"><?= h($row['country']) ?></td>
-                        <td class="col-publisher">
+                    <tr onclick="openFollowup(<?= $row['id'] ?>, '<?= h(addslashes($row['publisher_name'])) ?>')" style="cursor:pointer">
+                        <td><?= $i;?></td>
+                        <td><?= h($row['country']) ?></td>
+                        <td>
                             <strong><?= h($row['publisher_name']) ?></strong>
                             <?php if(!empty($row['code'])): ?>
-                                <br><span class="badge bg-light text-dark border"><?= h($row['code']) ?></span>
+                                <br><span class="badge bg-light text-dark"><?= h($row['code']) ?></span>
                             <?php endif; ?>
                         </td>
-                        <td class="col-contact-no"><i class="fas fa-phone text-success me-1"></i><?= h($row['contact_no']) ?></td>
-                        <td class="col-email">
+                        <td><i class="fas fa-phone text-success me-1"></i><?= h($row['contact_no']) ?></td>
+                        <td>
                             <a href="mailto:<?= h($row['email']) ?>" onclick="event.stopPropagation();" class="text-decoration-none">
                                 <i class="fas fa-envelope text-primary me-1"></i><?= h($row['email']) ?>
                             </a>
                         </td>
-                        <td class="col-person"><?= h($row['contact_person']) ?: '-' ?></td>
-                        <td class="col-designation"><?= h($row['designation']) ?: '-' ?></td>
-                        <td class="col-link">
+                        <td><?= h($row['contact_person']) ?></td>
+                        <td><?= h($row['designation']) ?></td>
+                        <td>
                             <?php if(!empty($row['link'])): ?>
                                 <a href="<?= h($row['link']) ?>" target="_blank" onclick="event.stopPropagation();" class="text-decoration-none">
-                                    <i class="fas fa-external-link-alt me-1"></i><?= h($row['link']) ?>
+                                    <i class="fas fa-external-link-alt"></i> <?= h($row['link']) ?>
                                 </a>
                             <?php else: ?>
                                 -
                             <?php endif; ?>
                         </td>
-                        <td class="col-next-date text-nowrap">
+                        <td>
                             <?php if($row['next_followup_date']): ?>
                                 <span class="<?= $row['next_followup_date'] < $current_date ? 'text-danger fw-bold' : 'text-primary' ?>">
                                     <?= formatDate($row['next_followup_date']) ?>
                                 </span>
                             <?php else: ?> - <?php endif; ?>
                         </td>
-                        <td class="col-last-action text-nowrap"><?= formatDate($row['last_followup']) ?></td>
-                        <td class="col-remarks text-center text-nowrap">
-                            <?php if(!empty($row['last_status'])): ?>
+                        <td><?= formatDate($row['last_followup']) ?></td>
+                        <td>
+                            <?php if($row['last_status']): ?>
                                 <?php
                                 $statusClass = 'bg-secondary';
                                 if($row['last_status'] == 'Interested') $statusClass = 'bg-success';
@@ -578,42 +418,11 @@ $publishers = $mysqli->query($sql);
                                 if($row['last_status'] == 'Not Pickup') $statusClass = 'bg-info';
                                 if($row['last_status'] == 'Voice Message') $statusClass = 'bg-secondary';
                                 ?>
-                                <span class="badge <?= $statusClass ?>" style="font-size: 0.75rem; padding: 0.35em 0.65em;"><?= h($row['last_status']) ?></span>
-                            <?php else: ?>
-                                -
+                                <span class="badge <?= $statusClass ?>"><?= h($row['last_status']) ?></span>
                             <?php endif; ?>
                         </td>
-                        <td class="col-status text-center text-nowrap">
-                            <?php 
-                            $cStatus = !empty($row['client_status']) ? trim($row['client_status']) : (!empty($row['status']) ? trim($row['status']) : '');
-                            if (!empty($cStatus)) {
-                                $st = ucfirst(strtolower($cStatus));
-                                if ($st === 'Active') {
-                                    echo '<span class="badge bg-success">Active</span>';
-                                } elseif ($st === 'Passive') {
-                                    echo '<span class="badge" style="background-color: #fd7e14 !important; color: #ffffff !important;">Passive</span>';
-                                } elseif ($st === 'Inactive') {
-                                    echo '<span class="badge bg-danger">Inactive</span>';
-                                } else {
-                                    echo '<span class="badge bg-secondary">' . htmlspecialchars($st) . '</span>';
-                                }
-                            } else {
-                                echo '-';
-                            }
-                            ?>
-                        </td>
-                        <td class="text-end sticky-actions-col col-action">
-                            <div class="d-inline-flex align-items-center gap-1">
-                                <button type="button" onclick="event.stopPropagation(); openFollowup(<?= $row['id'] ?>, '<?= h(addslashes($row['publisher_name'])) ?>')" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 0.75rem;">Log</button>
-                                <form method="post" style="display:inline;" onclick="event.stopPropagation();" 
-                                      onsubmit="return confirm('Are you sure you want to move publisher <?= h(addslashes($row['publisher_name'])) ?> to the Client Master?')">
-                                    <input type="hidden" name="action" value="move_to_client">
-                                    <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-                                    <button type="submit" class="btn btn-sm btn-info text-white py-1 px-2" style="font-size: 0.75rem;" title="Move to Client Master">
-                                        <i class="fas fa-user-tie"></i>
-                                    </button>
-                                </form>
-                            </div>
+                        <td class="text-end">
+                            <button onclick="event.stopPropagation(); openFollowup(<?= $row['id'] ?>, '<?= h(addslashes($row['publisher_name'])) ?>')" class="btn btn-sm btn-outline-primary">Log</button>
                         </td>
                     </tr>
                     <?php 
@@ -621,7 +430,7 @@ $publishers = $mysqli->query($sql);
                     else: 
                     ?>
                     <tr>
-                        <td colspan="13" class="text-center py-4 text-muted">
+                        <td colspan="12" class="text-center py-4 text-muted">
                             <i class="fas fa-folder-open mb-2 fa-2x opacity-50"></i><br>
                             No publishers found matching the selected criteria.
                         </td>
@@ -639,9 +448,9 @@ $publishers = $mysqli->query($sql);
         <div class="modal-content">
             <form action="" method="post" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="import_excel">
-                <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
-                    <h5 class="modal-title fw-bold text-white">Import Follow-up Logs</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title fw-bold">Import Follow-up Logs</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <p class="small text-muted">Use the exact <strong>Publisher Name</strong> or Code as saved in Publisher Master.</p>
@@ -668,9 +477,9 @@ $publishers = $mysqli->query($sql);
 <div class="modal fade" id="followupModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
-                <h5 class="modal-title text-white" id="modalPublisherName"></h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalPublisherName"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <div class="row">
@@ -687,12 +496,12 @@ $publishers = $mysqli->query($sql);
                                 </select>
                             </div>
                             <div class="mb-2">
-                                <label class="small fw-bold">Remarks</label>
+                                <label class="small fw-bold">Status</label>
                                 <select name="followup_status" class="form-select form-select-sm">
                                     <option>Interested</option><option>Call Back Later</option><option>Not Pickup</option><option>Voice Message</option><option>Not Interested</option>
                                 </select>
                             </div>
-                            <div class="mb-3"><label class="small fw-bold">Note</label><textarea name="remarks" class="form-control form-control-sm" rows="3" required></textarea></div>
+                            <div class="mb-3"><label class="small fw-bold">Remarks</label><textarea name="remarks" class="form-control form-control-sm" rows="3" required></textarea></div>
                             <button type="submit" class="btn btn-primary btn-sm w-100">Save Log</button>
                         </form>
                     </div>

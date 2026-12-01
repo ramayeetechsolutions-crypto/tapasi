@@ -216,52 +216,14 @@ $processes_result = $mysqli->query($processes_sql);
             gap: 10px;
         }
 
-                /* Grid Table Styles - Matching xml/xml_unique_start.php */
-        .table th,
-        .table thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border: 1px solid #dee2e6 !important;
-            font-weight: 600;
-            font-size: 12.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-            padding: 8px 10px;
-            white-space: nowrap;
-            text-align: center;
-            vertical-align: middle;
-        }
-        
-        .table td,
-        .table tbody td {
-            vertical-align: middle;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            color: #334155;
-            border: 1px solid #dee2e6 !important;
-            text-align: center;
-            white-space: nowrap;
-        }
-        
-        /* Visible Zebra Striping matching xml/xml_unique_start.php */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        
-        .table tbody tr:nth-child(odd) td {
-            background-color: #ffffff !important;
-        }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell {
-            background-color: #e9ecef !important;
+        .table th {
+            /* background-color: #2c3e50; */
+            background-color: var(--ash, #6c757d) !important;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border: 1px solid #5a6268 !important;
         }
         .table-secondary th {
             background-color: #6c757d;
@@ -438,12 +400,12 @@ $processes_result = $mysqli->query($processes_sql);
                         <?php endwhile; ?>
                     </select>
                 </div>
-                <div class="col-md-4 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary text-nowrap">
+                <div class="col-12 mt-3">
+                    <button type="submit" class="btn btn-primary me-2">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="wordcount_report_tl.php" class="btn btn-outline-secondary text-nowrap">
-                        <i class="fas fa-undo me-1"></i> Reset
+                    <a href="wordcount_report_tl.php" class="btn btn-secondary">
+                        <i class="fas fa-times me-1"></i> Clear Filters
                     </a>
                 </div>
             </form>

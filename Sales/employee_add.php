@@ -204,13 +204,12 @@ require 'header.php';
         </div>
     <?php endif; ?>
 
-    <div class="mx-auto" style="max-width:900px;">
     <div class="page-title-container">
         <h5 class="mb-0 text-white">Add New Employee</h5>
         <a href="employee_master.php" class="btn btn-sm btn-secondary">Back to List</a>
     </div>
     
-    <div class="card p-4">
+    <div class="card p-4 mx-auto" style="max-width:900px;">
         <form method="post" class="row g-3" onsubmit="return checkPasswordMatch()" autocomplete="off">
             <input type="hidden" name="action" value="add">
 
@@ -337,10 +336,9 @@ require 'header.php';
 
             <div class="col-12 mt-3 d-flex justify-content-end gap-2">
                 <button type="submit" class="btn btn-brown">Save Employee</button>
-                <button type="reset" class="btn btn-outline-secondary"><i class="fas fa-undo me-1"></i> Reset</button>
+                <button type="reset" class="btn btn-secondary">Reset</button>
             </div>
         </form>
-    </div>
     </div>
 </div>
 

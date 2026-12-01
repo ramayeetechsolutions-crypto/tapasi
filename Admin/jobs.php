@@ -548,13 +548,12 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
 
         <?php if ($mode === 'add' || $mode === 'edit'): ?>
 
-            <div class="mx-auto <?= $role_name === 'Executive' ? 'executive-compact' : 'compact-form' ?>" style="max-width:<?= $role_name === 'Executive' ? '500px' : '700px' ?>;">
             <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
                 <h5 class="mb-0 text-white"><?= $mode === 'edit' ? 'Edit' : 'Add' ?> Job</h5>
-                <a href="jobs.php" class="btn btn-sm btn-secondary" style="margin-left: auto !important;">Back</a>
+                <a href="jobs.php" class="btn btn-sm btn-secondary">Back</a>
             </div>
 
-            <div class="card">
+            <div class="card mx-auto <?= $role_name === 'Executive' ? 'executive-compact' : 'compact-form' ?>" style="max-width:<?= $role_name === 'Executive' ? '500px' : '700px' ?>;">
                 <div class="card-body">
                     <form method="post" autocomplete="off">
                         <input type="hidden" name="action" value="<?= $mode ?>" />
@@ -695,7 +694,6 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
                         </div>
                     </form>
                 </div>
-            </div>
             </div>
 
             <script>
@@ -842,7 +840,7 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
             <!-- LIST VIEW -->
             <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
                 <h5 class="mb-0 text-white">Jobs</h5>
-                <a href="jobs.php?mode=add" class="btn btn-sm btn-success" style="margin-left: auto !important;"><i class="fa fa-plus"></i> Add </a>
+                <a href="jobs.php?mode=add" class="btn btn-sm btn-success"><i class="fa fa-plus"></i> Add </a>
             </div>
 
             <form method="get" class="row gy-2 gx-2 mb-3 align-items-end">
@@ -863,8 +861,8 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="jobs.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+                    <button type="submit" class="btn btn-primary btn-sm">Go</button>
+                    <a href="jobs.php" class="btn btn-secondary btn-sm">Clear</a>
                 </div>
             </form>
 
