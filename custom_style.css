@@ -3061,20 +3061,7 @@ table.inner-table tbody tr:hover>td,
     outline: none !important;
 }
 
-/* Status dropdown contextual styling */
-.table-sticky-assign td.assignment-cell select[data-prev="Completed"],
-.table-sticky-assign td.assignment-cell select.status-completed {
-    background-color: #dcfce7 !important;
-    color: #15803d !important;
-    border-color: #86efac !important;
-}
-
-.table-sticky-assign td.assignment-cell select[data-prev="In Progress"],
-.table-sticky-assign td.assignment-cell select.status-inprogress {
-    background-color: #f3e8ff !important;
-    color: #7e22ce !important;
-    border-color: #d8b4fe !important;
-}
+/* Status dropdown contextual styling removed - keep status dropdowns white */
 
 /* Team Member Assigned Badge (.tm-badge) */
 .table-sticky-assign .tm-badge {
