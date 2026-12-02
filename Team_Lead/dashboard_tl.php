@@ -437,8 +437,8 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
         <!-- LEFT: Today's Overview -->
         <div class="col-md-6">
             <div class="card h-100">
-                <div class="card-header">
-                    <h5><i class="fas fa-calendar-check me-2"></i>Today's Overview</h5>
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0" style="font-weight: 700; color: #2c3e50 !important;"><i class="fas fa-calendar-check me-2" style="color: #2c3e50 !important;"></i>Today's Overview</h5>
                 </div>
                 <div class="card-body">
                     <div class="today-stats">
@@ -471,8 +471,8 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
         <!-- RIGHT: Job In-Progress Distribution with Percentage -->
         <div class="col-md-6">
             <div class="card h-100">
-                <div class="card-header">
-                    <h5><i class="fas fa-chart-pie me-2"></i>Job In-Progress Distribution</h5>
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0" style="font-weight: 700; color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i>Job In-Progress Distribution</h5>
                 </div>
                 <div class="card-body">
                     <div class="progress-stats">

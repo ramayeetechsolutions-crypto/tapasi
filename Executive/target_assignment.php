@@ -672,6 +672,10 @@ require 'header.php';
         background-color: var(--ash, #6c757d) !important;
         color: white !important;
     }
+
+    .card-header h1, .card-header h2, .card-header h3, .card-header h4, .card-header h5, .card-header h6, .card-header i {
+        color: #ffffff !important;
+    }
     .progress {
         height: 20px;
     }

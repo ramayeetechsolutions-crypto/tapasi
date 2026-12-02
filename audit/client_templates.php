@@ -114,6 +114,7 @@ require 'header.php';
             background: #f8f9fa; 
         }
         .card-header { background: var(--ash, #6c757d) !important; color: white !important; }
+        .card-header h1, .card-header h2, .card-header h3, .card-header h4, .card-header h5, .card-header h6, .card-header i { color: #ffffff !important; }
         .btn-template { background: #20c997; border-color: #20c997; color: white; }
         .btn-template:hover { background: #199d7a; border-color: #199d7a; }
     </style>

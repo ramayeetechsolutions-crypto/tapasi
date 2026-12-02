@@ -194,41 +194,41 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 <div class="card-body">
                     <div class="row align-items-center">
                         <div class="col-lg-8 col-md-7 mb-3 mb-md-0">
-                            <h5 class="card-title mb-3"><i class="fas fa-bullseye me-2 text-primary"></i>Weekly Target Progress</h5>
+                            <h5 class="card-title mb-3 text-white" style="color: #ffffff !important;"><i class="fas fa-bullseye me-2 text-white" style="color: #ffffff !important;"></i>Weekly Target Progress</h5>
                             <div class="d-flex flex-wrap align-items-center gap-4">
                                 <div class="target-stat">
-                                    <div class="target-stat-label">Target</div>
-                                    <div class="target-stat-value"><?= number_format($weekly_target_data['target_limit']) ?></div>
-                                    <div class="target-stat-unit">words</div>
+                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Target</div>
+                                    <div class="target-stat-value text-white" style="color: #ffffff !important;"><?= number_format($weekly_target_data['target_limit']) ?></div>
+                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">words</div>
                                 </div>
                                 <div class="target-stat">
-                                    <div class="target-stat-label">Achieved</div>
-                                    <div class="target-stat-value <?= $weekly_target_data['achieved_target'] >= $weekly_target_data['target_limit'] ? 'text-success' : 'text-primary' ?>">
+                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Achieved</div>
+                                    <div class="target-stat-value text-white" style="color: #ffffff !important;">
                                         <?= number_format($weekly_target_data['achieved_target']) ?>
                                     </div>
-                                    <div class="target-stat-unit">words</div>
+                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">words</div>
                                 </div>
                                 <div class="target-stat">
-                                    <div class="target-stat-label">Remaining</div>
-                                    <div class="target-stat-value <?= $weekly_target_data['remaining'] > 0 ? 'text-warning' : 'text-success' ?>">
+                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Remaining</div>
+                                    <div class="target-stat-value text-white" style="color: #ffffff !important;">
                                         <?= number_format($weekly_target_data['remaining']) ?>
                                     </div>
-                                    <div class="target-stat-unit">words</div>
+                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">words</div>
                                 </div>
                                 <div class="target-stat">
-                                    <div class="target-stat-label">Progress</div>
-                                    <div class="target-stat-value <?= $weekly_target_data['percentage'] >= 100 ? 'text-success' : ($weekly_target_data['percentage'] >= 70 ? 'text-warning' : 'text-danger') ?>">
+                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Progress</div>
+                                    <div class="target-stat-value text-white" style="color: #ffffff !important;">
                                         <?= $weekly_target_data['percentage'] ?>%
                                     </div>
-                                    <div class="target-stat-unit">complete</div>
+                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">complete</div>
                                 </div>
                             </div>
                         </div>
                         <div class="col-lg-4 col-md-5">
                             <div class="progress-container">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="progress-label">Week <?= $weekly_target_data['week_number'] ?>, <?= $weekly_target_data['year'] ?></span>
-                                    <span class="badge status-badge bg-<?= $weekly_target_data['status'] === 'Completed' ? 'success' : ($weekly_target_data['status'] === 'Active' ? 'primary' : 'secondary') ?>">
+                                    <span class="progress-label text-white" style="color: #ffffff !important;">Week <?= $weekly_target_data['week_number'] ?>, <?= $weekly_target_data['year'] ?></span>
+                                    <span class="badge status-badge text-white bg-<?= $weekly_target_data['status'] === 'Completed' ? 'success' : ($weekly_target_data['status'] === 'Active' ? 'primary' : 'secondary') ?>" style="color: #ffffff !important;">
                                         <?= $weekly_target_data['status'] ?>
                                     </span>
                                 </div>
@@ -242,8 +242,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                                     </div>
                                 </div>
                                 <div class="progress-info mt-2">
-                                    <small class="text-muted">
-                                        <i class="fas fa-info-circle me-1"></i>
+                                    <small class="text-white" style="color: rgba(255, 255, 255, 0.92) !important;">
+                                        <i class="fas fa-info-circle me-1 text-white" style="color: #ffffff !important;"></i>
                                         <?php if($weekly_target_data['target_limit'] > 0): ?>
                                             <?= $weekly_target_data['percentage'] >= 100 ? 'Target completed!' : ($weekly_target_data['percentage'] >= 70 ? 'Good progress!' : 'Keep going!') ?>
                                         <?php else: ?>
@@ -325,8 +325,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     <div class="row mt-4">
         <div class="col-lg-6 col-md-12 mb-4">
             <div class="card h-100">
-                <div class="card-header">
-                    <h5><i class="fas fa-calendar-check me-2"></i>Today's Overview</h5>
+                <div class="card-header bg-white">
+                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-calendar-check me-2" style="color: #2c3e50 !important;"></i>Today's Overview</h5>
                 </div>
                 <div class="card-body">
                     <div class="today-stats">
@@ -364,8 +364,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         
         <div class="col-lg-6 col-md-12 mb-4">
             <div class="card h-100">
-                <div class="card-header">
-                    <h5><i class="fas fa-chart-pie me-2"></i>Job Status Distribution</h5>
+                <div class="card-header bg-white">
+                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i>Job Status Distribution</h5>
                 </div>
                 <div class="card-body">
                     <div class="progress-stats">
@@ -418,8 +418,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     <div class="row mt-4">
         <div class="col-12">
             <div class="card">
-                <div class="card-header">
-                    <h5><i class="fas fa-user-tie me-2"></i>Employee Information</h5>
+                <div class="card-header bg-white">
+                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-user-tie me-2" style="color: #2c3e50 !important;"></i>Employee Information</h5>
                 </div>
                 <div class="card-body">
                     <div class="row">
