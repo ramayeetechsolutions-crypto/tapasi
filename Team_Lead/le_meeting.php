@@ -264,10 +264,35 @@ if (!empty($user_employee_name)) {
     // Apply Process Filter (Multiple Checkboxes)
     if (!empty($filter_process) && is_array($filter_process)) {
         $process_conditions = [];
-        foreach ($filter_process as $p_id) {
-            $process_conditions[] = "FIND_IN_SET('" . $mysqli->real_escape_string($p_id) . "', em.process)";
+        $proc_map_res = $mysqli->query("SELECT process_id, process_name FROM process_master");
+        $id_to_name = [];
+        $name_to_id = [];
+        if ($proc_map_res) {
+            while ($pm = $proc_map_res->fetch_assoc()) {
+                $id_to_name[(string)$pm['process_id']] = trim($pm['process_name']);
+                $name_to_id[strtoupper(trim($pm['process_name']))] = (string)$pm['process_id'];
+            }
         }
-        $tm_sql .= " AND (" . implode(" OR ", $process_conditions) . ")";
+        foreach ($filter_process as $p_val) {
+            $p_val = trim((string)$p_val);
+            if ($p_val === '') continue;
+            $vals_to_match = [$p_val];
+            if (isset($id_to_name[$p_val])) {
+                $vals_to_match[] = $id_to_name[$p_val];
+            }
+            if (isset($name_to_id[strtoupper($p_val)])) {
+                $vals_to_match[] = $name_to_id[strtoupper($p_val)];
+            }
+            $sub_conds = [];
+            foreach (array_unique($vals_to_match) as $mv) {
+                $esc = $mysqli->real_escape_string($mv);
+                $sub_conds[] = "FIND_IN_SET('$esc', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))";
+            }
+            $process_conditions[] = "(" . implode(" OR ", $sub_conds) . ")";
+        }
+        if (!empty($process_conditions)) {
+            $tm_sql .= " AND (" . implode(" OR ", $process_conditions) . ")";
+        }
     }
     
     // ASCENDING ORDER BY ID
@@ -865,18 +890,31 @@ if (!function_exists('h')) {
                         <?php endwhile; ?>
                     </select>
                 </div>
+                <?php
+                    $selected_process_names = [];
+                    if (!empty($filter_process) && is_array($filter_process)) {
+                        foreach ($process_filter_list as $p) {
+                            if (in_array((string)$p['id'], $filter_process) || in_array($p['name'], $filter_process)) {
+                                $selected_process_names[] = $p['name'];
+                            }
+                        }
+                    }
+                    $process_btn_label = !empty($selected_process_names) ? implode(', ', $selected_process_names) : 'Select Processes';
+                ?>
                 <div class="col-md-2">
                     <label class="form-label small fw-bold mb-1">Process</label>
                     <div style="position: relative;">
-                        <button class="btn w-100 bg-white shadow-none" type="button" id="processBtn" onclick="toggleProcessMenu(event)" style="border: 1px solid #dee2e6; font-size: 0.875rem; padding: 0.25rem 0.5rem; text-align: left; display: flex; justify-content: space-between; align-items: center;">
-                            Select Processes <i class="fas fa-chevron-down mt-1" style="font-size:0.7rem; color:#6c757d;"></i>
+                        <button class="btn w-100 bg-white shadow-none" type="button" id="processBtn" onclick="toggleProcessMenu(event)" title="<?= h($process_btn_label) ?>" style="border: 1px solid #dee2e6; font-size: 0.875rem; padding: 0.25rem 0.5rem; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                            <span id="processBtnText" class="text-truncate"><?= h($process_btn_label) ?></span> <i class="fas fa-chevron-down flex-shrink-0" style="font-size:0.7rem; color:#6c757d;"></i>
                         </button>
                         
                         <div id="processMenu" class="shadow-sm border bg-white" style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1050; max-height: 250px; overflow-y: auto; padding: 10px; border-radius: 4px; margin-top: 2px;">
-                            <?php foreach($process_filter_list as $p): ?>
+                            <?php foreach($process_filter_list as $p): 
+                                $safe_proc_id = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)$p['id']);
+                            ?>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input" type="checkbox" name="filter_process[]" value="<?= h($p['id']) ?>" id="proc_<?= h($p['id']) ?>" <?= (is_array($filter_process) && (in_array((string)$p['id'], $filter_process) || in_array($p['name'], $filter_process))) ? 'checked' : '' ?>>
-                                    <label class="form-check-label w-100" for="proc_<?= h($p['id']) ?>" style="cursor: pointer; font-size: 0.85rem;">
+                                    <input class="form-check-input process-filter-cb" type="checkbox" name="filter_process[]" value="<?= h($p['id']) ?>" id="proc_<?= h($safe_proc_id) ?>" onchange="updateProcessBtnText()" <?= (is_array($filter_process) && (in_array((string)$p['id'], $filter_process) || in_array($p['name'], $filter_process))) ? 'checked' : '' ?>>
+                                    <label class="form-check-label w-100" for="proc_<?= h($safe_proc_id) ?>" style="cursor: pointer; font-size: 0.85rem;">
                                         <?= h($p['name']) ?>
                                     </label>
                                 </div>
@@ -897,6 +935,19 @@ if (!function_exists('h')) {
     </div>
 
     <script>
+        function updateProcessBtnText() {
+            var checkboxes = document.querySelectorAll('#processMenu input.process-filter-cb:checked');
+            var names = [];
+            checkboxes.forEach(function(cb) {
+                var lbl = document.querySelector('label[for="' + cb.id + '"]');
+                if (lbl) names.push(lbl.textContent.trim());
+            });
+            var text = names.length > 0 ? names.join(', ') : 'Select Processes';
+            var span = document.getElementById('processBtnText');
+            var btn = document.getElementById('processBtn');
+            if (span) span.textContent = text;
+            if (btn) btn.title = text;
+        }
         function toggleProcessMenu(e) {
             e.preventDefault();
             var menu = document.getElementById('processMenu');
