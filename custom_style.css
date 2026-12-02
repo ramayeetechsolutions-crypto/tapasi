@@ -5223,7 +5223,15 @@ body.sales-module .stat-card.inactive {
     color: #ffffff !important;
 }
 
-/* Solid white text and labels inside Assign & Complaints .stats-card */
+/* Solid white text, uniform height, and labels inside Assign & Complaints .stats-card */
+.row > [class*="col-"] > .stats-card:has(.stats-icon) {
+    height: 100% !important;
+}
+
+.stats-card .stats-icon {
+    flex-shrink: 0 !important;
+}
+
 .stats-card,
 .stats-card * {
     color: #ffffff !important;
@@ -5241,10 +5249,11 @@ body.sales-module .stat-card.inactive {
     color: #ffffff !important;
     opacity: 0.92 !important;
     margin: 0 !important;
-    font-size: 13px !important;
+    font-size: 12px !important;
+    line-height: 1.3 !important;
     font-weight: 600 !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.5px !important;
+    letter-spacing: 0.3px !important;
 }
 
 /* Progress bars in colored cards */

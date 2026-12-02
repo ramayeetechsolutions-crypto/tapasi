@@ -928,9 +928,10 @@ require 'header.php';
         .stats-card {
             border-radius: 12px;
             padding: 1rem;
+            height: 100%;
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 0.85rem;
             border: 1px solid rgba(0,0,0,0.05);
             box-shadow: 0 2px 4px rgba(0,0,0,0.02);
             transition: transform 0.2s;
@@ -948,6 +949,7 @@ require 'header.php';
         .stats-icon {
             width: 48px;
             height: 48px;
+            flex-shrink: 0;
             border-radius: 12px;
             display: flex;
             align-items: center;
