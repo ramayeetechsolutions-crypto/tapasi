@@ -403,8 +403,15 @@ $status_counts = [
     'Total' => 0
 ];
 
-// CE Team & PAG (TS) Team Specific Counts
+// CE Team, LE Team & PAG (TS) Team Specific Counts
 $ce_counts = [
+    'received' => 0,
+    'assigned' => 0,
+    'completed' => 0,
+    'pending' => 0
+];
+
+$le_counts = [
     'received' => 0,
     'assigned' => 0,
     'completed' => 0,
@@ -417,6 +424,44 @@ $pag_counts = [
     'pages' => 0,
     'pending' => 0
 ];
+
+$ap_counts = [
+    'received' => 0,
+    'assigned' => 0,
+    'completed' => 0,
+    'pending' => 0
+];
+$ap_where = [];
+$ap_params = [];
+$ap_types = '';
+if (!empty($from_date)) {
+    $ap_where[] = "DATE(COALESCE(CASE WHEN YEAR(date) > 0 THEN date END, created_at)) >= ?";
+    $ap_params[] = $from_date;
+    $ap_types .= 's';
+}
+if (!empty($to_date)) {
+    $ap_where[] = "DATE(COALESCE(CASE WHEN YEAR(date) > 0 THEN date END, created_at)) <= ?";
+    $ap_params[] = $to_date;
+    $ap_types .= 's';
+}
+$ap_sql = "SELECT COUNT(*) AS rcd,
+    COALESCE(SUM(CASE WHEN COALESCE(process_member,'') <> '' OR (COALESCE(status,'') <> '' AND LOWER(TRIM(status)) <> 'need to assign') THEN 1 ELSE 0 END), 0) AS asgn,
+    COALESCE(SUM(CASE WHEN LOWER(TRIM(COALESCE(status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(status,''))) LIKE '%done%' THEN 1 ELSE 0 END), 0) AS comp
+    FROM ap_assign" . (!empty($ap_where) ? " WHERE " . implode(" AND ", $ap_where) : "");
+$stmt_ap = $mysqli->prepare($ap_sql);
+if ($stmt_ap) {
+    if ($ap_params) {
+        $stmt_ap->bind_param($ap_types, ...$ap_params);
+    }
+    $stmt_ap->execute();
+    if ($ap_r = $stmt_ap->get_result()->fetch_assoc()) {
+        $ap_counts['received']  = (int)$ap_r['rcd'];
+        $ap_counts['assigned']  = (int)$ap_r['asgn'];
+        $ap_counts['completed'] = (int)$ap_r['comp'];
+        $ap_counts['pending']   = max(0, $ap_counts['received'] - $ap_counts['completed']);
+    }
+    $stmt_ap->close();
+}
 
 $all_jobs = [];
 if ($results->num_rows > 0) {
@@ -485,6 +530,24 @@ if ($results->num_rows > 0) {
             }
         }
 
+        // --- 1B. LE Team Counts Calculation ---
+        $is_le_job = in_array('LE', $required_stages) || (strpos($normalized_process, 'LE') !== false) || (strpos($normalized_process, 'CE') !== false);
+        if ($is_le_job) {
+            $le_counts['received']++;
+            $le_is_done = isStageDone($row['le_status'] ?? '');
+
+            $le_emp = !empty($row['assigned_to_le']) ? $row['assigned_to_le'] : (!empty($row['assigned_to_le_qc']) ? $row['assigned_to_le_qc'] : ($row['le_done_by'] ?? ''));
+            if (!empty($le_emp) || (($row['le_status'] ?? '') !== '' && ($row['le_status'] ?? '') !== 'Need to Assign')) {
+                $le_counts['assigned']++;
+            }
+
+            if ($le_is_done) {
+                $le_counts['completed']++;
+            } else {
+                $le_counts['pending']++;
+            }
+        }
+
         // --- 2. PAG (TS) Team Counts Calculation ---
         $is_pag_job = in_array('PAG', $required_stages) || (strpos($normalized_process, 'PAG') !== false) || (strpos($normalized_process, 'TS') !== false);
         if ($is_pag_job) {
@@ -514,15 +577,25 @@ if ($results->num_rows > 0) {
 <!-- Global Tapasi Stylesheet -->
 <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
 <style>
-table td { vertical-align: middle; padding: 6px 8px; white-space: nowrap; font-size: 0.9rem; }
+.team-summary-box {
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 8px 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.team-summary-title { font-size: 0.78rem; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.mini-kpi {
+    border-radius: 7px; color: #fff; padding: 5px 6px; text-align: center;
+}
+.mini-kpi .count { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
+.mini-kpi .label { font-size: 0.66rem; opacity: 0.92; white-space: nowrap; }
+table td { vertical-align: middle; padding: 4px 6px; white-space: nowrap; font-size: 0.82rem; }
 .table thead th {
     background-color: #707981 !important;
     font-weight: bold;
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.025em;
     color: white !important;
-    padding: 0.8rem 0.5rem;
+    padding: 0.5rem 0.45rem;
     border: 1px solid #5a6268 !important;
 }
 
@@ -634,85 +707,73 @@ table td:nth-child(26) {
 <?php require 'header.php';?>
 
 <div class="container-fluid">
-    <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+    <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 8px 16px !important; border-radius: 10px !important; margin-bottom: 10px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
         <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
             <i class="fas fa-chart-pie me-2" style="color: #ffffff !important;"></i>Input & Output
         </h2>
+        <button type="button" class="btn btn-success btn-sm" onclick="exportTableToExcel('jobTable', 'Input_Output_Sheet')">
+            <i class="fas fa-file-excel me-1"></i> Export Excel
+        </button>
     </div>
 
-    <!-- CE Team Summary Cards -->
-    <div class="d-flex align-items-center mb-2">
-        <h6 class="fw-bold mb-0 text-primary"><i class="fas fa-file-signature me-2"></i>CE Team Summary</h6>
-    </div>
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-ce-received">
-                <div class="count"><?= $ce_counts['received'] ?></div>
-                <div class="label">CE Received Files</div>
+    <!-- Compact 1-Row Team Summary Cards (CE, LE, PAG/TS, AP) -->
+    <div class="row g-2 mb-2">
+        <div class="col-lg-3 col-md-6">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-primary"><i class="fas fa-file-signature"></i> CE Team</div>
+                <div class="row g-1">
+                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $ce_counts['received'] ?></div><div class="label">Received</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $ce_counts['assigned'] ?></div><div class="label">Assigned</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $ce_counts['completed'] ?></div><div class="label">Completed</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $ce_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-ce-assigned">
-                <div class="count"><?= $ce_counts['assigned'] ?></div>
-                <div class="label">CE Assigned</div>
+        <div class="col-lg-3 col-md-6">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-info"><i class="fas fa-chart-line"></i> LE Team</div>
+                <div class="row g-1">
+                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $le_counts['received'] ?></div><div class="label">Received</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $le_counts['assigned'] ?></div><div class="label">Assigned</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $le_counts['completed'] ?></div><div class="label">Completed</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $le_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-ce-completed">
-                <div class="count"><?= $ce_counts['completed'] ?></div>
-                <div class="label">CE Completed</div>
+        <div class="col-lg-3 col-md-6">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-success"><i class="fas fa-file-invoice"></i> PAG (TS) Team</div>
+                <div class="row g-1">
+                    <div class="col-3"><div class="mini-kpi card-ts-received"><div class="count"><?= $pag_counts['received'] ?></div><div class="label">Received</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-completed"><div class="count"><?= $pag_counts['completed'] ?></div><div class="label">Completed</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-pages"><div class="count"><?= number_format($pag_counts['pages']) ?></div><div class="label">TS Pages</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-pending"><div class="count"><?= $pag_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-ce-pending">
-                <div class="count"><?= $ce_counts['pending'] ?></div>
-                <div class="label">CE Pending</div>
-            </div>
-        </div>
-    </div>
-
-    <!-- PAG (TS) Team Summary Cards -->
-    <div class="d-flex align-items-center mb-2">
-        <h6 class="fw-bold mb-0 text-success"><i class="fas fa-file-invoice me-2"></i>PAG (TS) Team Summary</h6>
-    </div>
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-ts-received">
-                <div class="count"><?= $pag_counts['received'] ?></div>
-                <div class="label">TS Received Files</div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-ts-completed">
-                <div class="count"><?= $pag_counts['completed'] ?></div>
-                <div class="label">TS Completed</div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-ts-pages">
-                <div class="count"><?= number_format($pag_counts['pages']) ?></div>
-                <div class="label">TS Pages</div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-ts-pending">
-                <div class="count"><?= $pag_counts['pending'] ?></div>
-                <div class="label">TS Pending</div>
+        <div class="col-lg-3 col-md-6">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-warning"><i class="fas fa-layer-group"></i> AP Team</div>
+                <div class="row g-1">
+                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $ap_counts['received'] ?></div><div class="label">Received</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $ap_counts['assigned'] ?></div><div class="label">Assigned</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $ap_counts['completed'] ?></div><div class="label">Completed</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $ap_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Filter Form -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="get" class="row gy-2 gx-3 align-items-center">
+    <!-- Compact Single-Row Filter Form -->
+    <div class="card mb-2">
+        <div class="card-body py-2 px-3">
+            <form method="get" class="row g-2 align-items-end">
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">Search</label>
+                    <label class="form-label small mb-0">Search</label>
                     <input type="text" name="q" placeholder="Client/Issue/Article" value="<?=h($q)?>" class="form-control form-control-sm">
                 </div>
-                
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">Client</label>
+                    <label class="form-label small mb-0">Client</label>
                     <select name="client" class="form-select form-select-sm">
                         <option value="">All Clients</option>
                         <?php foreach ($available_clients as $client_opt): ?>
@@ -720,11 +781,10 @@ table td:nth-child(26) {
                         <?php endforeach; ?>
                     </select>
                 </div>
-                
-                <div class="col-md-2">
-                    <label class="form-label small mb-1">Process</label>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">Process</label>
                     <select name="process" class="form-select form-select-sm">
-                        <option value="">All Processes</option>
+                        <option value="">All</option>
                         <option value="PAG" <?=$filter_process==='PAG'?'selected':''?>>TS</option>
                         <option value="CE+PAG" <?=$filter_process==='CE+PAG'?'selected':''?>>CE+TS</option>
                         <option value="CE" <?=$filter_process==='CE'?'selected':''?>>CE</option>
@@ -732,43 +792,30 @@ table td:nth-child(26) {
                         <option value="QC" <?=$filter_process==='QC'?'selected':''?>>QC</option>
                     </select>
                 </div>
-                
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">From Date</label>
+                    <label class="form-label small mb-0">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                
                 <div class="col-md-2">
-                    <label class="form-label small mb-1">To Date</label>
+                    <label class="form-label small mb-0">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                
-                <div class="col-md-2">
-                    <label class="form-label small mb-1">Sort By</label>
+                <div class="col-md-1">
+                    <label class="form-label small mb-0">Sort</label>
                     <select name="sort" class="form-select form-select-sm">
                         <option value="j.job_date" <?=$sort==='j.job_date'?'selected':''?>>Date</option>
                         <option value="client_name" <?=$sort==='client_name'?'selected':''?>>Client</option>
                         <option value="journal_issue" <?=$sort==='journal_issue'?'selected':''?>>Issue</option>
                         <option value="process" <?=$sort==='process'?'selected':''?>>Process</option>
-                        <option value="qc.dispatch_date" <?=$sort==='qc.dispatch_date'?'selected':''?>>Dispatch Date</option>
+                        <option value="qc.dispatch_date" <?=$sort==='qc.dispatch_date'?'selected':''?>>Dispatch</option>
                     </select>
                 </div>
-                
-                <!-- <div class="col-md-1">
-                    <label class="form-label small mb-1">Order</label>
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="DESC" <?=$dir==='DESC'?'selected':''?>>Desc</option>
-                        <option value="ASC" <?=$dir==='ASC'?'selected':''?>>Asc</option>
-                    </select>
-                </div> -->
-                
-                <div class="col-md-2">
-                    <label class="form-label small mb-1 d-block">&nbsp;</label>
-                    <button class="btn btn-primary btn-sm" type="submit">
-                        <i class="fas fa-filter me-1"></i> Apply Filters
+                <div class="col-md-2 d-flex gap-1">
+                    <button class="btn btn-primary btn-sm flex-grow-1 text-nowrap" type="submit">
+                        <i class="fas fa-filter me-1"></i> Apply
                     </button>
-                    <a href="job_management.php" class="btn btn-outline-secondary btn-sm">
-                        <i class="fas fa-undo me-1"></i> Reset
+                    <a href="job_management.php" class="btn btn-outline-secondary btn-sm text-nowrap">
+                        <i class="fas fa-undo"></i>
                     </a>
                 </div>
             </form>
@@ -1069,10 +1116,54 @@ function updateStageHoliday(inputEl, jobId, field, badgeId, shouldSave) {
 
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
-  var html = table.outerHTML.replace(/ /g, '%20');
+  if (!table) return;
+  var baseStyle = 'border:1px solid #94a3b8;padding:4px 6px;font-family:Calibri,Arial,sans-serif;font-size:10.5pt;text-align:center;';
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table>';
+
+  Array.from(table.rows).forEach(function(row, rIdx) {
+    var isHeader = row.parentElement && row.parentElement.tagName === 'THEAD';
+    html += '<tr>';
+    Array.from(row.cells).forEach(function(cell) {
+      var style = baseStyle;
+      var text = '';
+      var inp = cell.querySelector('input');
+      var sel = cell.querySelector('select');
+      if (inp) {
+        text = inp.value || '';
+      } else if (sel) {
+        text = sel.value || '';
+      } else {
+        text = (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+      }
+
+      if (isHeader) {
+        style += 'background:#495057;color:#ffffff;font-weight:bold;';
+      } else {
+        var badge = cell.querySelector('.badge, .status-completed, .status-in-progress, .status-need-to-assign');
+        if (badge) {
+          var cls = badge.className || '';
+          if (cls.indexOf('bg-success') !== -1 || cls.indexOf('status-completed') !== -1) {
+            style += 'background:#d1e7dd;color:#0f5132;font-weight:bold;';
+          } else if (cls.indexOf('bg-danger') !== -1) {
+            style += 'background:#f8d7da;color:#842029;font-weight:bold;';
+          } else if (cls.indexOf('bg-warning') !== -1 || cls.indexOf('status-in-progress') !== -1 || cls.indexOf('status-need-to-assign') !== -1) {
+            style += 'background:#fff3cd;color:#664d03;font-weight:bold;';
+          } else if (cls.indexOf('bg-primary') !== -1 || cls.indexOf('bg-info') !== -1) {
+            style += 'background:#cfe2ff;color:#084298;font-weight:bold;';
+          }
+        }
+      }
+      var safeText = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      html += '<td style="' + style + '">' + safeText + '</td>';
+    });
+    html += '</tr>';
+  });
+
+  html += '</table></body></html>';
+  var blob = new Blob([html], { type: 'application/vnd.ms-excel' });
   var downloadLink = document.createElement("a");
   filename = filename ? filename + '.xls' : 'export.xls';
-  downloadLink.href = 'data:application/vnd.ms-excel,' + html;
+  downloadLink.href = URL.createObjectURL(blob);
   downloadLink.download = filename;
   document.body.appendChild(downloadLink);
   downloadLink.click();

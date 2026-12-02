@@ -65,17 +65,69 @@ $skillHierarchy = [
     'XML' => ['XML'],
 ];
 
-// Get ID from URL for mail subject
+// Detect UQ team for AP Sub Process workflow (TL, SubTL, Executive)
+$is_uq_team = false;
+$uid_chk = (int)($_SESSION['uid'] ?? 0);
+if ($uid_chk > 0) {
+    $tm_chk = $mysqli->prepare("SELECT tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_id = ? LIMIT 1");
+    if ($tm_chk) {
+        $tm_chk->bind_param("i", $uid_chk);
+        $tm_chk->execute();
+        $tm_row = $tm_chk->get_result()->fetch_assoc();
+        if ($tm_row && strtoupper(trim($tm_row['team_name'] ?? '')) === 'UQ') {
+            $is_uq_team = true;
+        }
+        $tm_chk->close();
+    }
+}
+
+if ($is_uq_team) {
+    $chk_subproc = $mysqli->query("SHOW COLUMNS FROM jobs LIKE 'sub_process'");
+    if ($chk_subproc && $chk_subproc->num_rows == 0) {
+        @$mysqli->query("ALTER TABLE jobs ADD COLUMN sub_process VARCHAR(100) NULL DEFAULT NULL AFTER process_id");
+    }
+}
+
+$ap_sub_processes = [
+    'Heavy Corrections',
+    'Minor Corrections',
+    'AOP Corrections',
+    'AOP Date Update',
+    'InDesign Package',
+    'Bleed Mark Application',
+    'TOC Preparation',
+    'Combined PDF Creation',
+    'Combined Corrections',
+    'DOI Processing'
+];
+
+// Get ID from URL for mail subject (check AP mail subject table first, fallback to mail_subject_master)
 $mail_subject="";
 $mail_id = (int)($_GET['mail_id'] ?? 0);
 $editMailSubject = null;
 if ($mail_id > 0) {
-    $stmt = $mysqli->prepare("SELECT * FROM mail_subject_master WHERE mail_id = ?");
-    $stmt->bind_param("i", $mail_id);
-    $stmt->execute();
-    $editMailSubject = $stmt->get_result()->fetch_assoc();
-    $mail_subject=$editMailSubject['mail_subject'];
-    $stmt->close();
+    $tbl_chk = $mysqli->query("SHOW TABLES LIKE 'ap_mail_subject_master'");
+    if ($tbl_chk && $tbl_chk->num_rows > 0) {
+        $stmt = $mysqli->prepare("SELECT * FROM ap_mail_subject_master WHERE mail_id = ?");
+        if ($stmt) {
+            $stmt->bind_param("i", $mail_id);
+            $stmt->execute();
+            $editMailSubject = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+        }
+    }
+    if (!$editMailSubject) {
+        $stmt = $mysqli->prepare("SELECT * FROM mail_subject_master WHERE mail_id = ?");
+        if ($stmt) {
+            $stmt->bind_param("i", $mail_id);
+            $stmt->execute();
+            $editMailSubject = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+        }
+    }
+    if ($editMailSubject) {
+        $mail_subject = $editMailSubject['mail_subject'];
+    }
 }
 
 $logged_user = $_SESSION['username'] ?? '';
@@ -93,11 +145,16 @@ $default_due_date = date('Y-m-d H:i:s', strtotime('+5 days'));
 
 // Load AP processes from Database directly
 $all_processes = [];
-$ap_processes_list = "'Heavy Corrections', 'Minor Corrections', 'AOP Corrections', 'AOP Date Update', 'InDesign Package', 'Bleed Mark Application', 'TOC Preparation', 'Combined PDF Creation', 'Combined Corrections', 'DOI Processing'";
-
-$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ($ap_processes_list) ORDER BY job_name");
-if (!$res) die('Error loading processes: ' . $mysqli->error);
-while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
+if ($is_uq_team) {
+    $res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name = 'AP' ORDER BY job_name");
+    if (!$res) die('Error loading processes: ' . $mysqli->error);
+    while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
+} else {
+    $ap_processes_list = "'Heavy Corrections', 'Minor Corrections', 'AOP Corrections', 'AOP Date Update', 'InDesign Package', 'Bleed Mark Application', 'TOC Preparation', 'Combined PDF Creation', 'Combined Corrections', 'DOI Processing'";
+    $res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ($ap_processes_list) ORDER BY job_name");
+    if (!$res) die('Error loading processes: ' . $mysqli->error);
+    while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
+}
 
 // Get all clients
 $clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status='Active' ORDER BY client_name");
@@ -130,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $client_id = (int)($_POST['client_id'] ?? 0);
     $journal = trim($_POST['journal_issue'] ?? '');
     $mail_subject = trim($_POST['mail_subject'] ?? '');
+    $sub_process = trim($_POST['sub_process'] ?? '');
     $notes = trim($_POST['notes'] ?? '');
     $queries = trim($_POST['queries'] ?? '');
     $due_date = $default_due_date;
@@ -388,9 +446,18 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
                         $stmt_crx->close();
                     }
                 }
+                if ($is_uq_team && $sub_process !== '') {
+                    $stmt_sp = $mysqli->prepare("UPDATE jobs SET sub_process = ? WHERE job_id = ?");
+                    if ($stmt_sp) {
+                        $stmt_sp->bind_param("si", $sub_process, $new_job_id);
+                        $stmt_sp->execute();
+                        $stmt_sp->close();
+                    }
+                }
                 // --- ADD THIS NEW BLOCK FOR AP PROCESS ---
                 $ap_related_processes = ['AP', 'Heavy Corrections', 'Minor Corrections', 'AOP Corrections', 'AOP Date Update', 'InDesign Package', 'Bleed Mark Application', 'TOC Preparation', 'Combined PDF Creation', 'Combined Corrections', 'DOI Processing'];
-                if (in_array($process_name, $ap_related_processes)) {
+                $ap_assign_process = ($is_uq_team && $sub_process !== '') ? $sub_process : $process_name;
+                if (in_array($process_name, $ap_related_processes) || ($is_uq_team && $sub_process !== '')) {
                     // Ensure job_id column exists in ap_assign table
                     $check_job_id = $mysqli->query("SHOW COLUMNS FROM ap_assign LIKE 'job_id'");
                     if ($check_job_id && $check_job_id->num_rows == 0) {
@@ -403,7 +470,7 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
                         VALUES (?, ?, ?, ?, ?, ?, 'Need to Assign', 'Need to Assign', 'In Process', NOW(), NOW())
                     ");
                     if ($stmt_ap) {
-                        $stmt_ap->bind_param("isssss", $new_job_id, $job_date, $client_name, $mail_subject, $process_name, $article);
+                        $stmt_ap->bind_param("isssss", $new_job_id, $job_date, $client_name, $mail_subject, $ap_assign_process, $article);
                         $stmt_ap->execute();
                         $stmt_ap->close();
                     }
@@ -461,6 +528,15 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
             die('Update failed: ' . $stmt->error);
         }
         $stmt->close();
+
+        if ($is_uq_team && $sub_process !== '') {
+            $stmt_sp = $mysqli->prepare("UPDATE jobs SET sub_process = ? WHERE job_id = ?");
+            if ($stmt_sp) {
+                $stmt_sp->bind_param("si", $sub_process, $job_id);
+                $stmt_sp->execute();
+                $stmt_sp->close();
+            }
+        }
         
         redirect_to(['msg' => 'Job updated successfully', 'type' => 'success']);
     } 
@@ -505,7 +581,11 @@ $types = '';
 
 // ADDED FIX: Show ONLY AP related jobs in this view
 $ap_processes_list = "'Heavy Corrections', 'Minor Corrections', 'AOP Corrections', 'AOP Date Update', 'InDesign Package', 'Bleed Mark Application', 'TOC Preparation', 'Combined PDF Creation', 'Combined Corrections', 'DOI Processing'";
-$where_clauses[] = "p.job_name IN ($ap_processes_list)";
+if ($is_uq_team) {
+    $where_clauses[] = "(p.job_name IN ($ap_processes_list) OR p.job_name = 'AP' OR (j.sub_process IS NOT NULL AND j.sub_process != ''))";
+} else {
+    $where_clauses[] = "p.job_name IN ($ap_processes_list)";
+}
 
 if (!empty($search_client)) {
     $where_clauses[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ?)";
@@ -522,7 +602,7 @@ if ($where_clauses) {
 $sql = "SELECT j.job_id, j.job_date, j.journal_issue, j.mail_subject, j.article, 
                j.assigned_to, j.notes, j.queries, j.word_count,
                j.assigned_ce, j.assigned_le, j.assigned_pag, j.assigned_qc, j.assigned_xml, 
-               j.due_date, j.process_id, c.client_name, c.team_client_name, p.job_name,
+               j.due_date, j.process_id, c.client_name, c.team_client_name, p.job_name" . ($is_uq_team ? ", j.sub_process" : "") . ",
                ce.status AS ce_status, le.status AS le_status, 
                pag.status AS pag_status, qc.status AS qc_status,
                ap.process_member AS assigned_ap, ap.process_status AS ap_status,
@@ -1200,13 +1280,32 @@ require 'header.php';
                                         <option value="">Select Process</option>
                                         <?php foreach ($all_processes as $pid => $pname): ?>
                                             <option value="<?= $pid ?>" 
-                                                <?= ($mode === 'edit' && $edit_job['process_id'] == $pid) ? 'selected' : '' ?>>
+                                                <?= (($mode === 'edit' && $edit_job['process_id'] == $pid) || ($is_uq_team && $mode !== 'edit' && strtoupper($pname) === 'AP')) ? 'selected' : '' ?>>
                                                 <?= h($pname) ?>
                                             </option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
                             </div>
+
+                            <?php if ($is_uq_team): ?>
+                            <div class="row mt-2">
+                                <div class="col-12">
+                                    <label class="form-label">
+                                        Sub Process <span class="required-asterisk">*</span>
+                                    </label>
+                                    <select name="sub_process" class="form-select" required>
+                                        <option value="">Select Sub Process</option>
+                                        <?php foreach ($ap_sub_processes as $sp_name): ?>
+                                            <option value="<?= h($sp_name) ?>"
+                                                <?= ($mode === 'edit' && ($edit_job['sub_process'] ?? '') === $sp_name) ? 'selected' : '' ?>>
+                                                <?= h($sp_name) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Articles Section -->
@@ -1419,6 +1518,7 @@ require 'header.php';
                                 <th>Journal/Issue</th>
                                 <th>Article</th>
                                 <th>Process</th>
+                                <?php if ($is_uq_team): ?><th>Sub Process</th><?php endif; ?>
                                 <th>Job Assign</th>
                                 <th>Status</th>
                                 <th>Notes</th>
@@ -1441,6 +1541,7 @@ require 'header.php';
                                     <td><?= h($job['journal_issue']) ?></td>
                                     <td><?= h($job['article']) ?></td>
                                     <td><?= h($job['job_name']) ?></td>
+                                    <?php if ($is_uq_team): ?><td><?= !empty($job['sub_process']) ? h($job['sub_process']) : '—' ?></td><?php endif; ?>
                                     
                                     <td>
                                         <?php
@@ -1454,7 +1555,7 @@ require 'header.php';
                                             'PAG' => 'bg-success',
                                             'QC'  => 'bg-warning',
                                             'XML' => 'bg-danger',
-                                            'AP'  => 'bg-dark'
+                                            'AP'  => 'bg-primary'
                                         ];
 
                                         foreach ($stages as $stage):
@@ -1548,7 +1649,7 @@ require 'header.php';
                                 </tr>
                             <?php endwhile; else: ?>
                                 <tr>
-                                    <td colspan="14" class="text-center py-4 text-muted">
+                                    <td colspan="<?= $is_uq_team ? 15 : 14 ?>" class="text-center py-4 text-muted">
                                         <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
                                         No jobs found
                                     </td>

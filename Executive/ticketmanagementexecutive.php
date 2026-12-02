@@ -202,12 +202,12 @@ if ($sortOrder !== 'ASC' && $sortOrder !== 'DESC') {
 // 1. Tickets created by current user
 // 2. Tickets created by employees where current user is their reporting manager
 $sql = "SELECT c.* FROM tbl_complaints c 
-        WHERE c.created_by = ? 
+        WHERE (c.created_by = ? 
         OR c.created_by IN (
             SELECT employee_name 
             FROM employee_master 
             WHERE reporting_manager = ?
-        )";
+        ))";
 
 $params = [$current_user_name, $current_user_name];
 $types = 'ss';
@@ -223,9 +223,13 @@ if ($q !== '') {
 }
 
 if ($statusFilter !== '') {
-    $sql .= " AND c.status = ?";
-    $params[] = $statusFilter;
-    $types .= 's';
+    if ($statusFilter === 'Pending') {
+        $sql .= " AND (c.status IS NULL OR c.status != 'Closed')";
+    } else {
+        $sql .= " AND c.status = ?";
+        $params[] = $statusFilter;
+        $types .= 's';
+    }
 }
 
 $sql .= " ORDER BY c.$sortBy $sortOrder";
@@ -260,7 +264,7 @@ $pending_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c
                     SELECT employee_name 
                     FROM employee_master 
                     WHERE reporting_manager = ?
-                )) AND c.status = 'Pending'";
+                )) AND (c.status IS NULL OR c.status != 'Closed')";
 $stmt = $mysqli->prepare($pending_sql);
 $stmt->bind_param("ss", $current_user_name, $current_user_name);
 $stmt->execute();

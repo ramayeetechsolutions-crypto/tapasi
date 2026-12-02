@@ -11,7 +11,7 @@ $cePages = ['mail_subject_master.php', 'jobs.php', 'ce_assign_tm.php', 'jobmgmt_
 $lePages = ['alljobs.php', 'le_assign_tm.php', 'jobmgmt_le.php', 'le_meeting.php'];
 $tsPages = ['pag_assign_tm.php', 'jobmgmt_pag.php', 'ts_meeting.php'];
 $qcPages = ['qc_assign_tm.php', 'qc_crx_assign_tm.php', 'jobmgmt_qc.php', 'qc_meeting.php'];
-$apPages = ['ap_jobs.php', 'ap_assign.php', 'jobmgmt_ap.php', 'ap_meeting.php'];
+$apPages = ['ap_mail_subject_master.php', 'ap_jobs.php', 'ap_assign.php', 'jobmgmt_ap.php', 'ap_meeting.php'];
 $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_report.php'];
 ?>
 
@@ -138,7 +138,7 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
     <a href="#" class="<?= in_array($currentPage, $apPages) ? 'active' : '' ?>"><i class="fas fa-layer-group"></i> AP</a>
     <ul class="nav-dropdown">
         <li>
-            <a href="<?= $subtl_prefix ?>mail_subject_master.php" class="<?= $currentPage === 'mail_subject_master.php' ? 'active' : '' ?>">
+            <a href="<?= $subtl_prefix ?>ap_mail_subject_master.php" class="<?= $currentPage === 'ap_mail_subject_master.php' ? 'active' : '' ?>">
                 <i class="fas fa-envelope"></i> Job Entry
             </a>
         </li>
