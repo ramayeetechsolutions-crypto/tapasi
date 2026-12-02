@@ -467,16 +467,7 @@ if (!$languages) {
                 }, 5000);
             });
 
-            // Auto-submit form on filter changes
-            const filterSelects = document.querySelectorAll('select[name="status"], select[name="sort"]');
-            // select[name="dir"] 
-            
-           
-            filterSelects.forEach(select => {
-                select.addEventListener('change', function() {
-                    this.form.submit();
-                });
-            });
+            // Filter form submits only when the user clicks Apply Filters.
         });
     </script>
 </body>

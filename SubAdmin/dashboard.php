@@ -188,25 +188,80 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 
     <!-- ROW 1: CLIENTS -->
     <div class="row mb-3 g-2">
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #4a69bd;"><div class="stat-icon" style="background:#4a69bd"><i class="fas fa-users"></i></div><div class="stat-info"><h3><?= $total_client_count ?></h3><p>Total Clients</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #0984e3;"><div class="stat-icon" style="background:#0984e3"><i class="fas fa-user-check"></i></div><div class="stat-info"><h3><?= $active_client_count ?></h3><p>Active Clients</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #d63031;"><div class="stat-icon" style="background:#d63031"><i class="fas fa-user-slash"></i></div><div class="stat-info"><h3><?= $inactive_client_count ?></h3><p>Inactive Clients</p></div></div></div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
+                <div class="stat-icon" style="background:#4a69bd"><i class="fas fa-users"></i></div>
+                <div class="stat-info"><h3><?= $total_client_count ?></h3><p>Total Clients</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
+                <div class="stat-icon" style="background:#0984e3"><i class="fas fa-user-check"></i></div>
+                <div class="stat-info"><h3 class="text-primary"><?= $active_client_count ?></h3><p>Active Clients</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
+                <div class="stat-icon" style="background:#d63031"><i class="fas fa-user-slash"></i></div>
+                <div class="stat-info"><h3 class="text-danger"><?= $inactive_client_count ?></h3><p>Inactive Clients</p></div>
+            </div>
+        </div>
     </div>
 
     <!-- ROW 2: PRODUCTION -->
     <div class="row mb-3 g-2">
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #6c5ce7;"><div class="stat-icon" style="background:#6c5ce7"><i class="fas fa-file-word"></i></div><div class="stat-info"><h3><?= number_format($total_ce_words) ?></h3><p>CE Words</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #00d2d3;"><div class="stat-icon" style="background:#00d2d3"><i class="fas fa-file-alt"></i></div><div class="stat-info"><h3><?= $total_pag_pages ?></h3><p>PAG Pages</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #ff7675;"><div class="stat-icon" style="background:#ff7675"><i class="fas fa-exclamation-circle"></i></div><div class="stat-info"><h3><?= $total_ap_articles ?></h3><p>AP Articles</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #d63031;"><div class="stat-icon" style="background:#d63031"><i class="fas fa-code"></i></div><div class="stat-info"><h3><?= $total_xml_articles ?></h3><p>XML Articles</p></div></div></div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #6c5ce7;">
+                <div class="stat-icon" style="background:#6c5ce7"><i class="fas fa-file-word"></i></div>
+                <div class="stat-info"><h3><?= number_format($total_ce_words) ?></h3><p>CE Words</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #00d2d3;">
+                <div class="stat-icon" style="background:#00d2d3"><i class="fas fa-file-alt"></i></div>
+                <div class="stat-info"><h3><?= $total_pag_pages ?></h3><p>PAG Pages</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #ff7675;">
+                <div class="stat-icon" style="background:#ff7675"><i class="fas fa-exclamation-circle"></i></div>
+                <div class="stat-info"><h3><?= $total_ap_articles ?></h3><p>AP Articles</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #d63031;">
+                <div class="stat-icon" style="background:#d63031"><i class="fas fa-code"></i></div>
+                <div class="stat-info"><h3><?= $total_xml_articles ?></h3><p>XML Articles</p></div>
+            </div>
+        </div>
     </div>
 
     <!-- ROW 3: STATUS -->
     <div class="row mb-4 g-2">
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #f39c12;"><div class="stat-icon" style="background:#f39c12"><i class="fas fa-clock"></i></div><div class="stat-info"><h3><?= $need_to_assign_count ?> <small class="text-dark fw-bold">(<?= $nta_per ?>%)</small></h3><p>Need to Assign</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #0984e3;"><div class="stat-icon" style="background:#0984e3"><i class="fas fa-spinner"></i></div><div class="stat-info"><h3><?= $in_progress_count ?> <small class="text-dark fw-bold">(<?= $ip_per ?>%)</small></h3><p>In Progress</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #27ae60;"><div class="stat-icon" style="background:#27ae60"><i class="fas fa-check-circle"></i></div><div class="stat-info"><h3><?= $completed_count ?> <small class="text-dark fw-bold">(<?= $c_per ?>%)</small></h3><p>Completed</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #00cec9;"><div class="stat-icon" style="background:#00cec9"><i class="fas fa-tasks"></i></div><div class="stat-info"><h3><?= $total_jobs_count ?> <small class="text-dark fw-bold">(100%)</small></h3><p>Total Jobs</p></div></div></div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #fdcb6e;">
+                <div class="stat-icon" style="background:#f39c12"><i class="fas fa-clock"></i></div>
+                <div class="stat-info"><h3><?= $need_to_assign_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(<?= $nta_per ?>%)</small></h3><p>Need to Assign</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #0984e3;">
+                <div class="stat-icon" style="background:#0984e3"><i class="fas fa-spinner"></i></div>
+                <div class="stat-info"><h3><?= $in_progress_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(<?= $ip_per ?>%)</small></h3><p>In Progress</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #27ae60;">
+                <div class="stat-icon" style="background:#27ae60"><i class="fas fa-check-circle"></i></div>
+                <div class="stat-info"><h3><?= $completed_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(<?= $c_per ?>%)</small></h3><p>Completed</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #00cec9;">
+                <div class="stat-icon" style="background:#00cec9"><i class="fas fa-tasks"></i></div>
+                <div class="stat-info"><h3><?= $total_jobs_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(100%)</small></h3><p>Total Jobs</p></div>
+            </div>
+        </div>
     </div>
 
     
@@ -274,9 +329,9 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 
         <div class="row mt-4"> 
         <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5><i class="fas fa-calendar-check me-2"></i>Today's Overview</h5>
+            <div class="card h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0" style="font-weight: 700; color: #2c3e50 !important;"><i class="fas fa-calendar-check me-2" style="color: #2c3e50 !important;"></i>Today's Overview</h5>
                 </div>
                 <div class="card-body">
                     <div class="today-stats">
@@ -310,9 +365,9 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         <!-- Quick Stats Section -->
     <!-- <div class="row mt-4"> -->
         <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5><i class="fas fa-chart-pie me-2"></i>Job Status Distribution</h5>
+            <div class="card h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0" style="font-weight: 700; color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i>Job Status Distribution</h5>
                 </div>
                 <div class="card-body">
                     <div class="progress-stats">
@@ -472,21 +527,50 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     margin: 5px 0 0 0;
     color: #7f8c8d;
     font-size: 0.9rem;
-} */
+}
 
-/* Compact Grid Box Styling */
+/* Compact Grid Box Styling (matching TL login cards) */
 .stat-card {
-    background: white; border-radius: 8px; padding: 10px 15px;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05); border-left: 5px solid #007bff;
-    display: flex; align-items: center; height: 75px; margin-bottom: 5px;
+    background: white;
+    border-radius: 8px;
+    padding: 10px 15px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    border-left: 5px solid #007bff;
+    display: flex;
+    align-items: center;
+    transition: transform 0.2s ease;
+    height: 75px;
+    margin-bottom: 5px;
 }
 .stat-icon {
-    width: 40px; height: 40px; border-radius: 50%; margin-right: 12px;
-    font-size: 15px; display: flex; align-items: center; justify-content: center; color: white;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin-right: 12px;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    flex-shrink: 0;
 }
-.stat-info h3 { font-size: 1.2rem; margin: 0; font-weight: 700; color: #2c3e50; line-height: 1.1; }
-.stat-info p { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: #636e72; margin: 0; }
-.stat-info small { font-size: 0.8rem; }
+.stat-info h3 {
+    font-size: 1.25rem;
+    margin: 0;
+    font-weight: 700;
+    color: #2c3e50;
+}
+.stat-info p {
+    font-weight: 600;
+    text-transform: uppercase;
+    margin: 5px 0 0 0;
+    color: #7f8c8d;
+    font-size: 0.9rem;
+}
+.stat-info small {
+    font-size: 0.8rem;
+    font-weight: normal;
+}
 
 /* Grey Header Banner */
 .page-title-container {
