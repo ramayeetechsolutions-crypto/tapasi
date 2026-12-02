@@ -284,6 +284,7 @@ function getStatusBadge($status) {
                             <th>Client</th>
                             <th>Mail Subject</th>
                             <th>Process</th>
+                            <th>Sub Process</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>Article Count</th>
                             <th>Supplements</th>
@@ -323,6 +324,7 @@ function getStatusBadge($status) {
                             <td><?= formatDateOnly($row['date'], 'd-m-Y') ?></td>
                             <td><?=h($row['client'])?></td>
                             <td><?=h($row['mail_subject'])?></td>
+                            <td><span class="badge bg-secondary">AP</span></td>
                             <td><span class="badge bg-secondary"><?=h($row['process'])?></span></td>
                             <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['articles'] ?? '') ?>"><?=h($row['articles'])?></td>
                             <td class="text-center"><?= !empty($row['article_count']) ? h($row['article_count']) : '0' ?></td>
@@ -356,6 +358,7 @@ function getStatusBadge($status) {
                                 <?php 
                                     if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
                                     else if ($row['status'] === 'Hold') echo '<span class="badge bg-danger">Hold</span>';
+                                    else if (empty($row['process_member']) && empty($row['supplements_member'])) echo '<span class="badge bg-primary">Need to Assign</span>';
                                     else echo '<span class="badge bg-info">In Process</span>';
                                 ?>
                             </td>
@@ -377,7 +380,7 @@ function getStatusBadge($status) {
                             <td><span class="badge bg-dark"><?= $live_tat ?> Days</span></td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="19" class="text-center">No AP jobs found.</td></tr>
+                        <tr><td colspan="20" class="text-center">No AP jobs found.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

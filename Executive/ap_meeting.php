@@ -260,13 +260,16 @@ $w4 = $w3 + 1 <= 53 ? $w3 + 1 : ($w3 + 1) - 53;
 $user_employee_name = '';
 $logged_in_name = '';
 $user_reporting_manager = '';
-$user_sql = "SELECT employee_name, reporting_manager FROM employee_master WHERE employee_username = ?";
+$is_uq_team = false;
+$user_sql = "SELECT em.employee_name, em.reporting_manager, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_username = ?";
 $stmt_user = $mysqli->prepare($user_sql);
 if ($stmt_user) {
     $stmt_user->bind_param("s", $current_user);
     $stmt_user->execute();
-    $stmt_user->bind_result($logged_in_name, $user_reporting_manager);
-    $stmt_user->fetch();
+    $stmt_user->bind_result($logged_in_name, $user_reporting_manager, $user_team_name);
+    if ($stmt_user->fetch()) {
+        $is_uq_team = (strtoupper(trim((string)$user_team_name)) === 'UQ');
+    }
     $stmt_user->close();
 }
 $user_employee_name = !empty($user_reporting_manager) ? $user_reporting_manager : $logged_in_name;
@@ -294,7 +297,10 @@ $team_data = [];
 if (!empty($user_employee_name)) {
     $tm_sql = "SELECT employee_id, employee_username, employee_name, process, joining_date 
                FROM employee_master 
-               WHERE reporting_manager = ? AND status = 'Active'";
+               WHERE " . ($is_uq_team ? "(reporting_manager = ? OR 1=1)" : "reporting_manager = ?") . " AND status = 'Active'";
+    if ($is_uq_team) {
+        $tm_sql .= " AND employee_username IN ('TPS026', 'TPS047', 'TPS063', 'TPSC50')";
+    }
     
     // Apply TM Filter
     if (!empty($filter_tm)) {
@@ -724,7 +730,11 @@ if (!empty($team_data)) {
 
 <?php
         // Fetch values for Dropdowns
-        $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE reporting_manager = '$user_employee_name' AND status = 'Active' ORDER BY employee_name ASC");
+        if ($is_uq_team) {
+            $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND employee_username IN ('TPS026', 'TPS047', 'TPS063', 'TPSC50') ORDER BY employee_name ASC");
+        } else {
+            $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE reporting_manager = '$user_employee_name' AND status = 'Active' ORDER BY employee_name ASC");
+        }
         
         // Exact processes list
         $required_processes = [
