@@ -1,0 +1,1132 @@
+<?php
+require 'db.php';
+session_start();
+
+function h($s) {
+    return htmlspecialchars((string)$s, ENT_QUOTES);
+}
+
+$current_user = $_SESSION['username'] ?? '';
+if (!$current_user) {
+    echo "<div class='alert alert-danger'>Session expired. Please log in again.</div>";
+    exit;
+}
+
+// Auto-create summary storage tables if missing
+$mysqli->query("CREATE TABLE IF NOT EXISTS `summary_resources` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `month_key` VARCHAR(7) NOT NULL,
+    `dept` VARCHAR(50) NOT NULL,
+    `requirement` INT NOT NULL DEFAULT 0,
+    `recruited` INT NOT NULL DEFAULT 0,
+    `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uq_month_dept` (`month_key`, `dept`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+$mysqli->query("CREATE TABLE IF NOT EXISTS `summary_opening` (
+    `month_key` VARCHAR(7) PRIMARY KEY,
+    `ce_opening` INT NOT NULL DEFAULT 0,
+    `le_opening` INT NOT NULL DEFAULT 0,
+    `pag_opening` INT NOT NULL DEFAULT 0,
+    `ap_opening` INT NOT NULL DEFAULT 0,
+    `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// Ensure le_opening column exists for existing installations
+$le_col_chk = $mysqli->query("SHOW COLUMNS FROM `summary_opening` LIKE 'le_opening'");
+if ($le_col_chk && $le_col_chk->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `summary_opening` ADD COLUMN `le_opening` INT NOT NULL DEFAULT 0 AFTER `ce_opening`");
+}
+if ($le_col_chk) $le_col_chk->free();
+
+// CE Meeting-style filter parameters
+$start_date   = trim($_GET['start_date'] ?? '');
+$end_date     = trim($_GET['end_date'] ?? '');
+$filter_week  = trim($_GET['week'] ?? '');
+$filter_month = trim($_GET['month'] ?? '');
+$filter_year  = trim($_GET['year'] ?? '');
+
+if ($start_date !== '' && $end_date !== '') {
+    $range_start = $start_date;
+    $range_end   = $end_date;
+} elseif ($filter_week !== '' && preg_match('/^(\d{4})-W(\d{2})$/', $filter_week, $m)) {
+    $dto = new DateTime();
+    $dto->setISODate((int)$m[1], (int)$m[2]);
+    $range_start = $dto->format('Y-m-d');
+    $dto->modify('+6 days');
+    $range_end   = $dto->format('Y-m-d');
+} elseif ($filter_month !== '' && ctype_digit($filter_month)) {
+    $yr = ($filter_year !== '' && ctype_digit($filter_year)) ? (int)$filter_year : (int)date('Y');
+    $mo = max(1, min(12, (int)$filter_month));
+    $range_start = sprintf('%04d-%02d-01', $yr, $mo);
+    $range_end   = date('Y-m-t', strtotime($range_start));
+} elseif ($filter_year !== '' && ctype_digit($filter_year)) {
+    $yr = (int)$filter_year;
+    $range_start = sprintf('%04d-01-01', $yr);
+    $range_end   = sprintf('%04d-12-31', $yr);
+} else {
+    $range_start = date('Y-m-01');
+    $range_end   = date('Y-m-t');
+    $filter_month = date('n');
+    $filter_year  = date('Y');
+}
+
+if (strtotime($range_end) < strtotime($range_start)) {
+    $tmp = $range_start;
+    $range_start = $range_end;
+    $range_end = $tmp;
+}
+
+$period_key = substr($range_start, 0, 7);
+
+// Handle AJAX saves for Resources Required & Opening Pending
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    header('Content-Type: application/json');
+    $action = $_POST['action'];
+    $month_key = trim((string)($_POST['month_key'] ?? ''));
+    if (!preg_match('/^\d{4}-\d{2}$/', $month_key)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid period']);
+        exit;
+    }
+
+    if ($action === 'save_resource') {
+        $dept = trim((string)($_POST['dept'] ?? ''));
+        $allowed_depts = ['CE', 'LE', 'Pagination + QC', 'AP'];
+        if (!in_array($dept, $allowed_depts, true)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Invalid department']);
+            exit;
+        }
+        $req = max(0, (int)($_POST['requirement'] ?? 0));
+        $rec = max(0, (int)($_POST['recruited'] ?? 0));
+
+        $stmt = $mysqli->prepare("INSERT INTO summary_resources (month_key, dept, requirement, recruited)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE requirement = VALUES(requirement), recruited = VALUES(recruited)");
+        $stmt->bind_param("ssii", $month_key, $dept, $req, $rec);
+        $ok = $stmt->execute();
+        $stmt->close();
+        echo json_encode(['success' => (bool)$ok, 'balance' => $req - $rec]);
+        exit;
+    }
+
+    if ($action === 'save_opening') {
+        $ce_op  = (int)($_POST['ce_opening'] ?? 0);
+        $le_op  = (int)($_POST['le_opening'] ?? 0);
+        $pag_op = (int)($_POST['pag_opening'] ?? 0);
+        $ap_op  = (int)($_POST['ap_opening'] ?? 0);
+
+        $stmt = $mysqli->prepare("INSERT INTO summary_opening (month_key, ce_opening, le_opening, pag_opening, ap_opening)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE ce_opening = VALUES(ce_opening), le_opening = VALUES(le_opening), pag_opening = VALUES(pag_opening), ap_opening = VALUES(ap_opening)");
+        $stmt->bind_param("siiii", $month_key, $ce_op, $le_op, $pag_op, $ap_op);
+        $ok = $stmt->execute();
+        $stmt->close();
+        echo json_encode(['success' => (bool)$ok]);
+        exit;
+    }
+
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => 'Unknown action']);
+    exit;
+}
+
+// Build daily buckets and week mapping for selected date range
+$daily = [];
+$weeks_in_range = [];
+$cur_dt = new DateTime($range_start);
+$end_dt = new DateTime($range_end);
+while ($cur_dt <= $end_dt) {
+    $dt = $cur_dt->format('Y-m-d');
+    $wk_label = 'W' . (int)$cur_dt->format('W');
+    if (!in_array($wk_label, $weeks_in_range, true)) {
+        $weeks_in_range[] = $wk_label;
+    }
+    $daily[$dt] = [
+        'date' => $dt,
+        'week' => $wk_label,
+        'ce_rcd' => 0, 'ce_wci' => 0, 'ce_upld' => 0, 'ce_wco' => 0, 'ce_pending' => 0,
+        'le_rcd' => 0, 'le_upld' => 0, 'le_pending' => 0,
+        'pag_rcd' => 0, 'pag_upld' => 0, 'pag_pages' => 0, 'pag_pending' => 0,
+        'ap_rcd' => 0, 'ap_upld' => 0, 'ap_pending' => 0,
+    ];
+    $cur_dt->modify('+1 day');
+}
+
+function fetchDateMap($mysqli, $sql, $start, $end) {
+    $out = [];
+    $stmt = $mysqli->prepare($sql);
+    if (!$stmt) return $out;
+    $stmt->bind_param("ss", $start, $end);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        if (!empty($r['dt'])) {
+            $out[$r['dt']] = $r;
+        }
+    }
+    $stmt->close();
+    return $out;
+}
+
+// 1. CE-Team Received & Uploaded
+$ce_rcd_map = fetchDateMap($mysqli,
+    "SELECT DATE(j.job_date) AS dt, COUNT(*) AS cnt, COALESCE(SUM(j.word_count), 0) AS wc
+     FROM jobs j
+     WHERE j.process_id IN (1,4,5,37)
+       AND DATE(j.job_date) BETWEEN ? AND ?
+     GROUP BY DATE(j.job_date)",
+    $range_start, $range_end
+);
+foreach ($ce_rcd_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['ce_rcd'] = (int)$r['cnt'];
+        $daily[$dt]['ce_wci'] = (int)$r['wc'];
+    }
+}
+
+$ce_upld_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(c.ce_comp_date) > 0 THEN c.ce_comp_date END, CASE WHEN YEAR(c.ce_date) > 0 THEN c.ce_date END, c.last_updated)) AS dt,
+            COUNT(*) AS cnt,
+            COALESCE(SUM(COALESCE(NULLIF(c.word_count, 0), j.word_count, 0)), 0) AS wc
+     FROM ce c
+     JOIN jobs j ON j.job_id = c.job_id
+     WHERE (LOWER(TRIM(COALESCE(c.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(c.ce_status,''))) LIKE '%completed%')
+       AND DATE(COALESCE(CASE WHEN YEAR(c.ce_comp_date) > 0 THEN c.ce_comp_date END, CASE WHEN YEAR(c.ce_date) > 0 THEN c.ce_date END, c.last_updated)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($ce_upld_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['ce_upld'] = (int)$r['cnt'];
+        $daily[$dt]['ce_wco']  = (int)$r['wc'];
+    }
+}
+
+// 2. LE-Team Received & Uploaded
+$le_rcd_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) AS dt, COUNT(*) AS cnt
+     FROM le l
+     JOIN jobs j ON j.job_id = l.job_id
+     WHERE DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($le_rcd_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['le_rcd'] = (int)$r['cnt'];
+    }
+}
+
+$le_upld_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) AS dt, COUNT(*) AS cnt
+     FROM le l
+     WHERE (LOWER(TRIM(COALESCE(l.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(l.status,''))) LIKE '%done%')
+       AND DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($le_upld_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['le_upld'] = (int)$r['cnt'];
+    }
+}
+
+// 3. Pagination Received & Uploaded + Pages
+$pag_rcd_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(p.date) > 0 THEN p.date END, p.created_at, j.job_date)) AS dt, COUNT(*) AS cnt
+     FROM pag p
+     JOIN jobs j ON j.job_id = p.job_id
+     WHERE DATE(COALESCE(CASE WHEN YEAR(p.date) > 0 THEN p.date END, p.created_at, j.job_date)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($pag_rcd_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['pag_rcd'] = (int)$r['cnt'];
+    }
+}
+
+$pag_upld_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(p.pag_date) > 0 THEN p.pag_date END, p.last_updated)) AS dt,
+            COUNT(*) AS cnt,
+            COALESCE(SUM(COALESCE(NULLIF(p.pages, 0), j.page_count, 0)), 0) AS pages
+     FROM pag p
+     JOIN jobs j ON j.job_id = p.job_id
+     WHERE LOWER(TRIM(COALESCE(p.status,''))) LIKE '%completed%'
+       AND DATE(COALESCE(CASE WHEN YEAR(p.pag_date) > 0 THEN p.pag_date END, p.last_updated)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($pag_upld_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['pag_upld']  = (int)$r['cnt'];
+        $daily[$dt]['pag_pages'] = (int)$r['pages'];
+    }
+}
+
+// 4. AP-Team Received & Uploaded
+$ap_rcd_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(a.date) > 0 THEN a.date END, a.created_at)) AS dt, COUNT(*) AS cnt
+     FROM ap_assign a
+     WHERE DATE(COALESCE(CASE WHEN YEAR(a.date) > 0 THEN a.date END, a.created_at)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($ap_rcd_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['ap_rcd'] = (int)$r['cnt'];
+    }
+}
+
+$ap_upld_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(a.dispatch_date) > 0 THEN a.dispatch_date END, a.last_updated)) AS dt, COUNT(*) AS cnt
+     FROM ap_assign a
+     WHERE (LOWER(TRIM(COALESCE(a.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(a.status,''))) LIKE '%done%')
+       AND DATE(COALESCE(CASE WHEN YEAR(a.dispatch_date) > 0 THEN a.dispatch_date END, a.last_updated)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($ap_upld_map as $dt => $r) {
+    if (isset($daily[$dt])) {
+        $daily[$dt]['ap_upld'] = (int)$r['cnt'];
+    }
+}
+
+// Load Opening Pending
+$ce_opening = 0; $le_opening = 0; $pag_opening = 0; $ap_opening = 0;
+$op_stmt = $mysqli->prepare("SELECT ce_opening, le_opening, pag_opening, ap_opening FROM summary_opening WHERE month_key = ?");
+$op_stmt->bind_param("s", $period_key);
+$op_stmt->execute();
+$op_res = $op_stmt->get_result()->fetch_assoc();
+$op_stmt->close();
+
+if ($op_res) {
+    $ce_opening  = (int)$op_res['ce_opening'];
+    $le_opening  = (int)$op_res['le_opening'];
+    $pag_opening = (int)$op_res['pag_opening'];
+    $ap_opening  = (int)$op_res['ap_opening'];
+} else {
+    $r1 = $mysqli->prepare("SELECT COUNT(*) AS c FROM ce c JOIN jobs j ON j.job_id=c.job_id WHERE DATE(j.job_date) < ? AND LOWER(TRIM(COALESCE(c.status,''))) NOT LIKE '%completed%'");
+    if ($r1) { $r1->bind_param("s", $range_start); $r1->execute(); $ce_opening = (int)($r1->get_result()->fetch_assoc()['c'] ?? 0); $r1->close(); }
+    $r_le = $mysqli->prepare("SELECT COUNT(*) AS c FROM le l JOIN jobs j ON j.job_id=l.job_id WHERE DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) < ? AND LOWER(TRIM(COALESCE(l.status,''))) NOT LIKE '%completed%' AND LOWER(TRIM(COALESCE(l.status,''))) NOT LIKE '%done%'");
+    if ($r_le) { $r_le->bind_param("s", $range_start); $r_le->execute(); $le_opening = (int)($r_le->get_result()->fetch_assoc()['c'] ?? 0); $r_le->close(); }
+    $r2 = $mysqli->prepare("SELECT COUNT(*) AS c FROM pag p JOIN jobs j ON j.job_id=p.job_id WHERE DATE(COALESCE(CASE WHEN YEAR(p.date) > 0 THEN p.date END, p.created_at, j.job_date)) < ? AND LOWER(TRIM(COALESCE(p.status,''))) NOT LIKE '%completed%'");
+    if ($r2) { $r2->bind_param("s", $range_start); $r2->execute(); $pag_opening = (int)($r2->get_result()->fetch_assoc()['c'] ?? 0); $r2->close(); }
+    $r3 = $mysqli->prepare("SELECT COUNT(*) AS c FROM ap_assign a WHERE DATE(COALESCE(CASE WHEN YEAR(a.date) > 0 THEN a.date END, a.created_at)) < ? AND LOWER(TRIM(COALESCE(a.status,''))) NOT LIKE '%completed%'");
+    if ($r3) { $r3->bind_param("s", $range_start); $r3->execute(); $ap_opening = (int)($r3->get_result()->fetch_assoc()['c'] ?? 0); $r3->close(); }
+}
+
+// Compute rolling daily pending & weekly totals + grand total
+$ce_run = $ce_opening;
+$le_run = $le_opening;
+$pag_run = $pag_opening;
+$ap_run = $ap_opening;
+
+$weekly = [];
+foreach ($weeks_in_range as $wk) {
+    $weekly[$wk] = [
+        'ce_rcd' => 0, 'ce_wci' => 0, 'ce_upld' => 0, 'ce_wco' => 0, 'ce_pending' => 0,
+        'le_rcd' => 0, 'le_upld' => 0, 'le_pending' => 0,
+        'pag_rcd' => 0, 'pag_upld' => 0, 'pag_pages' => 0, 'pag_pending' => 0,
+        'ap_rcd' => 0, 'ap_upld' => 0, 'ap_pending' => 0,
+    ];
+}
+$gt = [
+    'ce_rcd' => 0, 'ce_wci' => 0, 'ce_upld' => 0, 'ce_wco' => 0, 'ce_pending' => 0,
+    'le_rcd' => 0, 'le_upld' => 0, 'le_pending' => 0,
+    'pag_rcd' => 0, 'pag_upld' => 0, 'pag_pages' => 0, 'pag_pending' => 0,
+    'ap_rcd' => 0, 'ap_upld' => 0, 'ap_pending' => 0,
+];
+
+foreach ($daily as $dt => &$row) {
+    $ce_run  = max(0, $ce_run + $row['ce_rcd'] - $row['ce_upld']);
+    $le_run  = max(0, $le_run + $row['le_rcd'] - $row['le_upld']);
+    $pag_run = max(0, $pag_run + $row['pag_rcd'] - $row['pag_upld']);
+    $ap_run  = max(0, $ap_run + $row['ap_rcd'] - $row['ap_upld']);
+
+    $row['ce_pending']  = $ce_run;
+    $row['le_pending']  = $le_run;
+    $row['pag_pending'] = $pag_run;
+    $row['ap_pending']  = $ap_run;
+
+    $wk = $row['week'];
+    foreach (['ce_rcd','ce_wci','ce_upld','ce_wco','le_rcd','le_upld','pag_rcd','pag_upld','pag_pages','ap_rcd','ap_upld'] as $k) {
+        $weekly[$wk][$k] += $row[$k];
+        $gt[$k] += $row[$k];
+    }
+    $weekly[$wk]['ce_pending']  = $ce_run;
+    $weekly[$wk]['le_pending']  = $le_run;
+    $weekly[$wk]['pag_pending'] = $pag_run;
+    $weekly[$wk]['ap_pending']  = $ap_run;
+}
+unset($row);
+
+$gt['ce_pending']  = $ce_run;
+$gt['le_pending']  = $le_run;
+$gt['pag_pending'] = $pag_run;
+$gt['ap_pending']  = $ap_run;
+
+function initTatWeeks($weeks) {
+    $arr = [];
+    foreach ($weeks as $w) {
+        $arr[$w] = ['total' => 0, 'on' => 0, 'missed' => 0];
+    }
+    return $arr;
+}
+
+function populateTat($mysqli, $sql, $start, $end, $weeks) {
+    $out = initTatWeeks($weeks);
+    $stmt = $mysqli->prepare($sql);
+    if (!$stmt) return $out;
+    $stmt->bind_param("ss", $start, $end);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($r = $res->fetch_assoc()) {
+        $wk = 'W' . (int)$r['wk'];
+        if (!isset($out[$wk])) continue;
+        $tot = (int)$r['tot'];
+        $on  = (int)$r['on_tat'];
+        $out[$wk]['total']  += $tot;
+        $out[$wk]['on']     += $on;
+        $out[$wk]['missed'] += max(0, $tot - $on);
+    }
+    $stmt->close();
+    return $out;
+}
+
+// Client TAT Report
+$client_tat = populateTat($mysqli,
+    "SELECT WEEK(COALESCE(CASE WHEN YEAR(q.dispatch_date) > 0 THEN q.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END, q.qc_date, j.job_date), 1) AS wk,
+            COUNT(*) AS tot,
+            SUM(CASE
+                WHEN j.due_date IS NOT NULL AND YEAR(j.due_date) > 0
+                     AND DATE(COALESCE(CASE WHEN YEAR(q.dispatch_date) > 0 THEN q.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END, q.qc_date)) <= DATE(j.due_date) THEN 1
+                WHEN (j.due_date IS NULL OR YEAR(j.due_date) = 0) AND COALESCE(q.atat, 0) <= COALESCE(NULLIF(q.rtat, 0), 5) THEN 1
+                ELSE 0
+            END) AS on_tat
+     FROM jobs j
+     LEFT JOIN qc q ON q.job_id = j.job_id
+     WHERE (q.dispatch_date IS NOT NULL OR j.dispatch_date IS NOT NULL OR LOWER(TRIM(COALESCE(q.status,''))) LIKE '%completed%')
+       AND DATE(COALESCE(CASE WHEN YEAR(q.dispatch_date) > 0 THEN q.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END, q.qc_date, j.job_date)) BETWEEN ? AND ?
+     GROUP BY wk",
+    $range_start, $range_end, $weeks_in_range
+);
+
+$client_tot_all = array_sum(array_column($client_tat, 'total'));
+$client_on_all  = array_sum(array_column($client_tat, 'on'));
+$overall_tat_pct = $client_tot_all > 0 ? round(($client_on_all / $client_tot_all) * 100, 2) : 0;
+
+// Individual Stage TAT Reports
+$stage_tats = [
+    'CE' => populateTat($mysqli,
+        "SELECT WEEK(COALESCE(CASE WHEN YEAR(c.ce_comp_date) > 0 THEN c.ce_comp_date END, CASE WHEN YEAR(c.ce_date) > 0 THEN c.ce_date END, c.last_updated), 1) AS wk,
+                COUNT(*) AS tot,
+                SUM(CASE WHEN j.due_date IS NULL OR YEAR(j.due_date) = 0 OR DATE(COALESCE(CASE WHEN YEAR(c.ce_comp_date) > 0 THEN c.ce_comp_date END, CASE WHEN YEAR(c.ce_date) > 0 THEN c.ce_date END, c.last_updated)) <= DATE(j.due_date) THEN 1 ELSE 0 END) AS on_tat
+         FROM ce c JOIN jobs j ON j.job_id = c.job_id
+         WHERE LOWER(TRIM(COALESCE(c.status,''))) LIKE '%completed%'
+           AND DATE(COALESCE(CASE WHEN YEAR(c.ce_comp_date) > 0 THEN c.ce_comp_date END, CASE WHEN YEAR(c.ce_date) > 0 THEN c.ce_date END, c.last_updated)) BETWEEN ? AND ?
+         GROUP BY wk",
+        $range_start, $range_end, $weeks_in_range
+    ),
+    'LE' => populateTat($mysqli,
+        "SELECT WEEK(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated), 1) AS wk,
+                COUNT(*) AS tot,
+                SUM(CASE WHEN COALESCE(l.due_date, j.due_date) IS NULL OR DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) <= DATE(COALESCE(l.due_date, j.due_date)) THEN 1 ELSE 0 END) AS on_tat
+         FROM le l JOIN jobs j ON j.job_id = l.job_id
+         WHERE (LOWER(TRIM(COALESCE(l.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(l.status,''))) LIKE '%done%')
+           AND DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) BETWEEN ? AND ?
+         GROUP BY wk",
+        $range_start, $range_end, $weeks_in_range
+    ),
+    'PAG' => populateTat($mysqli,
+        "SELECT WEEK(COALESCE(CASE WHEN YEAR(p.pag_date) > 0 THEN p.pag_date END, p.last_updated), 1) AS wk,
+                COUNT(*) AS tot,
+                SUM(CASE WHEN COALESCE(p.a_tat, 0) <= COALESCE(NULLIF(p.r_tat, 0), 5) THEN 1 ELSE 0 END) AS on_tat
+         FROM pag p
+         WHERE LOWER(TRIM(COALESCE(p.status,''))) LIKE '%completed%'
+           AND DATE(COALESCE(CASE WHEN YEAR(p.pag_date) > 0 THEN p.pag_date END, p.last_updated)) BETWEEN ? AND ?
+         GROUP BY wk",
+        $range_start, $range_end, $weeks_in_range
+    ),
+    'QC' => populateTat($mysqli,
+        "SELECT WEEK(COALESCE(CASE WHEN YEAR(q.dispatch_date) > 0 THEN q.dispatch_date END, CASE WHEN YEAR(q.qc_date) > 0 THEN q.qc_date END, q.last_updated), 1) AS wk,
+                COUNT(*) AS tot,
+                SUM(CASE WHEN COALESCE(q.atat, 0) <= COALESCE(NULLIF(q.rtat, 0), 5) THEN 1 ELSE 0 END) AS on_tat
+         FROM qc q
+         WHERE LOWER(TRIM(COALESCE(q.status,''))) LIKE '%completed%'
+           AND DATE(COALESCE(CASE WHEN YEAR(q.dispatch_date) > 0 THEN q.dispatch_date END, CASE WHEN YEAR(q.qc_date) > 0 THEN q.qc_date END, q.last_updated)) BETWEEN ? AND ?
+         GROUP BY wk",
+        $range_start, $range_end, $weeks_in_range
+    ),
+    'AP' => populateTat($mysqli,
+        "SELECT WEEK(COALESCE(CASE WHEN YEAR(a.dispatch_date) > 0 THEN a.dispatch_date END, a.last_updated), 1) AS wk,
+                COUNT(*) AS tot,
+                SUM(CASE WHEN LOWER(TRIM(COALESCE(a.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(a.status,''))) LIKE '%done%' THEN 1 ELSE 0 END) AS on_tat
+         FROM ap_assign a
+         WHERE (LOWER(TRIM(COALESCE(a.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(a.status,''))) LIKE '%done%')
+           AND DATE(COALESCE(CASE WHEN YEAR(a.dispatch_date) > 0 THEN a.dispatch_date END, a.last_updated)) BETWEEN ? AND ?
+         GROUP BY wk",
+        $range_start, $range_end, $weeks_in_range
+    ),
+];
+
+// Load Resources Required
+$resource_depts = ['CE', 'LE', 'Pagination + QC', 'AP'];
+$resources = [];
+foreach ($resource_depts as $dname) {
+    $resources[$dname] = ['requirement' => 0, 'recruited' => 0];
+}
+$res_stmt = $mysqli->prepare("SELECT dept, requirement, recruited FROM summary_resources WHERE month_key = ?");
+$res_stmt->bind_param("s", $period_key);
+$res_stmt->execute();
+$res_rows = $res_stmt->get_result();
+while ($rr = $res_rows->fetch_assoc()) {
+    if (isset($resources[$rr['dept']])) {
+        $resources[$rr['dept']] = [
+            'requirement' => (int)$rr['requirement'],
+            'recruited'   => (int)$rr['recruited'],
+        ];
+    }
+}
+$res_stmt->close();
+
+// Build week options for Select Week dropdown (matching CE Meeting)
+$cur_yr = (int)date('Y');
+$week_options = [];
+for ($w = 1; $w <= 53; $w++) {
+    $val = sprintf('%04d-W%02d', $cur_yr, $w);
+    $dto = new DateTime();
+    $dto->setISODate($cur_yr, $w);
+    $week_options[$val] = "Week $w (" . $dto->format('d-m-Y') . ")";
+}
+?>
+<?php require 'header.php'; ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production & TAT Summary</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8fafc; font-size: 13px; }
+        .page-title-container {
+            background-color: #6c757d; color: #fff; padding: 12px 20px; border-radius: 10px;
+            margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
+        }
+        .kpi-card { border-radius: 10px; color: #fff; padding: 12px 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+        .kpi-ce { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        .kpi-le { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+        .kpi-pag { background: linear-gradient(135deg, #0d9488, #0f766e); }
+        .kpi-ap { background: linear-gradient(135deg, #d97706, #b45309); }
+        .kpi-tat { background: linear-gradient(135deg, #16a34a, #15803d); }
+        .summary-table th, .summary-table td { font-size: 11px; padding: 5px 5px; vertical-align: middle; text-align: center; white-space: nowrap; }
+        .th-ce { background-color: #1d4ed8 !important; color: #fff !important; }
+        .th-le { background-color: #6d28d9 !important; color: #fff !important; }
+        .th-pag { background-color: #0f766e !important; color: #fff !important; }
+        .th-ap { background-color: #b45309 !important; color: #fff !important; }
+        .row-week, .row-week > td { background-color: #eef2ff !important; color: #1e293b !important; font-weight: 700; }
+        .row-gt, .row-gt > td { background-color: #e2e8f0 !important; color: #0f172a !important; font-weight: 700; }
+        .tat-badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+        .opening-input { width: 52px; font-size: 11px; padding: 1px 4px; text-align: center; display: inline-block; }
+        .res-input { width: 64px; font-size: 12px; padding: 2px 6px; text-align: center; margin: 0 auto; }
+        .sticky-col-table thead th:first-child,
+        .sticky-col-table tbody td:first-child {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            box-shadow: 2px 0 4px rgba(0,0,0,0.06);
+        }
+        .sticky-col-table thead th:first-child { z-index: 5; }
+        .sticky-col-table tbody tr:not(.row-week):not(.row-gt) td:first-child { background-color: #ffffff !important; }
+        .sticky-col-table tbody tr.row-week td:first-child { background-color: #eef2ff !important; }
+        .sticky-col-table tbody tr.row-gt td:first-child { background-color: #e2e8f0 !important; color: #0f172a !important; }
+    </style>
+</head>
+<body>
+<div class="container-fluid px-3 py-3">
+    <div class="page-title-container">
+        <div>
+            <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Production &amp; TAT Summary</h5>
+            <small class="opacity-75">Range: <?= h(date('d-m-Y', strtotime($range_start))) ?> to <?= h(date('d-m-Y', strtotime($range_end))) ?></small>
+        </div>
+        <button type="button" class="btn btn-success btn-sm" onclick="exportSummaryExcel()">
+            <i class="fas fa-file-excel me-1"></i> Export Excel
+        </button>
+    </div>
+
+    <!-- CE Meeting-Style Filter Bar -->
+    <div class="card mb-3 shadow-sm">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small mb-1 fw-semibold">Start Date</label>
+                    <input type="date" name="start_date" value="<?= h($start_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1 fw-semibold">End Date</label>
+                    <input type="date" name="end_date" value="<?= h($end_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1 fw-semibold">Select Week</label>
+                    <select name="week" class="form-select form-select-sm">
+                        <option value="">Select Week</option>
+                        <?php foreach ($week_options as $wk_val => $wk_lbl): ?>
+                            <option value="<?= h($wk_val) ?>" <?= $filter_week === $wk_val ? 'selected' : '' ?>><?= h($wk_lbl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1 fw-semibold">Select Month</label>
+                    <select name="month" class="form-select form-select-sm">
+                        <option value="">Select Month</option>
+                        <?php for ($m = 1; $m <= 12; $m++): ?>
+                            <option value="<?= $m ?>" <?= ((string)$filter_month === (string)$m) ? 'selected' : '' ?>><?= date('F', mktime(0, 0, 0, $m, 1)) ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-1 fw-semibold">Select Year</label>
+                    <select name="year" class="form-select form-select-sm">
+                        <option value="">Year</option>
+                        <?php for ($y = $cur_yr - 2; $y <= $cur_yr + 1; $y++): ?>
+                            <option value="<?= $y ?>" <?= ((string)$filter_year === (string)$y) ? 'selected' : '' ?>><?= $y ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="summary.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5 KPI Cards (CE, LE, Pagination, AP, Client TAT) -->
+    <div class="row g-2 mb-3">
+        <div class="col">
+            <div class="kpi-card kpi-ce">
+                <div class="small opacity-75">CE-Team</div>
+                <div class="fs-6 fw-bold"><?= number_format($gt['ce_rcd']) ?> Rcd | <?= number_format($gt['ce_upld']) ?> Upld</div>
+                <div class="small">Pending: <strong><?= number_format($gt['ce_pending']) ?></strong> &bull; WC: <?= number_format($gt['ce_wco']) ?></div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="kpi-card kpi-le">
+                <div class="small opacity-75">LE-Team</div>
+                <div class="fs-6 fw-bold"><?= number_format($gt['le_rcd']) ?> Rcd | <?= number_format($gt['le_upld']) ?> Upld</div>
+                <div class="small">Pending: <strong><?= number_format($gt['le_pending']) ?></strong></div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="kpi-card kpi-pag">
+                <div class="small opacity-75">Pagination (TS)</div>
+                <div class="fs-6 fw-bold"><?= number_format($gt['pag_rcd']) ?> Rcd | <?= number_format($gt['pag_upld']) ?> Upld</div>
+                <div class="small">Pages: <strong><?= number_format($gt['pag_pages']) ?></strong> &bull; Pending: <?= number_format($gt['pag_pending']) ?></div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="kpi-card kpi-ap">
+                <div class="small opacity-75">AP-Team</div>
+                <div class="fs-6 fw-bold"><?= number_format($gt['ap_rcd']) ?> Rcd | <?= number_format($gt['ap_upld']) ?> Upld</div>
+                <div class="small">Pending: <strong><?= number_format($gt['ap_pending']) ?></strong></div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="kpi-card kpi-tat">
+                <div class="small opacity-75">Overall Client TAT</div>
+                <div class="fs-6 fw-bold"><?= $overall_tat_pct ?>%</div>
+                <div class="small">On TAT: <strong><?= number_format($client_on_all) ?></strong> / <?= number_format($client_tot_all) ?></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main 2-Column Layout -->
+    <div class="row g-3">
+        <!-- Left: Daily & Weekly Production Table -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                    <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#dailyPane" type="button">Daily View</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#weeklyPane" type="button">Weekly Summary</button>
+                        </li>
+                    </ul>
+                    <div class="small text-muted">
+                        Opening Pending:
+                        CE <input type="number" id="opCe" class="form-control form-control-sm opening-input" value="<?= $ce_opening ?>" onchange="saveOpening()">
+                        LE <input type="number" id="opLe" class="form-control form-control-sm opening-input" value="<?= $le_opening ?>" onchange="saveOpening()">
+                        PAG <input type="number" id="opPag" class="form-control form-control-sm opening-input" value="<?= $pag_opening ?>" onchange="saveOpening()">
+                        AP <input type="number" id="opAp" class="form-control form-control-sm opening-input" value="<?= $ap_opening ?>" onchange="saveOpening()">
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="tab-content">
+                        <!-- Daily View -->
+                        <div class="tab-pane fade show active" id="dailyPane">
+                            <div class="table-responsive" style="max-height: 600px;">
+                                <table id="summaryProdTable" class="table table-bordered table-hover summary-table sticky-col-table mb-0">
+                                    <thead class="sticky-top bg-light">
+                                        <tr>
+                                            <th rowspan="2" class="bg-dark text-white">Date</th>
+                                            <th colspan="5" class="th-ce">CE-Team</th>
+                                            <th colspan="3" class="th-le">LE-Team</th>
+                                            <th colspan="4" class="th-pag">PAGINATION</th>
+                                            <th colspan="3" class="th-ap">AP-Team</th>
+                                        </tr>
+                                        <tr>
+                                            <th class="th-ce">Rcd (CE)</th>
+                                            <th class="th-ce">WC (I)</th>
+                                            <th class="th-ce">Upld (CE)</th>
+                                            <th class="th-ce">WC (O)</th>
+                                            <th class="th-ce">Pending</th>
+                                            <th class="th-le">Rcd (LE)</th>
+                                            <th class="th-le">Upld (LE)</th>
+                                            <th class="th-le">Pending</th>
+                                            <th class="th-pag">Rcd (F)</th>
+                                            <th class="th-pag">Upld (F)</th>
+                                            <th class="th-pag">Pages (F)</th>
+                                            <th class="th-pag">Pending</th>
+                                            <th class="th-ap">Rcd (C)</th>
+                                            <th class="th-ap">Upld (C)</th>
+                                            <th class="th-ap">Pending</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($daily as $r): ?>
+                                        <tr>
+                                            <td class="fw-semibold"><?= h($r['date']) ?></td>
+                                            <td><?= $r['ce_rcd'] ?></td>
+                                            <td><?= number_format($r['ce_wci']) ?></td>
+                                            <td><?= $r['ce_upld'] ?></td>
+                                            <td><?= number_format($r['ce_wco']) ?></td>
+                                            <td class="fw-semibold"><?= $r['ce_pending'] ?></td>
+                                            <td><?= $r['le_rcd'] ?></td>
+                                            <td><?= $r['le_upld'] ?></td>
+                                            <td class="fw-semibold"><?= $r['le_pending'] ?></td>
+                                            <td><?= $r['pag_rcd'] ?></td>
+                                            <td><?= $r['pag_upld'] ?></td>
+                                            <td><?= number_format($r['pag_pages']) ?></td>
+                                            <td class="fw-semibold"><?= $r['pag_pending'] ?></td>
+                                            <td><?= $r['ap_rcd'] ?></td>
+                                            <td><?= $r['ap_upld'] ?></td>
+                                            <td class="fw-semibold"><?= $r['ap_pending'] ?></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                        <?php foreach ($weekly as $wk => $wr): ?>
+                                        <tr class="row-week">
+                                            <td><?= h($wk) ?></td>
+                                            <td><?= $wr['ce_rcd'] ?></td>
+                                            <td><?= number_format($wr['ce_wci']) ?></td>
+                                            <td><?= $wr['ce_upld'] ?></td>
+                                            <td><?= number_format($wr['ce_wco']) ?></td>
+                                            <td><?= $wr['ce_pending'] ?></td>
+                                            <td><?= $wr['le_rcd'] ?></td>
+                                            <td><?= $wr['le_upld'] ?></td>
+                                            <td><?= $wr['le_pending'] ?></td>
+                                            <td><?= $wr['pag_rcd'] ?></td>
+                                            <td><?= $wr['pag_upld'] ?></td>
+                                            <td><?= number_format($wr['pag_pages']) ?></td>
+                                            <td><?= $wr['pag_pending'] ?></td>
+                                            <td><?= $wr['ap_rcd'] ?></td>
+                                            <td><?= $wr['ap_upld'] ?></td>
+                                            <td><?= $wr['ap_pending'] ?></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                        <tr class="row-gt">
+                                            <td>GT</td>
+                                            <td><?= number_format($gt['ce_rcd']) ?></td>
+                                            <td><?= number_format($gt['ce_wci']) ?></td>
+                                            <td><?= number_format($gt['ce_upld']) ?></td>
+                                            <td><?= number_format($gt['ce_wco']) ?></td>
+                                            <td><?= number_format($gt['ce_pending']) ?></td>
+                                            <td><?= number_format($gt['le_rcd']) ?></td>
+                                            <td><?= number_format($gt['le_upld']) ?></td>
+                                            <td><?= number_format($gt['le_pending']) ?></td>
+                                            <td><?= number_format($gt['pag_rcd']) ?></td>
+                                            <td><?= number_format($gt['pag_upld']) ?></td>
+                                            <td><?= number_format($gt['pag_pages']) ?></td>
+                                            <td><?= number_format($gt['pag_pending']) ?></td>
+                                            <td><?= number_format($gt['ap_rcd']) ?></td>
+                                            <td><?= number_format($gt['ap_upld']) ?></td>
+                                            <td><?= number_format($gt['ap_pending']) ?></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Weekly Summary Only -->
+                        <div class="tab-pane fade" id="weeklyPane">
+                            <div class="table-responsive">
+                                <table class="table table-bordered summary-table sticky-col-table mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th rowspan="2" class="bg-dark text-white">Week</th>
+                                            <th colspan="5" class="th-ce">CE-Team</th>
+                                            <th colspan="3" class="th-le">LE-Team</th>
+                                            <th colspan="4" class="th-pag">PAGINATION</th>
+                                            <th colspan="3" class="th-ap">AP-Team</th>
+                                        </tr>
+                                        <tr>
+                                            <th class="th-ce">Rcd</th><th class="th-ce">WC (I)</th><th class="th-ce">Upld</th><th class="th-ce">WC (O)</th><th class="th-ce">Pending</th>
+                                            <th class="th-le">Rcd</th><th class="th-le">Upld</th><th class="th-le">Pending</th>
+                                            <th class="th-pag">Rcd</th><th class="th-pag">Upld</th><th class="th-pag">Pages</th><th class="th-pag">Pending</th>
+                                            <th class="th-ap">Rcd</th><th class="th-ap">Upld</th><th class="th-ap">Pending</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($weekly as $wk => $wr): ?>
+                                        <tr class="row-week">
+                                            <td><?= h($wk) ?></td>
+                                            <td><?= $wr['ce_rcd'] ?></td>
+                                            <td><?= number_format($wr['ce_wci']) ?></td>
+                                            <td><?= $wr['ce_upld'] ?></td>
+                                            <td><?= number_format($wr['ce_wco']) ?></td>
+                                            <td><?= $wr['ce_pending'] ?></td>
+                                            <td><?= $wr['le_rcd'] ?></td>
+                                            <td><?= $wr['le_upld'] ?></td>
+                                            <td><?= $wr['le_pending'] ?></td>
+                                            <td><?= $wr['pag_rcd'] ?></td>
+                                            <td><?= $wr['pag_upld'] ?></td>
+                                            <td><?= number_format($wr['pag_pages']) ?></td>
+                                            <td><?= $wr['pag_pending'] ?></td>
+                                            <td><?= $wr['ap_rcd'] ?></td>
+                                            <td><?= $wr['ap_upld'] ?></td>
+                                            <td><?= $wr['ap_pending'] ?></td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                        <tr class="row-gt">
+                                            <td>GT</td>
+                                            <td><?= number_format($gt['ce_rcd']) ?></td>
+                                            <td><?= number_format($gt['ce_wci']) ?></td>
+                                            <td><?= number_format($gt['ce_upld']) ?></td>
+                                            <td><?= number_format($gt['ce_wco']) ?></td>
+                                            <td><?= number_format($gt['ce_pending']) ?></td>
+                                            <td><?= number_format($gt['le_rcd']) ?></td>
+                                            <td><?= number_format($gt['le_upld']) ?></td>
+                                            <td><?= number_format($gt['le_pending']) ?></td>
+                                            <td><?= number_format($gt['pag_rcd']) ?></td>
+                                            <td><?= number_format($gt['pag_upld']) ?></td>
+                                            <td><?= number_format($gt['pag_pages']) ?></td>
+                                            <td><?= number_format($gt['pag_pending']) ?></td>
+                                            <td><?= number_format($gt['ap_rcd']) ?></td>
+                                            <td><?= number_format($gt['ap_upld']) ?></td>
+                                            <td><?= number_format($gt['ap_pending']) ?></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Client TAT, Individual TAT, Resources Required -->
+        <div class="col-lg-4 d-flex flex-column gap-3">
+            <!-- Client TAT Report -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-bold py-2">
+                    <i class="fas fa-clock me-1 text-primary"></i> Client TAT Report
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table id="clientTatTable" class="table table-bordered summary-table mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Metric</th>
+                                    <?php foreach ($weeks_in_range as $wk): ?><th><?= h($wk) ?></th><?php endforeach; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="fw-semibold">TOTAL</td>
+                                    <?php foreach ($weeks_in_range as $wk): ?><td><?= $client_tat[$wk]['total'] ?></td><?php endforeach; ?>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold text-success">ON TAT</td>
+                                    <?php foreach ($weeks_in_range as $wk): ?><td><?= $client_tat[$wk]['on'] ?></td><?php endforeach; ?>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold text-danger">MISSED TAT</td>
+                                    <?php foreach ($weeks_in_range as $wk): ?><td><?= $client_tat[$wk]['missed'] ?></td><?php endforeach; ?>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold">TAT (%)</td>
+                                    <?php foreach ($weeks_in_range as $wk):
+                                        $t = $client_tat[$wk]['total'];
+                                        $pct = $t > 0 ? round(($client_tat[$wk]['on'] / $t) * 100, 2) : null;
+                                        $cls = ($pct === null) ? 'bg-secondary' : ($pct >= 95 ? 'bg-success' : ($pct >= 85 ? 'bg-warning text-dark' : 'bg-danger'));
+                                    ?>
+                                        <td><span class="badge <?= $cls ?> tat-badge"><?= $pct !== null ? $pct . '%' : '—' ?></span></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Individual Stage TAT Report -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-2">
+                    <div class="fw-bold mb-1"><i class="fas fa-layer-group me-1 text-info"></i> Individual TAT Report</div>
+                    <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                        <?php $first = true; foreach (array_keys($stage_tats) as $st_name): ?>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-2 <?= $first ? 'active' : '' ?>" data-bs-toggle="tab" data-bs-target="#tat-<?= $st_name ?>" type="button"><?= $st_name ?></button>
+                        </li>
+                        <?php $first = false; endforeach; ?>
+                    </ul>
+                </div>
+                <div class="card-body p-0">
+                    <div class="tab-content">
+                        <?php $first = true; foreach ($stage_tats as $st_name => $st_data): ?>
+                        <div class="tab-pane fade <?= $first ? 'show active' : '' ?>" id="tat-<?= $st_name ?>">
+                            <div class="table-responsive">
+                                <table class="table table-bordered summary-table mb-0 indiv-tat-table" data-stage="<?= h($st_name) ?>">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th><?= $st_name ?></th>
+                                            <?php foreach ($weeks_in_range as $wk): ?><th><?= h($wk) ?></th><?php endforeach; ?>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="fw-semibold">TOTAL</td>
+                                            <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['total'] ?></td><?php endforeach; ?>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold text-success">ON TAT</td>
+                                            <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['on'] ?></td><?php endforeach; ?>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold text-danger">MISSED</td>
+                                            <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['missed'] ?></td><?php endforeach; ?>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-semibold">TAT (%)</td>
+                                            <?php foreach ($weeks_in_range as $wk):
+                                                $t = $st_data[$wk]['total'];
+                                                $pct = $t > 0 ? round(($st_data[$wk]['on'] / $t) * 100, 2) : null;
+                                                $cls = ($pct === null) ? 'bg-secondary' : ($pct >= 95 ? 'bg-success' : ($pct >= 85 ? 'bg-warning text-dark' : 'bg-danger'));
+                                            ?>
+                                                <td><span class="badge <?= $cls ?> tat-badge"><?= $pct !== null ? $pct . '%' : '—' ?></span></td>
+                                            <?php endforeach; ?>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <?php $first = false; endforeach; ?>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resources Required -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-bold py-2">
+                    <i class="fas fa-users me-1 text-warning"></i> Resources Required
+                </div>
+                <div class="card-body p-0">
+                    <table id="resourcesTable" class="table table-bordered summary-table mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Dept</th>
+                                <th>Requirement</th>
+                                <th>Recruited</th>
+                                <th>Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($resources as $dname => $vals):
+                                $bal = $vals['requirement'] - $vals['recruited'];
+                            ?>
+                            <tr>
+                                <td class="fw-semibold text-start ps-2"><?= h($dname) ?></td>
+                                <td>
+                                    <input type="number" min="0" class="form-control form-control-sm res-input bg-warning-subtle"
+                                           value="<?= $vals['requirement'] ?>"
+                                           data-dept="<?= h($dname) ?>"
+                                           onchange="saveResource(this)">
+                                </td>
+                                <td>
+                                    <input type="number" min="0" class="form-control form-control-sm res-input"
+                                           value="<?= $vals['recruited'] ?>"
+                                           data-dept="<?= h($dname) ?>"
+                                           onchange="saveResource(this)">
+                                </td>
+                                <td class="fw-bold text-danger bal-cell"><?= $bal ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const PERIOD_KEY = <?= json_encode($period_key) ?>;
+
+function saveResource(inputEl) {
+    const tr = inputEl.closest('tr');
+    const dept = inputEl.getAttribute('data-dept');
+    const inputs = tr.querySelectorAll('input[type="number"]');
+    const req = Math.max(0, parseInt(inputs[0].value, 10) || 0);
+    const rec = Math.max(0, parseInt(inputs[1].value, 10) || 0);
+    inputs[0].value = req;
+    inputs[1].value = rec;
+    tr.querySelector('.bal-cell').textContent = req - rec;
+
+    const fd = new FormData();
+    fd.append('action', 'save_resource');
+    fd.append('month_key', PERIOD_KEY);
+    fd.append('dept', dept);
+    fd.append('requirement', req);
+    fd.append('recruited', rec);
+
+    fetch(window.location.href, { method: 'POST', body: fd });
+}
+
+function saveOpening() {
+    const fd = new FormData();
+    fd.append('action', 'save_opening');
+    fd.append('month_key', PERIOD_KEY);
+    fd.append('ce_opening', parseInt(document.getElementById('opCe').value, 10) || 0);
+    fd.append('le_opening', parseInt(document.getElementById('opLe').value, 10) || 0);
+    fd.append('pag_opening', parseInt(document.getElementById('opPag').value, 10) || 0);
+    fd.append('ap_opening', parseInt(document.getElementById('opAp').value, 10) || 0);
+
+    fetch(window.location.href, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => { if (d.success) window.location.reload(); });
+}
+
+function cloneTableWithValues(tableEl) {
+    const clone = tableEl.cloneNode(true);
+    const origInputs = tableEl.querySelectorAll('input');
+    const cloneInputs = clone.querySelectorAll('input');
+    origInputs.forEach((inp, idx) => {
+        if (cloneInputs[idx]) {
+            const span = document.createElement('span');
+            span.textContent = inp.value;
+            cloneInputs[idx].parentNode.replaceChild(span, cloneInputs[idx]);
+        }
+    });
+    return clone.outerHTML;
+}
+
+function exportSummaryExcel() {
+    const weeks = <?= json_encode($weeks_in_range) ?>;
+    const daily = <?= json_encode(array_values($daily)) ?>;
+    const weekly = <?= json_encode($weekly) ?>;
+    const gt = <?= json_encode($gt) ?>;
+    const clientTat = <?= json_encode($client_tat) ?>;
+    const stageTats = <?= json_encode($stage_tats) ?>;
+    const resources = <?= json_encode($resources) ?>;
+    const op = {
+        ce: parseInt(document.getElementById('opCe').value, 10) || 0,
+        le: parseInt(document.getElementById('opLe').value, 10) || 0,
+        pag: parseInt(document.getElementById('opPag').value, 10) || 0,
+        ap: parseInt(document.getElementById('opAp').value, 10) || 0
+    };
+
+    const tdStyle = 'border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-family:Calibri,Arial,sans-serif;font-size:11pt;';
+    const fmt = n => Number(n || 0).toLocaleString('en-IN');
+    const pctCell = (on, tot) => {
+        if (!tot) return `<td style="${tdStyle}background:#f1f5f9;color:#64748b;">—</td>`;
+        const p = (on / tot * 100).toFixed(2);
+        const bg = p >= 95 ? '#d1e7dd' : (p >= 85 ? '#fff3cd' : '#f8d7da');
+        const fg = p >= 95 ? '#0f5132' : (p >= 85 ? '#664d03' : '#842029');
+        return `<td style="${tdStyle}background:${bg};color:${fg};font-weight:bold;">${p}%</td>`;
+    };
+
+    // Build Right-Side rows (TAT Report, Individual TAT, Resources Required)
+    const rightRows = [];
+    const wkHeaders = weeks.map(w => `<th style="${tdStyle}background:#334155;color:#fff;font-weight:bold;">${w}</th>`).join('');
+    rightRows.push(`<td colspan="2" style="${tdStyle}background:#1e3a8a;color:#fff;font-weight:bold;">TAT Report</td>${wkHeaders}`);
+    rightRows.push(`<td rowspan="4" style="${tdStyle}background:#f8fafc;font-weight:bold;">CLIENT</td><td style="${tdStyle}font-weight:bold;">TOTAL</td>` + weeks.map(w => `<td style="${tdStyle}">${clientTat[w].total}</td>`).join(''));
+    rightRows.push(`<td style="${tdStyle}color:#15803d;font-weight:bold;">ON TAT</td>` + weeks.map(w => `<td style="${tdStyle}">${clientTat[w].on}</td>`).join(''));
+    rightRows.push(`<td style="${tdStyle}color:#b91c1c;font-weight:bold;">MISSED TAT</td>` + weeks.map(w => `<td style="${tdStyle}">${clientTat[w].missed}</td>`).join(''));
+    rightRows.push(`<td style="${tdStyle}font-weight:bold;">TAT (%)</td>` + weeks.map(w => pctCell(clientTat[w].on, clientTat[w].total)).join(''));
+    rightRows.push(`<td colspan="${2 + weeks.length}"></td>`);
+    rightRows.push(`<td colspan="${2 + weeks.length}" style="${tdStyle}background:#1e3a8a;color:#fff;font-weight:bold;">Individual TAT Report</td>`);
+    rightRows.push(`<td colspan="2" style="${tdStyle}background:#e2e8f0;font-weight:bold;">Stage / Metric</td>` + wkHeaders);
+
+    Object.keys(stageTats).forEach(st => {
+        const d = stageTats[st];
+        rightRows.push(`<td rowspan="4" style="${tdStyle}background:#f1f5f9;font-weight:bold;">${st}</td><td style="${tdStyle}font-weight:bold;">TOTAL</td>` + weeks.map(w => `<td style="${tdStyle}">${d[w].total}</td>`).join(''));
+        rightRows.push(`<td style="${tdStyle}color:#15803d;font-weight:bold;">ON TAT</td>` + weeks.map(w => `<td style="${tdStyle}">${d[w].on}</td>`).join(''));
+        rightRows.push(`<td style="${tdStyle}color:#b91c1c;font-weight:bold;">MISSED TAT</td>` + weeks.map(w => `<td style="${tdStyle}">${d[w].missed}</td>`).join(''));
+        rightRows.push(`<td style="${tdStyle}font-weight:bold;">TAT (%)</td>` + weeks.map(w => pctCell(d[w].on, d[w].total)).join(''));
+    });
+
+    rightRows.push(`<td colspan="${2 + weeks.length}"></td>`);
+    rightRows.push(`<td colspan="4" style="${tdStyle}background:#e2e8f0;font-weight:bold;">Resources Required</td>`);
+    rightRows.push(`<td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Dept</td><td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Requirement</td><td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Recruited</td><td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Balance</td>`);
+    document.querySelectorAll('#resourcesTable tbody tr').forEach(tr => {
+        const dept = tr.cells[0].textContent.trim();
+        const inps = tr.querySelectorAll('input');
+        const req = parseInt(inps[0].value, 10) || 0;
+        const rec = parseInt(inps[1].value, 10) || 0;
+        rightRows.push(`<td style="${tdStyle}text-align:left;font-weight:bold;">${dept}</td><td style="${tdStyle}background:#fef08a;color:#b91c1c;font-weight:bold;">${req}</td><td style="${tdStyle}color:#b91c1c;font-weight:bold;">${rec}</td><td style="${tdStyle}color:#b91c1c;font-weight:bold;">${req - rec}</td>`);
+    });
+
+    // Build Left-Side rows (Opening + Header + Daily + Weekly + GT)
+    const leftRows = [];
+    leftRows.push(
+        `<td style="${tdStyle}background:#15803d;color:#fff;font-weight:bold;">${fmt(gt.ce_upld + gt.le_upld + gt.pag_upld + gt.ap_upld)}</td>` +
+        `<td colspan="5" style="${tdStyle}background:#1d4ed8;color:#fff;font-weight:bold;">CE-Team (Open: ${op.ce} | WC: ${fmt(gt.ce_wco)})</td>` +
+        `<td colspan="3" style="${tdStyle}background:#6d28d9;color:#fff;font-weight:bold;">LE-Team (Open: ${op.le})</td>` +
+        `<td colspan="4" style="${tdStyle}background:#0f766e;color:#fff;font-weight:bold;">PAGINATION (Open: ${op.pag})</td>` +
+        `<td colspan="3" style="${tdStyle}background:#b45309;color:#fff;font-weight:bold;">AP-Team (Open: ${op.ap})</td>`
+    );
+    leftRows.push(
+        `<th style="${tdStyle}background:#334155;color:#fff;font-weight:bold;">Date</th>` +
+        `<th style="${tdStyle}background:#1d4ed8;color:#fff;">Rcd (CE)</th><th style="${tdStyle}background:#1d4ed8;color:#fff;">WC (I)</th><th style="${tdStyle}background:#1d4ed8;color:#fff;">Upld (CE)</th><th style="${tdStyle}background:#1d4ed8;color:#fff;">WC (O)</th><th style="${tdStyle}background:#1d4ed8;color:#fff;">Pending</th>` +
+        `<th style="${tdStyle}background:#6d28d9;color:#fff;">Rcd (LE)</th><th style="${tdStyle}background:#6d28d9;color:#fff;">Upld (LE)</th><th style="${tdStyle}background:#6d28d9;color:#fff;">Pending</th>` +
+        `<th style="${tdStyle}background:#0f766e;color:#fff;">Rcd (F)</th><th style="${tdStyle}background:#0f766e;color:#fff;">Upld (F)</th><th style="${tdStyle}background:#0f766e;color:#fff;">Pages (F)</th><th style="${tdStyle}background:#0f766e;color:#fff;">Pending</th>` +
+        `<th style="${tdStyle}background:#b45309;color:#fff;">Rcd (C)</th><th style="${tdStyle}background:#b45309;color:#fff;">Upld (C)</th><th style="${tdStyle}background:#b45309;color:#fff;">Pending</th>`
+    );
+
+    const makeProdRow = (label, r, bg) =>
+        `<td style="${tdStyle}${bg}font-weight:bold;">${label}</td>` +
+        `<td style="${tdStyle}${bg}">${r.ce_rcd}</td><td style="${tdStyle}${bg}">${fmt(r.ce_wci)}</td><td style="${tdStyle}${bg}">${r.ce_upld}</td><td style="${tdStyle}${bg}">${fmt(r.ce_wco)}</td><td style="${tdStyle}${bg}font-weight:bold;">${r.ce_pending}</td>` +
+        `<td style="${tdStyle}${bg}">${r.le_rcd}</td><td style="${tdStyle}${bg}">${r.le_upld}</td><td style="${tdStyle}${bg}font-weight:bold;">${r.le_pending}</td>` +
+        `<td style="${tdStyle}${bg}">${r.pag_rcd}</td><td style="${tdStyle}${bg}">${r.pag_upld}</td><td style="${tdStyle}${bg}">${fmt(r.pag_pages)}</td><td style="${tdStyle}${bg}font-weight:bold;">${r.pag_pending}</td>` +
+        `<td style="${tdStyle}${bg}">${r.ap_rcd}</td><td style="${tdStyle}${bg}">${r.ap_upld}</td><td style="${tdStyle}${bg}font-weight:bold;">${r.ap_pending}</td>`;
+
+    daily.forEach(r => leftRows.push(makeProdRow(r.date, r, '')));
+    weeks.forEach(w => leftRows.push(makeProdRow(w, weekly[w], 'background:#eef2ff;')));
+    leftRows.push(makeProdRow('GT', gt, 'background:#e2e8f0;'));
+
+    const totalRows = Math.max(leftRows.length, rightRows.length);
+    let html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table>';
+    for (let i = 0; i < totalRows; i++) {
+        const l = leftRows[i] || '<td colspan="16"></td>';
+        const r = rightRows[i] || '';
+        html += `<tr>${l}<td></td>${r}</tr>`;
+    }
+    html += '</table></body></html>';
+
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Production_TAT_Summary_' + PERIOD_KEY + '.xls';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+</script>
+</body>
+</html>
