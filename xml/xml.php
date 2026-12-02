@@ -22,7 +22,28 @@ function h($s) {
 $uid = $_SESSION['uid'] ?? 0;
 $username = trim($_SESSION['username'] ?? '');
 $role_name = $_SESSION['role_name'] ?? '';
+$user_role_id = 0;
+if ($uid > 0) {
+    $r_stmt = $mysqli->prepare("SELECT user_role_id FROM employee_master WHERE employee_id = ?");
+    if ($r_stmt) {
+        $r_stmt->bind_param("i", $uid);
+        $r_stmt->execute();
+        $r_stmt->bind_result($user_role_id);
+        $r_stmt->fetch();
+        $r_stmt->close();
+    }
+}
+$is_tl = ((int)$user_role_id === 3);
 $show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] == '1';
+
+function isMultiTmTaskCompleted($val) {
+    $tokens = array_values(array_filter(array_map('trim', explode(',', (string)$val)), fn($t) => $t !== '' && $t !== '-'));
+    if (empty($tokens)) return false;
+    foreach ($tokens as $tok) {
+        if (strpos($tok, '✓') === false) return false;
+    }
+    return true;
+}
 
 // Handle filter parameters
 $search = trim($_GET['search'] ?? '');
@@ -180,7 +201,7 @@ function handleFullUpdateRequest() {
             if ($v === 'N/A' || $v === 'NA' || $v === '-') { continue; }
             
             $has_valid_task = true;
-            if ($v === '' || strpos($v, '✓') === false) { 
+            if ($v === '' || !isMultiTmTaskCompleted($v)) { 
                 $all_done = false; 
                 break; 
             }
@@ -286,10 +307,17 @@ function handleCompleteRequest() {
     $val_stmt->close();
 
     $current_task_val = $row_data[$field] ?? '';
-    $task_parts = explode('/', $current_task_val);
-    $assigned_user = trim($task_parts[0]);
+    $tokens = array_values(array_filter(array_map('trim', explode(',', (string)$current_task_val)), fn($t) => $t !== '' && $t !== '-'));
+    $match_idx = -1;
+    foreach ($tokens as $idx => $tok) {
+        $task_parts = explode('/', $tok);
+        if (trim($task_parts[0]) === $username) {
+            $match_idx = $idx;
+            break;
+        }
+    }
     
-    if ($assigned_user !== $username) {
+    if ($match_idx === -1) {
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'error' => 'Action Denied: You can only complete tasks assigned to you.']);
         exit;
@@ -310,9 +338,15 @@ function handleCompleteRequest() {
 
     $targetNum = trim((string)$targetNum);
     if ($targetNum !== '' && $targetNum !== '-') {
-        if (trim($seq_number) !== $targetNum) {
+        if (count($tokens) <= 1) {
+            if (trim($seq_number) !== $targetNum) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'error' => "Invalid value! You must enter exactly '$targetNum' to complete this task."]);
+                exit;
+            }
+        } elseif (is_numeric($targetNum) && (!is_numeric($seq_number) || (float)$seq_number <= 0 || (float)$seq_number > (float)$targetNum)) {
             header('Content-Type: application/json');
-            echo json_encode(['success' => false, 'error' => "Invalid value! You must enter exactly '$targetNum' to complete this task."]);
+            echo json_encode(['success' => false, 'error' => "Invalid value! Enter a count between 1 and '$targetNum'."]);
             exit;
         }
     }
@@ -325,7 +359,8 @@ function handleCompleteRequest() {
         $check_stmt->fetch();
         $check_stmt->close();
         
-        $new_value = $username . '/' . date('d-m') . '/' . $seq_number . ' ✓';
+        $tokens[$match_idx] = $username . '/' . date('d-m') . '/' . $seq_number . ' ✓';
+        $new_value = implode(', ', $tokens);
         $stmt = $mysqli->prepare("UPDATE unique_xml_jobs SET $field = ?, updated_at = NOW(), updated_by = ? WHERE id = ?");
         $stmt->bind_param("ssi", $new_value, $username, $record_id);
         $stmt->execute();
@@ -341,7 +376,7 @@ function handleCompleteRequest() {
         foreach($res as $col => $val) {
             $v = trim((string)$val);
             if ($v === 'N/A' || $v === 'NA' || $v === '-') { continue; }
-            if (empty($v) || strpos($v, '✓') === false) { $all_done = false; break; }
+            if (empty($v) || !isMultiTmTaskCompleted($v)) { $all_done = false; break; }
         }
 
         if ($all_done) {
@@ -621,23 +656,25 @@ function fetchData() {
             if ($biblat_na && $safe_trim($row['biblat_user']) === '') $row['biblat_user'] = 'N/A';
             if ($doaj_na && $safe_trim($row['doaj_user']) === '') $row['doaj_user'] = 'N/A';
 
-            // --- Swap ID with FULL Name for Task Columns ---
+            // --- Swap ID with FULL Name for Task Columns (supports single & multi-TM) ---
             $cols_to_map = ['Image_user', 'Table_user', 'WPContent_user', 'nlm_user', 'jats_user', 'clockss_user', 'HTML_user', 'new_html_user', 'direct_html_user', 'Scielo_user', 'ebsco_user', 'pubmed_user', 'biblat_user', 'doaj_user', 'QC_user'];
                 foreach ($cols_to_map as $c) {
                     $val = trim((string)$row[$c]);
-                    $row[$c . '_raw'] = $val;   // <-- NEW LINE (raw username store panna)
+                    $row[$c . '_raw'] = $val;   // <-- raw username(s)
                     if ($val !== '' && $val !== '-' && $val !== 'N/A' && $val !== 'NA') {
-                    $parts = explode('/', $val);
-                    $uname = trim($parts[0]);
-                    
-                    // If ID exists in map, swap it with Full Name
-                    if (isset($user_map[$uname])) {
-                        // Display the Full Name exactly as it is in the database
-                        $parts[0] = trim($user_map[$uname]); 
-                        $row[$c] = implode('/', $parts);
+                        $tokens = array_filter(array_map('trim', explode(',', $val)), fn($t) => $t !== '');
+                        $mapped_tokens = [];
+                        foreach ($tokens as $tok) {
+                            $parts = explode('/', $tok);
+                            $uname = trim($parts[0]);
+                            if (isset($user_map[$uname])) {
+                                $parts[0] = trim($user_map[$uname]);
+                            }
+                            $mapped_tokens[] = implode('/', $parts);
+                        }
+                        $row[$c] = implode(', ', $mapped_tokens);
                     }
                 }
-            }
             
             $tat_status = '';
             if (!empty($row['tat_to_client'])) {
@@ -1134,6 +1171,7 @@ function fetchData() {
     <script>
     let table;
     const currentUser = '<?php echo h($username); ?>';
+    const isTLUser = <?php echo $is_tl ? 'true' : 'false'; ?>;
 
     function showNotification(message, type = 'success') {
         const icon = type === 'success' ? '<i class="bi bi-check2-circle"></i>' : '<i class="bi bi-exclamation-circle"></i>';
@@ -1392,6 +1430,7 @@ function fetchData() {
                         data: null,
                         createdCell: function(td, cellData, rowData, row, col) {
                             let val = rowData[task.field] ? String(rowData[task.field]).trim() : '';
+                            let rawVal = rowData[task.field + '_raw'] ? String(rowData[task.field + '_raw']).trim() : '';
 
                             // Apply full cell background colors using !important to override zebra stripes
                             if (val === 'N/A' || val === 'NA') {
@@ -1399,17 +1438,31 @@ function fetchData() {
                             } else if (!val || val === '-' || val === '') {
                                 // Assign State (Full Blue Cell)
                                 $(td).attr('style', 'background-color: #0d6efd !important; vertical-align: middle !important;');
-                            } else if (val.includes('✓')) {
-                                // Completed State (Full Green Cell)
-                                $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
                             } else {
-                                // Assigned to member State (Full Orange Cell)
-                                $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
+                                let rawTokens = rawVal.split(',').map(s => s.trim()).filter(Boolean);
+                                if (isTLUser) {
+                                    let allDone = rawTokens.length > 0 && rawTokens.every(t => t.includes('✓'));
+                                    if (allDone) {
+                                        $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
+                                    } else {
+                                        $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
+                                    }
+                                } else {
+                                    let myIdx = rawTokens.findIndex(t => t.split('/')[0].trim() === currentUser);
+                                    if (myIdx === -1) {
+                                        $(td).attr('style', 'background-color: #e9ecef !important; color: #6c757d !important; vertical-align: middle !important;');
+                                    } else if (rawTokens[myIdx].includes('✓')) {
+                                        $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
+                                    } else {
+                                        $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
+                                    }
+                                }
                             }
                         },
                         render: function(data, type, row) {
                             let f = task.field;
                             let val = row[f] ? String(row[f]).trim() : '';
+                            let rawVal = row[f + '_raw'] ? String(row[f + '_raw']).trim() : '';
 
                             // 1. Not Applicable (N/A) -> Plain text since cell is grey
                             if (val === 'N/A' || val === 'NA') {
@@ -1423,30 +1476,60 @@ function fetchData() {
                                             onclick="assignTask(${row.id}, '${f}')"><span style="color: #0d6efd !important; font-weight: 700;">Assign</span></button>`;
                             }
 
-                            // 3. Step 3: Completed State -> Plain white text with Icon (Cell is already Green)
-                            if (val.includes('✓')) {
-                                return `<span style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">
-                                            ${val}
-                                        </span>`;
+                            let rawTokens = rawVal.split(',').map(s => s.trim()).filter(Boolean);
+                            let dispTokens = val.split(',').map(s => s.trim()).filter(Boolean);
+
+                            if (isTLUser) {
+                                let allDone = rawTokens.length > 0 && rawTokens.every(t => t.includes('✓'));
+                                if (allDone) {
+                                    return `<span style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">${val}</span>`;
+                                }
+                                // If TL assigned to multiple TMs (or another TM), show all assigned TM names in one box
+                                if (rawTokens.length > 1 || (rawTokens.length === 1 && rawTokens[0].split('/')[0].trim() !== currentUser)) {
+                                    return `<span class="fw-semibold text-white" style="font-size:11px;">${val}</span>`;
+                                }
+                                // Single-TM assigned to current TL user -> keep # and ✓ controls
+                                let p = val.split('/');
+                                let user = p[0] || val || currentUser;
+                                let seq = p[2] ? p[2].replace('✓', '').trim() : '';
+                                return `<div class="d-flex align-items-center justify-content-center gap-1">
+                                            <span class="fw-semibold text-white" style="font-size:11px;">${user}</span>
+                                            <input type="text" id="seq_${f}_${row.id}" class="form-control text-center px-1 shadow-none" 
+                                                style="width: 38px; height: 24px; font-size: 11px; border: 1px solid #ffffff; border-radius: 4px; color: #000; background-color: #ffffff;" 
+                                                placeholder="#" value="${seq}" 
+                                                onkeydown="if(event.key === 'Enter') { completeTask(${row.id}, '${f}', this.value); }">
+                                            <button type="button" class="btn btn-sm btn-light p-0 d-flex align-items-center justify-content-center shadow-sm" 
+                                                    style="width: 24px; height: 24px; border-radius: 4px; border: none; color: #fd7e14; background-color: #ffffff;" 
+                                                    onclick="completeTask(${row.id}, '${f}')" title="Complete Task">
+                                                <i class="bi bi-check-lg" style="font-size:13px; font-weight:bold;"></i>
+                                            </button>
+                                        </div>`;
+                            } else {
+                                // TM Login: show ONLY their own name if assigned to them
+                                let myIdx = rawTokens.findIndex(t => t.split('/')[0].trim() === currentUser);
+                                if (myIdx === -1) {
+                                    return `<span class="text-muted" style="font-size:11px;">-</span>`;
+                                }
+                                let myDisp = dispTokens[myIdx] || rawTokens[myIdx];
+                                if (rawTokens[myIdx].includes('✓')) {
+                                    return `<span style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">${myDisp}</span>`;
+                                }
+                                let p = myDisp.split('/');
+                                let user = p[0] || myDisp || currentUser;
+                                let seq = p[2] ? p[2].replace('✓', '').trim() : '';
+                                return `<div class="d-flex align-items-center justify-content-center gap-1">
+                                            <span class="fw-semibold text-white" style="font-size:11px;">${user}</span>
+                                            <input type="text" id="seq_${f}_${row.id}" class="form-control text-center px-1 shadow-none" 
+                                                style="width: 38px; height: 24px; font-size: 11px; border: 1px solid #ffffff; border-radius: 4px; color: #000; background-color: #ffffff;" 
+                                                placeholder="#" value="${seq}" 
+                                                onkeydown="if(event.key === 'Enter') { completeTask(${row.id}, '${f}', this.value); }">
+                                            <button type="button" class="btn btn-sm btn-light p-0 d-flex align-items-center justify-content-center shadow-sm" 
+                                                    style="width: 24px; height: 24px; border-radius: 4px; border: none; color: #fd7e14; background-color: #ffffff;" 
+                                                    onclick="completeTask(${row.id}, '${f}')" title="Complete Task">
+                                                <i class="bi bi-check-lg" style="font-size:13px; font-weight:bold;"></i>
+                                            </button>
+                                        </div>`;
                             }
-
-                            // 4. Step 2: Assigned In-Progress -> White text, input, and white check button (Cell is Orange)
-                            let p = val.split('/');
-                            let user = p[0] || val || currentUser;
-                            let seq = p[2] ? p[2].replace('✓', '').trim() : '';
-
-                            return `<div class="d-flex align-items-center justify-content-center gap-1">
-                                        <span class="fw-semibold text-white" style="font-size:11px;">${user}</span>
-                                        <input type="text" id="seq_${f}_${row.id}" class="form-control text-center px-1 shadow-none" 
-                                            style="width: 38px; height: 24px; font-size: 11px; border: 1px solid #ffffff; border-radius: 4px; color: #000; background-color: #ffffff;" 
-                                            placeholder="#" value="${seq}" 
-                                            onkeydown="if(event.key === 'Enter') { completeTask(${row.id}, '${f}', this.value); }">
-                                        <button type="button" class="btn btn-sm btn-light p-0 d-flex align-items-center justify-content-center shadow-sm" 
-                                                style="width: 24px; height: 24px; border-radius: 4px; border: none; color: #fd7e14; background-color: #ffffff;" 
-                                                onclick="completeTask(${row.id}, '${f}')" title="Complete Task">
-                                            <i class="bi bi-check-lg" style="font-size:13px; font-weight:bold;"></i>
-                                        </button>
-                                    </div>`;
                         }
                     }
                 }),
