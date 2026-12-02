@@ -86,6 +86,52 @@ if (!$current_user) {
     exit;
 }
 
+// Auto-create per-stage holiday columns in jobs table if missing
+$holiday_cols = ['h_ce', 'h_le', 'h_ts', 'h_qc'];
+$existing_holiday_cols = [];
+$col_res = $mysqli->query("SELECT COLUMN_NAME FROM information_schema.columns WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'jobs' AND COLUMN_NAME IN ('h_ce','h_le','h_ts','h_qc')");
+if ($col_res) {
+    while ($col_row = $col_res->fetch_row()) {
+        $existing_holiday_cols[$col_row[0]] = true;
+    }
+    $col_res->free();
+}
+foreach ($holiday_cols as $h_col) {
+    if (!isset($existing_holiday_cols[$h_col])) {
+        $mysqli->query("ALTER TABLE jobs ADD COLUMN `$h_col` INT NULL DEFAULT NULL");
+    }
+}
+
+// Handle AJAX holiday updates for CE, LE, TS, QC
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_holiday') {
+    header('Content-Type: application/json');
+    $job_id = (int)($_POST['job_id'] ?? 0);
+    $field  = (string)($_POST['field'] ?? '');
+    $raw    = trim((string)($_POST['value'] ?? ''));
+
+    if ($job_id <= 0 || !in_array($field, $holiday_cols, true)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid request']);
+        exit;
+    }
+
+    if ($raw === '') {
+        $stmt_upd = $mysqli->prepare("UPDATE jobs SET `$field` = NULL WHERE job_id = ?");
+        $stmt_upd->bind_param("i", $job_id);
+    } else {
+        $val = max(0, (int)$raw);
+        $stmt_upd = $mysqli->prepare("UPDATE jobs SET `$field` = ? WHERE job_id = ?");
+        $stmt_upd->bind_param("ii", $val, $job_id);
+    }
+
+    $ok = $stmt_upd && $stmt_upd->execute();
+    if ($stmt_upd) {
+        $stmt_upd->close();
+    }
+    echo json_encode(['success' => (bool)$ok]);
+    exit;
+}
+
 // First, get the logged-in user's employee_name and reporting manager
 $user_employee_name = '';
 $logged_in_name = '';
@@ -216,6 +262,52 @@ if (!empty($allowed_process_ids)) {
     $where[] = "j.process_id IN (" . implode(',', $clean_ids) . ")";
 }
 
+// Gate Input/Output Sheet visibility until the process's final stage is completed & moved
+$has_qc_crx_res = $mysqli->query("SHOW TABLES LIKE 'qc_crx'");
+$has_qc_crx = ($has_qc_crx_res && $has_qc_crx_res->num_rows > 0);
+if ($has_qc_crx_res) {
+    $has_qc_crx_res->free();
+}
+
+$qc_crx_moved_cond = $has_qc_crx
+    ? "EXISTS (SELECT 1 FROM qc_crx qcr WHERE qcr.job_id = j.job_id AND (qcr.is_moved = 1 OR qcr.qc_crx_stage = 'Moved'))"
+    : "0 = 1";
+$qc_crx_path_expr = $has_qc_crx
+    ? "NULLIF(TRIM((SELECT qcr_p.path FROM qc_crx qcr_p WHERE qcr_p.job_id = j.job_id AND TRIM(COALESCE(qcr_p.path, '')) <> '' ORDER BY qcr_p.id DESC LIMIT 1)), '')"
+    : "NULL";
+
+$where[] = "(
+    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML') AND le.status_button = 'Moved')
+    OR (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML') AND $qc_crx_moved_cond)
+    OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML'))
+)";
+
+// Fetch distinct client names visible on this page for the Client filter dropdown
+$available_clients = [];
+$client_dropdown_sql = "SELECT DISTINCT COALESCE(NULLIF(TRIM(c.team_client_name), ''), c.client_name) AS client_label
+    FROM jobs j
+    JOIN client_master c ON j.client_id = c.client_id
+    JOIN job_master jm ON j.process_id = jm.job_id
+    LEFT JOIN ce ON ce.job_id = j.job_id
+    LEFT JOIN le ON le.job_id = j.job_id
+    WHERE " . implode(" AND ", $where) . "
+    ORDER BY client_label ASC";
+$stmt_clients = $mysqli->prepare($client_dropdown_sql);
+if ($stmt_clients) {
+    if ($params) {
+        $stmt_clients->bind_param($types, ...$params);
+    }
+    $stmt_clients->execute();
+    $res_clients = $stmt_clients->get_result();
+    while ($c_row = $res_clients->fetch_assoc()) {
+        $lbl = trim((string)($c_row['client_label'] ?? ''));
+        if ($lbl !== '') {
+            $available_clients[] = $lbl;
+        }
+    }
+    $stmt_clients->close();
+}
+
 // Search query filter
 if ($q) {
     $where[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ? OR j.journal_issue LIKE ? OR j.article LIKE ?)";
@@ -225,10 +317,9 @@ if ($q) {
 
 // Client filter
 if ($filter_client) {
-    $where[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ?)";
-    $params[] = "%$filter_client%";
-    $params[] = "%$filter_client%";
-    $types .= "ss";
+    $where[] = "COALESCE(NULLIF(TRIM(c.team_client_name), ''), c.client_name) = ?";
+    $params[] = $filter_client;
+    $types .= "s";
 }
 
 // Process filter
@@ -257,6 +348,7 @@ $where_sql = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
 $sql = "SELECT 
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal_issue, j.article,
     jm.job_name AS process, qc.dispatch_date, j.file_path as jfile_path, j.assigned_to, j.assigned_ce, j.assigned_pag,
+    j.h_ce, j.h_le, j.h_ts, j.h_qc,
     ce.eq as ce_eq, ce.ref as ce_ref, ce.images as ce_images, ce.tables_count as ce_tables,
     ce.ce_date, ce.done_by AS ce_done_by, ce.status AS ce_status, ce.assigned_to_content, ce.last_updated AS ce_last_updated,
     le.le_date, le.done_by AS le_done_by, le.status AS le_status,
@@ -265,7 +357,8 @@ $sql = "SELECT
     pag.pag_date, pag.done_by AS pag_done_by, pag.status AS pag_status, pag.assigned_to_pag, pag.last_updated AS pag_last_updated,
     qc.qc_date, qc.done_by AS qc_done_by, qc.status AS qc_status, qc.assigned_to_qc, qc.upload_by AS qc_upload_by, qc.last_updated AS qc_last_updated,
     pag.eq AS pag_eq, pag.pages, pag.images, pag.tables_count, j.due_date, qc.rtat, qc.atat,
-    ju.upload_date, COALESCE(qc.upload_by, ju.upload_by) AS upload_by, ju.file_path 
+    ju.upload_date, COALESCE(qc.upload_by, ju.upload_by) AS upload_by, ju.file_path,
+    COALESCE($qc_crx_path_expr, NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS display_path
 
 FROM jobs j
 JOIN client_master c ON j.client_id=c.client_id
@@ -620,7 +713,12 @@ table td:nth-child(26) {
                 
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Client</label>
-                    <input type="text" name="client" placeholder="Client" value="<?=h($filter_client)?>" class="form-control form-control-sm">
+                    <select name="client" class="form-select form-select-sm">
+                        <option value="">All Clients</option>
+                        <?php foreach ($available_clients as $client_opt): ?>
+                            <option value="<?= h($client_opt) ?>" <?= $filter_client === $client_opt ? 'selected' : '' ?>><?= h($client_opt) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
                 
                 <div class="col-md-2">
@@ -708,8 +806,11 @@ table td:nth-child(26) {
                         <th>Client</th>
                         <th>H</th>
                         <th>CE</th>
+                        <th>H</th>
                         <th>LE</th>
+                        <th>H</th>
                         <th>TS</th>
+                        <th>H</th>
                         <th>QC</th>
                         <th>Week</th>
                         <th>Final Status</th>
@@ -850,10 +951,10 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             
                             <!-- Path -->
                             <td>
-                                <?php if (!empty($row['file_path'])): ?>
-                                    <a href="<?= h($row['file_path']) ?>" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.75rem;">
-                                        <i class="fas fa-download"></i> View
-                                    </a>
+                                <?php if (!empty($row['display_path'])): ?>
+                                    <span class="badge <?= (strtoupper($row['display_path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">
+                                        <?= h($row['display_path']) ?>
+                                    </span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
@@ -868,58 +969,44 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                                 <span class="badge <?= $client_badge ?>"><?= $client_tat ?> Days</span>
                             </td>
 
-                            <!-- 2. H (Editable Text Field) -->
-                            <td>
-                                <input type="text" class="form-control form-control-sm p-1 text-center" style="width: 70px; font-size: 11px;" value="<?= h($row['h'] ?? '') ?>" placeholder="H" onchange="updateJobField(<?= $row['job_id'] ?>, 'h', this.value)">
-                            </td>
-
-                            <!-- 3. CE TAT (Stops if CE Completed) -->
-                            <?php 
-                                $ce_is_done = isStageDone($row['ce_status']);
-                                $ce_end = $ce_is_done ? ($row['ce_date'] ?: $row['ce_last_updated']) : null;
-                                $ce_tat = getWorkingDaysWithoutSunday($row['job_date'], $ce_end);
-                            ?>
-                            <td>
-                                <span class="badge <?= $ce_is_done ? 'bg-success' : 'bg-warning text-dark' ?>">
-                                    <?= $ce_tat ?> <?= ($ce_tat == 1) ? 'Day' : 'Days' ?>
-                                </span>
-                            </td>
-
-                            <!-- 4. LE TAT (Stops if LE Completed) -->
-                            <?php 
-                                $le_is_done = isStageDone($row['le_status']);
-                                $le_end = $le_is_done ? ($row['le_moved_date'] ?: $row['le_date']) : null;
-                                $le_tat = getWorkingDaysWithoutSunday($row['job_date'], $le_end);
-                            ?>
-                            <td>
-                                <span class="badge <?= $le_is_done ? 'bg-success' : 'bg-warning text-dark' ?>">
-                                    <?= $le_tat ?> <?= ($le_tat == 1) ? 'Day' : 'Days' ?>
-                                </span>
-                            </td>
-
-                            <!-- 5. TS TAT (Stops if TS Completed) -->
-                            <?php 
+                            <!-- 2-6. Per-Stage Holiday Inputs (H) and Adjusted Team TATs (CE, LE, TS, QC) -->
+                            <?php
+                                $ce_is_done  = isStageDone($row['ce_status']);
+                                $ce_end      = $ce_is_done ? ($row['ce_date'] ?: $row['ce_last_updated']) : null;
+                                $le_is_done  = isStageDone($row['le_status']);
+                                $le_end      = $le_is_done ? ($row['le_moved_date'] ?: $row['le_date']) : null;
                                 $pag_is_done = isStageDone($row['pag_status']);
-                                $pag_end = $pag_is_done ? ($row['pag_date'] ?: $row['pag_last_updated']) : null;
-                                $pag_tat = getWorkingDaysWithoutSunday($row['job_date'], $pag_end);
-                            ?>
-                            <td>
-                                <span class="badge <?= $pag_is_done ? 'bg-success' : 'bg-warning text-dark' ?>">
-                                    <?= $pag_tat ?> <?= ($pag_tat == 1) ? 'Day' : 'Days' ?>
-                                </span>
-                            </td>
+                                $pag_end     = $pag_is_done ? ($row['pag_date'] ?: $row['pag_last_updated']) : null;
+                                $qc_is_done  = isStageDone($row['qc_status']);
+                                $qc_end      = $qc_is_done ? ($row['dispatch_date'] ?: $row['qc_date'] ?: $row['qc_last_updated']) : null;
 
-                            <!-- 6. QC TAT (Stops if QC Completed) -->
-                            <?php 
-                                $qc_is_done = isStageDone($row['qc_status']);
-                                $qc_end = $qc_is_done ? ($row['dispatch_date'] ?: $row['qc_date'] ?: $row['qc_last_updated']) : null;
-                                $qc_tat = getWorkingDaysWithoutSunday($row['job_date'], $qc_end);
+                                $stage_tats = [
+                                    ['field' => 'h_ce', 'done' => $ce_is_done,  'raw' => getWorkingDaysWithoutSunday($row['job_date'], $ce_end),  'id_prefix' => 'ce'],
+                                    ['field' => 'h_le', 'done' => $le_is_done,  'raw' => getWorkingDaysWithoutSunday($row['job_date'], $le_end),  'id_prefix' => 'le'],
+                                    ['field' => 'h_ts', 'done' => $pag_is_done, 'raw' => getWorkingDaysWithoutSunday($row['job_date'], $pag_end), 'id_prefix' => 'ts'],
+                                    ['field' => 'h_qc', 'done' => $qc_is_done,  'raw' => getWorkingDaysWithoutSunday($row['job_date'], $qc_end),  'id_prefix' => 'qc'],
+                                ];
+                                foreach ($stage_tats as $st):
+                                    $h_raw    = $row[$st['field']] ?? null;
+                                    $h_val    = ($h_raw !== null && $h_raw !== '') ? max(0, (int)$h_raw) : 0;
+                                    $adj_tat  = max(0, (int)$st['raw'] - $h_val);
+                                    $badge_id = $st['id_prefix'] . '-tat-' . (int)$row['job_id'];
                             ?>
                             <td>
-                                <span class="badge <?= $qc_is_done ? 'bg-success' : 'bg-warning text-dark' ?>">
-                                    <?= $qc_tat ?> <?= ($qc_tat == 1) ? 'Day' : 'Days' ?>
+                                <input type="number" min="0" step="1"
+                                       class="form-control form-control-sm p-1 text-center"
+                                       style="width: 65px; font-size: 11px;"
+                                       value="<?= ($h_raw !== null && $h_raw !== '') ? (int)$h_raw : '' ?>"
+                                       data-base-tat="<?= (int)$st['raw'] ?>"
+                                       oninput="updateStageHoliday(this, <?= (int)$row['job_id'] ?>, '<?= $st['field'] ?>', '<?= $badge_id ?>', false)"
+                                       onchange="updateStageHoliday(this, <?= (int)$row['job_id'] ?>, '<?= $st['field'] ?>', '<?= $badge_id ?>', true)">
+                            </td>
+                            <td>
+                                <span id="<?= $badge_id ?>" class="badge <?= $st['done'] ? 'bg-success' : 'bg-warning text-dark' ?>">
+                                    <?= $adj_tat ?> <?= ($adj_tat == 1) ? 'Day' : 'Days' ?>
                                 </span>
                             </td>
+                            <?php endforeach; ?>
 
                             <!-- 7. Week Dropdown -->
                             <td>
@@ -942,7 +1029,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="22" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -952,6 +1039,34 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
 </div>
 
 <script>
+function updateStageHoliday(inputEl, jobId, field, badgeId, shouldSave) {
+  var rawVal = inputEl.value.trim();
+  var hVal = rawVal === '' ? 0 : Math.max(0, parseInt(rawVal, 10) || 0);
+  if (rawVal !== '' && parseInt(rawVal, 10) < 0) {
+    inputEl.value = 0;
+  }
+  var baseTat = parseInt(inputEl.getAttribute('data-base-tat'), 10) || 0;
+  var adjTat = Math.max(0, baseTat - hVal);
+  var badge = document.getElementById(badgeId);
+  if (badge) {
+    badge.textContent = adjTat + ' ' + (adjTat === 1 ? 'Day' : 'Days');
+  }
+  if (!shouldSave) return;
+
+  var formData = new FormData();
+  formData.append('action', 'update_holiday');
+  formData.append('job_id', jobId);
+  formData.append('field', field);
+  formData.append('value', rawVal === '' ? '' : hVal);
+
+  fetch(window.location.href, {
+    method: 'POST',
+    body: formData
+  }).catch(function(err) {
+    console.error('Failed to save holiday:', err);
+  });
+}
+
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
   var html = table.outerHTML.replace(/ /g, '%20');
