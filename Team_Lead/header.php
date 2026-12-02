@@ -191,6 +191,28 @@ if ($row = $result->fetch_assoc()) {
 
         .nav-dropdown li {
             margin: 0;
+            position: relative;
+        }
+        .nav-subdropdown {
+            position: absolute;
+            top: 0;
+            left: 100%;
+            background-color: var(--white);
+            min-width: 200px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.12);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(-8px);
+            transition: all 0.25s ease;
+            list-style: none;
+            padding: 8px 0;
+            z-index: 1001;
+        }
+        .nav-dropdown li:hover > .nav-subdropdown {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
         }
 
         .nav-dropdown a {
@@ -764,7 +786,7 @@ if ($row = $result->fetch_assoc()) {
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php'];
-                $jobsPages = ['job_management.php', 'tm_queries.php'];
+                $jobsPages = ['summary.php', 'client_data.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
                 <ul class="nav-menu">
@@ -850,7 +872,16 @@ if ($row = $result->fetch_assoc()) {
 <li>
     <a href="#" class="<?= in_array($currentPage, $jobsPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Jobs</a>
     <ul class="nav-dropdown">
-        <li><a href="job_management.php" class="<?= $currentPage === 'job_management.php' ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> Input & Output</a></li>
+        <li>
+            <a href="job_management.php" class="<?= in_array($currentPage, ['job_management.php', 'summary.php', 'client_data.php']) ? 'active' : '' ?>" style="display:flex; justify-content:space-between; align-items:center;">
+                <span><i class="fas fa-chart-pie"></i> Input &amp; Output</span>
+                <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+            </a>
+            <ul class="nav-subdropdown">
+                <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
+                <li><a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Client Data</a></li>
+            </ul>
+        </li>
         <li><a href="tm_queries.php" class="<?= $currentPage === 'tm_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> Queries</a></li>
     </ul>
 </li>
