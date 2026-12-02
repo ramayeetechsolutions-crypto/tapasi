@@ -105,6 +105,7 @@ $SUPPLEMENTS_OPTIONS = [
 ];
 
 $STATUS_OPTIONS = [
+    'Need to Assign',
     'In Process',
     'Completed',
     'Hold'
@@ -118,8 +119,7 @@ $REMARKS_OPTIONS = [
     'Client priority',
     'Before 11 AM',
     'Before 1 PM',
-    'Before 5 PM',
-    'Completed'
+    'Before 5 PM'
 ];
 
 // Fetch active team client names from client_master
@@ -160,13 +160,16 @@ sort($mail_subjects_list);
 $current_user_id = $_SESSION['uid'] ?? 0;
 $reporting_manager = '';
 $current_user_name = '';
+$is_uq_team = false;
 if ($current_user_id) {
-    $stmt = $mysqli->prepare("SELECT employee_name, reporting_manager FROM employee_master WHERE employee_id = ?");
+    $stmt = $mysqli->prepare("SELECT em.employee_name, em.reporting_manager, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_id = ?");
     if ($stmt) {
         $stmt->bind_param("i", $current_user_id);
         $stmt->execute();
-        $stmt->bind_result($current_user_name, $reporting_manager);
-        $stmt->fetch();
+        $stmt->bind_result($current_user_name, $reporting_manager, $current_team_name);
+        if ($stmt->fetch()) {
+            $is_uq_team = (strtoupper(trim((string)$current_team_name)) === 'UQ');
+        }
         $stmt->close();
     }
 }
@@ -174,30 +177,43 @@ if ($current_user_id) {
 $effective_manager = !empty($reporting_manager) ? $reporting_manager : $current_user_name;
 
 $tms = [];
-if ($effective_manager) {
-    $tm_query = "SELECT em.employee_id, em.employee_username, em.employee_name 
-                 FROM employee_master em 
-                 JOIN user_role_master ur ON em.user_role_id = ur.role_id
-                 WHERE (em.reporting_manager = ? OR em.reporting_manager = ?) 
-                 AND em.status = 'Active' 
-                 ORDER BY em.employee_name";
-    $stmt = $mysqli->prepare($tm_query);
-    if ($stmt) {
-        $stmt->bind_param("ss", $effective_manager, $current_user_name);
-        $stmt->execute();
-        $res = $stmt->get_result();
-        while ($tm = $res->fetch_assoc()) {
-            $tms[] = $tm;
-        }
-        $stmt->close();
-    }
-}
-
-if (empty($tms)) {
-    $res = $mysqli->query("SELECT employee_id, employee_username, employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name");
+if ($is_uq_team) {
+    $res = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
+                           FROM employee_master em 
+                           WHERE em.status = 'Active' 
+                             AND em.employee_username IN ('TPS026', 'TPS047', 'TPS063', 'TPSC50') 
+                           ORDER BY em.employee_name");
     if ($res) {
         while ($tm = $res->fetch_assoc()) {
             $tms[] = $tm;
+        }
+    }
+} else {
+    if ($effective_manager) {
+        $tm_query = "SELECT em.employee_id, em.employee_username, em.employee_name 
+                     FROM employee_master em 
+                     JOIN user_role_master ur ON em.user_role_id = ur.role_id
+                     WHERE (em.reporting_manager = ? OR em.reporting_manager = ?) 
+                     AND em.status = 'Active' 
+                     ORDER BY em.employee_name";
+        $stmt = $mysqli->prepare($tm_query);
+        if ($stmt) {
+            $stmt->bind_param("ss", $effective_manager, $current_user_name);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($tm = $res->fetch_assoc()) {
+                $tms[] = $tm;
+            }
+            $stmt->close();
+        }
+    }
+
+    if (empty($tms)) {
+        $res = $mysqli->query("SELECT employee_id, employee_username, employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name");
+        if ($res) {
+            while ($tm = $res->fetch_assoc()) {
+                $tms[] = $tm;
+            }
         }
     }
 }
@@ -351,7 +367,7 @@ $supplements_tm  = trim($_GET['supplements_tm'] ?? '');
 $sort            = trim($_GET['sort'] ?? 'id');
 
 // Hide completed rows from assign page
-$where = ["(remarks != 'Completed' OR remarks IS NULL)"];
+$where = ["(status != 'Completed' OR status IS NULL)"];
 $params = [];
 $types = '';
 
@@ -644,6 +660,7 @@ require 'header.php';
                             <th>Client</th>
                             <th>Mail Subject</th>
                             <th>Process</th>
+                            <th>Sub Process</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>Article Count</th>
                             <th style="min-width: 170px;">Process Member</th>
@@ -693,7 +710,12 @@ require 'header.php';
                                                onchange="updateField(<?= $row['id'] ?>, 'mail_subject', this.value)">
                                     </td>
 
-                                    <!-- 4. Process (Hardcoded Dropdown) -->
+                                    <!-- 4. Process -->
+                                    <td class="align-middle text-center">
+                                        <span class="badge bg-secondary">AP</span>
+                                    </td>
+
+                                    <!-- 4b. Sub Process (Hardcoded Dropdown) -->
                                     <td>
                                         <select class="form-select form-select-sm editable-input" style="width: 170px;"
                                                 onchange="updateField(<?= $row['id'] ?>, 'process', this.value)">
@@ -834,10 +856,16 @@ require 'header.php';
 
                                     <!-- 11. Status (Hardcoded Dropdown) -->
                                     <td>
-                                        <select class="form-select form-select-sm editable-input" style="width: 110px;"
+                                        <?php
+                                            $curr_row_status = $row['status'] ?? 'Need to Assign';
+                                            if (($curr_row_status === 'In Process' || $curr_row_status === '') && empty($row['process_member']) && empty($row['supplements_member'])) {
+                                                $curr_row_status = 'Need to Assign';
+                                            }
+                                        ?>
+                                        <select class="form-select form-select-sm editable-input" style="width: 125px;"
                                                 onchange="updateField(<?= $row['id'] ?>, 'status', this.value)">
                                             <?php foreach ($STATUS_OPTIONS as $st): ?>
-                                                <option value="<?= h($st) ?>" <?= (($row['status'] ?? 'In Process') === $st) ? 'selected' : '' ?>>
+                                                <option value="<?= h($st) ?>" <?= ($curr_row_status === $st) ? 'selected' : '' ?>>
                                                     <?= h($st) ?>
                                                 </option>
                                             <?php endforeach; ?>
@@ -903,7 +931,7 @@ require 'header.php';
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="18" class="text-center py-4 text-muted">
+                                <td colspan="19" class="text-center py-4 text-muted">
                                     <i class="fas fa-layer-group fa-2x mb-2 d-block"></i>
                                     No AP entries found. Click "Add AP Job" to create your first entry.
                                 </td>
@@ -943,7 +971,7 @@ require 'header.php';
                     }
                     
                     // Reload page to hide the row and update top count cards
-                    if (field === 'remarks' && value === 'Completed') {
+                    if (field === 'status' && value === 'Completed') {
                         location.reload();
                     }
                     
