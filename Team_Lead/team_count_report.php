@@ -74,7 +74,7 @@ $employee_cond = "em.status = 'Active'";
 $count_cond = "wc.date BETWEEN '$start_date' AND '$end_date'";
 
 if (!empty($employee_id)) {
-    $employee_cond .= " AND em.employee_id = " . (int)$employee_id;
+    $employee_cond .= " AND em.employee_username = '" . $mysqli->real_escape_string($employee_id) . "'";
 }
 
 if (!empty($process)) {
@@ -457,7 +457,7 @@ $processes_result = $mysqli->query($processes_sql);
                     <button type="submit" class="btn btn-primary text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="wordcount_report_tl.php" class="btn btn-outline-secondary text-nowrap">
+                    <a href="team_count_report.php" class="btn btn-outline-secondary text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -641,7 +641,7 @@ $processes_result = $mysqli->query($processes_sql);
                                 
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="<?= count($dates) + 3 ?>" class="text-center py-5">
+                                    <td colspan="<?= !empty($dates) ? (count($dates) + 3) : 2 ?>" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-chart-bar fa-3x mb-3"></i>
                                             <h5>No data found</h5>
@@ -764,7 +764,8 @@ $processes_result = $mysqli->query($processes_sql);
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         $(document).ready(function() {
-            // Initialize DataTable
+            // Initialize DataTable only when data rows exist
+            <?php if (!empty($employee_details)): ?>
             $('#reportTable').DataTable({
                 paging: false,
                 searching: false,
@@ -777,6 +778,7 @@ $processes_result = $mysqli->query($processes_sql);
                     left: 1
                 }
             });
+            <?php endif; ?>
             
             // Auto-update end date when start date changes
             $('input[name="start_date"]').change(function() {
