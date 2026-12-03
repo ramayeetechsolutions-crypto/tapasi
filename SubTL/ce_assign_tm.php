@@ -44,6 +44,12 @@ if ($check_moved_col && $check_moved_col->num_rows == 0) {
     $mysqli->query("UPDATE ce SET is_moved = 1, remarks = 'Moved' WHERE TRIM(COALESCE(remarks, '')) = 'Moved'");
 }
 
+// Auto-add fqa_count column to ce table
+$check_fqa_count_col = $mysqli->query("SHOW COLUMNS FROM ce LIKE 'fqa_count'");
+if ($check_fqa_count_col && $check_fqa_count_col->num_rows == 0) {
+    $mysqli->query("ALTER TABLE ce ADD COLUMN fqa_count VARCHAR(50) NULL DEFAULT '0' AFTER ref");
+}
+
 // Auto-add completion date columns for independent stage points
 foreach (['ce_comp_date', 'ref_comp_date', 'fqa_comp_date'] as $col) {
     $chk = $mysqli->query("SHOW COLUMNS FROM ce LIKE '$col'");
@@ -266,7 +272,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $val = trim($_POST['value']);
     
     // Allowed fields for security
-    $allowed_fields = ['eq', 'images', 'tables_count', 'ref', 'ce_start_time', 'ce_end_time', 'ref_start_time', 'ref_end_time', 'fqa_start_time', 'fqa_end_time', 'word_count', 'remarks', 'priority'];
+    $allowed_fields = ['eq', 'images', 'tables_count', 'ref', 'fqa_count', 'ce_start_time', 'ce_end_time', 'ref_start_time', 'ref_end_time', 'fqa_start_time', 'fqa_end_time', 'word_count', 'remarks', 'priority'];
     if (in_array($field, $allowed_fields)) {
         // Validation for 'Moved': FQA must be Completed, and either CE or REF must be Completed before moving!
         if ($field === 'remarks' && $val === 'Moved') {
@@ -1540,6 +1546,7 @@ require 'header.php';
                             <th>REF Assignment</th>
                             <th>REF Count</th>
                             <th>FQA Assignment</th>
+                            <th>FQA Count</th>
                             <th>Priority</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
@@ -1845,6 +1852,11 @@ require 'header.php';
                                             <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; width:50%; cursor:pointer;" title="FQA End" value="<?= !empty($row['fqa_end_time']) ? date('H:i', strtotime($row['fqa_end_time'])) : '' ?>" readonly onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'fqa_end_time', t, this);">
                                         </div>
                                         </td>
+
+                                    <!-- 14. FQA Count (Editable) -->
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px; font-size:11px;" value="<?= h($row['fqa_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'fqa_count', this.value)">
+                                    </td>
 
                                     <!-- Priority -->
                                     <td>
