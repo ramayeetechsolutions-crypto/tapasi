@@ -32,10 +32,14 @@ $season_options =[
     'Freq-Triannual', 'Bi-Monthly', 'Regular', 'Quaterly', 'Monthly', 'Weekly', 'Daily', 'Other'
 ];
 
-// Fetch client list for dropdown
+// Fetch client list for dropdown (XML & Common only)
 function getClients($mysqli) {
+    $chk_ct = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+    if ($chk_ct && $chk_ct->num_rows === 0) {
+        $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+    }
     $clients =[];
-    $sql = "SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status = 'Active' ORDER BY team_client_name";
+    $sql = "SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status = 'Active' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common') ORDER BY team_client_name";
     $result = $mysqli->query($sql);
     if ($result) {
         while ($row = $result->fetch_assoc()) {

@@ -13,6 +13,10 @@ try {
             $mysqli->query("ALTER TABLE `publisher_master` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
         }
     }
+    $checkClientTeam = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+    if ($checkClientTeam && $checkClientTeam->num_rows === 0) {
+        $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+    }
 } catch (Throwable $e) {}
 
 // Include SimpleXLSX library for Excel import
@@ -241,6 +245,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $frequency = $mysqli->real_escape_string(trim($_POST['frequency'] ?? ''));
         $link = $mysqli->real_escape_string(trim($_POST['link'] ?? ''));
         $payment_mode = $mysqli->real_escape_string(trim($_POST['payment_mode'] ?? ''));
+        $client_team = trim($_POST['client_team'] ?? 'Common');
+        if (!in_array($client_team, ['UQ', 'XML', 'Common'], true)) {
+            $client_team = 'Common';
+        }
+        $client_team = $mysqli->real_escape_string($client_team);
         $status = trim($_POST['status'] ?? 'Active');
         if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
             $status = 'Active';
@@ -253,10 +262,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ref_rate = floatval($_POST['ref_rate'] ?? 0);
 
         $sql = "INSERT INTO client_master 
-            (client_name, team_client_name, initial, company_name, contact_person, email, general_email, invoice_email, production_email, phone, additional_mobile, address, gst_no, additional_address, country, remarks, paypal_email, preferred_communication, preferred_language, created_date, status, word_rate, page_rate, math_rate, ref_rate, currency, date, payment, frequency, link, payment_mode, template, tds_percentage, igst) 
+            (client_name, team_client_name, client_team, initial, company_name, contact_person, email, general_email, invoice_email, production_email, phone, additional_mobile, address, gst_no, additional_address, country, remarks, paypal_email, preferred_communication, preferred_language, created_date, status, word_rate, page_rate, math_rate, ref_rate, currency, date, payment, frequency, link, payment_mode, template, tds_percentage, igst) 
             VALUES (
                 '$client_name', 
                 '$team_client',
+                '$client_team',
                 '$initial', 
                 '$company', 
                 '$contact', 
@@ -327,6 +337,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $frequency = trim($_POST['frequency'] ?? '');
             $link = trim($_POST['link'] ?? '');
             $payment_mode = trim($_POST['payment_mode'] ?? '');
+            $client_team = trim($_POST['client_team'] ?? 'Common');
+            if (!in_array($client_team, ['UQ', 'XML', 'Common'], true)) {
+                $client_team = 'Common';
+            }
             $status = trim($_POST['status'] ?? 'Active');
             if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
                 $status = 'Active';
@@ -338,7 +352,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $math_rate = floatval($_POST['math_rate'] ?? 0);
 
             $stmt = $mysqli->prepare("UPDATE client_master SET
-                client_name=?, team_client_name=?, initial=?, company_name=?, contact_person=?, email=?, general_email=?, invoice_email=?, production_email=?,
+                client_name=?, team_client_name=?, client_team=?, initial=?, company_name=?, contact_person=?, email=?, general_email=?, invoice_email=?, production_email=?,
                 phone=?, additional_mobile=?, address=?, gst_no=?, additional_address=?, country=?, preferred_communication=?, preferred_language=?,
                 word_rate=?, page_rate=?, math_rate=?, ref_rate=?, currency=?, paypal_email=?, date=?,
                 payment=?, frequency=?, link=?, payment_mode=?, remarks=?, status=?
@@ -348,12 +362,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirect_with(['msg'=>'Database error: ' . $mysqli->error,'type'=>'danger']);
             }
             
-            // Total 31 Params
+            // Total 32 Params
             $stmt->bind_param(
-                "sssssssssssssssssddddsssssssssi",
+                "ssssssssssssssssssddddsssssssssi",
                 $client_name,          // 1: s
                 $team_client,          // 2: s
-                $initial,              // 3: s
+                $client_team,          // 3: s
+                $initial,              // 4: s
                 $company,              // 3: s
                 $contact,              // 4: s
                 $email,                // 5: s
@@ -896,6 +911,16 @@ require 'header.php';
                             <option value="">Select Mode</option>
                             <option value="Bank" <?= ($editClient['payment_mode'] ?? '')==='Bank'?'selected':'' ?>>Bank</option>
                             <option value="PayPal" <?= ($editClient['payment_mode'] ?? '')==='PayPal'?'selected':'' ?>>PayPal</option>
+                        </select>
+                    </div>
+
+                    <!-- Client Type (UQ / XML / Common) -->
+                    <div class="col-md-3">
+                        <label class="form-label small">Client Type</label>
+                        <select name="client_team" class="form-select form-select-sm">
+                            <option value="Common" <?= ($editClient['client_team'] ?? 'Common')==='Common'?'selected':'' ?>>Common</option>
+                            <option value="UQ" <?= ($editClient['client_team'] ?? '')==='UQ'?'selected':'' ?>>UQ</option>
+                            <option value="XML" <?= ($editClient['client_team'] ?? '')==='XML'?'selected':'' ?>>XML</option>
                         </select>
                     </div>
 

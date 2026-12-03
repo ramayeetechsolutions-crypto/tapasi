@@ -112,8 +112,14 @@ $res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Act
 if (!$res) die('Error loading processes: ' . $mysqli->error);
 while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
 
-// Get all clients
-$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status='Active' ORDER BY client_name");
+// Ensure client_team column exists on client_master
+$chk_ct = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+if ($chk_ct && $chk_ct->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+}
+
+// Get UQ & Common clients
+$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status='Active' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common') ORDER BY client_name");
 if (!$clients_res) die('Error fetching clients: ' . $mysqli->error);
 
 // Load all active employees

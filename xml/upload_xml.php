@@ -695,8 +695,14 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_all_clients') {
     try {
         $clients = [];
         
-        // 1. From client_master
-        $res1 = $mysqli->query("SELECT DISTINCT COALESCE(NULLIF(team_client_name, ''), NULLIF(client_name, '')) as c_name FROM client_master WHERE client_name IS NOT NULL AND client_name != ''");
+        // Ensure client_team column exists on client_master
+        $chk_ct = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+        if ($chk_ct && $chk_ct->num_rows === 0) {
+            $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+        }
+
+        // 1. From client_master (XML & Common only)
+        $res1 = $mysqli->query("SELECT DISTINCT COALESCE(NULLIF(team_client_name, ''), NULLIF(client_name, '')) as c_name FROM client_master WHERE client_name IS NOT NULL AND client_name != '' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common')");
         if ($res1) {
             while ($row = $res1->fetch_assoc()) {
                 $name = trim($row['c_name'] ?? '');
