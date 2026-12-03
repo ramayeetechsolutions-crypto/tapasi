@@ -364,7 +364,7 @@ require 'header.php';
             <div class="col-md-3">
                 <div class="stats-card card-content">
                     <div class="stats-icon text-success"><i class="fas fa-user-check"></i></div>
-                    <div><h4 class="mb-0 fw-bold"><?= $stats['pag_assigned'] ?? 0 ?></h4><small class="text-muted">PAG Assigned</small></div>
+                    <div><h4 class="mb-0 fw-bold"><?= $stats['pag_assigned'] ?? 0 ?></h4><small class="text-muted">TS Assigned</small></div>
                 </div>
             </div>
             <div class="col-md-3">
@@ -392,7 +392,7 @@ require 'header.php';
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">PAG TM</label>
+                    <label class="form-label small fw-semibold text-muted mb-1">TS TM</label>
                     <select name="pag_tm" class="form-select form-select-sm">
                         <option value="">All</option>
                         <?php foreach ($tms as $tm): ?>
@@ -439,12 +439,12 @@ require 'header.php';
                     <thead>
                         <tr>
                             <th>QC Comp. Date</th>
-                            <th>PAG Comp. Date</th>
+                            <th>TS Comp. Date</th>
                             <th>Rec. Date</th>
                             <th>Issue</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>Pages</th>
-                            <th style="min-width: 170px;">PAG</th>
+                            <th style="min-width: 170px;">TS</th>
                             <th style="min-width: 170px;">QC</th>
                             <th>Due Date</th>
                             <th>R-TAT</th>
@@ -522,7 +522,7 @@ require 'header.php';
 
                                         <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
                                                 onchange="assignTM(<?= $row['id'] ?>, 'pag', this.value)">
-                                            <option value=""><?= !empty($row['assigned_pag']) ? 'Change PAG TM' : 'Assign PAG' ?></option>
+                                            <option value=""><?= !empty($row['assigned_pag']) ? 'Change TS TM' : 'Assign TS' ?></option>
                                             <?php foreach ($tms as $tm): ?>
                                                 <option value="<?= h($tm['employee_username']) ?>" <?= ($row['assigned_pag'] == $tm['employee_username']) ? 'selected' : '' ?>>
                                                     <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
@@ -531,10 +531,10 @@ require 'header.php';
                                         </select>
 
                                         <div class="d-flex gap-1 mt-1">
-                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="PAG Start" 
+                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="TS Start" 
                                                    value="<?= !empty($row['pag_start_time']) ? date('H:i', strtotime($row['pag_start_time'])) : '' ?>" 
                                                    readonly onclick="const t=new Date().toTimeString().slice(0,5); this.value=t; updateField(<?= $row['id'] ?>, 'pag_start_time', t);">
-                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="PAG End" 
+                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="TS End" 
                                                    value="<?= !empty($row['pag_end_time']) ? date('H:i', strtotime($row['pag_end_time'])) : '' ?>" 
                                                    readonly onclick="const t=new Date().toTimeString().slice(0,5); this.value=t; updateField(<?= $row['id'] ?>, 'pag_end_time', t);">
                                         </div>

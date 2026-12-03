@@ -154,16 +154,23 @@ if ($result->num_rows > 0) {
 // // Total jobs count
 // $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_count;
 
-// --- 1. CLIENT LOGIC: Get separate counts for Active and Inactive ---
+// --- 1. CLIENT LOGIC: Get separate counts for Active, Passive and Inactive ---
 $total_client_count = 0;
 $active_client_count = 0;
+$passive_client_count = 0;
 $inactive_client_count = 0;
+$total_active_in_master = 0;
 $client_res = $mysqli->query("SELECT status, COUNT(*) as count FROM client_master GROUP BY status");
 while($c = $client_res->fetch_assoc()){
-    if($c['status'] == 'Active') $active_client_count = $c['count'];
-    if($c['status'] == 'Inactive') $inactive_client_count = $c['count'];
+    if($c['status'] == 'Active') $total_active_in_master = (int)$c['count'];
+    if($c['status'] == 'Inactive') $inactive_client_count = (int)$c['count'];
 }
-$total_client_count = $active_client_count + $inactive_client_count;
+$active_clients_res = $mysqli->query("SELECT COUNT(DISTINCT client_id) as cnt FROM jobs WHERE client_id IN (SELECT client_id FROM client_master WHERE status = 'Active')");
+if ($active_clients_res && $row_act = $active_clients_res->fetch_assoc()) {
+    $active_client_count = (int)$row_act['cnt'];
+}
+$passive_client_count = max(0, $total_active_in_master - $active_client_count);
+$total_client_count = $active_client_count + $passive_client_count + $inactive_client_count;
 
 // --- 2. JOB LOGIC: Initialize metrics ---
 $need_to_assign_count = 0;
@@ -364,6 +371,12 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
             <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
                 <div class="stat-icon clients" style="background:#0984e3"><i class="fas fa-user-check"></i></div>
                 <div class="stat-info"><h3 class="text-primary"><?= $active_client_count ?></h3><p>Active Clients</p></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card compact-card" style="border-left-color: #f39c12;">
+                <div class="stat-icon clients" style="background:#f39c12"><i class="fas fa-user-clock"></i></div>
+                <div class="stat-info"><h3 style="color:#f39c12"><?= $passive_client_count ?></h3><p>Passive Clients</p></div>
             </div>
         </div>
         <div class="col-md-3">

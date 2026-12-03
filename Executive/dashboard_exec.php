@@ -76,6 +76,13 @@ if ($client_stmt) {
     $client_stmt->close();
 }
 
+// Count passive clients (Active in master but NO jobs assigned)
+$passive_client_count = 0;
+$active_with_jobs_res = $mysqli->query("SELECT COUNT(DISTINCT client_id) as cnt FROM jobs WHERE client_id IN (SELECT client_id FROM client_master WHERE status = 'Active')");
+if ($active_with_jobs_res && $row_act = $active_with_jobs_res->fetch_assoc()) {
+    $passive_client_count = max(0, (int)$client_count - (int)$row_act['cnt']);
+}
+
 // Count jobs by status
 $need_to_assign_count = 0;
 $in_progress_count = 0;
@@ -267,6 +274,16 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             <div class="stat-info">
                 <h3><?= number_format($client_count) ?></h3>
                 <p>Total Clients</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon" style="background:#f39c12">
+                <i class="fas fa-user-clock"></i>
+            </div>
+            <div class="stat-info">
+                <h3><?= number_format($passive_client_count) ?></h3>
+                <p>Passive Clients</p>
             </div>
         </div>
         
