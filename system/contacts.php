@@ -295,9 +295,12 @@ $totalContacts = $mysqli->query("SELECT COUNT(*) as cnt FROM tbl_contacts")->fet
             </div>
 
             <div class="card mb-3"><div class="card-body">
-                <form method="get" class="row g-3">
+                <form method="get" class="row g-2 align-items-center">
                     <div class="col-md-4"><input type="text" name="q" class="form-control" placeholder="Search..." value="<?= h($q) ?>"></div>
-                    <div class="col-md-2"><button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter me-1"></i> Apply Filters</button></div>
+                    <div class="col-auto d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                        <a href="contacts.php" class="btn btn-outline-secondary btn-sm text-nowrap" style="padding: 5px 14px;"><i class="fas fa-undo me-1"></i> Reset</a>
+                    </div>
                 </form>
             </div></div>
 

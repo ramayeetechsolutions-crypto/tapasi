@@ -470,18 +470,16 @@ $result = $mysqli->query($sql);
         <div class="card mb-4">
             <div class="card-body py-3">
                 <form method="get" class="row g-2 align-items-center">
-                    <div class="col-md-10">
+                    <div class="col-md-8">
                         <div class="input-group">
                             <span class="input-group-text bg-white"><i class="fas fa-search text-muted"></i></span>
                             <input type="text" name="q" class="form-control" 
                                    placeholder="Search by model, user, or vendor..." value="<?= h($q) ?>">
                         </div>
                     </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                        <?php if($q !== ''): ?>
-                        <a href="laptop.php" class="btn btn-outline-secondary w-100 mt-1"><i class="fas fa-undo me-1"></i> Reset</a>
-                        <?php endif; ?>
+                    <div class="col-auto d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                        <a href="laptop.php" class="btn btn-outline-secondary btn-sm text-nowrap" style="padding: 5px 14px;"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>
                 </form>
             </div>

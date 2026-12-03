@@ -800,13 +800,7 @@ if (!$performances) {
                 }, 5000);
             });
 
-            // Auto-submit form on filter changes
-            const filterSelects = document.querySelectorAll('#filterForm select');
-            filterSelects.forEach(select => {
-                select.addEventListener('change', function() {
-                    document.getElementById('filterForm').submit();
-                });
-            });
+            // Filters are submitted via the Apply Filters button.
 
             // Form validation
             const performanceForm = document.getElementById('performanceForm');

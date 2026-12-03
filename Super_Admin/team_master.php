@@ -344,19 +344,19 @@ if (!$teams) {
         <!-- Search and Filter Form -->
         <div class="card mb-4">
             <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-4">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-3 col-sm-6">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search teams..." value="<?= h($q) ?>">
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-2 col-sm-6">
                         <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Active" <?= $fstatus === 'Active' ? 'selected' : '' ?>>Active</option>
                             <option value="Inactive" <?= $fstatus === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-2 col-sm-6">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="team_name" <?= $sort === 'team_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
@@ -368,11 +368,11 @@ if (!$teams) {
                             <option value="desc" <?= $dir === 'desc' ? 'selected' : '' ?>>Descending</option>
                         </select>
                     </div> -->
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                    <div class="col-md-auto col-sm-6 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap px-3" style="white-space: nowrap;">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="team_master.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="team_master.php" class="btn btn-outline-secondary btn-sm text-nowrap px-3" style="white-space: nowrap;">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -469,14 +469,7 @@ if (!$teams) {
                 }, 5000);
             });
 
-            // Auto-submit form on filter changes
-            const filterSelects = document.querySelectorAll('select[name="status"], select[name="sort"] ');
-            // select[name="dir"]
-            filterSelects.forEach(select => {
-                select.addEventListener('change', function() {
-                    this.form.submit();
-                });
-            });
+            // Filters are submitted via the Apply Filters button.
         });
     </script>
 </body>

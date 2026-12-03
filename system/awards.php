@@ -651,8 +651,8 @@ function getAwardColor($award_name) {
         <!-- Search and Filter Section -->
         <div class="card mb-3">
             <div class="card-body p-3">
-                <form method="get" class="row g-2">
-                    <div class="col-md-4">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-3">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search awards, employees, ID..." value="<?= h($q) ?>">
                     </div>
@@ -695,10 +695,13 @@ function getAwardColor($award_name) {
                         </select>
                     </div>
                     
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                    <div class="col-md-auto d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
+                        <a href="awards.php" class="btn btn-outline-secondary btn-sm text-nowrap" style="padding: 5px 14px;">
+                            <i class="fas fa-undo me-1"></i> Reset
+                        </a>
                     </div>
                     
                     <?php if($team_filter || $award_filter || $q): ?>

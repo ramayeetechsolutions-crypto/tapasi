@@ -946,16 +946,7 @@ if (!empty($typesTemporary)) {
                 }, 5000);
             });
 
-            // Auto-submit ONLY for the search/filter form (method="get")
-            const searchForm = document.querySelector('form[method="get"]');
-            if (searchForm) {
-                const filterSelects = searchForm.querySelectorAll('select[name="team"], select[name="status"]');
-                filterSelects.forEach(select => {
-                    select.addEventListener('change', function() {
-                        searchForm.submit();
-                    });
-                });
-            }
+            // Filters are applied explicitly via the Apply Filters button.
 
             // Auto-fill employee details when ID Number is entered
             const idNumberField = document.getElementById('id_number');

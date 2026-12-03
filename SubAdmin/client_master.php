@@ -513,19 +513,19 @@ if ($isPassive) {
 }
 
 $cond =[]; $params =[]; $types = '';
-if ($q !== '' && !$isPassive) {
+if ($q !== '') {
     $cond[] = "(cm.client_name LIKE ? OR cm.company_name LIKE ? OR cm.contact_person LIKE ? OR cm.email LIKE ? OR cm.phone LIKE ? OR cm.gst_no LIKE ? OR cm.nda LIKE ? OR cm.initial LIKE ?)";
     $like = "%$q%";
     $params = array_fill(0, 8, $like);
     $types = str_repeat('s', count($params));
 }
-if (($fstatus === 'Active' || $fstatus === 'Inactive') && !$isPassive) {
+if ($fstatus === 'Active' || $fstatus === 'Inactive') {
     $cond[] = "cm.status=?";
     $params[] = $fstatus;
     $types .= 's';
 }
 
-if ($cond && !$isPassive) {
+if ($cond) {
     $sql .= " AND " . implode(" AND ", $cond);
 }
 
@@ -533,7 +533,7 @@ if ($isPassive) {
     $sql .= " GROUP BY cm.client_id";
 }
 
-$sql .= " ORDER BY $sort $dir";
+$sql .= " ORDER BY cm.$sort $dir";
 
 $clients = false;
 $error = '';
@@ -929,7 +929,7 @@ require 'header.php';
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white text-muted border-end-0"><i class="fas fa-search"></i></span>
                         <input type="text" name="q" class="form-control border-start-0 ps-0" 
-                               placeholder="Search client / company / contact / email..." value="<?= h($q) ?>" <?= $isPassive ? 'disabled' : '' ?>>
+                               placeholder="Search client / company / contact / email..." value="<?= h($q) ?>">
                     </div>
                 </div>
                 <div class="col-md-3">

@@ -375,35 +375,52 @@ function checkSessionTimeout($mysqli) {
         }
 
         body {
-            background-color: #e9ecef;
+            background: radial-gradient(circle at 12% 18%, rgba(52, 152, 219, 0.12) 0%, transparent 42%),
+                        radial-gradient(circle at 88% 82%, rgba(44, 62, 80, 0.10) 0%, transparent 45%),
+                        linear-gradient(135deg, #e9ecef 0%, #f5f7fa 100%);
             color: var(--secondary);
             line-height: 1.6;
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
-            padding: 20px;
+            padding: 24px;
+        }
+
+        @keyframes cardReveal {
+            from {
+                opacity: 0;
+                transform: translateY(14px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .login-container {
             display: flex;
             width: 100%;
-            max-width: 1000px;
-            min-height: 600px;
-            border-radius: 12px;
+            max-width: 980px;
+            min-height: 590px;
+            border-radius: 18px;
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            background: var(--white);
+            border: 1px solid rgba(44, 62, 80, 0.08);
+            box-shadow: 0 22px 55px rgba(44, 62, 80, 0.14), 0 6px 16px rgba(44, 62, 80, 0.06);
+            animation: cardReveal 0.45s ease-out;
         }
 
         /* Left Panel - Branding */
         .brand-panel {
-            flex: 1;
-            background: linear-gradient(135deg, var(--secondary) 0%, var(--dark) 100%);
+            flex: 1.05;
+            background: linear-gradient(145deg, var(--secondary) 0%, var(--dark) 100%);
             color: var(--white);
-            padding: 50px 40px;
+            padding: 52px 44px;
             display: flex;
             flex-direction: column;
             justify-content: center;
+            align-items: flex-start;
             position: relative;
             overflow: hidden;
         }
@@ -411,102 +428,153 @@ function checkSessionTimeout($mysqli) {
         .brand-panel::before {
             content: '';
             position: absolute;
-            top: -50px;
-            right: -50px;
-            width: 200px;
-            height: 200px;
+            top: -70px;
+            right: -70px;
+            width: 240px;
+            height: 240px;
             border-radius: 50%;
-            background: rgba(255, 255, 255, 0.05);
+            background: radial-gradient(circle, rgba(52, 152, 219, 0.18) 0%, rgba(255, 255, 255, 0.03) 70%);
+            pointer-events: none;
         }
 
         .brand-panel::after {
             content: '';
             position: absolute;
-            bottom: -80px;
-            left: -80px;
-            width: 250px;
-            height: 250px;
+            bottom: -95px;
+            left: -85px;
+            width: 280px;
+            height: 280px;
             border-radius: 50%;
             background: rgba(255, 255, 255, 0.05);
+            pointer-events: none;
+        }
+
+        .brand-ring {
+            position: absolute;
+            right: -110px;
+            bottom: -110px;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            pointer-events: none;
         }
 
         .logo {
-            margin-bottom: 30px;
+            margin-bottom: 34px;
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .logo-frame {
+            background: var(--white);
+            padding: 14px 24px;
+            border-radius: 14px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.20);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .logo-frame:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 32px rgba(0, 0, 0, 0.24);
+        }
+
+        .logo img {
+            max-width: 190px;
+            height: auto;
+            display: block;
+        }
+
+        .brand-divider {
+            width: 48px;
+            height: 3px;
+            border-radius: 3px;
+            background: var(--primary);
+            margin-bottom: 20px;
             position: relative;
             z-index: 1;
         }
 
-        .logo img {
-            max-width: 200px;
-            height: auto;
-        }
-
-        .logo h1 {
-            font-size: 32px;
-            font-weight: 700;
-            margin-bottom: 5px;
-            letter-spacing: 1px;
-        }
-
-        .logo h2 {
-            font-size: 18px;
-            font-weight: 400;
-            opacity: 0.9;
-            letter-spacing: 2px;
-        }
-
         .welcome-text {
-            margin-top: 40px;
+            margin-top: 4px;
             position: relative;
             z-index: 1;
         }
 
         .welcome-text h3 {
-            font-size: 28px;
-            font-weight: 300;
-            margin-bottom: 15px;
+            font-size: 30px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+            margin-bottom: 14px;
+            color: var(--white);
         }
 
         .welcome-text p {
-            font-size: 16px;
-            opacity: 0.8;
-            line-height: 1.8;
+            font-size: 15.5px;
+            opacity: 0.86;
+            line-height: 1.75;
+            color: rgba(255, 255, 255, 0.9);
         }
 
         /* Right Panel - Login Form */
         .login-panel {
             flex: 1;
             background-color: var(--white);
-            padding: 60px 50px;
+            padding: 54px 48px;
             display: flex;
             flex-direction: column;
             justify-content: center;
         }
 
         .login-header {
-            margin-bottom: 40px;
+            margin-bottom: 32px;
             text-align: center;
         }
 
+        .login-icon-badge {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: rgba(52, 152, 219, 0.12);
+            color: var(--primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 21px;
+            margin-bottom: 16px;
+        }
+
         .login-header h2 {
-            font-size: 28px;
+            font-size: 27px;
+            font-weight: 700;
             color: var(--secondary);
-            margin-bottom: 10px;
+            margin-bottom: 6px;
+            letter-spacing: -0.3px;
         }
 
         .login-header p {
             color: var(--gray);
-            font-size: 16px;
+            font-size: 15px;
         }
 
         .error-message {
-            background-color: rgba(231, 76, 60, 0.1);
-            border: 1px solid rgba(231, 76, 60, 0.3);
+            background-color: rgba(231, 76, 60, 0.08);
+            border: 1px solid rgba(231, 76, 60, 0.25);
+            border-left: 4px solid var(--error);
             color: var(--error);
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            text-align: center;
+            padding: 12px 14px;
+            border-radius: 8px;
+            margin-bottom: 22px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
             font-weight: 500;
         }
 
@@ -515,14 +583,15 @@ function checkSessionTimeout($mysqli) {
         }
 
         .form-group {
-            margin-bottom: 25px;
+            margin-bottom: 22px;
             position: relative;
         }
 
         .form-group label {
             display: block;
             margin-bottom: 8px;
-            font-weight: 500;
+            font-size: 14px;
+            font-weight: 600;
             color: var(--dark);
         }
 
@@ -535,38 +604,64 @@ function checkSessionTimeout($mysqli) {
             left: 15px;
             top: 50%;
             transform: translateY(-50%);
-            color: var(--gray);
+            color: var(--gray-light);
             pointer-events: none;
+            font-size: 15px;
+            transition: color 0.25s ease;
+        }
+
+        .input-with-icon:focus-within > i {
+            color: var(--primary);
         }
 
         .form-control {
             width: 100%;
-            padding: 14px 45px 14px 45px;
-            border: 1px solid #e0e0e0;
-            border-radius: 6px;
-            font-size: 16px;
-            transition: all 0.3s ease;
+            padding: 13px 44px 13px 44px;
+            border: 1.5px solid #dee2e6;
+            border-radius: 10px;
+            font-size: 15px;
+            color: var(--secondary);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
             background-color: #f8f9fa;
+        }
+
+        .form-control::placeholder {
+            color: var(--gray-light);
+        }
+
+        .form-control:hover {
+            border-color: #cbd5e1;
         }
 
         .form-control:focus {
             outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+            box-shadow: 0 0 0 4px rgba(52, 152, 219, 0.15);
             background-color: var(--white);
         }
 
         .password-toggle {
             position: absolute;
-            right: 15px;
+            right: 10px;
             top: 50%;
             transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
             color: var(--gray);
             cursor: pointer;
             z-index: 2;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .password-toggle:hover {
+            background-color: rgba(52, 152, 219, 0.1);
+            color: var(--primary);
         }
 
         .password-toggle i {
@@ -607,33 +702,50 @@ function checkSessionTimeout($mysqli) {
 
         .btn-login {
             width: 100%;
-            padding: 14px;
-            background-color: var(--primary);
+            margin-top: 4px;
+            padding: 14px 18px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
             color: var(--white);
             border: none;
-            border-radius: 6px;
+            border-radius: 10px;
             font-size: 16px;
             font-weight: 600;
+            letter-spacing: 0.3px;
             cursor: pointer;
-            transition: background-color 0.3s ease;
+            box-shadow: 0 8px 20px rgba(52, 152, 219, 0.28);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
             display: flex;
             justify-content: center;
             align-items: center;
         }
 
         .btn-login:hover {
-            background-color: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 12px 24px rgba(41, 128, 185, 0.34);
+            filter: brightness(1.03);
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 12px rgba(41, 128, 185, 0.26);
         }
 
         .btn-login i {
             margin-left: 8px;
+            transition: transform 0.2s ease;
+        }
+
+        .btn-login:hover i {
+            transform: translateX(4px);
         }
 
         .login-footer {
-            margin-top: 30px;
+            margin-top: 28px;
+            padding-top: 18px;
+            border-top: 1px solid #eef2f6;
             text-align: center;
             color: var(--gray);
-            font-size: 14px;
+            font-size: 13.5px;
         }
 
         /* Responsive Design */
@@ -641,38 +753,38 @@ function checkSessionTimeout($mysqli) {
             .login-container {
                 flex-direction: column;
                 max-width: 450px;
+                min-height: auto;
             }
             
             .brand-panel {
-                padding: 40px 30px;
+                padding: 36px 28px;
+                align-items: center;
+                text-align: center;
+            }
+
+            .brand-divider {
+                margin-left: auto;
+                margin-right: auto;
             }
             
             .login-panel {
-                padding: 40px 30px;
+                padding: 38px 28px;
             }
         }
 
         @media (max-width: 480px) {
             body {
-                padding: 10px;
+                padding: 12px;
             }
             
             .brand-panel {
-                padding: 30px 20px;
+                padding: 28px 20px;
             }
             
             .login-panel {
                 padding: 30px 20px;
             }
-            
-            .logo h1 {
-                font-size: 28px;
-            }
-            
-            .logo h2 {
-                font-size: 16px;
-            }
-            
+
             .welcome-text h3 {
                 font-size: 24px;
             }
@@ -683,9 +795,13 @@ function checkSessionTimeout($mysqli) {
     <div class="login-container">
         <!-- Left Panel - Branding -->
         <div class="brand-panel">
+            <div class="brand-ring"></div>
             <div class="logo">
-               <center> <img src="tlogo.jpg" alt="Company Logo" /></center>
+                <div class="logo-frame">
+                    <img src="tlogo.jpg" alt="Company Logo" />
+                </div>
             </div>
+            <div class="brand-divider"></div>
             <div class="welcome-text">
                 <h3>Welcome Back</h3>
                 <p>Access your account to manage your business operations and track performance metrics.</p>
@@ -695,13 +811,17 @@ function checkSessionTimeout($mysqli) {
         <!-- Right Panel - Login Form -->
         <div class="login-panel">
             <div class="login-header">
+                <div class="login-icon-badge">
+                    <i class="fas fa-user-shield"></i>
+                </div>
                 <h2>Account Login</h2>
                 <p>Enter your credentials to continue</p>
             </div>
             
             <?php if (!empty($error)): ?>
                 <div class="error-message">
-                    <?php echo htmlspecialchars($error); ?>
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span><?php echo htmlspecialchars($error); ?></span>
                 </div>
             <?php endif; ?>
             
@@ -710,7 +830,7 @@ function checkSessionTimeout($mysqli) {
                     <label for="username">Username</label>
                     <div class="input-with-icon">
                         <i class="fas fa-user"></i>
-                        <input type="text" id="username" name="username" class="form-control" placeholder="Enter your username" required value="<?php echo isset($_POST['username']) ? htmlspecialchars($_POST['username']) : ''; ?>">
+                        <input type="text" id="username" name="username" class="form-control" placeholder="Enter your username" autocomplete="username" required value="<?php echo isset($_POST['username']) ? htmlspecialchars($_POST['username']) : ''; ?>">
                     </div>
                 </div>
                 
@@ -718,10 +838,10 @@ function checkSessionTimeout($mysqli) {
                     <label for="password">Password</label>
                     <div class="input-with-icon">
                         <i class="fas fa-lock"></i>
-                        <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required>
-                        <span class="password-toggle" id="passwordToggle">
+                        <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required>
+                        <button type="button" class="password-toggle" id="passwordToggle" aria-label="Toggle password visibility">
                             <i class="fas fa-eye"></i>
-                        </span>
+                        </button>
                     </div>
                 </div>
                 

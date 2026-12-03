@@ -700,10 +700,13 @@ $totalCards = $mysqli->query("SELECT COUNT(*) as cnt FROM tbl_access_cards")->fe
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Ascending</option>
                         </select>
                     </div-->
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary w-100">
-                            <i class="fas fa-filter me-1"></i> Apply
+                    <div class="col-auto d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary text-nowrap px-3" style="white-space: nowrap;">
+                            <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
+                        <a href="access_control.php" class="btn btn-outline-secondary text-nowrap px-3" style="padding: 5px 14px; white-space: nowrap;">
+                            <i class="fas fa-undo me-1"></i> Reset
+                        </a>
                     </div>
                 </form>
             </div>

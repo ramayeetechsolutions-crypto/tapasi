@@ -583,34 +583,46 @@ $todayTotal = $startCount + $inprogressCount + $endCount;
             </div>
         </div>
 
-        <!-- NEW: Status Summary Section -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="status-summary-card summary-total">
-                    <div class="count"><?= $todayTotal ?></div>
-                    <div class="label">Today's Backups</div>
-                    <small><?= date('d M Y') ?></small>
+        <!-- Status Summary Section -->
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-calendar-check"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Backups</div>
+                    <div class="sys-kpi-value"><?= $todayTotal ?></div>
+                    <div class="sys-kpi-sub"><?= date('d M Y') ?></div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="status-summary-card summary-start">
-                    <div class="count"><?= $startCount ?></div>
-                    <div class="label">Start Status</div>
-                    <small>Backups in start phase</small>
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-play-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Start Status</div>
+                    <div class="sys-kpi-value"><?= $startCount ?></div>
+                    <div class="sys-kpi-sub">Backups in start phase</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="status-summary-card summary-inprogress">
-                    <div class="count"><?= $inprogressCount ?></div>
-                    <div class="label">In Progress</div>
-                    <small>Backups currently running</small>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-spinner"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Progress</div>
+                    <div class="sys-kpi-value"><?= $inprogressCount ?></div>
+                    <div class="sys-kpi-sub">Backups currently running</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="status-summary-card summary-end">
-                    <div class="count"><?= $endCount ?></div>
-                    <div class="label">End Status</div>
-                    <small>Completed backups</small>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">End Status</div>
+                    <div class="sys-kpi-value"><?= $endCount ?></div>
+                    <div class="sys-kpi-sub">Completed backups</div>
                 </div>
             </div>
         </div>

@@ -783,13 +783,7 @@ if (!$accessories) {
                 }, 5000);
             });
 
-            // Auto-submit form ONLY on the specific Filter form drop-downs
-            const filterSelects = document.querySelectorAll('#filterForm select[name="sort"], #filterForm select[name="team"]');
-            filterSelects.forEach(select => {
-                select.addEventListener('change', function() {
-                    this.form.submit();
-                });
-            });
+            // Filters are applied explicitly via the Apply Filters button.
         });
 
         // Download sample Excel file formatted exactly for the new Accessories order

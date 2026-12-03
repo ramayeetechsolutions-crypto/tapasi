@@ -562,14 +562,7 @@ if ($expenses && $expenses->num_rows > 0) {
                 }, 5000);
             });
 
-            // Auto-submit form on filter changes
-            const filterSelects = document.querySelectorAll('select[name="purpose_filter"], select[name="sort"]');
-            //  select[name="dir"]
-            filterSelects.forEach(select => {
-                select.addEventListener('change', function() {
-                    this.form.submit();
-                });
-            });
+            // Filters are submitted via the Apply Filters button.
 
             // Set today's date as default for date field in add mode
             const dateField = document.getElementById('date');

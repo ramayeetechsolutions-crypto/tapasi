@@ -477,7 +477,7 @@ if ($export_type === 'excel') {
                             <button type="submit" class="btn btn-primary btn-sm me-2">
                                 <i class="fas fa-filter me-1"></i> Apply Filters
                             </button>
-                            <a href="client_article.php" class="btn btn-outline-secondary btn-sm">
+                            <a href="client_article_months.php" class="btn btn-outline-secondary btn-sm">
                                 <i class="fas fa-undo me-1"></i> Reset
                             </a>
                         </div>
@@ -643,10 +643,7 @@ if ($export_type === 'excel') {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         $(document).ready(function() {
-            // Auto-submit form on dropdown change
-            $('select[name="year"], select[name="client_id"]').change(function() {
-                $(this).closest('form').submit();
-            });
+            // Filters are applied explicitly via the Apply Filters button.
         });
     </script>
 </body>

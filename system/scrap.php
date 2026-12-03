@@ -524,23 +524,35 @@ $soldPersons = $mysqli->query("SELECT DISTINCT sold_person FROM tbl_scrap WHERE 
         </div>
 
         <!-- Statistics Cards with Total Amount -->
-        <div class="row mb-4">
-            <div class="col-md-4">
-                <div class="stats-card" style="background: linear-gradient(135deg, #28a745, #218838);">
-                    <h3>₹ <?= number_format($todayAmount, 2) ?></h3>
-                    <p><i class="fas fa-calendar-day"></i> Today's Sales Amount (<?= date('d-M-Y') ?>)</p>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-calendar-day"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Sales Amount</div>
+                    <div class="sys-kpi-value">₹ <?= number_format($todayAmount, 2) ?></div>
+                    <div class="sys-kpi-sub"><?= date('d-M-Y') ?></div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="stats-card" style="background: linear-gradient(135deg, #17a2b8, #138496);">
-                    <h3><?= $todayCount ?></h3>
-                    <p><i class="fas fa-list"></i> Today's Records (<?= date('d-M-Y') ?>)</p>
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-list"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Records</div>
+                    <div class="sys-kpi-value"><?= $todayCount ?></div>
+                    <div class="sys-kpi-sub"><?= date('d-M-Y') ?></div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="stats-card" style="background: linear-gradient(135deg, #ffc107, #e0a800); color: #212529;">
-                    <h3>₹ <?= number_format($totalAmount, 2) ?></h3>
-                    <p><i class="fas fa-chart-line"></i> Total Amount (All Records)</p>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Amount</div>
+                    <div class="sys-kpi-value">₹ <?= number_format($totalAmount, 2) ?></div>
+                    <div class="sys-kpi-sub">All Records</div>
                 </div>
             </div>
         </div>
@@ -748,16 +760,7 @@ $soldPersons = $mysqli->query("SELECT DISTINCT sold_person FROM tbl_scrap WHERE 
                 }, 5000);
             });
 
-            // Auto-submit ONLY for the search/filter form (method="get")
-            const searchForm = document.querySelector('form[method="get"]');
-            if (searchForm) {
-                const filterSelects = searchForm.querySelectorAll('select[name="sold_person"], select[name="month"], select[name="year"]');
-                filterSelects.forEach(select => {
-                    select.addEventListener('change', function() {
-                        searchForm.submit();
-                    });
-                });
-            }
+            // Filters are applied explicitly via the Apply Filters button.
 
             // Auto-calculate amount when price or count changes
             const priceInput = document.getElementById('price');

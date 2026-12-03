@@ -149,11 +149,11 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 <p class="dashboard-subtitle mb-0 text-white-50" style="color: rgba(255,255,255,0.85) !important;">Welcome back, <strong><?php echo htmlspecialchars($current_user); ?></strong></p>
             </div>
             <div class="d-flex align-items-center gap-2 ms-auto" style="margin-left: auto !important;">
-                <button class="btn btn-sm btn-outline-light" onclick="resetAllTerms()">
-                    <i class="fas fa-redo me-1"></i>Reset Terms
+                <button class="btn btn-sm btn-outline-light" onclick="resetAllTerms()" style="background-color: transparent !important; border: 1px solid rgba(255, 255, 255, 0.85) !important; color: #ffffff !important;">
+                    <i class="fas fa-redo me-1" style="color: #ffffff !important;"></i>Reset
                 </button>
-                <span class="date-badge bg-white text-dark">
-                    <i class="fas fa-calendar-alt me-1"></i><?php echo date('M j, Y'); ?>
+                <span class="date-badge bg-white text-dark" style="background-color: #ffffff !important; color: #212529 !important;">
+                    <i class="fas fa-calendar-alt me-1" style="color: #212529 !important;"></i><?php echo date('M j, Y'); ?>
                 </span>
             </div>
         </div>
@@ -621,22 +621,23 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     justify-content: center;
     font-size: 20px;
     margin-right: 15px;
+    flex-shrink: 0;
 }
 
 .stat-header h6 {
-    color: #6c757d;
-    font-weight: 600;
+    color: #6c757d !important;
+    font-weight: 600 !important;
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 0.85rem !important;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .stat-body h2 {
-    font-size: 2.5rem;
-    font-weight: 700;
-    color: var(--dark-color);
-    margin-bottom: 10px;
+    font-size: 2rem !important;
+    font-weight: 700 !important;
+    color: var(--dark-color) !important;
+    margin-bottom: 8px;
 }
 
 .stat-trend {
@@ -668,8 +669,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 }
 
 .mini-stat h4 {
-    font-size: 1.8rem;
-    font-weight: 700;
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
     margin-bottom: 5px;
 }
 
@@ -712,8 +713,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 }
 
 .job-status-card h3 {
-    font-size: 1.8rem;
-    font-weight: 700;
+    font-size: 1.65rem !important;
+    font-weight: 700 !important;
     margin-bottom: 5px;
 }
 

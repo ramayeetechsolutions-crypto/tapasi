@@ -53,13 +53,13 @@ if (isset($_GET['export']) && $_GET['export'] === 'excel') {
     $types = 's';
     
     if ($from_date) {
-        $where[] = "j.job_date >= ?";
+        $where[] = "DATE(j.job_date) >= ?";
         $params[] = $from_date;
         $types .= 's';
     }
     
     if ($to_date) {
-        $where[] = "j.job_date <= ?";
+        $where[] = "DATE(j.job_date) <= ?";
         $params[] = $to_date;
         $types .= 's';
     }
@@ -155,13 +155,13 @@ $params = [$current_user_name];
 $types = 's';
 
 if ($from_date) {
-    $where[] = "j.job_date >= ?";
+    $where[] = "DATE(j.job_date) >= ?";
     $params[] = $from_date;
     $types .= 's';
 }
 
 if ($to_date) {
-    $where[] = "j.job_date <= ?";
+    $where[] = "DATE(j.job_date) <= ?";
     $params[] = $to_date;
     $types .= 's';
 }
@@ -427,22 +427,13 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                     <td class="text-center py-5">
-                                    <td class="text-center py-5">
-                                    <td class="text-center py-5">
-                                    <td class="text-center py-5">
-                                   
-                                    <td class="text-center py-5">
+                                    <td colspan="9" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-file-alt fa-3x mb-3"></i>
                                             <h5>No jobs found</h5>
-                                            <p class="mb-0">You don't have any jobs assigned to you yet.</p>
+                                            <p class="mb-0">No matching jobs found for the selected filters.</p>
                                         </div>
-                                    </td> <td class="text-center py-5">
-                                    <td class="text-center py-5">
-                                    <td class="text-center py-5">
-                                    <td class="text-center py-5">
-                                   
+                                    </td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
@@ -460,8 +451,8 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
     
     <script>
         $(document).ready(function() {
-            // Initialize DataTable only if there are records
-            if ($('#jobsTable tbody tr:first').length > 0) {
+            // Initialize DataTable only if there are data rows (skip colspan empty state row)
+            if ($('#jobsTable tbody tr').length > 0 && $('#jobsTable tbody tr:first td').length > 1) {
                 $('#jobsTable').DataTable({
                     "pageLength": 25,
                     "order": [[0, 'desc']],
@@ -477,10 +468,7 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
                 });
             }
             
-            // Auto-submit form on process change
-            $('select[name="process_id"]').change(function() {
-                $(this).closest('form').submit();
-            });
+            // Filter form submits only when clicking Apply Filters (no auto-submit on process change)
             
             // Add tooltips
             $('[title]').tooltip({

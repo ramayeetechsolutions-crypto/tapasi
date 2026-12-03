@@ -467,14 +467,7 @@ if (!$expenses) {
                 }, 5000);
             });
 
-            // Auto-submit form on filter changes
-            const filterSelects = document.querySelectorAll('select[name="status"], select[name="sort"]');
-            //  select[name="dir"]
-            filterSelects.forEach(select => {
-                select.addEventListener('change', function() {
-                    this.form.submit();
-                });
-            });
+            // Filters are submitted via the Apply Filters button.
         });
     </script>
 </body>

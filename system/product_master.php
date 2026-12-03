@@ -374,18 +374,36 @@ $inactiveProducts = $mysqli->query("SELECT COUNT(*) as cnt FROM product_master W
         </div>
 
         <!-- Statistics -->
-        <div class="stats-container">
-            <div class="stat-card stat-total">
-                <h3><?= $totalProducts ?></h3>
-                <p><i class="fas fa-boxes me-1"></i> Total Products</p>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-boxes"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Products</div>
+                    <div class="sys-kpi-value"><?= $totalProducts ?></div>
+                    <div class="sys-kpi-sub">Catalog items</div>
+                </div>
             </div>
-            <div class="stat-card stat-active">
-                <h3><?= $activeProducts ?></h3>
-                <p><i class="fas fa-check-circle me-1"></i> Active</p>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active</div>
+                    <div class="sys-kpi-value"><?= $activeProducts ?></div>
+                    <div class="sys-kpi-sub">Available for use</div>
+                </div>
             </div>
-            <div class="stat-card stat-inactive">
-                <h3><?= $inactiveProducts ?></h3>
-                <p><i class="fas fa-times-circle me-1"></i> Inactive</p>
+            <div class="sys-kpi-card kpi-slate">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-times-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Inactive</div>
+                    <div class="sys-kpi-value"><?= $inactiveProducts ?></div>
+                    <div class="sys-kpi-sub">Archived items</div>
+                </div>
             </div>
         </div>
 
@@ -505,16 +523,7 @@ $inactiveProducts = $mysqli->query("SELECT COUNT(*) as cnt FROM product_master W
                 }, 5000);
             });
 
-            // Auto-submit for filter selects
-            const searchForm = document.querySelector('form[method="get"]');
-            if (searchForm) {
-                const filterSelects = searchForm.querySelectorAll('select[name="status"]');
-                filterSelects.forEach(select => {
-                    select.addEventListener('change', function() {
-                        searchForm.submit();
-                    });
-                });
-            }
+            // Filters are applied explicitly via the Apply Filters button.
         });
     </script>
 </body>

@@ -49,6 +49,25 @@ if ($clients_result) {
 // exit;
 
 // Try a simpler query first to test
+$dateCondition = '';
+$params = [];
+$types = '';
+
+if ($from_date !== '' && $to_date !== '') {
+    $dateCondition = " AND (j.job_date IS NULL OR (j.job_date BETWEEN ? AND ?))";
+    $params[] = $from_date;
+    $params[] = $to_date . ' 23:59:59';
+    $types .= 'ss';
+} elseif ($from_date !== '') {
+    $dateCondition = " AND (j.job_date IS NULL OR j.job_date >= ?)";
+    $params[] = $from_date;
+    $types .= 's';
+} elseif ($to_date !== '') {
+    $dateCondition = " AND (j.job_date IS NULL OR j.job_date <= ?)";
+    $params[] = $to_date . ' 23:59:59';
+    $types .= 's';
+}
+
 $test_sql = "
     SELECT 
         cm.client_id,
@@ -65,23 +84,16 @@ $test_sql = "
     LEFT JOIN jobs j ON cm.client_id = j.client_id
     LEFT JOIN pag p ON j.job_id = p.job_id
     WHERE cm.status = 'Active'
-    AND (j.job_date IS NULL OR (j.job_date BETWEEN ? AND ?))
+    $dateCondition
     " . ($client_id > 0 ? " AND cm.client_id = ?" : "") . "
     GROUP BY cm.client_id, cm.client_name, cm.company_name
     HAVING total_articles > 0 OR total_pages > 0
     ORDER BY total_articles DESC, cm.client_name
 ";
 
-// Build parameters
-$params = [];
-$types = '';
-
 if ($client_id > 0) {
-    $params = [$from_date, $to_date . ' 23:59:59', $client_id];
-    $types = 'ssi';
-} else {
-    $params = [$from_date, $to_date . ' 23:59:59'];
-    $types = 'ss';
+    $params[] = $client_id;
+    $types .= 'i';
 }
 
 $stmt = $mysqli->prepare($test_sql);
@@ -350,19 +362,19 @@ if ($export_type === 'excel') {
 
         <!-- Filter Card -->
         <div class="filter-card">
-            <form method="get" class="row g-3 align-items-center">
-                <div class="col-md-3">
-                    <label class="form-label mb-1"><i class="fas fa-calendar me-1"></i> From Date</label>
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label mb-1 text-nowrap"><i class="fas fa-calendar me-1"></i> From Date</label>
                     <input type="date" name="from_date" class="form-control form-control-sm" value="<?= h($from_date) ?>">
                 </div>
                 
-                <div class="col-md-3">
-                    <label class="form-label mb-1"><i class="fas fa-calendar me-1"></i> To Date</label>
+                <div class="col-md-2 col-sm-6">
+                    <label class="form-label mb-1 text-nowrap"><i class="fas fa-calendar me-1"></i> To Date</label>
                     <input type="date" name="to_date" class="form-control form-control-sm" value="<?= h($to_date) ?>">
                 </div>
                 
-                <div class="col-md-4">
-                    <label class="form-label mb-1"><i class="fas fa-users me-1"></i> Client</label>
+                <div class="col-md">
+                    <label class="form-label mb-1 text-nowrap"><i class="fas fa-users me-1"></i> Client</label>
                     <select name="client_id" class="form-select form-select-sm">
                         <option value="0">All Clients</option>
                         <?php foreach ($clients as $client): ?>
@@ -373,16 +385,13 @@ if ($export_type === 'excel') {
                     </select>
                 </div>
                 
-                <div class="col-md-2">
-                    <label class="form-label mb-1">&nbsp;</label>
-                    <div class="d-flex">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
-                        </button>
-                        <a href="client_article.php" class="btn btn-outline-secondary btn-sm">
-                            <i class="fas fa-undo me-1"></i> Reset
-                        </a>
-                    </div>
+                <div class="col-auto d-flex align-items-center gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap px-3" style="white-space: nowrap;">
+                        <i class="fas fa-filter me-1"></i> Apply Filters
+                    </button>
+                    <a href="client_article.php" class="btn btn-outline-secondary btn-sm text-nowrap px-3" style="white-space: nowrap;">
+                        <i class="fas fa-undo me-1"></i> Reset
+                    </a>
                 </div>
             </form>
         </div>
@@ -494,10 +503,7 @@ if ($export_type === 'excel') {
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         $(document).ready(function() {
-            // Auto-submit form on client change
-            $('select[name="client_id"]').change(function() {
-                $(this).closest('form').submit();
-            });
+            // Filter form submits only when clicking Apply Filters (no auto-submit on client change)
         });
     </script>
 </body>

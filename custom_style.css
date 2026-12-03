@@ -272,13 +272,22 @@ h6.text-white,
     gap: 12px !important;
 }
 
-.page-title-container span,
+.page-title-container span:not(.date-badge):not(.dashboard-date):not(.badge):not(.bg-white):not(.text-dark),
 .page-title-container .text-muted,
 .page-title-container small,
-.dashboard-header span,
+.dashboard-header span:not(.date-badge):not(.dashboard-date):not(.badge):not(.bg-white):not(.text-dark),
 .dashboard-header .text-muted,
 .dashboard-header small {
     color: #ffffff !important;
+}
+
+.page-title-container .date-badge,
+.page-title-container .date-badge i,
+.dashboard-header .date-badge,
+.dashboard-header .date-badge i,
+.dashboard-header .dashboard-date,
+.dashboard-header .dashboard-date i {
+    color: #212529 !important;
 }
 
 .page-title-container>h1,
@@ -516,7 +525,7 @@ h6.text-white,
 .page-title-container h6 i,
 .page-title-container>i,
 .page-title-container>div>i,
-.dashboard-header i {
+.dashboard-header i:not(.date-badge i):not(.dashboard-date i):not(.bg-white i) {
     color: #ffffff !important;
 }
 
@@ -658,7 +667,8 @@ h6.text-white,
 .page-title-container .btn-outline-light,
 .page-header .btn-outline-light,
 .user-header .btn-outline-light,
-.header-card .btn-outline-light {
+.header-card .btn-outline-light,
+.dashboard-header .btn-outline-light {
     background-color: transparent !important;
     border-color: rgba(255, 255, 255, 0.85) !important;
     color: #ffffff !important;
@@ -667,7 +677,8 @@ h6.text-white,
 .page-title-container .btn-outline-light *,
 .page-header .btn-outline-light *,
 .user-header .btn-outline-light *,
-.header-card .btn-outline-light * {
+.header-card .btn-outline-light *,
+.dashboard-header .btn-outline-light * {
     color: #ffffff !important;
 }
 
@@ -682,7 +693,10 @@ h6.text-white,
 .user-header .btn-outline-light:active,
 .header-card .btn-outline-light:hover,
 .header-card .btn-outline-light:focus,
-.header-card .btn-outline-light:active {
+.header-card .btn-outline-light:active,
+.dashboard-header .btn-outline-light:hover,
+.dashboard-header .btn-outline-light:focus,
+.dashboard-header .btn-outline-light:active {
     background-color: rgba(255, 255, 255, 0.2) !important;
     border-color: #ffffff !important;
     color: #ffffff !important;
@@ -699,7 +713,10 @@ h6.text-white,
 .user-header .btn-outline-light:active *,
 .header-card .btn-outline-light:hover *,
 .header-card .btn-outline-light:focus *,
-.header-card .btn-outline-light:active * {
+.header-card .btn-outline-light:active *,
+.dashboard-header .btn-outline-light:hover *,
+.dashboard-header .btn-outline-light:focus *,
+.dashboard-header .btn-outline-light:active * {
     color: #ffffff !important;
 }
 
@@ -1442,11 +1459,20 @@ table td select,
 
 /* For cards that contain a dedicated icon container (.stat-icon), keep icon and info side-by-side */
 .stat-card.compact-card,
-.stat-card:has(.stat-icon),
-.stat-card:has(.stat-info) {
+.stat-card:has(.stat-icon):not(:has(.stat-header)),
+.stat-card:has(.stat-info):not(:has(.stat-header)) {
     flex-direction: row !important;
     align-items: center !important;
     gap: 14px !important;
+}
+
+/* Preserve stacked header + body layout on elevated stat cards (e.g. Super Admin dashboard) */
+.stat-card:has(.stat-header) {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: space-between !important;
+    gap: 0 !important;
 }
 
 .stat-card .stat-number,
@@ -4849,6 +4875,41 @@ body .btn-outline-secondary:not(.page-title-container *):not(.page-header *):not
     color: #ffffff !important;
 }
 
+/* Compact Apply Filters & Paired Reset Button Sizing Across All Logins */
+html body form button.btn:has(.fa-filter),
+html body button.btn:has(.fa-filter),
+html body .btn-primary:has(.fa-filter) {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: max-content !important;
+    flex: 0 0 auto !important;
+    flex-grow: 0 !important;
+    justify-self: start !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 5px 14px !important;
+    white-space: nowrap !important;
+}
+
+/* Keep paired Reset button balanced beside compact Apply Filters button */
+html body div:has(> button.btn:has(.fa-filter)) > a.btn.flex-grow-1,
+html body div:has(> button.btn:has(.fa-filter)) > a.btn.w-100,
+html body form:has(button.btn:has(.fa-filter)) a.btn-outline-secondary.w-100,
+html body form:has(button.btn:has(.fa-filter)) a.btn-outline-secondary.flex-grow-1 {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: max-content !important;
+    flex: 0 0 auto !important;
+    flex-grow: 0 !important;
+    justify-self: start !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 5px 14px !important;
+    white-space: nowrap !important;
+}
+
 /* =========================================================================
    SALES LOGIN - STAT & DASHBOARD CARDS BOUNCE & COLOR STYLES
    Adds individual spring-bounce animation ONLY to stat/dashboard cards:
@@ -5502,3 +5563,182 @@ body.sales-module .nda-stat-card small,
     color: #ffffff !important;
     opacity: 0.92 !important;
 }
+
+/* =========================================================================
+   System Login Modern KPI Summary Cards (Senior Dev Clean Surface Pattern)
+   ========================================================================= */
+.sys-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+    gap: 16px !important;
+    margin-bottom: 20px !important;
+}
+
+.sys-kpi-card {
+    --kpi-accent: #2563eb;
+    --kpi-tint: #eff6ff;
+    --kpi-border: #dbeafe;
+    position: relative !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-left: 4px solid var(--kpi-accent) !important;
+    border-radius: 12px !important;
+    padding: 16px 18px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 14px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.28s ease !important;
+    min-width: 0 !important;
+}
+
+.sys-kpi-card::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: -120% !important;
+    width: 60% !important;
+    height: 100% !important;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent) !important;
+    transform: skewX(-18deg) !important;
+    transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    pointer-events: none !important;
+}
+
+.sys-kpi-card:hover {
+    transform: translateY(-4px) !important;
+    box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
+    border-color: var(--kpi-border) !important;
+    border-left-color: var(--kpi-accent) !important;
+}
+
+.sys-kpi-card:hover::after {
+    left: 140% !important;
+}
+
+.sys-kpi-icon {
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 11px !important;
+    background-color: var(--kpi-tint) !important;
+    border: 1px solid var(--kpi-border) !important;
+    color: var(--kpi-accent) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 1.15rem !important;
+    flex-shrink: 0 !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.28s ease,
+                border-color 0.28s ease,
+                box-shadow 0.28s ease !important;
+}
+
+.sys-kpi-icon i {
+    color: var(--kpi-accent) !important;
+    transition: color 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.sys-kpi-card:hover .sys-kpi-icon {
+    transform: scale(1.08) rotate(-4deg) !important;
+    background-color: var(--kpi-accent) !important;
+    border-color: var(--kpi-accent) !important;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14) !important;
+}
+
+.sys-kpi-card:hover .sys-kpi-icon i {
+    color: #ffffff !important;
+}
+
+.sys-kpi-body {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    text-align: left !important;
+    position: relative !important;
+    z-index: 1 !important;
+}
+
+.sys-kpi-label {
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    color: #64748b !important;
+    line-height: 1.3 !important;
+    margin-bottom: 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    transition: color 0.25s ease !important;
+}
+
+.sys-kpi-card:hover .sys-kpi-label {
+    color: #475569 !important;
+}
+
+.sys-kpi-value {
+    font-size: 1.55rem !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    line-height: 1.15 !important;
+    font-variant-numeric: tabular-nums !important;
+    margin-bottom: 4px !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease !important;
+}
+
+.sys-kpi-card:hover .sys-kpi-value {
+    transform: translateX(2px) !important;
+}
+
+.sys-kpi-sub {
+    font-size: 0.76rem !important;
+    font-weight: 500 !important;
+    color: #64748b !important;
+    line-height: 1.25 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+.sys-kpi-sub::before {
+    content: "" !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    background-color: var(--kpi-accent) !important;
+    flex-shrink: 0 !important;
+    transition: transform 0.28s ease, box-shadow 0.28s ease !important;
+}
+
+.sys-kpi-card:hover .sys-kpi-sub::before {
+    transform: scale(1.25) !important;
+    box-shadow: 0 0 0 4px var(--kpi-border) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sys-kpi-card,
+    .sys-kpi-card::after,
+    .sys-kpi-icon,
+    .sys-kpi-icon i,
+    .sys-kpi-value,
+    .sys-kpi-sub::before {
+        transition: none !important;
+    }
+    .sys-kpi-card:hover,
+    .sys-kpi-card:hover .sys-kpi-icon,
+    .sys-kpi-card:hover .sys-kpi-value {
+        transform: none !important;
+    }
+}
+
+.sys-kpi-card.kpi-blue { --kpi-accent: #2563eb; --kpi-tint: #eff6ff; --kpi-border: #dbeafe; }
+.sys-kpi-card.kpi-indigo { --kpi-accent: #4f46e5; --kpi-tint: #eef2ff; --kpi-border: #e0e7ff; }
+.sys-kpi-card.kpi-amber { --kpi-accent: #d97706; --kpi-tint: #fffbeb; --kpi-border: #fef3c7; }
+.sys-kpi-card.kpi-emerald { --kpi-accent: #059669; --kpi-tint: #ecfdf5; --kpi-border: #d1fae5; }
+.sys-kpi-card.kpi-rose { --kpi-accent: #dc2626; --kpi-tint: #fef2f2; --kpi-border: #fee2e2; }
+.sys-kpi-card.kpi-cyan { --kpi-accent: #0891b2; --kpi-tint: #ecfeff; --kpi-border: #cffafe; }
+.sys-kpi-card.kpi-slate { --kpi-accent: #64748b; --kpi-tint: #f1f5f9; --kpi-border: #e2e8f0; }

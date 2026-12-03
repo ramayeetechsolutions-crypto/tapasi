@@ -116,80 +116,70 @@ body {
     font-weight: 400;
 }
 
-/* Stats Grid */
+/* Stats Grid (Matching Admin Dashboard Compact Card Pattern) */
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
-    margin-bottom: 30px;
+    gap: 12px;
+    margin-bottom: 24px;
 }
 
 .stat-card {
     background: #ffffff;
-    border-radius: var(--border-radius);
-    padding: 24px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    border-radius: 8px;
+    padding: 10px 15px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    border: none;
+    border-left: 5px solid #007bff;
     display: flex;
     align-items: center;
-    transition: var(--transition);
-    border: 1px solid #e2e8f0;
+    height: 75px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
     position: relative;
-    overflow: hidden;
-}
-
-.stat-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--primary), var(--info));
-    opacity: 0;
-    transition: var(--transition);
 }
 
 .stat-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.2);
-}
-
-.stat-card:hover::before {
-    opacity: 1;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .stat-icon {
-    width: 60px;
-    height: 60px;
-    border-radius: 18px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-right: 20px;
-    font-size: 24px;
+    margin-right: 12px;
+    font-size: 15px;
     color: white;
-    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-    box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.3);
+    flex-shrink: 0;
+    background: var(--primary);
 }
 
 .stat-content {
     flex: 1;
+    min-width: 0;
 }
 
 .stat-value {
-    font-size: 2rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    color: var(--dark);
+    color: #2c3e50;
     line-height: 1.2;
-    margin-bottom: 4px;
+    margin: 0;
 }
 
 .stat-label {
-    color: var(--gray);
-    font-size: 0.875rem;
-    font-weight: 500;
+    color: #7f8c8d;
+    font-size: 0.85rem;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    margin: 4px 0 0 0;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .stat-label span {
@@ -199,18 +189,18 @@ body {
 }
 
 /* Icon Colors */
-.icon-complaint { background: linear-gradient(135deg, #ef4444, #dc2626); }
-.icon-backup { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
-.icon-wfh { background: linear-gradient(135deg, #3b82f6, #2563eb); }
-.icon-access { background: linear-gradient(135deg, #f59e0b, #d97706); }
-.icon-accessories { background: linear-gradient(135deg, #10b981, #059669); }
-.icon-scrap { background: linear-gradient(135deg, #6b7280, #4b5563); }
-.icon-system { background: linear-gradient(135deg, #14b8a6, #0d9488); }
-.icon-cpu { background: linear-gradient(135deg, #a855f7, #9333ea); }
-.icon-keyboard { background: linear-gradient(135deg, #ec4899, #db2777); }
-.icon-mouse { background: linear-gradient(135deg, #f97316, #ea580c); }
-.icon-awards { background: linear-gradient(135deg, #eab308, #ca8a04); }
-.icon-ups { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+.icon-complaint { background: #ef4444; }
+.icon-backup { background: #8b5cf6; }
+.icon-wfh { background: #3b82f6; }
+.icon-access { background: #f59e0b; }
+.icon-accessories { background: #10b981; }
+.icon-scrap { background: #6b7280; }
+.icon-system { background: #14b8a6; }
+.icon-cpu { background: #a855f7; }
+.icon-keyboard { background: #ec4899; }
+.icon-mouse { background: #f97316; }
+.icon-awards { background: #eab308; }
+.icon-ups { background: #06b6d4; }
 
 /* Mini Stats Cards for Backup Section */
 .backup-mini-stats {
@@ -439,35 +429,82 @@ body {
     .dashboard-container {
         padding: 16px;
     }
-    
-    .stat-card {
-        padding: 20px;
-    }
-    
-    .stat-icon {
-        width: 50px;
-        height: 50px;
-        font-size: 20px;
-    }
-    
-    .stat-value {
-        font-size: 1.5rem;
-    }
 }
-
 
 /* This ensures the cards look the same but are clickable */
 a.stat-card {
     text-decoration: none;
     color: inherit;
-    display: flex; /* Maintain your existing layout */
-    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex;
+    overflow: hidden;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+a.stat-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 55%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: skewX(-18deg);
+    transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+a.stat-card .stat-icon,
+a.stat-card .stat-value {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s ease;
 }
 
 a.stat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
     color: inherit;
+}
+
+a.stat-card:hover::after {
+    left: 140%;
+}
+
+a.stat-card:hover .stat-icon {
+    transform: scale(1.1) rotate(-4deg);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.16);
+}
+
+a.stat-card:hover .stat-value {
+    transform: translateX(2px);
+}
+
+.content-card {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.28s ease;
+}
+
+.content-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+    border-color: #cbd5e1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    a.stat-card,
+    a.stat-card::after,
+    a.stat-card .stat-icon,
+    a.stat-card .stat-value,
+    .content-card {
+        transition: none;
+    }
+    a.stat-card:hover,
+    a.stat-card:hover .stat-icon,
+    a.stat-card:hover .stat-value,
+    .content-card:hover {
+        transform: none;
+    }
 }
 </style>
 
@@ -481,10 +518,10 @@ a.stat-card:hover {
     </div>
 
     <!-- Statistics Cards in Exact Order -->
-    <div class="stats-grid"> <!-- Assuming this is your wrapper -->
+    <div class="stats-grid">
 
         <!-- 1. Complaints -->
-        <a href="ticketmanagementsystem.php" class="stat-card">
+        <a href="ticketmanagementsystem.php" class="stat-card compact-card" style="border-left-color: #ef4444;">
             <div class="stat-icon icon-complaint">
                 <i class="fas fa-exclamation-triangle"></i>
             </div>
@@ -495,7 +532,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 2. Backups -->
-        <a href="backup.php" class="stat-card">
+        <a href="backup.php" class="stat-card compact-card" style="border-left-color: #8b5cf6;">
             <div class="stat-icon icon-backup">
                 <i class="fas fa-database"></i>
             </div>
@@ -506,7 +543,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 3. WFH Allocations -->
-        <a href="wfh.php" class="stat-card">
+        <a href="wfh.php" class="stat-card compact-card" style="border-left-color: #3b82f6;">
             <div class="stat-icon icon-wfh">
                 <i class="fas fa-home"></i>
             </div>
@@ -517,7 +554,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 4. Access Cards -->
-        <a href="access_control.php" class="stat-card">
+        <a href="access_control.php" class="stat-card compact-card" style="border-left-color: #f59e0b;">
             <div class="stat-icon icon-access">
                 <i class="fas fa-id-card"></i>
             </div>
@@ -528,7 +565,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 5. Accessories -->
-        <a href="accessories.php" class="stat-card">
+        <a href="accessories.php" class="stat-card compact-card" style="border-left-color: #10b981;">
             <div class="stat-icon icon-accessories">
                 <i class="fas fa-headphones"></i>
             </div>
@@ -539,7 +576,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 6. Scrap -->
-        <a href="scrap.php" class="stat-card">
+        <a href="scrap.php" class="stat-card compact-card" style="border-left-color: #6b7280;">
             <div class="stat-icon icon-scrap">
                 <i class="fas fa-recycle"></i>
             </div>
@@ -550,7 +587,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 7. System -->
-        <a href="systems.php" class="stat-card">
+        <a href="systems.php" class="stat-card compact-card" style="border-left-color: #14b8a6;">
             <div class="stat-icon icon-system">
                 <i class="fas fa-desktop"></i>
             </div>
@@ -561,7 +598,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 8. CPU -->
-        <a href="cpu.php" class="stat-card">
+        <a href="cpu.php" class="stat-card compact-card" style="border-left-color: #a855f7;">
             <div class="stat-icon icon-cpu">
                 <i class="fas fa-microchip"></i>
             </div>
@@ -572,7 +609,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 9. Keyboard -->
-        <a href="keyboard.php" class="stat-card">
+        <a href="keyboard.php" class="stat-card compact-card" style="border-left-color: #ec4899;">
             <div class="stat-icon icon-keyboard">
                 <i class="fas fa-keyboard"></i>
             </div>
@@ -583,7 +620,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 10. Mouse -->
-        <a href="mouse.php" class="stat-card">
+        <a href="mouse.php" class="stat-card compact-card" style="border-left-color: #f97316;">
             <div class="stat-icon icon-mouse">
                 <i class="fas fa-mouse"></i>
             </div>
@@ -594,7 +631,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 11. Awards -->
-        <a href="awards.php" class="stat-card">
+        <a href="awards.php" class="stat-card compact-card" style="border-left-color: #eab308;">
             <div class="stat-icon icon-awards">
                 <i class="fas fa-trophy"></i>
             </div>
@@ -605,7 +642,7 @@ a.stat-card:hover {
         </a>
 
         <!-- 12. UPS -->
-        <a href="ups.php" class="stat-card">
+        <a href="ups.php" class="stat-card compact-card" style="border-left-color: #06b6d4;">
             <div class="stat-icon icon-ups">
                 <i class="fas fa-bolt"></i>
             </div>

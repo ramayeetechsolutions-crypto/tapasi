@@ -604,22 +604,46 @@ $allProducts = getAllProducts($mysqli);
         </div>
 
         <!-- Statistics -->
-        <div class="stats-container">
-            <div class="stat-card stat-total">
-                <h3><?= $totalRecords ?></h3>
-                <p><i class="fas fa-shopping-cart me-1"></i> Total Records</p>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Records</div>
+                    <div class="sys-kpi-value"><?= $totalRecords ?></div>
+                    <div class="sys-kpi-sub">Logged purchases</div>
+                </div>
             </div>
-            <div class="stat-card stat-amount">
-                <h3>₹ <?= number_format($totalAmount ?? 0, 2) ?></h3>
-                <p><i class="fas fa-rupee-sign me-1"></i> Total Amount</p>
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-rupee-sign"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Amount</div>
+                    <div class="sys-kpi-value">₹ <?= number_format($totalAmount ?? 0, 2) ?></div>
+                    <div class="sys-kpi-sub">Total expenditure</div>
+                </div>
             </div>
-            <div class="stat-card stat-stock">
-                <h3><?= $stockCount ?></h3>
-                <p><i class="fas fa-box me-1"></i> In Stock</p>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-box"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Stock</div>
+                    <div class="sys-kpi-value"><?= $stockCount ?></div>
+                    <div class="sys-kpi-sub">Ready to deploy</div>
+                </div>
             </div>
-            <div class="stat-card stat-used">
-                <h3><?= $usedCount ?></h3>
-                <p><i class="fas fa-tools me-1"></i> Used</p>
+            <div class="sys-kpi-card kpi-slate">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-tools"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Used</div>
+                    <div class="sys-kpi-value"><?= $usedCount ?></div>
+                    <div class="sys-kpi-sub">Assigned / deployed</div>
+                </div>
             </div>
         </div>
 
@@ -837,16 +861,7 @@ $allProducts = getAllProducts($mysqli);
                 }, 5000);
             });
 
-            // Auto-submit for filter selects
-            const searchForm = document.querySelector('form[method="get"]');
-            if (searchForm) {
-                const filterSelects = searchForm.querySelectorAll('select[name="product_id"], select[name="status"]');
-                filterSelects.forEach(select => {
-                    select.addEventListener('change', function() {
-                        searchForm.submit();
-                    });
-                });
-            }
+            // Filters are applied explicitly via the Apply Filters button.
         });
 
         // Download sample Excel file formatted for purchases
