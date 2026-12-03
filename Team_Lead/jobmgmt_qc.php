@@ -295,6 +295,10 @@ if ($filter_emp) {
     $types .= "ssssss";
 }
 
+// Get unique clients for search dropdown
+$clients_query = "SELECT DISTINCT client_name, team_client_name FROM client_master ORDER BY client_name ASC";
+$clients_result = $mysqli->query($clients_query);
+
 // Build WHERE SQL
 $where_sql = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
 
@@ -382,6 +386,8 @@ if ($results->num_rows > 0) {
 ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css"/>
+<!-- Select2 CSS -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <style>
         /* Ash Page Header Banner (Matching Navbar Color) */
         .page-title-container {
@@ -545,6 +551,93 @@ if ($results->num_rows > 0) {
             font-weight: 600 !important;
         }
 
+/* Select2 Custom Style - Exactly matching CE / LE Report (26px height & 11px font) */
+.select2-container .select2-selection--single {
+    height: 26px !important;
+    min-height: 26px !important;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 0.25rem !important;
+    background-color: #fff !important;
+    display: flex !important;
+    align-items: center !important;
+    transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out !important;
+}
+.select2-container--default.select2-container--open .select2-selection--single,
+.select2-container--default.select2-container--focus .select2-selection--single {
+    border-color: #86b7fe !important;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25) !important;
+    outline: 0 !important;
+}
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 24px !important;
+    font-size: 11px !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    color: #212529 !important;
+    padding-left: 0.5rem !important;
+    padding-right: 1.75rem !important;
+}
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 24px !important;
+    right: 6px !important;
+    width: 14px !important;
+    top: 1px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.select2-container--default .select2-selection--single .select2-selection__arrow b {
+    display: none !important;
+}
+.select2-container--default .select2-selection--single .select2-selection__arrow::after {
+    content: "" !important;
+    display: inline-block !important;
+    width: 10px !important;
+    height: 10px !important;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
+    background-repeat: no-repeat !important;
+    background-size: 10px 10px !important;
+    background-position: center !important;
+}
+.select2-dropdown {
+    border: 1px solid #ced4da !important;
+    border-radius: 0.25rem !important;
+    background-color: #fff !important;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+    margin-top: 1px !important;
+    overflow: hidden !important;
+}
+.select2-container--default .select2-search--dropdown {
+    padding: 4px 6px !important;
+}
+.select2-container--default .select2-search--dropdown .select2-search__field {
+    font-size: 11px !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    border: 1px solid #ced4da !important;
+    border-radius: 0.25rem !important;
+    padding: 3px 6px !important;
+    height: 24px !important;
+    outline: none !important;
+}
+.select2-results__options {
+    overflow-x: hidden !important;
+}
+.select2-container--default .select2-results__option {
+    font-size: 11px !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    padding: 4px 10px !important;
+    color: #212529 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+.select2-container--default .select2-results__option--highlighted,
+.select2-container--default .select2-results__option--highlighted[aria-selected],
+.select2-container--default .select2-results__option[aria-selected="true"],
+.select2-container--default .select2-results__option--selected {
+    background-color: #0d6efd !important;
+    color: #ffffff !important;
+}
+
 /* --- Vibrant Color Scheme --- */
 .status-in-progress {
     background-color: #FF6347; 
@@ -697,7 +790,25 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                 
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Client</label>
-                    <input type="text" name="client" placeholder="Client" value="<?=h($filter_client)?>" class="form-control form-control-sm">
+                    <select name="client" id="clientSearchDropdown" class="form-select form-select-sm">
+                        <option value="">All Clients...</option>
+                        <?php if (isset($clients_result) && $clients_result): ?>
+                            <?php 
+                            $displayed_clients = [];
+                            while ($cli = $clients_result->fetch_assoc()): 
+                                $display_name = !empty($cli['team_client_name']) ? $cli['team_client_name'] : $cli['client_name'];
+                                if (!in_array($display_name, $displayed_clients)):
+                                    $displayed_clients[] = $display_name;
+                            ?>
+                                <option value="<?= h($display_name) ?>" <?= $filter_client === $display_name ? 'selected' : '' ?>>
+                                    <?= h($display_name) ?>
+                                </option>
+                            <?php 
+                                endif;
+                            endwhile; 
+                            ?>
+                        <?php endif; ?>
+                    </select>
                 </div>
                 
                 <div class="col-md-2">
@@ -970,7 +1081,13 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     </div>
 </div>
 
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
+$(document).ready(function() {
+    $('#clientSearchDropdown').select2({ width: '100%' });
+});
+
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
   var html = table.outerHTML.replace(/ /g, '%20');

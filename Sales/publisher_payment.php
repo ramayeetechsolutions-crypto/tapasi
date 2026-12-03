@@ -4,6 +4,17 @@ ini_set('display_errors', 1);
 error_reporting(E_ALL);
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
+// Ensure status ENUM supports Partially Paid & Overdue on all servers
+if ($colRes = $mysqli->query("SHOW COLUMNS FROM publisher_payments LIKE 'status'")) {
+    if ($colRow = $colRes->fetch_assoc()) {
+        $colType = $colRow['Type'] ?? '';
+        if (stripos($colType, 'Partially Paid') === false || stripos($colType, 'Overdue') === false) {
+            $mysqli->query("ALTER TABLE publisher_payments MODIFY COLUMN status ENUM('Pending','Paid','Partially Paid','Overdue','Cancelled') DEFAULT 'Pending'");
+        }
+    }
+    $colRes->free();
+}
+
 // --- HELPER FUNCTIONS ---
 function h($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function redirect_with($params =[]) {
@@ -304,7 +315,7 @@ require 'header.php';
     .table td { vertical-align: middle; font-size: 0.9rem; }
     .btn-rounded { border-radius: 50px; }
     .icon-box { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: rgba(52, 152, 219, 0.1); color: #2980b9; margin-right: 15px; }
-    .badge-custom { padding: 6px 12px; font-weight: 600; font-size: 0.75rem; border-radius: 30px; }
+    .badge-custom { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; padding: 5px 12px; font-weight: 600; font-size: 0.75rem; line-height: 1.2; border-radius: 50rem; letter-spacing: 0.01em; }
 </style>
 
 <div class="container-fluid py-4 main-content">
@@ -386,7 +397,7 @@ require 'header.php';
 
                     <div class="col-lg-3 col-md-4 col-sm-6">
                         <label class="form-label fw-bold">Publisher Name *</label>
-                        <select name="client_id" class="form-select shadow-none" id="clientSelect" required onchange="fetchClientDetails(this.value)" <?= $edit_mode ? 'disabled' : '' ?>>
+                        <select name="client_id" class="form-select shadow-none" id="clientSelect" required onchange="fetchClientDetails(this.value)">
                             <option value="">Select Publisher</option>
                             <?php foreach($clients as $client): ?>
                             <option value="<?= h($client['client_id']) ?>" data-country="<?= h($client['country']) ?>" data-frequency="<?= h($client['frequency']) ?>"
@@ -395,7 +406,6 @@ require 'header.php';
                             </option>
                             <?php endforeach; ?>
                         </select>
-                        <?php if($edit_mode): ?><input type="hidden" name="client_id" value="<?= $edit_data['client_id'] ?>"><?php endif; ?>
                     </div>
 
                     <div class="col-lg-3 col-md-4 col-sm-6">

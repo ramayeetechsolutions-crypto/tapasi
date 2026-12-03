@@ -247,7 +247,7 @@ require 'header.php';
     <?php endif; ?>
 
     <!-- 3. STEP: FILTER BAR -->
-    <div class="card mb-4 bg-blue text-white shadow">
+    <div class="card mb-4 bg-white shadow">
       <div class="card-body">
         <form method="get" class="row g-2">
             <div class="col-md-3">
