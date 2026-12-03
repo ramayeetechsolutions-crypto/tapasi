@@ -13,6 +13,10 @@ try {
             $mysqli->query("ALTER TABLE `publisher_master` MODIFY COLUMN `status` VARCHAR(50) DEFAULT 'Active'");
         }
     }
+    $checkClientTeam = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+    if ($checkClientTeam && $checkClientTeam->num_rows === 0) {
+        $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+    }
 } catch (Throwable $e) {}
 
 // Include SimpleXLSX library for Excel import
@@ -241,6 +245,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $frequency = $mysqli->real_escape_string(trim($_POST['frequency'] ?? ''));
         $link = $mysqli->real_escape_string(trim($_POST['link'] ?? ''));
         $payment_mode = $mysqli->real_escape_string(trim($_POST['payment_mode'] ?? ''));
+        $client_team = trim($_POST['client_team'] ?? 'Common');
+        if (!in_array($client_team, ['UQ', 'XML', 'Common'], true)) {
+            $client_team = 'Common';
+        }
+        $client_team = $mysqli->real_escape_string($client_team);
         $status = trim($_POST['status'] ?? 'Active');
         if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
             $status = 'Active';
@@ -253,10 +262,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ref_rate = floatval($_POST['ref_rate'] ?? 0);
 
         $sql = "INSERT INTO client_master 
-            (client_name, team_client_name, initial, company_name, contact_person, email, general_email, invoice_email, production_email, phone, additional_mobile, address, gst_no, additional_address, country, remarks, paypal_email, preferred_communication, preferred_language, created_date, status, word_rate, page_rate, math_rate, ref_rate, currency, date, payment, frequency, link, payment_mode, template, tds_percentage, igst) 
+            (client_name, team_client_name, client_team, initial, company_name, contact_person, email, general_email, invoice_email, production_email, phone, additional_mobile, address, gst_no, additional_address, country, remarks, paypal_email, preferred_communication, preferred_language, created_date, status, word_rate, page_rate, math_rate, ref_rate, currency, date, payment, frequency, link, payment_mode, template, tds_percentage, igst) 
             VALUES (
                 '$client_name', 
                 '$team_client',
+                '$client_team',
                 '$initial', 
                 '$company', 
                 '$contact', 
@@ -327,6 +337,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $frequency = trim($_POST['frequency'] ?? '');
             $link = trim($_POST['link'] ?? '');
             $payment_mode = trim($_POST['payment_mode'] ?? '');
+            $client_team = trim($_POST['client_team'] ?? 'Common');
+            if (!in_array($client_team, ['UQ', 'XML', 'Common'], true)) {
+                $client_team = 'Common';
+            }
             $status = trim($_POST['status'] ?? 'Active');
             if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
                 $status = 'Active';
@@ -338,7 +352,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $math_rate = floatval($_POST['math_rate'] ?? 0);
 
             $stmt = $mysqli->prepare("UPDATE client_master SET
-                client_name=?, team_client_name=?, initial=?, company_name=?, contact_person=?, email=?, general_email=?, invoice_email=?, production_email=?,
+                client_name=?, team_client_name=?, client_team=?, initial=?, company_name=?, contact_person=?, email=?, general_email=?, invoice_email=?, production_email=?,
                 phone=?, additional_mobile=?, address=?, gst_no=?, additional_address=?, country=?, preferred_communication=?, preferred_language=?,
                 word_rate=?, page_rate=?, math_rate=?, ref_rate=?, currency=?, paypal_email=?, date=?,
                 payment=?, frequency=?, link=?, payment_mode=?, remarks=?, status=?
@@ -348,12 +362,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirect_with(['msg'=>'Database error: ' . $mysqli->error,'type'=>'danger']);
             }
             
-            // Total 31 Params
+            // Total 32 Params
             $stmt->bind_param(
-                "sssssssssssssssssddddsssssssssi",
+                "ssssssssssssssssssddddsssssssssi",
                 $client_name,          // 1: s
                 $team_client,          // 2: s
-                $initial,              // 3: s
+                $client_team,          // 3: s
+                $initial,              // 4: s
                 $company,              // 3: s
                 $contact,              // 4: s
                 $email,                // 5: s
@@ -544,7 +559,7 @@ if (!array_key_exists($sort, $sortOptions)) $sort = 'default';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
-$sql = "SELECT cm.client_id, cm.client_name, cm.team_client_name, cm.company_name, cm.contact_person, cm.initial, cm.email_files, cm.email, cm.general_email, cm.invoice_email, cm.production_email, cm.phone, cm.additional_mobile, cm.address, cm.gst_no, cm.additional_address, cm.country, cm.preferred_communication, cm.preferred_language, cm.status, cm.created_date, cm.word_rate, cm.page_rate, cm.math_rate, cm.ref_rate, cm.remarks, cm.currency, cm.paypal_email, cm.nda, cm.date, cm.payment, cm.frequency, cm.link, cm.payment_mode
+$sql = "SELECT cm.client_id, cm.client_name, cm.team_client_name, cm.client_team, cm.company_name, cm.contact_person, cm.initial, cm.email_files, cm.email, cm.general_email, cm.invoice_email, cm.production_email, cm.phone, cm.additional_mobile, cm.address, cm.gst_no, cm.additional_address, cm.country, cm.preferred_communication, cm.preferred_language, cm.status, cm.created_date, cm.word_rate, cm.page_rate, cm.math_rate, cm.ref_rate, cm.remarks, cm.currency, cm.paypal_email, cm.nda, cm.date, cm.payment, cm.frequency, cm.link, cm.payment_mode
      FROM client_master cm WHERE 1=1";
 
 $cond = []; $params = []; $types = '';
@@ -630,13 +645,18 @@ require 'header.php';
         /* Table Styling */
         .table-responsive {
             overflow-x: auto;
+            overflow-y: auto;
+            max-height: calc(100vh - 280px);
             border-radius: 0.5rem;
         }
         .table {
             margin-bottom: 0;
         }
         .table th {
-            background-color:  #6c757d;
+            position: sticky;
+            top: 0;
+            z-index: 8;
+            background-color: #6c757d !important;
             color: white;
             border: none;
             font-size: 0.80rem;
@@ -659,10 +679,12 @@ require 'header.php';
             padding: 0.25rem 0.5rem;
         }
         /* Sticky Actions Column */
+        #clientTable thead th.sticky-actions-col,
         .table th.sticky-actions-col {
             position: sticky !important;
+            top: 0 !important;
             right: 0 !important;
-            z-index: 10 !important;
+            z-index: 120 !important;
             background-color: #6c757d !important;
             box-shadow: -2px 0 6px rgba(0, 0, 0, 0.15) !important;
         }
@@ -675,6 +697,28 @@ require 'header.php';
         }
         .table-hover tbody tr:hover td.sticky-actions-col {
             background-color: #e8f4fd !important;
+        }
+        /* Sticky Front Columns (Sl No. through Frequency) */
+        #clientTable thead th.sticky-left-col,
+        .table th.sticky-left-col {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 120 !important;
+            background-color: #6c757d !important;
+        }
+        .table td.sticky-left-col {
+            position: sticky !important;
+            z-index: 5 !important;
+            background-color: #ffffff !important;
+        }
+        .table-hover tbody tr:hover td.sticky-left-col {
+            background-color: #e8f4fd !important;
+        }
+        .table th.sticky-left-last {
+            box-shadow: 2px 0 6px rgba(0, 0, 0, 0.15) !important;
+        }
+        .table td.sticky-left-last {
+            box-shadow: 2px 0 6px rgba(0, 0, 0, 0.08) !important;
         }
         .status-badge {
             font-size: 0.75rem;
@@ -899,6 +943,16 @@ require 'header.php';
                         </select>
                     </div>
 
+                    <!-- Client Type (UQ / XML / Common) -->
+                    <div class="col-md-3">
+                        <label class="form-label small">Client Type</label>
+                        <select name="client_team" class="form-select form-select-sm">
+                            <option value="Common" <?= ($editClient['client_team'] ?? 'Common')==='Common'?'selected':'' ?>>Common</option>
+                            <option value="UQ" <?= ($editClient['client_team'] ?? '')==='UQ'?'selected':'' ?>>UQ</option>
+                            <option value="XML" <?= ($editClient['client_team'] ?? '')==='XML'?'selected':'' ?>>XML</option>
+                        </select>
+                    </div>
+
                     <!-- Remarks -->
                     <div class="col-md-12 mt-2">
                         <label class="form-label small">Remarks</label>
@@ -1026,11 +1080,12 @@ require 'header.php';
                 <table class="table table-hover align-middle mb-0" id="clientTable">
                     <thead class="table-light">
                         <tr>
-                            <th>Sl No.</th>
-                            <th>Country</th>
-                            <th>Currency</th>
-                            <th>Payment</th>
-                            <th>Frequency</th>
+                            <th class="sticky-left-col">Sl No.</th>
+                            <th class="sticky-left-col">Client Type</th>
+                            <th class="sticky-left-col">Country</th>
+                            <th class="sticky-left-col">Currency</th>
+                            <th class="sticky-left-col">Payment</th>
+                            <th class="sticky-left-col sticky-left-last">Frequency</th>
                             <th>Y0J</th>
                             <th>Initial</th>
                             <th>Client Name</th>
@@ -1054,11 +1109,18 @@ require 'header.php';
                         <?php if($clients && $clients->num_rows):$i=0;
                             while($row = $clients->fetch_assoc()): $i=$i+1;?>
                         <tr>
-                            <td class="text-muted text-center"><?= $i ?></td>
-                            <td><span class="badge bg-light text-dark border"><?= h($row['country']) ?></span></td>
-                            <td><strong><?= h($row['currency'] ?? '') ?></strong></td>
-                            <td><?= h($row['payment'] ?? '') ?></td>
-                            <td><?= h($row['frequency'] ?? '') ?></td>
+                            <td class="text-muted text-center sticky-left-col"><?= $i ?></td>
+                            <td class="sticky-left-col">
+                                <?php
+                                    $ct_val = trim((string)($row['client_team'] ?? 'Common'));
+                                    if ($ct_val === '') $ct_val = 'Common';
+                                ?>
+                                <span class="badge bg-light text-dark border"><?= h($ct_val) ?></span>
+                            </td>
+                            <td class="sticky-left-col"><span class="badge bg-light text-dark border"><?= h($row['country']) ?></span></td>
+                            <td class="sticky-left-col"><strong><?= h($row['currency'] ?? '') ?></strong></td>
+                            <td class="sticky-left-col"><?= h($row['payment'] ?? '') ?></td>
+                            <td class="sticky-left-col sticky-left-last"><?= h($row['frequency'] ?? '') ?></td>
                             <td><span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25"><?= !empty($row['date']) ? h($row['date']) : '—'; ?></span></td>
                             <td><strong><?= h($row['initial']) ?></strong></td>
                             <td class="fw-bold text-primary"><?= h($row['client_name']) ?></td>
@@ -1267,6 +1329,33 @@ require 'header.php';
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const table = document.getElementById('clientTable');
+    if (!table) return;
+    const applyStickyLeftOffsets = () => {
+        const headerCells = table.querySelectorAll('thead tr th.sticky-left-col');
+        if (!headerCells.length) return;
+        const offsets = [];
+        let left = 0;
+        headerCells.forEach((th, idx) => {
+            offsets[idx] = left;
+            th.style.left = left + 'px';
+            left += th.getBoundingClientRect().width;
+        });
+        table.querySelectorAll('tbody tr').forEach(tr => {
+            const cells = tr.querySelectorAll('td.sticky-left-col');
+            cells.forEach((td, idx) => {
+                if (offsets[idx] !== undefined) {
+                    td.style.left = offsets[idx] + 'px';
+                }
+            });
+        });
+    };
+    applyStickyLeftOffsets();
+    window.addEventListener('resize', applyStickyLeftOffsets);
+});
+</script>
     <script>
     // Automatic Currency Selection based on Country Field
     function autoSelectCurrency() {
