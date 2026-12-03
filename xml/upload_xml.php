@@ -702,7 +702,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_all_clients') {
         }
 
         // 1. From client_master (XML & Common only)
-        $res1 = $mysqli->query("SELECT DISTINCT COALESCE(NULLIF(team_client_name, ''), NULLIF(client_name, '')) as c_name FROM client_master WHERE client_name IS NOT NULL AND client_name != '' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common')");
+        $res1 = $mysqli->query("SELECT DISTINCT COALESCE(NULLIF(team_client_name, ''), NULLIF(client_name, '')) as c_name FROM client_master WHERE status IN ('Active', 'Passive') AND client_name IS NOT NULL AND client_name != '' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common')");
         if ($res1) {
             while ($row = $res1->fetch_assoc()) {
                 $name = trim($row['c_name'] ?? '');

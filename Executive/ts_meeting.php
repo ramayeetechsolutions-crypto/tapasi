@@ -276,8 +276,21 @@ if ($stmt_user) {
 $user_employee_name = !empty($user_reporting_manager) ? $user_reporting_manager : $logged_in_name;
 
 // Target Query
-$target_sql = "SELECT SUM(target_limit) as total_target, SUM(leave_count) as total_leave FROM weekly_targets WHERE tm_id = ? AND week_number = ? AND year = ?";
+if ($chk_wtp = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'process_name'")) {
+    if ($chk_wtp->num_rows == 0) {
+        $mysqli->query("ALTER TABLE weekly_targets ADD COLUMN process_name VARCHAR(100) NULL DEFAULT NULL AFTER tm_id");
+    }
+    $chk_wtp->free();
+}
+
+$target_sql = "SELECT SUM(target_limit) as total_target, SUM(leave_count) as total_leave FROM weekly_targets WHERE tm_id = ? AND week_number = ? AND year = ? AND (process_name IS NULL OR process_name = '')";
 $stmt_target = $mysqli->prepare($target_sql);
+
+$target_proc_sql = "SELECT SUM(target_limit) as total_target, SUM(leave_count) as total_leave FROM weekly_targets WHERE tm_id = ? AND week_number = ? AND year = ? AND process_name = ?";
+$stmt_target_proc = $mysqli->prepare($target_proc_sql);
+
+$target_proc_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? AND process_name = ? ORDER BY id DESC LIMIT 1";
+$stmt_target_proc_fallback = $mysqli->prepare($target_proc_fallback_sql);
 
 // TS Production calculation: sum of all completed sections for this employee
 // 1. TS Pages
@@ -338,7 +351,7 @@ $external_error_sql = "SELECT COUNT(*) as error_count FROM article_errors WHERE 
 $stmt_external_error = $mysqli->prepare($external_error_sql);
 
 // Fallback query to get the latest target if current week has no target assigned
-$target_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? ORDER BY id DESC LIMIT 1";
+$target_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? AND (process_name IS NULL OR process_name = '') ORDER BY id DESC LIMIT 1";
 $stmt_target_fallback = $mysqli->prepare($target_fallback_sql);
 
 // 2. Fetch all team members under this TL with Filters & Ascending Order
@@ -351,6 +364,7 @@ if (!empty($user_employee_name)) {
                  AND (
                      FIND_IN_SET('3', em.process) 
                      OR FIND_IN_SET('20', em.process) 
+                     OR FIND_IN_SET('38', em.process)
                      OR FIND_IN_SET('68', em.process) 
                      OR FIND_IN_SET('67', em.process)
                      OR FIND_IN_SET('9', em.process)
@@ -414,15 +428,36 @@ if (!empty($user_employee_name)) {
             $process_ids = $row['process'];
             $process_names_array = [];
             if (!empty($process_ids) && $process_ids != '0') {
-                $process_sql = "SELECT process_name FROM process_master WHERE process_id IN ($process_ids)";
+                $process_sql = "SELECT process_id, process_name FROM process_master WHERE process_id IN ($process_ids) ORDER BY FIELD(process_id, $process_ids)";
                 $process_res = $mysqli->query($process_sql);
                 if ($process_res) {
                     while($p_row = $process_res->fetch_assoc()) {
-                        $process_names_array[] = $p_row['process_name'];
+                        $process_names_array[] = trim($p_row['process_name']);
                     }
                 }
             }
-            $process_name_final = !empty($process_names_array) ? implode(", ", $process_names_array) : 'CE';
+            if (empty($process_names_array)) {
+                $process_names_array = ['TS'];
+            }
+
+            // If Process Filter checkboxes are active, show only the matching process rows
+            if (!empty($filter_process) && is_array($filter_process)) {
+                $allowed_filter_names = [];
+                foreach ($filter_process as $fp_val) {
+                    $fp_val = trim((string)$fp_val);
+                    if ($fp_val === '') continue;
+                    $allowed_filter_names[] = strtoupper($fp_val);
+                    if (isset($id_to_name[$fp_val])) {
+                        $allowed_filter_names[] = strtoupper($id_to_name[$fp_val]);
+                    }
+                }
+                $filtered_procs = array_values(array_filter($process_names_array, function($pn) use ($allowed_filter_names) {
+                    return in_array(strtoupper($pn), $allowed_filter_names, true);
+                }));
+                if (!empty($filtered_procs)) {
+                    $process_names_array = $filtered_procs;
+                }
+            }
             
             // Experience Calculation
             $exp_str = '-';
@@ -440,61 +475,8 @@ if (!empty($user_employee_name)) {
                     $exp_str = '-';
                 }
             }
-            
-            // Get Target & Leave
-            $target = 0;
-            $leave_count = 0;
-            if ($stmt_target) {
-                $stmt_target->bind_param("sii", $emp_username, $w1, $filter_year);
-                $stmt_target->execute();
-                $res_target = $stmt_target->get_result()->fetch_assoc();
-                $target = $res_target['total_target'] ?? 0;
-                $leave_count = (int)($res_target['total_leave'] ?? 0);
-                
-                // Fallback target if empty
-                if ($target == 0 && isset($stmt_target_fallback)) {
-                    $stmt_target_fallback->bind_param("s", $emp_username);
-                    $stmt_target_fallback->execute();
-                    $res_fallback = $stmt_target_fallback->get_result()->fetch_assoc();
-                    $base_target = $res_fallback['target_limit'] ?? 0;
-                    $target = $base_target;
-                }
-            }
-            
-            // Get Production (Sum of only the sections completed by this employee)
-            $production = 0;
-            if ($stmt_ts_prod) {
-                $stmt_ts_prod->bind_param("sssss", $emp_username, $emp_username, $emp_username, $w1_from, $w1_to);
-                $stmt_ts_prod->execute();
-                $res_ts = $stmt_ts_prod->get_result()->fetch_assoc();
-                $production += (int)($res_ts['total_prod'] ?? 0);
-            }
-            if ($stmt_tables_prod) {
-                $stmt_tables_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                $stmt_tables_prod->execute();
-                $res_tbl = $stmt_tables_prod->get_result()->fetch_assoc();
-                $production += (int)($res_tbl['total_prod'] ?? 0);
-            }
-            if ($stmt_table_fqa_prod) {
-                $stmt_table_fqa_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                $stmt_table_fqa_prod->execute();
-                $res_tbl_fqa = $stmt_table_fqa_prod->get_result()->fetch_assoc();
-                $production += (int)($res_tbl_fqa['total_prod'] ?? 0);
-            }
-            if ($stmt_wp_prod) {
-                $stmt_wp_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                $stmt_wp_prod->execute();
-                $res_wp = $stmt_wp_prod->get_result()->fetch_assoc();
-                $production += (int)($res_wp['total_prod'] ?? 0);
-            }
-            if ($stmt_ts_fqa_prod) {
-                $stmt_ts_fqa_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                $stmt_ts_fqa_prod->execute();
-                $res_ts_fqa = $stmt_ts_fqa_prod->get_result()->fetch_assoc();
-                $production += (int)($res_ts_fqa['total_prod'] ?? 0);
-            }
-            
-            // Get Internal & External Errors
+
+            // Get Internal & External Errors (shared per TM)
             $internal_errors = 0;
             if ($stmt_internal_error) {
                 $stmt_internal_error->bind_param("sss", $emp_name, $w1_from, $w1_to);
@@ -515,58 +497,146 @@ if (!empty($user_employee_name)) {
             $external_err_points = $external_errors * 4;
             $total_error_points = $internal_err_points + $external_err_points;
 
-            // Calculations based on formulas:
-            // Production points = Production / (Target / 100)
-            if ($target > 0) {
-                $production_points = round($production / ($target / 100), 2);
-                $prod_pct = round(($production / $target) * 100, 2);
-            } else {
-                $production_points = $production;
-                $prod_pct = 0;
-            }
+            $proc_count = count($process_names_array);
+            foreach ($process_names_array as $proc_name) {
+                // Get Target & Leave for this specific Process
+                $target = 0;
+                $leave_count = 0;
+                if ($stmt_target_proc) {
+                    $stmt_target_proc->bind_param("siis", $emp_username, $w1, $filter_year, $proc_name);
+                    $stmt_target_proc->execute();
+                    $res_tp = $stmt_target_proc->get_result()->fetch_assoc();
+                    $target = (float)($res_tp['total_target'] ?? 0);
+                    $leave_count = (int)($res_tp['total_leave'] ?? 0);
+                }
+                if ($target == 0 && $stmt_target_proc_fallback) {
+                    $stmt_target_proc_fallback->bind_param("ss", $emp_username, $proc_name);
+                    $stmt_target_proc_fallback->execute();
+                    $res_tpf = $stmt_target_proc_fallback->get_result()->fetch_assoc();
+                    $target = (float)($res_tpf['target_limit'] ?? 0);
+                }
+                // Legacy fallback (rows without process_name) for PAG/TS or single-process TM
+                if ($target == 0 && (in_array($proc_name, ['PAG', 'TS', 'Paginator-TS'], true) || $proc_count === 1) && $stmt_target) {
+                    $stmt_target->bind_param("sii", $emp_username, $w1, $filter_year);
+                    $stmt_target->execute();
+                    $res_target = $stmt_target->get_result()->fetch_assoc();
+                    $target = (float)($res_target['total_target'] ?? 0);
+                    if ($leave_count == 0) {
+                        $leave_count = (int)($res_target['total_leave'] ?? 0);
+                    }
+                    if ($target == 0 && isset($stmt_target_fallback)) {
+                        $stmt_target_fallback->bind_param("s", $emp_username);
+                        $stmt_target_fallback->execute();
+                        $res_fallback = $stmt_target_fallback->get_result()->fetch_assoc();
+                        $target = (float)($res_fallback['target_limit'] ?? 0);
+                    }
+                }
 
-            // Accuracy % = (Production points - Errors points) / Production points * 100
-            $accuracy = 0;
-            if ($production_points > 0) {
-                $accuracy = round((($production_points - $total_error_points) / $production_points) * 100, 2);
-                if ($accuracy < 0) $accuracy = 0;
-                if ($accuracy > 100) $accuracy = 100;
-            } elseif ($production > 0) {
-                $accuracy = round((($production - $total_error_points) / $production) * 100, 2);
-                if ($accuracy < 0) $accuracy = 0;
-                if ($accuracy > 100) $accuracy = 100;
-            }
+                // Get Production for this specific Process
+                $production = 0;
+                if ($proc_name === 'TAB/IMG' && $stmt_tables_prod) {
+                    $stmt_tables_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                    $stmt_tables_prod->execute();
+                    $res_tbl = $stmt_tables_prod->get_result()->fetch_assoc();
+                    $production = (int)($res_tbl['total_prod'] ?? 0);
+                } elseif ($proc_name === 'PRE-PAG' && $stmt_wp_prod) {
+                    $stmt_wp_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                    $stmt_wp_prod->execute();
+                    $res_wp = $stmt_wp_prod->get_result()->fetch_assoc();
+                    $production = (int)($res_wp['total_prod'] ?? 0);
+                } elseif (in_array($proc_name, ['PAG', 'TS', 'Paginator-TS'], true) && $stmt_ts_prod) {
+                    $stmt_ts_prod->bind_param("sssss", $emp_username, $emp_username, $emp_username, $w1_from, $w1_to);
+                    $stmt_ts_prod->execute();
+                    $res_ts = $stmt_ts_prod->get_result()->fetch_assoc();
+                    $production = (int)($res_ts['total_prod'] ?? 0);
+                } else {
+                    if ($stmt_ts_prod) {
+                        $stmt_ts_prod->bind_param("sssss", $emp_username, $emp_username, $emp_username, $w1_from, $w1_to);
+                        $stmt_ts_prod->execute();
+                        $res_ts = $stmt_ts_prod->get_result()->fetch_assoc();
+                        $production += (int)($res_ts['total_prod'] ?? 0);
+                    }
+                    if ($stmt_tables_prod) {
+                        $stmt_tables_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                        $stmt_tables_prod->execute();
+                        $res_tbl = $stmt_tables_prod->get_result()->fetch_assoc();
+                        $production += (int)($res_tbl['total_prod'] ?? 0);
+                    }
+                    if ($stmt_table_fqa_prod) {
+                        $stmt_table_fqa_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                        $stmt_table_fqa_prod->execute();
+                        $res_tbl_fqa = $stmt_table_fqa_prod->get_result()->fetch_assoc();
+                        $production += (int)($res_tbl_fqa['total_prod'] ?? 0);
+                    }
+                    if ($stmt_wp_prod) {
+                        $stmt_wp_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                        $stmt_wp_prod->execute();
+                        $res_wp = $stmt_wp_prod->get_result()->fetch_assoc();
+                        $production += (int)($res_wp['total_prod'] ?? 0);
+                    }
+                    if ($stmt_ts_fqa_prod) {
+                        $stmt_ts_fqa_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                        $stmt_ts_fqa_prod->execute();
+                        $res_ts_fqa = $stmt_ts_fqa_prod->get_result()->fetch_assoc();
+                        $production += (int)($res_ts_fqa['total_prod'] ?? 0);
+                    }
+                }
 
-            // Net Production % = Production % - Total Error Points
-            $net_prod_pct = ($target > 0) ? round($prod_pct - $total_error_points, 2) : 0;
-            if ($net_prod_pct < 0) $net_prod_pct = 0;
-            $net_prod_decimal = $net_prod_pct / 100;
-            
-            $team_data[] = [
-                'id' => $emp_username,
-                'name' => $emp_name,
-                'process' => $process_name_final,
-                'exp' => $exp_str,
-                'target' => $target,
-                'production' => $production,
-                'prod_points' => $production_points,
-                'internal_errors' => $internal_errors,
-                'internal_err_points' => $internal_err_points,
-                'external_errors' => $external_errors,
-                'external_err_points' => $external_err_points,
-                'errors' => ($internal_errors + $external_errors),
-                'err_points' => $total_error_points,
-                'prod_pct' => $prod_pct,
-                'accuracy' => $accuracy,
-                'net_prod_pct' => $net_prod_pct,
-                'net_prod_decimal' => $net_prod_decimal,
-                'leave' => $leave_count
-            ];
+                // Calculations based on formulas:
+                // Production points = Production / (Target / 100)
+                if ($target > 0) {
+                    $production_points = round($production / ($target / 100), 2);
+                    $prod_pct = round(($production / $target) * 100, 2);
+                } else {
+                    $production_points = $production;
+                    $prod_pct = 0;
+                }
+
+                // Accuracy % = (Production points - Errors points) / Production points * 100
+                $accuracy = 0;
+                if ($production_points > 0) {
+                    $accuracy = round((($production_points - $total_error_points) / $production_points) * 100, 2);
+                    if ($accuracy < 0) $accuracy = 0;
+                    if ($accuracy > 100) $accuracy = 100;
+                } elseif ($production > 0) {
+                    $accuracy = round((($production - $total_error_points) / $production) * 100, 2);
+                    if ($accuracy < 0) $accuracy = 0;
+                    if ($accuracy > 100) $accuracy = 100;
+                }
+
+                // Net Production % = Production % - Total Error Points
+                $net_prod_pct = ($target > 0) ? round($prod_pct - $total_error_points, 2) : 0;
+                if ($net_prod_pct < 0) $net_prod_pct = 0;
+                $net_prod_decimal = $net_prod_pct / 100;
+                
+                $team_data[] = [
+                    'id' => $emp_username,
+                    'name' => $emp_name,
+                    'process' => $proc_name,
+                    'exp' => $exp_str,
+                    'target' => $target,
+                    'production' => $production,
+                    'prod_points' => $production_points,
+                    'internal_errors' => $internal_errors,
+                    'internal_err_points' => $internal_err_points,
+                    'external_errors' => $external_errors,
+                    'external_err_points' => $external_err_points,
+                    'errors' => ($internal_errors + $external_errors),
+                    'err_points' => $total_error_points,
+                    'prod_pct' => $prod_pct,
+                    'accuracy' => $accuracy,
+                    'net_prod_pct' => $net_prod_pct,
+                    'net_prod_decimal' => $net_prod_decimal,
+                    'leave' => $leave_count
+                ];
+            }
         }
         $stmt_tm->close();
     }
 }
 if($stmt_target) $stmt_target->close();
+if($stmt_target_proc) $stmt_target_proc->close();
+if($stmt_target_proc_fallback) $stmt_target_proc_fallback->close();
 if($stmt_ts_prod) $stmt_ts_prod->close();
 if($stmt_tables_prod) $stmt_tables_prod->close();
 if($stmt_table_fqa_prod) $stmt_table_fqa_prod->close();
@@ -1425,7 +1495,15 @@ if (!empty($team_data)) {
     const teamData = <?= json_encode($team_data) ?>;
     
     // Extract data for chart
-    const chartLabels = teamData.map(emp => emp.name.split(' ')); // Splits name into multiple lines if needed
+    const empRowCounts = {};
+    teamData.forEach(emp => { empRowCounts[emp.id] = (empRowCounts[emp.id] || 0) + 1; });
+    const chartLabels = teamData.map(emp => {
+        const parts = emp.name.split(' ');
+        if (empRowCounts[emp.id] > 1 && emp.process) {
+            parts.push('(' + emp.process + ')');
+        }
+        return parts;
+    });
     const netProdValues = teamData.map(emp => (parseFloat(emp.net_prod_decimal) || 0) * 100);
     const accuracyValues = teamData.map(emp => parseFloat(emp.accuracy) || 0);
 

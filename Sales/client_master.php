@@ -41,31 +41,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     
     if (isset($_FILES['excel_file']) && $_FILES['excel_file']['error'] === 0) {
         
-        if (!file_exists($libPath)) {
-            redirect_with(['msg' => 'SimpleXLSX library not found. Please install it.', 'type' => 'danger']);
+        $rows = null;
+        $ext = strtolower(pathinfo($_FILES['excel_file']['name'] ?? '', PATHINFO_EXTENSION));
+        if ($ext === 'csv') {
+            if (($handle = fopen($_FILES['excel_file']['tmp_name'], 'r')) !== false) {
+                $rows = [];
+                while (($data = fgetcsv($handle)) !== false) {
+                    if (!empty($data) && count(array_filter($data, fn($v) => trim((string)$v) !== '')) > 0) {
+                        if (empty($rows) && isset($data[0])) {
+                            $data[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$data[0]);
+                        }
+                        $rows[] = $data;
+                    }
+                }
+                fclose($handle);
+            }
+        } else {
+            if (!file_exists($libPath)) {
+                redirect_with(['msg' => 'SimpleXLSX library not found. Please install it.', 'type' => 'danger']);
+            }
+            require_once $libPath;
+            $xlsx = Shuchkin\SimpleXLSX::parse($_FILES['excel_file']['tmp_name']);
+            if ($xlsx) {
+                $rows = $xlsx->rows();
+            }
         }
-        
-        require_once $libPath;
-        $xlsx = Shuchkin\SimpleXLSX::parse($_FILES['excel_file']['tmp_name']);
 
-        if ($xlsx) {
-            $rows = $xlsx->rows();
+        if ($rows !== null) {
             $count_added = 0;
             $count_updated = 0;
             $count_skipped = 0;
             $errors =[];
 
+            // Detect whether Client Type is in Column B (index 1) or legacy Column V (index 21)
+            $header_col_1 = strtolower(trim((string)($rows[0][1] ?? '')));
+            $client_type_front = (strpos($header_col_1, 'client type') !== false || strpos($header_col_1, 'client_type') !== false);
+
             foreach ($rows as $k => $r) {
                 if ($k === 0) continue; // Skip Header row
 
                 try {
-                    $country = trim($r[1] ?? 'India');         // B: Country
-                    $currency = trim($r[2] ?? '');             // C: Currency
-                    $payment = trim($r[3] ?? '');              // D: Payment
-                    $frequency = trim($r[4] ?? '');            // E: Frequency
+                    if ($client_type_front) {
+                        $client_team_raw = trim($r[1] ?? 'Common'); // B: Client Type
+                        $off = 1;
+                    } else {
+                        $client_team_raw = trim($r[21] ?? 'Common'); // V: Legacy Client Type
+                        $off = 0;
+                    }
+                    $client_team = in_array($client_team_raw, ['UQ', 'XML', 'Common'], true) ? $client_team_raw : 'Common';
+
+                    $country = trim($r[1 + $off] ?? 'India');         // Country
+                    $currency = trim($r[2 + $off] ?? '');             // Currency
+                    $payment = trim($r[3 + $off] ?? '');              // Payment
+                    $frequency = trim($r[4 + $off] ?? '');            // Frequency
                     
                     // Handle Y0J (Year Only)
-                    $date_raw = $r[5] ?? '';
+                    $date_raw = $r[5 + $off] ?? '';
                     $date = date('Y'); // Default to current year
                     if (!empty($date_raw)) {
                         if (is_numeric($date_raw)) {
@@ -85,21 +116,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         }
                     }
 
-                    $initial = trim($r[6] ?? '');              // G: Initial
-                    $client_name = trim($r[7] ?? '');          // H: Client Name
-                    $team_client_name = trim($r[8] ?? '');     // I: Team Client name (NEW)
-                    $company_name = trim($r[9] ?? '');         // J: Invoice name
-                    $address = trim($r[10] ?? '');             // K: Invoice address
-                    $gst_no = trim($r[11] ?? '');              // L: GST No.
-                    $invoice_email = trim($r[12] ?? '');       // M: Email Invoice
-                    $email_files = trim($r[13] ?? '');         // N: Email Files
-                    $email = trim($r[14] ?? '');               // O: Payment Queries
-                    $link = trim($r[15] ?? '');                // P: Link
-                    $phone = trim($r[16] ?? '');               // Q: Contact Number
-                    $contact_person = trim($r[17] ?? '');      // R: Contact Person
-                    $payment_mode = trim($r[18] ?? '');        // S: Pay Mode
-                    $remarks = trim($r[19] ?? '');             // T: Remarks
-                    $status = trim($r[20] ?? 'Active');        // U: Status
+                    $initial = trim($r[6 + $off] ?? '');              // Initial
+                    $client_name = trim($r[7 + $off] ?? '');          // Client Name
+                    $team_client_name = trim($r[8 + $off] ?? '');     // Team Client name
+                    $company_name = trim($r[9 + $off] ?? '');         // Invoice name
+                    $address = trim($r[10 + $off] ?? '');             // Invoice address
+                    $gst_no = trim($r[11 + $off] ?? '');              // GST No.
+                    $invoice_email = trim($r[12 + $off] ?? '');       // Email Invoice
+                    $email_files = trim($r[13 + $off] ?? '');         // Email Files
+                    $email = trim($r[14 + $off] ?? '');               // Payment Queries
+                    $link = trim($r[15 + $off] ?? '');                // Link
+                    $phone = trim($r[16 + $off] ?? '');               // Contact Number
+                    $contact_person = trim($r[17 + $off] ?? '');      // Contact Person
+                    $payment_mode = trim($r[18 + $off] ?? '');        // Pay Mode
+                    $remarks = trim($r[19 + $off] ?? '');             // Remarks
+                    $status = trim($r[20 + $off] ?? 'Active');        // Status
 
                     // Created Date is handled automatically now since it's removed from excel
                     $created_date = date('Y-m-d H:i:s');
@@ -115,6 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     // Escape all string variables to prevent SQL break on special characters/quotes
                     $e_client_name = $mysqli->real_escape_string($client_name);
                     $e_team_client_name = $mysqli->real_escape_string($team_client_name);
+                    $e_client_team = $mysqli->real_escape_string($client_team);
                     $e_initial = $mysqli->real_escape_string($initial);
                     $e_company_name = $mysqli->real_escape_string($company_name);
                     $e_contact_person = $mysqli->real_escape_string($contact_person);
@@ -142,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     
                     if ($check_stmt->num_rows > 0) {
                         $sql = "UPDATE client_master SET 
-                                team_client_name = '$e_team_client_name', initial = '$e_initial', company_name = '$e_company_name', contact_person = '$e_contact_person', 
+                                team_client_name = '$e_team_client_name', client_team = '$e_client_team', initial = '$e_initial', company_name = '$e_company_name', contact_person = '$e_contact_person', 
                                 email = '$e_email', email_files = '$e_email_files', invoice_email = '$e_invoice_email', 
                                 phone = '$e_phone', address = '$e_address', gst_no = '$e_gst_no', country = '$e_country', remarks = '$e_remarks', 
                                 status = '$e_status', currency = '$e_currency', 
@@ -158,14 +190,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         }
                     } else {
                         $sql = "INSERT INTO client_master 
-                                (client_name, team_client_name, initial, company_name, contact_person, email, email_files, 
+                                (client_name, team_client_name, client_team, initial, company_name, contact_person, email, email_files, 
                                 invoice_email, phone, address, country, remarks, 
                                 status, currency, date, payment, frequency, link, payment_mode, created_date, 
                                 general_email, production_email, additional_mobile, additional_address, 
                                 preferred_communication, preferred_language, paypal_email, nda, 
                                 word_rate, page_rate, math_rate, ref_rate, gst_no, template, tds_percentage, igst) 
                                 VALUES 
-                                ('$e_client_name', '$e_team_client_name', '$e_initial', '$e_company_name', '$e_contact_person', '$e_email', '$e_email_files', 
+                                ('$e_client_name', '$e_team_client_name', '$e_client_team', '$e_initial', '$e_company_name', '$e_contact_person', '$e_email', '$e_email_files', 
                                 '$e_invoice_email', '$e_phone', '$e_address', '$e_country', '$e_remarks', 
                                 '$e_status', '$e_currency', '$e_date', '$e_payment', '$e_frequency', '$e_link', '$e_payment_mode', '$e_created_date', 
                                 '', '', '', '', 'Email', 'English', '', '', 0, 0, 0, 0, '$e_gst_no', '', 0, 0)";
@@ -531,6 +563,7 @@ if ($currencyResult) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
+$fclient_team = trim($_GET['client_team'] ?? '');
 $sort = $_GET['sort'] ?? 'default';
 $sortOptions = [
     'default'          => ['label' => 'Default Order', 'col' => ''],
@@ -572,6 +605,11 @@ if ($q !== '') {
 if (in_array($fstatus, ['Active', 'Passive', 'Inactive'])) {
     $cond[] = "cm.status=?";
     $params[] = $fstatus;
+    $types .= 's';
+}
+if (in_array($fclient_team, ['UQ', 'XML', 'Common'], true)) {
+    $cond[] = "COALESCE(NULLIF(cm.client_team, ''), 'Common') = ?";
+    $params[] = $fclient_team;
     $types .= 's';
 }
 
@@ -1038,12 +1076,20 @@ require 'header.php';
     <div class="card mb-4">
         <div class="card-body py-3">
             <form method="get" class="row g-2 align-items-center">
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white text-muted border-end-0"><i class="fas fa-search"></i></span>
                         <input type="text" name="q" class="form-control border-start-0 ps-0" 
                                placeholder="Sort by client / company / contact / email / country / remarks..." value="<?= h($q) ?>">
                     </div>
+                </div>
+                <div class="col-md-2">
+                    <select name="client_team" class="form-select form-select-sm" id="clientTeamFilter">
+                        <option value="">Sort by Client Type</option>
+                        <option value="UQ" <?= $fclient_team==='UQ'?'selected':'' ?>>UQ</option>
+                        <option value="XML" <?= $fclient_team==='XML'?'selected':'' ?>>XML</option>
+                        <option value="Common" <?= $fclient_team==='Common'?'selected':'' ?>>Common</option>
+                    </select>
                 </div>
                 <div class="col-md-2">
                     <select name="status" class="form-select form-select-sm" id="statusFilter">
@@ -1263,8 +1309,8 @@ require 'header.php';
                         <div class="row bg-light rounded p-3 mb-4 shadow-sm border">
                             <div class="col-md-8">
                                 <div>
-                                    <label class="form-label fw-bold text-dark">Select Excel File (.xlsx, .xls)</label>
-                                    <input type="file" name="excel_file" class="form-control" accept=".xlsx, .xls" required>
+                                    <label class="form-label fw-bold text-dark">Select Excel / CSV File (.xlsx, .xls, .csv)</label>
+                                    <input type="file" name="excel_file" class="form-control" accept=".xlsx, .xls, .csv" required>
                                     <small class="text-muted d-block mt-1"><i class="fas fa-info-circle me-1"></i>Maximum file size: 10MB</small>
                                 </div>
                             </div>
@@ -1276,7 +1322,7 @@ require 'header.php';
                         </div>
                         
                         <div class="alert alert-secondary border-0 shadow-sm">
-                            <h6 class="fw-bold text-dark mb-3"><i class="fas fa-list-ol me-2 text-primary"></i>Excel Format Requirements (21 Columns):</h6>
+                            <h6 class="fw-bold text-dark mb-3"><i class="fas fa-list-ol me-2 text-primary"></i>Excel Format Requirements (22 Columns):</h6>
                             <p class="mb-2 text-muted small">Your Excel file must strictly follow this exact column ordering. Do not skip or add columns.</p>
                            <div class="table-responsive bg-white rounded shadow-sm border mb-3">
                                 <table class="table table-sm table-bordered mb-0 align-middle">
@@ -1288,13 +1334,14 @@ require 'header.php';
                                         </tr>
                                     </thead>
                                     <tbody class="small text-center">
-                                        <tr><td>A</td><td>Sl No.</td><td>H</td><td class="fw-bold text-primary">Client Name (Req)</td><td>O</td><td>Payment Queries</td></tr>
-                                        <tr><td>B</td><td>Country</td><td>I</td><td class="fw-bold text-success">Team Client name</td><td>P</td><td>Link</td></tr>
-                                        <tr><td>C</td><td>Currency</td><td>J</td><td>Invoice name</td><td>Q</td><td>Contact Number</td></tr>
-                                        <tr><td>D</td><td>Payment</td><td>K</td><td>Invoice address</td><td>R</td><td>Contact Person</td></tr>
-                                        <tr><td>E</td><td>Frequency</td><td>L</td><td class="fw-bold text-dark">GST No.</td><td>S</td><td>Pay Mode</td></tr>
-                                        <tr><td>F</td><td>Y0J</td><td>M</td><td>Email Invoice</td><td>T</td><td>Remarks</td></tr>
-                                        <tr><td>G</td><td>Initial</td><td>N</td><td>Email Files</td><td>U</td><td>Status</td></tr>
+                                        <tr><td>A</td><td>Sl No.</td><td>I</td><td class="fw-bold text-primary">Client Name (Req)</td><td>Q</td><td>Link</td></tr>
+                                        <tr><td>B</td><td class="fw-bold text-primary">Client Type (UQ/XML/Common)</td><td>J</td><td class="fw-bold text-success">Team Client name</td><td>R</td><td>Contact Number</td></tr>
+                                        <tr><td>C</td><td>Country</td><td>K</td><td>Invoice name</td><td>S</td><td>Contact Person</td></tr>
+                                        <tr><td>D</td><td>Currency</td><td>L</td><td>Invoice address</td><td>T</td><td>Pay Mode</td></tr>
+                                        <tr><td>E</td><td>Payment</td><td>M</td><td class="fw-bold text-dark">GST No.</td><td>U</td><td>Remarks</td></tr>
+                                        <tr><td>F</td><td>Frequency</td><td>N</td><td>Email Invoice</td><td>V</td><td>Status</td></tr>
+                                        <tr><td>G</td><td>Y0J</td><td>O</td><td>Email Files</td><td></td><td></td></tr>
+                                        <tr><td>H</td><td>Initial</td><td>P</td><td>Payment Queries</td><td></td><td></td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1388,9 +1435,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Download sample Excel file formatted for clients
     function downloadSample() {
-        const sampleContent = "Sl No.,Country,Currency,Payment,Frequency,Y0J,Initial,Client Name,Team Client name,Invoice name,Invoice address,GST No.,Email Invoice,Email Files,Payment Queries,Link,Contact Number,Contact Person,Pay Mode,Remarks,Status\n" +
-                             "1,India,INR,Net 30,Monthly,2026,ABC,ABC Corp,Team Alpha,ABC Inc.,123 Main St Tamilnadu,22AAAAA0000A1Z5,inv@abc.com,files@abc.com,pay@abc.com,https://abc.com,9876543210,John Doe,Bank,Standard client,Active\n" +
-                             "2,USA,USD,Due on Receipt,Weekly,2026,XYZ,XYZ LLC,Team Beta,XYZ LLC,456 Market St,,billing@xyz.com,,,https://xyz.com,1234567890,Jane Smith,PayPal,Requires early invoicing,Active";
+        const sampleContent = "Sl No.,Client Type,Country,Currency,Payment,Frequency,Y0J,Initial,Client Name,Team Client name,Invoice name,Invoice address,GST No.,Email Invoice,Email Files,Payment Queries,Link,Contact Number,Contact Person,Pay Mode,Remarks,Status\n" +
+                             "1,UQ,India,INR,Net 30,Monthly,2026,ABC,ABC Corp,Team Alpha,ABC Inc.,123 Main St Tamilnadu,22AAAAA0000A1Z5,inv@abc.com,files@abc.com,pay@abc.com,https://abc.com,9876543210,John Doe,Bank,Standard client,Active\n" +
+                             "2,Common,USA,USD,Due on Receipt,Weekly,2026,XYZ,XYZ LLC,Team Beta,XYZ LLC,456 Market St,,billing@xyz.com,,,https://xyz.com,1234567890,Jane Smith,PayPal,Requires early invoicing,Active";
         
         const blob = new Blob([sampleContent], { type: 'text/csv;charset=utf-8;' });
         const url = window.URL.createObjectURL(blob);

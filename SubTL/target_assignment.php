@@ -8,6 +8,100 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start(); 
 }
 
+// Auto-add process_name column to weekly_targets for process-wise targets
+$check_wt_proc = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'process_name'");
+if ($check_wt_proc && $check_wt_proc->num_rows == 0) {
+    $mysqli->query("ALTER TABLE weekly_targets ADD COLUMN process_name VARCHAR(100) NULL DEFAULT NULL AFTER tm_id");
+}
+
+// Helper: Calculate live achieved count for CE, Reference-CE, and FQA-CE
+function getProcessLiveAchieved($mysqli, $tm_username, $process_name, $from_date, $to_date) {
+    $proc = trim((string)$process_name);
+    if ($proc === 'CE') {
+        $sql = "SELECT COALESCE(SUM(COALESCE(NULLIF(c.word_count,0), NULLIF(j.word_count,0), 0)), 0) AS total
+                FROM jobs j
+                LEFT JOIN ce c ON j.job_id = c.job_id
+                WHERE (c.assigned_to_content = ? OR (c.assigned_to_content IS NULL AND j.assigned_ce = ?))
+                  AND (c.ce_status = 'Completed' OR (c.ce_status IS NULL AND c.status IN ('Completed', 'CE Done', 'CE & REF Done')))
+                  AND DATE(COALESCE(c.ce_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("ssss", $tm_username, $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'Reference-CE' || $proc === 'CE-REF') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(c.ref,''), 0) AS UNSIGNED)), 0) AS total
+                FROM ce c
+                WHERE c.assigned_to_img = ?
+                  AND (c.ref_status = 'Completed' OR (c.ref_status IS NULL AND c.status IN ('Completed', 'REF Done', 'CE & REF Done')))
+                  AND DATE(COALESCE(c.ref_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sss", $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'FQA-CE') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(c.fqa_count,''), 0) AS UNSIGNED)), 0) AS total
+                FROM jobs j
+                LEFT JOIN ce c ON j.job_id = c.job_id
+                WHERE (j.assigned_to = ? OR c.done_by = ?)
+                  AND (c.fqa_status = 'Completed' OR (c.fqa_status IS NULL AND c.status = 'Completed'))
+                  AND DATE(COALESCE(c.fqa_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("ssss", $tm_username, $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'TAB/IMG') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(p.tables_count,''), 0) AS UNSIGNED)), 0) AS total
+                FROM pag p
+                WHERE p.assigned_to_table = ?
+                  AND p.table_status = 'Completed'
+                  AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sss", $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'PRE-PAG') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(p.wp_count,''), 0) AS UNSIGNED)), 0) AS total
+                FROM pag p
+                WHERE p.assigned_to_img = ?
+                  AND p.word_status IN ('Completed', 'W-Complete', 'ID_Complete')
+                  AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sss", $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'PAG' || $proc === 'TS' || $proc === 'Paginator-TS') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(p.pages,''), 0) AS UNSIGNED)), 0) AS total
+                FROM jobs j
+                LEFT JOIN pag p ON j.job_id = p.job_id
+                WHERE (p.assigned_to_pag = ? OR p.done_by = ? OR j.assigned_to = ?)
+                  AND (p.pag_status_col = 'Completed' OR p.status IN ('Completed', 'Done'))
+                  AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sssss", $tm_username, $tm_username, $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    }
+    return null;
+}
+
 // Check if user is logged in
 if (!isset($_SESSION['uid'])) {
     header("Location: ../index.php");
@@ -216,7 +310,7 @@ if ($is_uq_team) {
     // Fetch TMs for Filter Dropdown, Assign Form, and Target Revision
     if (!empty($active_list)) {
         $in_list = "'" . implode("','", array_map([$mysqli, 'real_escape_string'], $active_list)) . "'";
-        $query = "SELECT DISTINCT employee_id, employee_name, employee_username 
+        $query = "SELECT DISTINCT employee_id, employee_name, employee_username, process 
                   FROM employee_master 
                   WHERE employee_username IN ($in_list)
                     AND (status = 'Active' OR status IS NULL OR status = '')
@@ -251,7 +345,7 @@ if ($is_uq_team) {
     
     if (!empty($tl_rep_names)) {
         $in_tl_names = "'" . implode("','", array_map([$mysqli, 'real_escape_string'], $tl_rep_names)) . "'";
-        $query = "SELECT DISTINCT employee_id, employee_name, employee_username 
+        $query = "SELECT DISTINCT employee_id, employee_name, employee_username, process 
                   FROM employee_master 
                   WHERE reporting_manager IN ($in_tl_names)
                     AND (status = 'Active' OR status IS NULL OR status = '')
@@ -266,12 +360,39 @@ if ($is_uq_team) {
     }
 }
 
+// Build TM -> Process names map from process_master
+$process_id_to_name = [];
+$pm_res = $mysqli->query("SELECT process_id, process_name FROM process_master ORDER BY process_id ASC");
+if ($pm_res) {
+    while ($pm_row = $pm_res->fetch_assoc()) {
+        $process_id_to_name[(string)$pm_row['process_id']] = trim($pm_row['process_name']);
+    }
+}
+$tm_processes_map = [];
+foreach ($tms as $tm_item) {
+    $u = $tm_item['employee_username'];
+    $raw_proc = trim((string)($tm_item['process'] ?? ''));
+    $p_list = [];
+    if ($raw_proc !== '' && $raw_proc !== '0') {
+        foreach (explode(',', $raw_proc) as $part) {
+            $part = trim($part);
+            if ($part === '') continue;
+            $p_name = isset($process_id_to_name[$part]) ? $process_id_to_name[$part] : $part;
+            if (!in_array($p_name, $p_list, true)) {
+                $p_list[] = $p_name;
+            }
+        }
+    }
+    $tm_processes_map[$u] = $p_list;
+}
+
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     
     if ($action === 'assign_target') {
         $tm_id = $_POST['tm_id'] ?? '';
+        $process_name = trim($_POST['process_name'] ?? '');
         $target_limit = (int)($_POST['target_limit'] ?? 0);
         $week_input = $_POST['week_input'] ?? '';
         $year = (int)($_POST['year'] ?? date('Y'));
@@ -281,6 +402,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         if ($tm_id == '') {
             $errors[] = "Please select a Team Member";
+        }
+        
+        if ($process_name === '' && !empty($tm_processes_map[$tm_id])) {
+            $errors[] = "Please select a Process";
         }
         
         if ($target_limit <= 0) {
@@ -305,35 +430,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $from_date = $week_dates['from_date'];
             $to_date = $week_dates['to_date'];
             
-            // Check for overlapping targets (exclude week_number = 0 target revision entries)
+            // Check for overlapping targets for the same TM + Process (exclude week_number = 0 target revision entries)
             $check_stmt = $mysqli->prepare("SELECT id FROM weekly_targets 
                                            WHERE tm_id = ? 
+                                           AND COALESCE(process_name, '') = ?
                                            AND week_number > 0
                                            AND (
                                                (from_date <= ? AND to_date >= ?) OR
                                                (from_date <= ? AND to_date >= ?) OR
                                                (from_date >= ? AND to_date <= ?)
                                            )");
-            $check_stmt->bind_param("sssssss", $tm_id, $to_date, $from_date, $from_date, $to_date, $from_date, $to_date);
+            $check_stmt->bind_param("ssssssss", $tm_id, $process_name, $to_date, $from_date, $from_date, $to_date, $from_date, $to_date);
             $check_stmt->execute();
             $check_stmt->store_result();
             
             if ($check_stmt->num_rows > 0) {
-                $errors[] = "Target already exists for this TM in the selected week";
+                $errors[] = "Target already exists for this TM and Process in the selected week";
             }
             $check_stmt->close();
         }
         
         if (empty($errors)) {
             // Insert target assignment
+            $proc_db = ($process_name !== '') ? $process_name : null;
             $stmt = $mysqli->prepare("INSERT INTO weekly_targets 
-                                     (tl_id, tm_id, target_limit, from_date, to_date, week_number, year, assigned_by, assigned_date) 
-                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                                     (tl_id, tm_id, process_name, target_limit, from_date, to_date, week_number, year, assigned_by, assigned_date) 
+                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
             $assigned_by = $current_user_id;
-            $stmt->bind_param("isissiii", $assign_tl_id, $tm_id, $target_limit, $from_date, $to_date, $week_number, $year, $assigned_by);
+            $stmt->bind_param("ississiii", $assign_tl_id, $tm_id, $proc_db, $target_limit, $from_date, $to_date, $week_number, $year, $assigned_by);
             
             if ($stmt->execute()) {
-                $success_message = "Target assigned successfully for Week $week_number!";
+                $success_message = "Target assigned successfully for Week $week_number" . ($process_name !== '' ? " ($process_name)" : "") . "!";
             } else {
                 $errors[] = "Error assigning target: " . $stmt->error;
             }
@@ -422,6 +549,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update_target') {
         $target_id = (int)($_POST['target_id'] ?? 0);
         $target_limit = (int)($_POST['target_limit'] ?? 0);
+        $process_name = trim($_POST['process_name'] ?? '');
         $week_input = $_POST['week_input'] ?? '';
         $year = (int)($_POST['year'] ?? date('Y'));
         
@@ -431,12 +559,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             if ($week_number >= 1 && $week_number <= 53) {
                 $week_dates = getWeekDates($week_number, $year);
+                $proc_db = ($process_name !== '') ? $process_name : null;
                 
                 $stmt = $mysqli->prepare("UPDATE weekly_targets 
-                                         SET target_limit = ?, week_number = ?, year = ?, 
+                                         SET process_name = ?, target_limit = ?, week_number = ?, year = ?, 
                                          from_date = ?, to_date = ? 
                                          WHERE id = ?");
-                $stmt->bind_param("iiissi", $target_limit, $week_number, $year, 
+                $stmt->bind_param("siiissi", $proc_db, $target_limit, $week_number, $year, 
                                  $week_dates['from_date'], $week_dates['to_date'], $target_id);
                 
                 if ($stmt->execute()) {
@@ -493,6 +622,7 @@ $target_query = "SELECT
     wt.id,
     wt.tl_id,
     wt.tm_id,
+    wt.process_name,
     wt.target_limit,
     wt.achieved_target,
     wt.from_date,
@@ -589,8 +719,12 @@ if ($result) {
     }
 }
 
-// Calculate percentage achieved
+// Calculate live achieved (for CE / Reference-CE / FQA-CE) and percentage achieved
 foreach ($targets as &$target) {
+    $live_val = getProcessLiveAchieved($mysqli, $target['tm_id'], $target['process_name'] ?? '', $target['from_date'], $target['to_date']);
+    if ($live_val !== null) {
+        $target['achieved_target'] = $live_val;
+    }
     if ($target['target_limit'] > 0) {
         $target['achieved_percentage'] = round(($target['achieved_target'] / $target['target_limit']) * 100, 2);
     } else {
@@ -825,7 +959,7 @@ require 'header.php';
                             
                             <div class="mb-3">
                                 <label for="tm_id" class="form-label">Team Member <span class="text-danger">*</span></label>
-                                <select name="tm_id" id="tm_id" class="form-select" required <?= count($tms) == 0 ? 'disabled' : '' ?>>
+                                <select name="tm_id" id="tm_id" class="form-select" required <?= count($tms) == 0 ? 'disabled' : '' ?> onchange="populateTmProcesses(this.value, 'process_name')">
                                     <option value="">Select Team Member</option>
                                     <?php foreach($tms as $tm): ?>
                                     <option value="<?= h($tm['employee_username']) ?>">
@@ -839,6 +973,13 @@ require 'header.php';
                                     No team members found
                                 </div>
                                 <?php endif; ?>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="process_name" class="form-label">Process <span class="text-danger">*</span></label>
+                                <select name="process_name" id="process_name" class="form-select" required <?= count($tms) == 0 ? 'disabled' : '' ?>>
+                                    <option value="">Select Process</option>
+                                </select>
                             </div>
                             
                             <div class="mb-3">
@@ -940,6 +1081,7 @@ require 'header.php';
                                     <tr>
                                         <th width="50">S.No</th>
                                         <th>Team Member</th>
+                                        <th width="120">Process</th>
                                         <th width="100">Week</th>
                                         <th width="120" class="text-center">Target Limit</th>
                                         <th width="220">Progress</th>
@@ -955,6 +1097,13 @@ require 'header.php';
                                             <td>
                                                 <div class="fw-semibold"><?= h($target['tm_name']) ?></div>
                                                 <small class="text-muted"><?= h($target['tm_username']) ?></small>
+                                            </td>
+                                            <td>
+                                                <?php if (!empty($target['process_name'])): ?>
+                                                    <span class="badge bg-light text-dark border"><?= h($target['process_name']) ?></span>
+                                                <?php else: ?>
+                                                    <span class="text-muted small">—</span>
+                                                <?php endif; ?>
                                             </td>
                                             <td>
                                                 <span class="badge week-badge">W<?= h($target['week_number']) ?></span>
@@ -992,7 +1141,7 @@ require 'header.php';
                                             <td class="text-center">
                                                 <div class="btn-group btn-group-sm">
                                                     <button class="btn btn-warning" title="Edit Target"
-                                                            onclick="editTarget(<?= $target['id'] ?>, <?= h($target['target_limit']) ?>, 'W<?= h($target['week_number']) ?>', <?= h($target['year']) ?>)">
+                                                            onclick="editTarget(<?= $target['id'] ?>, <?= h($target['target_limit']) ?>, 'W<?= h($target['week_number']) ?>', <?= h($target['year']) ?>, '<?= h($target['tm_username']) ?>', '<?= h($target['process_name'] ?? '') ?>')">
                                                         <i class="fas fa-edit"></i>
                                                     </button>
                                                     <form method="post" style="display:inline;" 
@@ -1009,7 +1158,7 @@ require 'header.php';
                                         <?php endforeach; ?>
                                     <?php else: ?>
                                         <tr>
-                                            <td colspan="7" class="text-center py-5">
+                                            <td colspan="8" class="text-center py-5">
                                                 <div class="text-muted">
                                                     <i class="fas fa-bullseye fa-3x mb-3"></i>
                                                     <h5>No targets found</h5>
@@ -1163,6 +1312,13 @@ require 'header.php';
                     <div class="modal-body">
                         <input type="hidden" name="action" value="update_target">
                         <input type="hidden" name="target_id" id="edit_target_id">
+                        
+                        <div class="mb-3">
+                            <label for="edit_process_name" class="form-label">Process</label>
+                            <select class="form-select" id="edit_process_name" name="process_name">
+                                <option value="">Select Process</option>
+                            </select>
+                        </div>
                         
                         <div class="mb-3">
                             <label for="edit_target_limit" class="form-label">Target Limit</label>
@@ -1323,12 +1479,41 @@ require 'header.php';
             modal.show();
         }
         
+        const tmProcessesMap = <?= json_encode($tm_processes_map, JSON_UNESCAPED_UNICODE) ?>;
+
+        function populateTmProcesses(tmUsername, selectId, selectedProc = '') {
+            const sel = document.getElementById(selectId);
+            if (!sel) return;
+            sel.innerHTML = '<option value="">Select Process</option>';
+            const procs = tmProcessesMap[tmUsername] || [];
+            procs.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p;
+                opt.textContent = p;
+                if (selectedProc && selectedProc === p) {
+                    opt.selected = true;
+                }
+                sel.appendChild(opt);
+            });
+            if (selectedProc && !procs.includes(selectedProc)) {
+                const opt = document.createElement('option');
+                opt.value = selectedProc;
+                opt.textContent = selectedProc;
+                opt.selected = true;
+                sel.appendChild(opt);
+            }
+            if (!selectedProc && procs.length === 1) {
+                sel.value = procs[0];
+            }
+        }
+
         // Edit target
-        function editTarget(targetId, targetLimit, weekInput, year) {
+        function editTarget(targetId, targetLimit, weekInput, year, tmUsername = '', processName = '') {
             document.getElementById('edit_target_id').value = targetId;
             document.getElementById('edit_target_limit').value = targetLimit;
             document.getElementById('edit_week_input').value = weekInput;
             document.getElementById('edit_year').value = year;
+            populateTmProcesses(tmUsername, 'edit_process_name', processName);
             
             // Trigger date calculation
             const editWeekInput = document.getElementById('edit_week_input');

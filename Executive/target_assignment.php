@@ -8,6 +8,100 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start(); 
 }
 
+// Auto-add process_name column to weekly_targets for process-wise targets
+$check_wt_proc = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'process_name'");
+if ($check_wt_proc && $check_wt_proc->num_rows == 0) {
+    $mysqli->query("ALTER TABLE weekly_targets ADD COLUMN process_name VARCHAR(100) NULL DEFAULT NULL AFTER tm_id");
+}
+
+// Helper: Calculate live achieved count for CE, Reference-CE, and FQA-CE
+function getProcessLiveAchieved($mysqli, $tm_username, $process_name, $from_date, $to_date) {
+    $proc = trim((string)$process_name);
+    if ($proc === 'CE') {
+        $sql = "SELECT COALESCE(SUM(COALESCE(NULLIF(c.word_count,0), NULLIF(j.word_count,0), 0)), 0) AS total
+                FROM jobs j
+                LEFT JOIN ce c ON j.job_id = c.job_id
+                WHERE (c.assigned_to_content = ? OR (c.assigned_to_content IS NULL AND j.assigned_ce = ?))
+                  AND (c.ce_status = 'Completed' OR (c.ce_status IS NULL AND c.status IN ('Completed', 'CE Done', 'CE & REF Done')))
+                  AND DATE(COALESCE(c.ce_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("ssss", $tm_username, $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'Reference-CE' || $proc === 'CE-REF') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(c.ref,''), 0) AS UNSIGNED)), 0) AS total
+                FROM ce c
+                WHERE c.assigned_to_img = ?
+                  AND (c.ref_status = 'Completed' OR (c.ref_status IS NULL AND c.status IN ('Completed', 'REF Done', 'CE & REF Done')))
+                  AND DATE(COALESCE(c.ref_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sss", $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'FQA-CE') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(c.fqa_count,''), 0) AS UNSIGNED)), 0) AS total
+                FROM jobs j
+                LEFT JOIN ce c ON j.job_id = c.job_id
+                WHERE (j.assigned_to = ? OR c.done_by = ?)
+                  AND (c.fqa_status = 'Completed' OR (c.fqa_status IS NULL AND c.status = 'Completed'))
+                  AND DATE(COALESCE(c.fqa_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("ssss", $tm_username, $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'TAB/IMG') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(p.tables_count,''), 0) AS UNSIGNED)), 0) AS total
+                FROM pag p
+                WHERE p.assigned_to_table = ?
+                  AND p.table_status = 'Completed'
+                  AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sss", $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'PRE-PAG') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(p.wp_count,''), 0) AS UNSIGNED)), 0) AS total
+                FROM pag p
+                WHERE p.assigned_to_img = ?
+                  AND p.word_status IN ('Completed', 'W-Complete', 'ID_Complete')
+                  AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sss", $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    } elseif ($proc === 'PAG' || $proc === 'TS' || $proc === 'Paginator-TS') {
+        $sql = "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(p.pages,''), 0) AS UNSIGNED)), 0) AS total
+                FROM jobs j
+                LEFT JOIN pag p ON j.job_id = p.job_id
+                WHERE (p.assigned_to_pag = ? OR p.done_by = ? OR j.assigned_to = ?)
+                  AND (p.pag_status_col = 'Completed' OR p.status IN ('Completed', 'Done'))
+                  AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?";
+        if ($st = $mysqli->prepare($sql)) {
+            $st->bind_param("sssss", $tm_username, $tm_username, $tm_username, $from_date, $to_date);
+            $st->execute();
+            $row = $st->get_result()->fetch_assoc();
+            $st->close();
+            return (int)($row['total'] ?? 0);
+        }
+    }
+    return null;
+}
+
 // Check if user is logged in
 if (!isset($_SESSION['uid'])) {
     header("Location: ../index.php");
@@ -493,6 +587,7 @@ $target_query = "SELECT
     wt.id,
     wt.tl_id,
     wt.tm_id,
+    wt.process_name,
     wt.target_limit,
     wt.achieved_target,
     wt.from_date,
@@ -589,8 +684,12 @@ if ($result) {
     }
 }
 
-// Calculate percentage achieved
+// Calculate live achieved (for CE / Reference-CE / FQA-CE) and percentage achieved
 foreach ($targets as &$target) {
+    $live_val = getProcessLiveAchieved($mysqli, $target['tm_id'], $target['process_name'] ?? '', $target['from_date'], $target['to_date']);
+    if ($live_val !== null) {
+        $target['achieved_target'] = $live_val;
+    }
     if ($target['target_limit'] > 0) {
         $target['achieved_percentage'] = round(($target['achieved_target'] / $target['target_limit']) * 100, 2);
     } else {
@@ -831,6 +930,13 @@ require 'header.php';
                             </div>
                             
                             <div class="mb-3">
+                                <label for="process_name" class="form-label">Process</label>
+                                <select name="process_name" id="process_name" class="form-select" disabled>
+                                    <option value="">Assigned by Team Leader</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
                                 <label for="target_limit" class="form-label">Target Limit</label>
                                 <input type="number" class="form-control" id="target_limit" name="target_limit" 
                                        readonly disabled placeholder="Assigned by Team Leader">
@@ -929,6 +1035,7 @@ require 'header.php';
                                     <tr>
                                         <th width="50">S.No</th>
                                         <th>Team Member</th>
+                                        <th width="120">Process</th>
                                         <th width="100">Week</th>
                                         <th width="130" class="text-center">Target Limit</th>
                                         <th width="240">Progress</th>
@@ -943,6 +1050,13 @@ require 'header.php';
                                             <td>
                                                 <div class="fw-semibold"><?= h($target['tm_name']) ?></div>
                                                 <small class="text-muted"><?= h($target['tm_username']) ?></small>
+                                            </td>
+                                            <td>
+                                                <?php if (!empty($target['process_name'])): ?>
+                                                    <span class="badge bg-light text-dark border"><?= h($target['process_name']) ?></span>
+                                                <?php else: ?>
+                                                    <span class="text-muted small">—</span>
+                                                <?php endif; ?>
                                             </td>
                                             <td>
                                                 <span class="badge week-badge">W<?= h($target['week_number']) ?></span>
@@ -981,7 +1095,7 @@ require 'header.php';
                                         <?php endforeach; ?>
                                     <?php else: ?>
                                         <tr>
-                                            <td colspan="6" class="text-center py-5">
+                                            <td colspan="7" class="text-center py-5">
                                                 <div class="text-muted">
                                                     <i class="fas fa-bullseye fa-3x mb-3"></i>
                                                     <h5>No targets found</h5>
