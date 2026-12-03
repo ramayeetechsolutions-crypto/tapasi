@@ -736,11 +736,11 @@ if (!empty($team_data)) {
             $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE reporting_manager = '$user_employee_name' AND status = 'Active' ORDER BY employee_name ASC");
         }
         
-        // Exact processes list
+        // Exact processes list (matching CE Meeting)
         $required_processes = [
-            'AP', 'Heavy Corrections', 'Minor Corrections', 'AOP Corrections', 
-            'AOP Date Update', 'InDesign Package', 'Bleed Mark Application', 
-            'TOC Preparation', 'Combined PDF Creation', 'Combined Corrections', 'DOI Processing'
+            'CE', 'LE', 'Front Matter-CE', 'Content-CE', 'Equation-CE', 'Table-CE', 
+            'Image-CE', 'Reference-CE', 'FQA-CE', 'Sub TL', 
+            'QC', 'AP', 'TAB/IMG', 'PRE-PAG', 'AP_CRX', 'CE-REF', 'PAG'
         ];
         
         $proc_db_res = $mysqli->query("SELECT process_id, process_name FROM process_master");
@@ -851,18 +851,31 @@ if (!empty($team_data)) {
                         <?php endwhile; ?>
                     </select>
                 </div>
+                <?php
+                    $selected_process_names = [];
+                    if (!empty($filter_process) && is_array($filter_process)) {
+                        foreach ($process_filter_list as $p) {
+                            if (in_array((string)$p['id'], $filter_process) || in_array($p['name'], $filter_process)) {
+                                $selected_process_names[] = $p['name'];
+                            }
+                        }
+                    }
+                    $process_btn_label = !empty($selected_process_names) ? implode(', ', $selected_process_names) : 'Select Processes';
+                ?>
                 <div class="col-md-2">
                     <label class="form-label small fw-bold mb-1">Process</label>
                     <div style="position: relative;">
-                        <button class="btn w-100 bg-white shadow-none" type="button" id="processBtn" onclick="toggleProcessMenu(event)" style="border: 1px solid #dee2e6; font-size: 0.875rem; padding: 0.25rem 0.5rem; text-align: left; display: flex; justify-content: space-between; align-items: center;">
-                            Select Processes <i class="fas fa-chevron-down mt-1" style="font-size:0.7rem; color:#6c757d;"></i>
+                        <button class="btn w-100 bg-white shadow-none" type="button" id="processBtn" onclick="toggleProcessMenu(event)" title="<?= h($process_btn_label) ?>" style="border: 1px solid #dee2e6; font-size: 0.875rem; padding: 0.25rem 0.5rem; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                            <span id="processBtnText" class="text-truncate"><?= h($process_btn_label) ?></span> <i class="fas fa-chevron-down flex-shrink-0" style="font-size:0.7rem; color:#6c757d;"></i>
                         </button>
                         
                         <div id="processMenu" class="shadow-sm border bg-white" style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 1050; max-height: 250px; overflow-y: auto; padding: 10px; border-radius: 4px; margin-top: 2px;">
-                            <?php foreach($process_filter_list as $p): ?>
+                            <?php foreach($process_filter_list as $p): 
+                                $safe_proc_id = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string)$p['id']);
+                            ?>
                                 <div class="form-check mb-1">
-                                    <input class="form-check-input" type="checkbox" name="filter_process[]" value="<?= h($p['id']) ?>" id="proc_<?= h($p['id']) ?>" <?= (is_array($filter_process) && (in_array((string)$p['id'], $filter_process) || in_array($p['name'], $filter_process))) ? 'checked' : '' ?>>
-                                    <label class="form-check-label w-100" for="proc_<?= h($p['id']) ?>" style="cursor: pointer; font-size: 0.85rem;">
+                                    <input class="form-check-input process-filter-cb" type="checkbox" name="filter_process[]" value="<?= h($p['id']) ?>" id="proc_<?= h($safe_proc_id) ?>" onchange="updateProcessBtnText()" <?= (is_array($filter_process) && (in_array((string)$p['id'], $filter_process) || in_array($p['name'], $filter_process))) ? 'checked' : '' ?>>
+                                    <label class="form-check-label w-100" for="proc_<?= h($safe_proc_id) ?>" style="cursor: pointer; font-size: 0.85rem;">
                                         <?= h($p['name']) ?>
                                     </label>
                                 </div>
@@ -883,6 +896,19 @@ if (!empty($team_data)) {
     </div>
 
     <script>
+        function updateProcessBtnText() {
+            var checkboxes = document.querySelectorAll('#processMenu input.process-filter-cb:checked');
+            var names = [];
+            checkboxes.forEach(function(cb) {
+                var lbl = document.querySelector('label[for="' + cb.id + '"]');
+                if (lbl) names.push(lbl.textContent.trim());
+            });
+            var text = names.length > 0 ? names.join(', ') : 'Select Processes';
+            var span = document.getElementById('processBtnText');
+            var btn = document.getElementById('processBtn');
+            if (span) span.textContent = text;
+            if (btn) btn.title = text;
+        }
         function toggleProcessMenu(e) {
             e.preventDefault();
             var menu = document.getElementById('processMenu');
