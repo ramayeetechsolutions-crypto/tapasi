@@ -50,9 +50,9 @@ $report_data = [];
 for ($d = 1; $d <= $days_in_month; $d++) {
     $cur_d = sprintf('%04d-%02d-%02d', $selected_year, $selected_month, $d);
     $report_data[$cur_d] = [
-        'ce_art' => 0, 'ce_wc' => 0,
-        'le_art' => 0, 'le_wc' => 0,
-        'pag_art' => 0, 'pag_pages' => 0
+        'ce_art' => 0, 'ce_wc' => 0, 'ce_art_names' => [],
+        'le_art' => 0, 'le_wc' => 0, 'le_art_names' => [],
+        'pag_art' => 0, 'pag_pages' => 0, 'pag_art_names' => []
     ];
 }
 
@@ -73,6 +73,62 @@ if ($res_rep) {
     }
 }
 
+// Fetch WK CS (CE), WK LE (LE), and WK TS (PAG) entries grouped by received_date
+$wk_sources = [
+    ['table' => 'wk_cs', 'art_key' => 'ce_art',  'name_key' => 'ce_art_names',  'val_col' => 'word_count', 'val_key' => 'ce_wc'],
+    ['table' => 'wk_le', 'art_key' => 'le_art',  'name_key' => 'le_art_names',  'val_col' => 'word_count', 'val_key' => 'le_wc'],
+    ['table' => 'wk_ts', 'art_key' => 'pag_art', 'name_key' => 'pag_art_names', 'val_col' => 'pages',      'val_key' => 'pag_pages'],
+];
+foreach ($wk_sources as $src) {
+    try {
+        $sql_src = "SELECT received_date,
+                           COUNT(*) AS art_cnt,
+                           GROUP_CONCAT(NULLIF(TRIM(articles), '') SEPARATOR ', ') AS art_names,
+                           SUM(CAST(REPLACE(COALESCE({$src['val_col']}, '0'), ',', '') AS UNSIGNED)) AS total_val
+                    FROM {$src['table']}
+                    WHERE received_date BETWEEN ? AND ?
+                    GROUP BY received_date";
+        $stmt_src = $mysqli->prepare($sql_src);
+        if ($stmt_src) {
+            $stmt_src->bind_param("ss", $start_date, $end_date);
+            $stmt_src->execute();
+            $res_src = $stmt_src->get_result();
+            while ($r = $res_src->fetch_assoc()) {
+                $dt = $r['received_date'];
+                if (isset($report_data[$dt])) {
+                    $report_data[$dt][$src['art_key']] += (int)$r['art_cnt'];
+                    $report_data[$dt][$src['val_key']] += (int)$r['total_val'];
+                    if (!empty($r['art_names'])) {
+                        $report_data[$dt][$src['name_key']][] = $r['art_names'];
+                    }
+                }
+            }
+            $stmt_src->close();
+        }
+    } catch (Throwable $e) {
+        // Ignore if table does not exist yet
+    }
+}
+
+// April-based Fiscal Week Number (matches ce_meeting.php)
+if (!function_exists('calculateFiscalWeekNumber')) {
+    function calculateFiscalWeekNumber($dateStr) {
+        if (!$dateStr) return 1;
+        $d = new DateTime($dateStr);
+        $year = (int)$d->format('Y');
+        $month = (int)$d->format('m');
+        $fiscalStart = ($month < 4) ? new DateTime(($year - 1) . '-04-01') : new DateTime($year . '-04-01');
+        if ($d < $fiscalStart) return 1;
+        $cur = clone $fiscalStart;
+        $sundays = 0;
+        while ($cur < $d) {
+            if ($cur->format('w') == 0) $sundays++;
+            $cur->modify('+1 day');
+        }
+        return (1 + $sundays);
+    }
+}
+
 // Calculate Grand Totals and Weekly Totals
 $gt_ce_art = 0; $gt_ce_wc = 0;
 $gt_le_art = 0; $gt_le_wc = 0;
@@ -81,7 +137,7 @@ $weekly_data = [];
 
 for ($d = 1; $d <= $days_in_month; $d++) {
     $cur_d = sprintf('%04d-%02d-%02d', $selected_year, $selected_month, $d);
-    $week_num = 'W' . date('W', strtotime($cur_d));
+    $week_num = 'W' . calculateFiscalWeekNumber($cur_d);
 
     if (!isset($weekly_data[$week_num])) {
         $weekly_data[$week_num] = [
@@ -259,7 +315,7 @@ require 'header.php';
         <div class="col-md-3">
             <div class="dashboard-card card-red">
                 <div class="count"><?= number_format($gt_pag_pages) ?></div>
-                <div class="label">WK (PAG) Total Pages</div>
+                <div class="label">WK (TS) Total Pages</div>
             </div>
         </div>
     </div>
@@ -317,7 +373,7 @@ require 'header.php';
                             </th>
                             <th colspan="2">WK (CE)</th>
                             <th colspan="2">WK (LE)</th>
-                            <th colspan="2">WK (PAG)</th>
+                            <th colspan="2">WK (TS)</th>
                         </tr>
                         <!-- Sub Header (Grey) -->
                         <tr class="sub-header">
@@ -339,10 +395,13 @@ require 'header.php';
 
                             $ce_art = $row['ce_art'];
                             $ce_wc  = $row['ce_wc'];
+                            $ce_art_disp = !empty($row['ce_art_names']) ? implode(', ', $row['ce_art_names']) : (($ce_art > 0) ? number_format($ce_art) : '');
                             $le_art = $row['le_art'];
                             $le_wc  = $row['le_wc'];
+                            $le_art_disp = !empty($row['le_art_names']) ? implode(', ', $row['le_art_names']) : (($le_art > 0) ? number_format($le_art) : '');
                             $pag_art = $row['pag_art'];
                             $pag_pages = $row['pag_pages'];
+                            $pag_art_disp = !empty($row['pag_art_names']) ? implode(', ', $row['pag_art_names']) : (($pag_art > 0) ? number_format($pag_art) : '');
                         ?>
                             <tr class="<?= $is_weekend ? 'row-weekend' : '' ?>">
                                 <!-- Date Column (e.g. 1-Oct, 2-Oct) -->
@@ -352,7 +411,7 @@ require 'header.php';
 
                                 <!-- WK (CE) Articles -->
                                 <td class="text-end">
-                                    <?= ($ce_art > 0) ? number_format($ce_art) : '' ?>
+                                    <?= h($ce_art_disp) ?>
                                 </td>
 
                                 <!-- WK (CE) WC -->
@@ -362,7 +421,7 @@ require 'header.php';
 
                                 <!-- WK (LE) Articles -->
                                 <td class="text-end">
-                                    <?= ($le_art > 0) ? number_format($le_art) : '' ?>
+                                    <?= h($le_art_disp) ?>
                                 </td>
 
                                 <!-- WK (LE) WC -->
@@ -372,7 +431,7 @@ require 'header.php';
 
                                 <!-- WK (PAG) Articles -->
                                 <td class="text-end">
-                                    <?= ($pag_art > 0) ? number_format($pag_art) : '' ?>
+                                    <?= h($pag_art_disp) ?>
                                 </td>
 
                                 <!-- WK (PAG) Pages -->
@@ -452,14 +511,14 @@ require 'header.php';
                         <input type="number" name="le_wc" class="form-control form-control-sm" value="0" min="0">
                     </div>
 
-                    <!-- WK (PAG) Group -->
-                    <div class="col-12"><h6 class="fw-bold text-danger mb-0 border-bottom pb-1"><i class="fas fa-file-invoice me-1"></i> WK (PAG)</h6></div>
+                    <!-- WK (TS) Group -->
+                    <div class="col-12"><h6 class="fw-bold text-danger mb-0 border-bottom pb-1"><i class="fas fa-file-invoice me-1"></i> WK (TS)</h6></div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">PAG Articles</label>
+                        <label class="form-label small fw-semibold">TS Articles</label>
                         <input type="number" name="pag_articles" class="form-control form-control-sm" value="0" min="0">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">PAG Pages</label>
+                        <label class="form-label small fw-semibold">TS Pages</label>
                         <input type="number" name="pag_pages" class="form-control form-control-sm" value="0" min="0">
                     </div>
                 </div>

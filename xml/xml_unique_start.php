@@ -285,7 +285,7 @@ if ($chk_ct && $chk_ct->num_rows === 0) {
 
 // Fetch clients for the Add Job dropdown (XML & Common only)
 $clients = [];
-$client_query = "SELECT client_id, client_name, team_client_name FROM client_master WHERE COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common') ORDER BY team_client_name";
+$client_query = "SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common') ORDER BY team_client_name";
 $client_result = $mysqli->query($client_query);
 if ($client_result) {
     while ($row = $client_result->fetch_assoc()) {

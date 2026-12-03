@@ -119,7 +119,7 @@ if ($chk_ct && $chk_ct->num_rows === 0) {
 }
 
 // Get UQ & Common clients
-$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status='Active' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common') ORDER BY client_name");
+$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common') ORDER BY client_name");
 if (!$clients_res) die('Error fetching clients: ' . $mysqli->error);
 
 // Load all active employees

@@ -129,13 +129,13 @@ $client_filter = (int)($_GET['client_filter'] ?? 0);
 $service_filter = trim($_GET['service_filter'] ?? '');
 $status_filter = trim($_GET['status_filter'] ?? '');
 
-$sql = "SELECT cs.*, cm.country FROM client_services cs 
-        JOIN client_master cm ON cs.client_id = cm.client_id 
+$sql = "SELECT cs.*, COALESCE(NULLIF(cm.client_name, ''), cs.client_name) AS display_client_name, cm.country FROM client_services cs 
+        LEFT JOIN client_master cm ON cs.client_id = cm.client_id 
         WHERE cs.is_active = TRUE";
 
 if ($q !== '') {
     $sq = $mysqli->real_escape_string($q);
-    $sql .= " AND (cs.client_name LIKE '%$sq%' OR cs.service_name LIKE '%$sq%' OR cs.description LIKE '%$sq%')";
+    $sql .= " AND (COALESCE(NULLIF(cm.client_name, ''), cs.client_name) LIKE '%$sq%' OR cs.client_name LIKE '%$sq%' OR cs.service_name LIKE '%$sq%' OR cs.description LIKE '%$sq%')";
 }
 if ($client_filter > 0) {
     $sql .= " AND cs.client_id = $client_filter";
@@ -149,7 +149,7 @@ if ($status_filter !== '') {
     $sql .= " AND cs.status = '$st'";
 }
 
-$sql .= " ORDER BY cs.client_name, cs.service_name";
+$sql .= " ORDER BY display_client_name, cs.service_name";
 $services_list = $mysqli->query($sql);
 
 // Get unique services for the dropdown filter
@@ -313,7 +313,7 @@ require 'header.php';
               <?php if($services_list->num_rows > 0): $i=0; while($row = $services_list->fetch_assoc()): $i++; ?>
               <tr>
                 <td class="ps-3 text-muted"><?= $i ?></td>
-                <td class="fw-bold"><?= h($row['client_name']) ?></td>
+                <td class="fw-bold"><?= h($row['display_client_name']) ?></td>
                 <td><span class="fw-semibold text-primary"><?= h($row['service_name']) ?></span></td>
                 <td><span class="badge bg-secondary-subtle text-secondary border"><?= h($row['service_category']) ?></span></td>
                 <td class="text-center">
@@ -335,7 +335,7 @@ require 'header.php';
                                 data-bs-toggle="modal" data-bs-target="#editModal">
                             <i class="fas fa-edit"></i>
                         </button>
-                        <form method="post" class="d-inline" onsubmit="return confirm('Remove this service for <?= h($row['client_name']) ?>?')">
+                        <form method="post" class="d-inline" onsubmit="return confirm('Remove this service for <?= h($row['display_client_name']) ?>?')">
                             <input type="hidden" name="action" value="delete_service">
                             <input type="hidden" name="service_id" value="<?= $row['service_id'] ?>">
                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
