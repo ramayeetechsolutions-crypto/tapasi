@@ -237,16 +237,59 @@ include 'header.php';
     /* Checkbox column */
     .select-checkbox { width: 30px; }
     
-    /* Action buttons */
-    .btn-approve { background-color: #28a745; color: white; }
-    .btn-reject { background-color: #dc3545; color: white; }
+    /* Action buttons (transparent with semantic color at rest, filled on hover) */
+    .btn-approve,
+    .btn-reject {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: 1px solid transparent !important;
+        font-weight: 600 !important;
+        font-size: 0.8rem !important;
+        padding: 4px 10px !important;
+        border-radius: 6px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        box-shadow: none !important;
+        transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+    }
+    .btn-approve,
+    .btn-approve i {
+        color: #198754 !important;
+    }
+    .btn-approve:hover {
+        background-color: #198754 !important;
+        border-color: #198754 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(25, 135, 84, 0.28) !important;
+    }
+    .btn-approve:hover i {
+        color: #ffffff !important;
+    }
+    .btn-reject,
+    .btn-reject i {
+        color: #dc3545 !important;
+    }
+    .btn-reject:hover {
+        background-color: #dc3545 !important;
+        border-color: #dc3545 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(220, 53, 69, 0.28) !important;
+    }
+    .btn-reject:hover i {
+        color: #ffffff !important;
+    }
     
     /* Disabled action buttons */
     .btn-disabled { 
-        background-color: #6c757d; 
-        color: white;
+        background: transparent !important;
+        background-color: transparent !important; 
+        color: #6c757d !important;
+        border: 1px solid transparent !important;
         cursor: not-allowed;
-        opacity: 0.6;
+        opacity: 0.75;
+        font-size: 0.8rem !important;
+        padding: 4px 10px !important;
     }
     
     /* Bulk action panel */
@@ -410,46 +453,61 @@ include 'header.php';
     <?php endif; ?>
 
     <!-- Team Statistics -->
-    <div class="row mb-4">
-        <?php
-        // Get team statistics
-        $stats_query = "SELECT 
-                        COUNT(CASE WHEN la.status = 'Pending' THEN 1 END) as pending_count,
-                        COUNT(CASE WHEN la.status = 'Approved' THEN 1 END) as approved_count,
-                        COUNT(CASE WHEN la.status = 'Rejected' THEN 1 END) as rejected_count,
-                        SUM(CASE WHEN la.status = 'Approved' THEN la.total_hours ELSE 0 END) as total_approved_hours,
-                        COUNT(DISTINCT la.employee_username) as team_members
-                       FROM leave_applications la
-                       JOIN employee_master em ON la.employee_username = em.employee_username
-                       WHERE em.user_role_id IN (2, 3, 9, 10) 
-                       AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
-        
-        $stats_result = $mysqli->query($stats_query);
-        $stats = $stats_result->fetch_assoc();
-        ?>
-        
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['pending_count'] ?? 0 ?></div>
-                <div class="stat-label">Pending Claims</div>
+    <?php
+    // Get team statistics
+    $stats_query = "SELECT 
+                    COUNT(CASE WHEN la.status = 'Pending' THEN 1 END) as pending_count,
+                    COUNT(CASE WHEN la.status = 'Approved' THEN 1 END) as approved_count,
+                    COUNT(CASE WHEN la.status = 'Rejected' THEN 1 END) as rejected_count,
+                    SUM(CASE WHEN la.status = 'Approved' THEN la.total_hours ELSE 0 END) as total_approved_hours,
+                    COUNT(DISTINCT la.employee_username) as team_members
+                   FROM leave_applications la
+                   JOIN employee_master em ON la.employee_username = em.employee_username
+                   WHERE em.user_role_id IN (2, 3, 9, 10) 
+                   AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
+    
+    $stats_result = $mysqli->query($stats_query);
+    $stats = $stats_result->fetch_assoc();
+    ?>
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-amber">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-hourglass-half"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Pending Claims</div>
+                <div class="sys-kpi-value"><?= $stats['pending_count'] ?? 0 ?></div>
+                <div class="sys-kpi-sub">Awaiting review</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['approved_count'] ?? 0 ?></div>
-                <div class="stat-label">Approved Claims</div>
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Approved Claims</div>
+                <div class="sys-kpi-value"><?= $stats['approved_count'] ?? 0 ?></div>
+                <div class="sys-kpi-sub">Confirmed OT</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['rejected_count'] ?? 0 ?></div>
-                <div class="stat-label">Rejected Claims</div>
+        <div class="sys-kpi-card kpi-rose">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-times-circle"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Rejected Claims</div>
+                <div class="sys-kpi-value"><?= $stats['rejected_count'] ?? 0 ?></div>
+                <div class="sys-kpi-sub">Declined requests</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
-                <div class="stat-label">Total Approved Hours</div>
+        <div class="sys-kpi-card kpi-blue">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Approved Hours</div>
+                <div class="sys-kpi-value"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
+                <div class="sys-kpi-sub">Logged OT hours</div>
             </div>
         </div>
     </div>
@@ -609,12 +667,12 @@ include 'header.php';
                             <?php else: ?>
                             <th class="select-checkbox" style="width: 30px;"></th>
                             <?php endif; ?>
-                            <th>Date</th>
+                            <th class="col-date">Date</th>
                             <th>Employee</th>
                             <th>Type</th>
                             <th>Process</th>
-                            <th>Article</th>
-                            <th>Time & Duration</th>
+                            <th class="col-article">Article</th>
+                            <th class="col-datetime">Time & Duration</th>
                             <th>Count</th>
                             <th>Reason</th>
                             <th>Status</th>
@@ -664,7 +722,7 @@ include 'header.php';
     <td class="select-checkbox"></td>
     <?php endif; ?>
     
-    <td class="fw-bold"><?= $ot_date ?></td>
+    <td class="col-date fw-bold"><?= $ot_date ?></td>
     <td>
         <div class="fw-bold"><?= htmlspecialchars((string)($row['employee_name'] ?? '')) ?></div>
         <div class="small text-muted"><?= htmlspecialchars((string)($row['employee_username'] ?? '')) ?></div>
@@ -677,9 +735,9 @@ include 'header.php';
     <td>
         <span class="badge bg-info"><?= htmlspecialchars((string)($process_display ?? '')) ?></span>
     </td>
-    <td>
+    <td class="col-article">
         <?php if (!empty($row['article'])): ?>
-            <span class="badge bg-success"><?= htmlspecialchars((string)($row['article'] ?? '')) ?></span>
+            <span class="badge bg-success d-inline-block text-truncate" style="max-width: 112px; vertical-align: middle;" title="<?= htmlspecialchars((string)($row['article'] ?? '')) ?>"><?= htmlspecialchars((string)($row['article'] ?? '')) ?></span>
         <?php else: ?>
             <span class="text-muted">-</span>
         <?php endif; ?>
@@ -700,8 +758,15 @@ include 'header.php';
         <?= htmlspecialchars((string)($row['reason'] ?? '')) ?>
     </td>
     <td>
-        <span class="badge status-<?= $row['status'] ?>">
-            <?= $row['status'] ?>
+        <?php
+            $otStatus = $row['status'] ?? '';
+            $otPill = 'sev-neutral';
+            if ($otStatus === 'Approved') $otPill = 'st-closed';
+            elseif ($otStatus === 'Pending') $otPill = 'st-pending';
+            elseif ($otStatus === 'Rejected') $otPill = 'st-long-pending';
+        ?>
+        <span class="ui-pill <?= $otPill ?>">
+            <?= htmlspecialchars($otStatus) ?>
         </span>
     </td>
     <td>
@@ -726,17 +791,17 @@ include 'header.php';
     </td>
                                     <td>
                                         <?php if ($is_pending): ?>
-                                            <div class="btn-group btn-group-sm">
-                                                <button class="btn btn-approve" onclick="approveClaim(<?= $row['id'] ?>)">
+                                            <div class="d-inline-flex align-items-center gap-2">
+                                                <button class="btn btn-sm btn-approve" onclick="approveClaim(<?= $row['id'] ?>)">
                                                     <i class="fa fa-check"></i> Approve
                                                 </button>
-                                                <button class="btn btn-reject" onclick="rejectClaim(<?= $row['id'] ?>)">
+                                                <button class="btn btn-sm btn-reject" onclick="rejectClaim(<?= $row['id'] ?>)">
                                                     <i class="fa fa-times"></i> Reject
                                                 </button>
                                             </div>
                                         <?php else: ?>
-                                            <div class="btn-group btn-group-sm">
-                                                <button class="btn btn-disabled" disabled>
+                                            <div class="d-inline-flex align-items-center">
+                                                <button class="btn btn-sm btn-disabled" disabled>
                                                     <i class="fa fa-check"></i> Approved
                                                 </button>
                                             </div>

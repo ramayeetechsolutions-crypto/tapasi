@@ -1536,11 +1536,14 @@ table td select,
 .fa-regular,
 .fa-brands,
 [class^="fa-"],
-[class*=" fa-"],
+[class*=" fa-"] {
+    font-family: "Font Awesome 6 Free", "FontAwesome" !important;
+}
+
 .bi,
 [class^="bi-"],
 [class*=" bi-"] {
-    font-family: "Font Awesome 6 Free", "FontAwesome", "bootstrap-icons" !important;
+    font-family: "bootstrap-icons" !important;
 }
 
 /* Preserve badge text readability inside card headers */
@@ -3794,7 +3797,7 @@ a[href*="export_csv"],
 a[href*="export_logs"],
 a[href*="export=true"],
 a[href*="export=1"],
-a[href*="download" i],
+a[href*="download" i]:not(.download-link),
 button[name*="export" i],
 button[onclick*="export" i],
 button[onclick*="exportTableToExcel"],
@@ -3906,7 +3909,7 @@ a[href*="export_csv"]:hover,
 a[href*="export_logs"]:hover,
 a[href*="export=true"]:hover,
 a[href*="export=1"]:hover,
-a[href*="download" i]:hover,
+a[href*="download" i]:not(.download-link):hover,
 button[name*="export" i]:hover,
 button[onclick*="export" i]:hover,
 button[onclick*="exportTableToExcel"]:hover,
@@ -5575,24 +5578,23 @@ body.sales-module .nda-stat-card small,
 }
 
 .sys-kpi-card {
-    --kpi-accent: #2563eb;
-    --kpi-tint: #eff6ff;
-    --kpi-border: #dbeafe;
+    --kpi-accent: #4361ee;
+    --kpi-accent-end: #3f37c9;
+    --kpi-sub-color: #6c757d;
     position: relative !important;
-    overflow: hidden !important;
     background: #ffffff !important;
     background-color: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
+    border: none !important;
     border-left: 4px solid var(--kpi-accent) !important;
     border-radius: 12px !important;
-    padding: 16px 18px !important;
+    padding: 18px 20px !important;
     display: flex !important;
     align-items: center !important;
-    gap: 14px !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03) !important;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 0.28s ease !important;
+    gap: 15px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important;
+    will-change: transform, box-shadow !important;
+    cursor: pointer !important;
     min-width: 0 !important;
 }
 
@@ -5600,145 +5602,906 @@ body.sales-module .nda-stat-card small,
     content: "" !important;
     position: absolute !important;
     top: 0 !important;
-    left: -120% !important;
-    width: 60% !important;
-    height: 100% !important;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent) !important;
-    transform: skewX(-18deg) !important;
-    transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: -10px !important;
     pointer-events: none !important;
+    z-index: -1 !important;
 }
 
 .sys-kpi-card:hover {
-    transform: translateY(-4px) !important;
-    box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
-    border-color: var(--kpi-border) !important;
-    border-left-color: var(--kpi-accent) !important;
+    animation: salesCardBounce 0.45s ease-in-out forwards !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16) !important;
+    z-index: 2 !important;
 }
 
 .sys-kpi-card:hover::after {
-    left: 140% !important;
+    pointer-events: auto !important;
 }
 
 .sys-kpi-icon {
-    width: 46px !important;
-    height: 46px !important;
-    border-radius: 11px !important;
-    background-color: var(--kpi-tint) !important;
-    border: 1px solid var(--kpi-border) !important;
-    color: var(--kpi-accent) !important;
+    width: 48px !important;
+    height: 48px !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, var(--kpi-accent), var(--kpi-accent-end)) !important;
+    border: none !important;
+    color: #ffffff !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    font-size: 1.15rem !important;
+    font-size: 1.2rem !important;
     flex-shrink: 0 !important;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                background-color 0.28s ease,
-                border-color 0.28s ease,
-                box-shadow 0.28s ease !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
+}
+
+.sys-kpi-icon i,
+.stat-icon,
+.stat-icon i,
+.mini-stat-icon,
+.mini-stat-icon i,
+.status-icon,
+.status-icon i,
+.team-icon,
+.team-icon i {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
 }
 
 .sys-kpi-icon i {
-    color: var(--kpi-accent) !important;
-    transition: color 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-.sys-kpi-card:hover .sys-kpi-icon {
-    transform: scale(1.08) rotate(-4deg) !important;
-    background-color: var(--kpi-accent) !important;
-    border-color: var(--kpi-accent) !important;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14) !important;
-}
-
-.sys-kpi-card:hover .sys-kpi-icon i {
     color: #ffffff !important;
+}
+
+.sys-kpi-card:hover .sys-kpi-icon,
+.stat-card:hover .stat-icon,
+.compact-card:hover .stat-icon,
+.mini-stat:hover .mini-stat-icon,
+.mini-stat-card:hover .mini-stat-icon,
+.job-status-card:hover .status-icon,
+.team-stat:hover .team-icon {
+    transform: scale(1.14) !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16) !important;
 }
 
 .sys-kpi-body {
     flex: 1 1 auto !important;
     min-width: 0 !important;
     text-align: left !important;
-    position: relative !important;
-    z-index: 1 !important;
 }
 
 .sys-kpi-label {
-    font-size: 0.72rem !important;
-    font-weight: 700 !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
     text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
-    color: #64748b !important;
+    letter-spacing: 0.5px !important;
+    color: #6c757d !important;
     line-height: 1.3 !important;
     margin-bottom: 4px !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
-    transition: color 0.25s ease !important;
-}
-
-.sys-kpi-card:hover .sys-kpi-label {
-    color: #475569 !important;
 }
 
 .sys-kpi-value {
-    font-size: 1.55rem !important;
+    font-size: 1.65rem !important;
     font-weight: 700 !important;
-    color: #0f172a !important;
+    color: #212529 !important;
     line-height: 1.15 !important;
     font-variant-numeric: tabular-nums !important;
     margin-bottom: 4px !important;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease !important;
-}
-
-.sys-kpi-card:hover .sys-kpi-value {
-    transform: translateX(2px) !important;
 }
 
 .sys-kpi-sub {
-    font-size: 0.76rem !important;
+    font-size: 0.8rem !important;
     font-weight: 500 !important;
-    color: #64748b !important;
+    color: var(--kpi-sub-color) !important;
     line-height: 1.25 !important;
-    display: flex !important;
-    align-items: center !important;
-    gap: 6px !important;
 }
 
-.sys-kpi-sub::before {
-    content: "" !important;
-    width: 6px !important;
-    height: 6px !important;
-    border-radius: 50% !important;
-    background-color: var(--kpi-accent) !important;
-    flex-shrink: 0 !important;
-    transition: transform 0.28s ease, box-shadow 0.28s ease !important;
-}
-
-.sys-kpi-card:hover .sys-kpi-sub::before {
-    transform: scale(1.25) !important;
-    box-shadow: 0 0 0 4px var(--kpi-border) !important;
-}
+.sys-kpi-card.kpi-blue { --kpi-accent: #4361ee; --kpi-accent-end: #3f37c9; --kpi-sub-color: #0ea5e9; }
+.sys-kpi-card.kpi-indigo { --kpi-accent: #4f46e5; --kpi-accent-end: #4338ca; --kpi-sub-color: #6366f1; }
+.sys-kpi-card.kpi-amber { --kpi-accent: #f59e0b; --kpi-accent-end: #d97706; --kpi-sub-color: #6c757d; }
+.sys-kpi-card.kpi-emerald { --kpi-accent: #10b981; --kpi-accent-end: #059669; --kpi-sub-color: #059669; }
+.sys-kpi-card.kpi-rose { --kpi-accent: #ef4444; --kpi-accent-end: #dc2626; --kpi-sub-color: #dc2626; }
+.sys-kpi-card.kpi-cyan { --kpi-accent: #06b6d4; --kpi-accent-end: #0891b2; --kpi-sub-color: #0891b2; }
+.sys-kpi-card.kpi-slate { --kpi-accent: #64748b; --kpi-accent-end: #475569; --kpi-sub-color: #64748b; }
 
 @media (prefers-reduced-motion: reduce) {
     .sys-kpi-card,
-    .sys-kpi-card::after,
+    .sys-kpi-card:hover,
     .sys-kpi-icon,
     .sys-kpi-icon i,
-    .sys-kpi-value,
-    .sys-kpi-sub::before {
+    .stat-icon,
+    .stat-icon i,
+    .mini-stat-icon,
+    .mini-stat-icon i,
+    .status-icon,
+    .status-icon i,
+    .team-icon,
+    .team-icon i {
         transition: none !important;
+        animation: none !important;
     }
-    .sys-kpi-card:hover,
     .sys-kpi-card:hover .sys-kpi-icon,
-    .sys-kpi-card:hover .sys-kpi-value {
+    .stat-card:hover .stat-icon,
+    .compact-card:hover .stat-icon,
+    .mini-stat:hover .mini-stat-icon,
+    .mini-stat-card:hover .mini-stat-icon,
+    .job-status-card:hover .status-icon,
+    .team-stat:hover .team-icon {
         transform: none !important;
     }
 }
 
-.sys-kpi-card.kpi-blue { --kpi-accent: #2563eb; --kpi-tint: #eff6ff; --kpi-border: #dbeafe; }
-.sys-kpi-card.kpi-indigo { --kpi-accent: #4f46e5; --kpi-tint: #eef2ff; --kpi-border: #e0e7ff; }
-.sys-kpi-card.kpi-amber { --kpi-accent: #d97706; --kpi-tint: #fffbeb; --kpi-border: #fef3c7; }
-.sys-kpi-card.kpi-emerald { --kpi-accent: #059669; --kpi-tint: #ecfdf5; --kpi-border: #d1fae5; }
-.sys-kpi-card.kpi-rose { --kpi-accent: #dc2626; --kpi-tint: #fef2f2; --kpi-border: #fee2e2; }
-.sys-kpi-card.kpi-cyan { --kpi-accent: #0891b2; --kpi-tint: #ecfeff; --kpi-border: #cffafe; }
-.sys-kpi-card.kpi-slate { --kpi-accent: #64748b; --kpi-tint: #f1f5f9; --kpi-border: #e2e8f0; }
+/* =========================================================================
+   Table Status Toggle Buttons & Active/Inactive Badges
+   (Active = Green text / Green bg on hover; Inactive = Red text / Red bg on hover)
+   ========================================================================= */
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-success,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-success,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-active,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-active,
+html body table .badge-active,
+html body table .status-is-active,
+html body .field-value .badge-active {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #198754 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
+    display: inline-block !important;
+    cursor: pointer !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-success:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-success:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-active:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-active:not(:hover) *,
+html body table .badge-active:not(:hover) *,
+html body table .status-is-active:not(:hover) *,
+html body .field-value .badge-active:not(:hover) * {
+    color: #198754 !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-success:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-success:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-active:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-active:hover,
+html body table .badge-active:hover,
+html body table .status-is-active:hover,
+html body .field-value .badge-active:hover {
+    background: #198754 !important;
+    background-color: #198754 !important;
+    border-color: #198754 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(25, 135, 84, 0.28) !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-success:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-success:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-active:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-active:hover *,
+html body table .badge-active:hover *,
+html body table .status-is-active:hover *,
+html body .field-value .badge-active:hover * {
+    color: #ffffff !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-danger,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-danger,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-secondary,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-secondary,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-inactive,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-inactive,
+html body table .badge-inactive,
+html body table .status-is-inactive,
+html body .field-value .badge-inactive {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #dc3545 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
+    display: inline-block !important;
+    cursor: pointer !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-danger:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-danger:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-secondary:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-secondary:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-inactive:not(:hover) *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-inactive:not(:hover) *,
+html body table .badge-inactive:not(:hover) *,
+html body table .status-is-inactive:not(:hover) *,
+html body .field-value .badge-inactive:not(:hover) * {
+    color: #dc3545 !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-danger:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-danger:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-secondary:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-secondary:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-inactive:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-inactive:hover,
+html body table .badge-inactive:hover,
+html body table .status-is-inactive:hover,
+html body .field-value .badge-inactive:hover {
+    background: #dc3545 !important;
+    background-color: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(220, 53, 69, 0.28) !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-danger:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-danger:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-secondary:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-secondary:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-inactive:hover *,
+html body table td form:has(input[name="action"][value^="toggle"]) button.status-inactive:hover *,
+html body table .badge-inactive:hover *,
+html body table .status-is-inactive:hover *,
+html body .field-value .badge-inactive:hover * {
+    color: #ffffff !important;
+}
+
+/* =========================================================================
+   Modern Severity & Ticket Status Soft Pills (Admin, Super Admin & System)
+   ========================================================================= */
+.ui-pill {
+    --pill-bg: #f1f5f9;
+    --pill-border: #cbd5e1;
+    --pill-color: #334155;
+    --pill-dot: #64748b;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 4px 11px !important;
+    border-radius: 9999px !important;
+    font-size: 0.74rem !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0.015em !important;
+    white-space: nowrap !important;
+    background-color: var(--pill-bg) !important;
+    background: var(--pill-bg) !important;
+    border: 1px solid var(--pill-border) !important;
+    color: var(--pill-color) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+.ui-pill::before {
+    content: "" !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    background-color: var(--pill-dot) !important;
+    flex-shrink: 0 !important;
+}
+
+.ui-pill:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Severity Levels */
+.ui-pill.sev-high {
+    --pill-bg: #fef2f2;
+    --pill-border: #fecaca;
+    --pill-color: #b91c1c;
+    --pill-dot: #dc2626;
+}
+
+.ui-pill.sev-medium {
+    --pill-bg: #fffbeb;
+    --pill-border: #fde68a;
+    --pill-color: #b45309;
+    --pill-dot: #d97706;
+}
+
+.ui-pill.sev-low {
+    --pill-bg: #eff6ff;
+    --pill-border: #bfdbfe;
+    --pill-color: #1d4ed8;
+    --pill-dot: #2563eb;
+}
+
+.ui-pill.sev-neutral {
+    --pill-bg: #f1f5f9;
+    --pill-border: #cbd5e1;
+    --pill-color: #475569;
+    --pill-dot: #64748b;
+}
+
+/* Ticket Status Levels */
+.ui-pill.st-closed {
+    --pill-bg: #ecfdf5;
+    --pill-border: #a7f3d0;
+    --pill-color: #047857;
+    --pill-dot: #10b981;
+}
+
+.ui-pill.st-pending {
+    --pill-bg: #fffbeb;
+    --pill-border: #fde68a;
+    --pill-color: #b45309;
+    --pill-dot: #f59e0b;
+}
+
+.ui-pill.st-reviewed {
+    --pill-bg: #eef2ff;
+    --pill-border: #c7d2fe;
+    --pill-color: #4338ca;
+    --pill-dot: #6366f1;
+}
+
+.ui-pill.st-long-pending {
+    --pill-bg: #fff1f2;
+    --pill-border: #fecdd3;
+    --pill-color: #be123c;
+    --pill-dot: #e11d48;
+}
+
+/* Extend toggle action styling for Pending / Allocated / In-Stock / Used status buttons in tables */
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-success {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #198754 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-success:hover {
+    background: #198754 !important;
+    background-color: #198754 !important;
+    border-color: #198754 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(25, 135, 84, 0.28) !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-warning,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-warning {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #b45309 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-warning:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-warning:hover {
+    background: #d97706 !important;
+    background-color: #d97706 !important;
+    border-color: #d97706 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28) !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-primary,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-primary {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #1d4ed8 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn-primary:hover,
+html body table td form:has(input[name="action"][value^="toggle"]) button.btn.btn-primary:hover {
+    background: #2563eb !important;
+    background-color: #2563eb !important;
+    border-color: #2563eb !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28) !important;
+}
+
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-secondary {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #475569 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    padding: 4px 12px !important;
+    border-radius: 6px !important;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+html body table td form:has(input[name="action"][value^="toggle"]) button.bg-secondary:hover {
+    background: #475569 !important;
+    background-color: #475569 !important;
+    border-color: #475569 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(71, 85, 105, 0.28) !important;
+}
+
+/* =========================================================================
+   Bright, Vivid Action Icons Across Admin, Super Admin & System Logins
+   ========================================================================= */
+
+/* View / Info / Details / Rate-List / History Table Action Icon Buttons:
+   Transparent at rest with dark rich blue-cyan icon; solid hover fill */
+html body table td .btn-info:has(> i:only-child):not(:hover),
+html body table td .btn-outline-info:has(> i:only-child):not(:hover),
+html body table td .btn:has(> i.fa-eye:only-child):not(:hover),
+html body table td .btn:has(> i.bi-eye:only-child):not(:hover),
+html body table td .btn:has(> i.fa-list-alt:only-child):not(:hover),
+html body table td .btn-primary:has(> i.fa-history:only-child):not(:hover) {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: #0284c7 !important;
+    transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease !important;
+}
+
+html body table td .btn-info:has(> i:only-child):not(:hover) *,
+html body table td .btn-outline-info:has(> i:only-child):not(:hover) *,
+html body table td .btn:has(> i.fa-eye:only-child):not(:hover) *,
+html body table td .btn:has(> i.bi-eye:only-child):not(:hover) *,
+html body table td .btn:has(> i.fa-list-alt:only-child):not(:hover) *,
+html body table td .btn-primary:has(> i.fa-history:only-child):not(:hover) * {
+    color: #0284c7 !important;
+}
+
+html body table td .btn-info:has(> i:only-child):hover,
+html body table td .btn-outline-info:has(> i:only-child):hover,
+html body table td .btn:has(> i.fa-eye:only-child):hover,
+html body table td .btn:has(> i.bi-eye:only-child):hover,
+html body table td .btn:has(> i.fa-list-alt:only-child):hover,
+html body table td .btn-primary:has(> i.fa-history:only-child):hover {
+    background: #0284c7 !important;
+    background-color: #0284c7 !important;
+    border-color: #0284c7 !important;
+    border-radius: 6px !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35) !important;
+}
+
+html body table td .btn-info:has(> i:only-child):hover *,
+html body table td .btn-outline-info:has(> i:only-child):hover *,
+html body table td .btn:has(> i.fa-eye:only-child):hover *,
+html body table td .btn:has(> i.bi-eye:only-child):hover *,
+html body table td .btn:has(> i.fa-list-alt:only-child):hover *,
+html body table td .btn-primary:has(> i.fa-history:only-child):hover * {
+    color: #ffffff !important;
+}
+
+/* Record-Payment / Money icon button inside tables */
+html body table td .btn-success:has(> i.fa-money-bill-wave:only-child):not(:hover) {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #16a34a !important;
+    transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+html body table td .btn-success:has(> i.fa-money-bill-wave:only-child):not(:hover) * {
+    color: #16a34a !important;
+}
+
+html body table td .btn-success:has(> i.fa-money-bill-wave:only-child):hover {
+    background: #16a34a !important;
+    background-color: #16a34a !important;
+    border-radius: 6px !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(22, 163, 74, 0.35) !important;
+}
+
+html body table td .btn-success:has(> i.fa-money-bill-wave:only-child):hover * {
+    color: #ffffff !important;
+}
+
+/* Enlarge & darken lines on icon-only action buttons in tables for crisp visibility */
+html body table td .btn:has(> i:only-child),
+html body table td a.btn:has(> i:only-child),
+html body table td button.btn:has(> i:only-child),
+html body table td .btn-action,
+html body table td .action-btn {
+    min-width: 30px !important;
+    min-height: 30px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 6px !important;
+    padding: 4px 7px !important;
+}
+
+html body table td .btn:has(> i:only-child) i,
+html body table td a.btn:has(> i:only-child) i,
+html body table td button.btn:has(> i:only-child) i,
+html body table td .btn-action i,
+html body table td .action-btn i {
+    font-size: 14.5px !important;
+    line-height: 1 !important;
+    opacity: 1 !important;
+    -webkit-text-stroke: 0.2px currentColor !important;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease !important;
+}
+
+html body table td .btn:has(> i:only-child) i.fa,
+html body table td .btn:has(> i:only-child) i.fas,
+html body table td .btn:has(> i:only-child) i.fa-solid,
+html body table td .btn-action i.fa,
+html body table td .btn-action i.fas,
+html body table td .btn-action i.fa-solid,
+html body table td .action-btn i.fa,
+html body table td .action-btn i.fas,
+html body table td .action-btn i.fa-solid {
+    font-weight: 900 !important;
+}
+
+html body table td .btn:has(> i:only-child):not(:disabled):hover i,
+html body table td .btn-action:not(:disabled):hover i,
+html body table td .action-btn:not(:disabled):hover i {
+    transform: scale(1.08) !important;
+    -webkit-text-stroke: 0 !important;
+}
+
+/* Balanced rich semantic colors for Edit, Delete, Reactivate & Job icons at rest */
+html body table td .btn:has(> i.fa-edit:only-child):not(:hover) i,
+html body table td .btn:has(> i.fa-pen:only-child):not(:hover) i,
+html body table td .btn:has(> i.fa-pencil:only-child):not(:hover) i,
+html body table td .btn:has(> i.bi-pencil:only-child):not(:hover) i,
+html body table td .btn-edit:not(:hover) i,
+html body table td a[href*="mode=edit"]:not(:hover) i {
+    color: #2563eb !important;
+}
+
+html body table td .btn:has(> i.fa-trash:only-child):not(:hover) i,
+html body table td .btn:has(> i.fa-trash-alt:only-child):not(:hover) i,
+html body table td .btn:has(> i.fa-trash-can:only-child):not(:hover) i,
+html body table td .btn:has(> i.bi-trash:only-child):not(:hover) i,
+html body table td .btn:has(> i.bi-trash-fill:only-child):not(:hover) i,
+html body table td .btn:has(> i.bi-trash3:only-child):not(:hover) i,
+html body table td .btn:has(> i.bi-trash3-fill:only-child):not(:hover) i,
+html body table td .btn-delete:not(:hover) i,
+html body table td .delete-btn:not(:hover) i,
+html body table td .btn-delete-square:not(:hover) i,
+html body table td button[onclick*="delete" i]:not(:hover) i,
+html body table td a[href*="delete"]:not(:hover) i,
+html body table td form:has([name="action"][value="delete"]) button:not(:hover) i {
+    color: #dc2626 !important;
+}
+
+/* Unified crisp 3-bar outline delete trash icon (matches clean UI standard across Admin, Super Admin & System) */
+html body i.fa-trash,
+html body i.fa-trash-alt,
+html body i.fa-trash-can,
+html body i.bi-trash,
+html body i.bi-trash-fill,
+html body i.bi-trash3,
+html body i.bi-trash3-fill {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 1.05em !important;
+    height: 1.05em !important;
+    line-height: 1 !important;
+    vertical-align: -0.15em !important;
+    -webkit-text-stroke: 0 !important;
+}
+
+html body i.fa-trash::before,
+html body i.fa-trash-alt::before,
+html body i.fa-trash-can::before,
+html body i.bi-trash::before,
+html body i.bi-trash-fill::before,
+html body i.bi-trash3::before,
+html body i.bi-trash3-fill::before {
+    content: "" !important;
+    display: block !important;
+    width: 1.02em !important;
+    height: 1.02em !important;
+    background-color: currentColor !important;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z'/%3E%3Cpath fill='black' d='M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z'/%3E%3C/svg%3E") !important;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='black' d='M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z'/%3E%3Cpath fill='black' d='M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z'/%3E%3C/svg%3E") !important;
+    -webkit-mask-repeat: no-repeat !important;
+    mask-repeat: no-repeat !important;
+    -webkit-mask-position: center !important;
+    mask-position: center !important;
+    -webkit-mask-size: contain !important;
+    mask-size: contain !important;
+}
+
+html body table td .btn:has(> i.fa-undo:only-child):not(:hover) i,
+html body table td .btn-reactivate:not(:hover) i {
+    color: #16a34a !important;
+}
+
+html body table td .btn-job:not(:hover) i,
+html body table td .btn:has(> i.fa-briefcase:only-child):not(:hover) i {
+    color: #ea580c !important;
+}
+
+/* Ensure header, navbar, filter-bar & form-label icons stay crisp and full brightness */
+.nav-menu a i,
+.page-title-container i,
+.filter-card i,
+.btn i,
+.card-header i,
+.input-group-text i {
+    opacity: 1 !important;
+}
+
+/* Modern Member ID Chip (Commission, TDS & TDS Master tables) */
+.member-id-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 3px 10px 3px 4px !important;
+    border-radius: 9999px !important;
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    white-space: nowrap !important;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease !important;
+}
+
+.member-id-chip:hover {
+    transform: translateY(-1px) !important;
+    border-color: #93c5fd !important;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, 0.1) !important;
+}
+
+.member-id-dot {
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 50% !important;
+    background: #e0e7ff !important;
+    border: 1px solid #c7d2fe !important;
+    color: #4338ca !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0.62rem !important;
+    flex-shrink: 0 !important;
+}
+
+.member-id-code {
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.03em !important;
+    color: #1e293b !important;
+    font-variant-numeric: tabular-nums !important;
+    line-height: 1.2 !important;
+}
+
+/* =========================================================================
+   10. GLOBAL SENIOR-UI TABLE, COLUMN PROPORTIONS & SOFT BADGE POLISH
+   ========================================================================= */
+
+html body .card:has(> .card-body > .table-responsive),
+html body .card:has(> .table-responsive) {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+    overflow: hidden !important;
+}
+
+html body table thead th {
+    white-space: nowrap !important;
+    padding: 10px 10px !important;
+    letter-spacing: 0.03em !important;
+}
+
+html body table tbody td {
+    padding: 9px 10px !important;
+    vertical-align: middle !important;
+}
+
+/* Date, Timestamp & Bounded Article column utilities */
+html body table th.col-date,
+html body table td.col-date,
+html body table th.col-due-date,
+html body table td.col-due-date {
+    width: 112px !important;
+    min-width: 112px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+    font-weight: 500 !important;
+    color: #334155 !important;
+}
+
+html body table th.col-datetime,
+html body table td.col-datetime {
+    min-width: 132px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+html body table th.col-article,
+html body table td.col-article {
+    width: 120px !important;
+    min-width: 105px !important;
+    max-width: 125px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+}
+
+/* Single-line protection for Filter Submit / Reset buttons */
+html body form button:has(.fa-filter),
+html body form a:has(.fa-undo) {
+    white-space: nowrap !important;
+}
+
+/* Soft Modern Pills for Legacy Bootstrap .badge inside Tables */
+html body table td span.badge[class*="bg-"],
+html body table td small.badge[class*="bg-"] {
+    border-radius: 9999px !important;
+    padding: 3px 9px !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    border: 1px solid transparent !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+}
+
+html body table td span.badge.bg-primary,
+html body table td small.badge.bg-primary {
+    background-color: #eff6ff !important;
+    color: #1d4ed8 !important;
+    border-color: #bfdbfe !important;
+}
+
+html body table td span.badge.bg-info,
+html body table td small.badge.bg-info {
+    background-color: #ecfeff !important;
+    color: #0e7490 !important;
+    border-color: #a5f3fc !important;
+}
+
+html body table td span.badge.bg-success,
+html body table td small.badge.bg-success {
+    background-color: #ecfdf5 !important;
+    color: #047857 !important;
+    border-color: #a7f3d0 !important;
+}
+
+html body table td span.badge.bg-warning,
+html body table td small.badge.bg-warning {
+    background-color: #fffbeb !important;
+    color: #b45309 !important;
+    border-color: #fde68a !important;
+}
+
+html body table td span.badge.bg-danger,
+html body table td small.badge.bg-danger {
+    background-color: #fef2f2 !important;
+    color: #b91c1c !important;
+    border-color: #fecaca !important;
+}
+
+html body table td span.badge.bg-secondary,
+html body table td small.badge.bg-secondary {
+    background-color: #f1f5f9 !important;
+    color: #475569 !important;
+    border-color: #cbd5e1 !important;
+}
+
+html body table td span.badge.bg-dark,
+html body table td small.badge.bg-dark {
+    background-color: #e2e8f0 !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* =========================================================================
+   11. SUPER ADMIN, ADMIN & SYSTEM LOGINS - JOBS MODULE FONT SCALE ACROSS ALL PAGES
+   ========================================================================= */
+html.super-admin-portal,
+html.erp-unified-font-portal,
+html:has(a[href*="dashboard_md.php"]),
+html:has(a[href*="client_article.php"]),
+html:has(a[href*="access_control.php"]) {
+    --erp-table-header-font-size: 0.74rem;
+    --erp-table-text-size: 0.78rem;
+}
+
+html.super-admin-portal body table thead th,
+html.erp-unified-font-portal body table thead th,
+html:has(a[href*="dashboard_md.php"]) body table thead th,
+html:has(a[href*="client_article.php"]) body table thead th,
+html:has(a[href*="access_control.php"]) body table thead th,
+html.super-admin-portal body .table thead th,
+html.erp-unified-font-portal body .table thead th,
+html:has(a[href*="dashboard_md.php"]) body .table thead th,
+html:has(a[href*="client_article.php"]) body .table thead th,
+html:has(a[href*="access_control.php"]) body .table thead th {
+    font-size: 0.74rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.03em !important;
+}
+
+html.super-admin-portal body table tbody td,
+html.erp-unified-font-portal body table tbody td,
+html:has(a[href*="dashboard_md.php"]) body table tbody td,
+html:has(a[href*="client_article.php"]) body table tbody td,
+html:has(a[href*="access_control.php"]) body table tbody td,
+html.super-admin-portal body .table tbody td,
+html.erp-unified-font-portal body .table tbody td,
+html:has(a[href*="dashboard_md.php"]) body .table tbody td,
+html:has(a[href*="client_article.php"]) body .table tbody td,
+html:has(a[href*="access_control.php"]) body .table tbody td,
+html.super-admin-portal body .details-table td,
+html.erp-unified-font-portal body .details-table td,
+html:has(a[href*="dashboard_md.php"]) body .details-table td,
+html:has(a[href*="client_article.php"]) body .details-table td,
+html:has(a[href*="access_control.php"]) body .details-table td,
+html.super-admin-portal body .field-name,
+html.erp-unified-font-portal body .field-name,
+html:has(a[href*="dashboard_md.php"]) body .field-name,
+html:has(a[href*="client_article.php"]) body .field-name,
+html:has(a[href*="access_control.php"]) body .field-name,
+html.super-admin-portal body .field-value,
+html.erp-unified-font-portal body .field-value,
+html:has(a[href*="dashboard_md.php"]) body .field-value,
+html:has(a[href*="client_article.php"]) body .field-value,
+html:has(a[href*="access_control.php"]) body .field-value {
+    font-size: 0.78rem !important;
+}
+
+html.super-admin-portal body table td small:not(.badge),
+html.erp-unified-font-portal body table td small:not(.badge),
+html:has(a[href*="dashboard_md.php"]) body table td small:not(.badge),
+html:has(a[href*="client_article.php"]) body table td small:not(.badge),
+html:has(a[href*="access_control.php"]) body table td small:not(.badge) {
+    font-size: 0.72rem !important;
+}
+
+html.super-admin-portal body table td .badge,
+html.erp-unified-font-portal body table td .badge,
+html:has(a[href*="dashboard_md.php"]) body table td .badge,
+html:has(a[href*="client_article.php"]) body table td .badge,
+html:has(a[href*="access_control.php"]) body table td .badge,
+html.super-admin-portal body table td .ui-pill,
+html.erp-unified-font-portal body table td .ui-pill,
+html:has(a[href*="dashboard_md.php"]) body table td .ui-pill,
+html:has(a[href*="client_article.php"]) body table td .ui-pill,
+html:has(a[href*="access_control.php"]) body table td .ui-pill,
+html.super-admin-portal body table td .stage-pill,
+html.erp-unified-font-portal body table td .stage-pill,
+html:has(a[href*="dashboard_md.php"]) body table td .stage-pill,
+html:has(a[href*="client_article.php"]) body table td .stage-pill,
+html:has(a[href*="access_control.php"]) body table td .stage-pill,
+html.super-admin-portal body table td .process-chip,
+html.erp-unified-font-portal body table td .process-chip,
+html:has(a[href*="dashboard_md.php"]) body table td .process-chip,
+html:has(a[href*="client_article.php"]) body table td .process-chip,
+html:has(a[href*="access_control.php"]) body table td .process-chip,
+html.super-admin-portal body table td .word-count-pill,
+html.erp-unified-font-portal body table td .word-count-pill,
+html:has(a[href*="dashboard_md.php"]) body table td .word-count-pill,
+html:has(a[href*="client_article.php"]) body table td .word-count-pill,
+html:has(a[href*="access_control.php"]) body table td .word-count-pill,
+html.super-admin-portal body table td .member-id-code,
+html.erp-unified-font-portal body table td .member-id-code,
+html:has(a[href*="dashboard_md.php"]) body table td .member-id-code,
+html:has(a[href*="client_article.php"]) body table td .member-id-code,
+html:has(a[href*="access_control.php"]) body table td .member-id-code,
+html.super-admin-portal body table td .msg-type-chip,
+html.erp-unified-font-portal body table td .msg-type-chip,
+html:has(a[href*="dashboard_md.php"]) body table td .msg-type-chip,
+html:has(a[href*="client_article.php"]) body table td .msg-type-chip,
+html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
+    font-size: 0.72rem !important;
+}

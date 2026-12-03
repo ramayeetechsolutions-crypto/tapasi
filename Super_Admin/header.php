@@ -757,6 +757,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
+    <script>document.documentElement.classList.add('super-admin-portal');</script>
 </head>
 <body>
     <header>

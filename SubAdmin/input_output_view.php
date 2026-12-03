@@ -201,11 +201,11 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
                     <input type="text" name="search_article" class="form-control form-control-sm" 
                            placeholder="Search by Article" value="<?= h($search_article) ?>">
                 </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm me-1">
+                <div class="col-md-3 d-flex align-items-center gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm">
+                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -240,16 +240,16 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
     </div>
 
     <div class="table-responsive">
-        <table class="table table-striped table-bordered" id="dataTable" style="width:100%">
+        <table class="table table-hover align-middle" id="dataTable" style="width:100%">
             <thead class="table-light">
                 <tr>
                     <th>S.No</th>
-                    <th>Job Date</th>
-                    <th>LE Date</th>
-                    <th>CE Date</th>
+                    <th class="col-date">Job Date</th>
+                    <th class="col-datetime">LE Date</th>
+                    <th class="col-datetime">CE Date</th>
                     <th>Client</th>
                     <th>Journal</th>
-                    <th>Articles</th>
+                    <th class="col-article">Articles</th>
                     <th>Pages</th>
                     <th>EQN</th>
                     <th>Images</th>
@@ -259,10 +259,10 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
                     <th>LE By</th>
                     <th>TS By</th>
                     <th>QC By</th>
-                    <th>Due Date</th>
+                    <th class="col-due-date">Due Date</th>
                     <th>R-TAT</th>
                     <th>A-TAT</th>
-                    <th>Dispatch</th>
+                    <th class="col-datetime">Dispatch</th>
                     <th>Upload By</th>
                     <th>Path</th>
                     <th>Client Status</th>
@@ -298,11 +298,21 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
                     <td><?= h($row['dispatch_date']) ?></td>
                     <td><?= h($row['upload_by']) ?></td>
                     <td><?= !empty($row['file_path']) ? '<a href="'.h($row['file_path']).'" target="_blank">File</a>' : '—' ?></td>
-                    <td><span class="status-default"><?= h($row['client_status'] ?? 'N/A') ?></span></td>
-                    <td><span class="status-default"><?= h($row['ce_status'] ?? 'N/A') ?></span></td>
-                    <td><span class="status-default"><?= h($row['le_status'] ?? 'N/A') ?></span></td>
-                    <td><span class="status-default"><?= h($row['pgn_status'] ?? 'N/A') ?></span></td>
-                    <td><span class="status-default"><?= h($row['qc_status'] ?? 'N/A') ?></span></td>
+                    <?php
+                        $ioPill = static function (?string $st): string {
+                            $v = strtolower(trim((string)$st));
+                            if ($v === 'completed' || $v === 'approved' || $v === 'passed' || $v === 'done') return 'ui-pill st-closed';
+                            if ($v === 'in progress' || $v === 'inprogress' || $v === 'reviewed') return 'ui-pill st-reviewed';
+                            if ($v === 'pending' || $v === 'need to assign') return 'ui-pill st-pending';
+                            if ($v === 'rejected' || $v === 'failed' || $v === 'long pending') return 'ui-pill st-long-pending';
+                            return 'ui-pill sev-neutral';
+                        };
+                    ?>
+                    <td><span class="<?= $ioPill($row['client_status'] ?? 'N/A') ?>"><?= h($row['client_status'] ?? 'N/A') ?></span></td>
+                    <td><span class="<?= $ioPill($row['ce_status'] ?? 'N/A') ?>"><?= h($row['ce_status'] ?? 'N/A') ?></span></td>
+                    <td><span class="<?= $ioPill($row['le_status'] ?? 'N/A') ?>"><?= h($row['le_status'] ?? 'N/A') ?></span></td>
+                    <td><span class="<?= $ioPill($row['pgn_status'] ?? 'N/A') ?>"><?= h($row['pgn_status'] ?? 'N/A') ?></span></td>
+                    <td><span class="<?= $ioPill($row['qc_status'] ?? 'N/A') ?>"><?= h($row['qc_status'] ?? 'N/A') ?></span></td>
                     <td>
                         <div class="btn-group" role="group">
                             <!--a href="edit_job.php?id=<?= $row['id'] ?>" class="btn btn-warning btn-sm btn-action" title="Edit">

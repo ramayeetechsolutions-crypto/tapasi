@@ -209,29 +209,35 @@ foreach($paypal_transactions as $transaction) {
         <?php unset($_SESSION['message']); ?>
     <?php endif; ?>
 
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card totals-card">
-                <div class="card-body text-center">
-                    <h6 class="card-title"><i class="bi bi-arrow-up-circle"></i> Total Gross</h6>
-                    <h3 class="mb-0">$<?= number_format($total_gross, 2) ?></h3>
-                </div>
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-blue">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-arrow-circle-up"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Gross</div>
+                <div class="sys-kpi-value">$<?= number_format($total_gross, 2) ?></div>
+                <div class="sys-kpi-sub">Gross receipts</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card totals-card-fee">
-                <div class="card-body text-center">
-                    <h6 class="card-title"><i class="bi bi-percent"></i> Total Fees</h6>
-                    <h3 class="mb-0">$<?= number_format($total_fee, 2) ?></h3>
-                </div>
+        <div class="sys-kpi-card kpi-amber">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-percentage"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Fees</div>
+                <div class="sys-kpi-value">$<?= number_format($total_fee, 2) ?></div>
+                <div class="sys-kpi-sub">PayPal charges</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card totals-card-net">
-                <div class="card-body text-center">
-                    <h6 class="card-title"><i class="bi bi-graph-up-arrow"></i> Total Net</h6>
-                    <h3 class="mb-0">$<?= number_format($total_net, 2) ?></h3>
-                </div>
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Net</div>
+                <div class="sys-kpi-value">$<?= number_format($total_net, 2) ?></div>
+                <div class="sys-kpi-sub">Net settlement</div>
             </div>
         </div>
     </div>
@@ -240,8 +246,8 @@ foreach($paypal_transactions as $transaction) {
         <div class="card-header">
             <h6 class="mb-0"><i class="bi bi-search"></i> Search Filters</h6>
         </div>
-        <div class="card-body">
-            <form method="GET" class="row g-2 search-form">
+        <div class="card-body py-3">
+            <form method="GET" class="row g-2 align-items-center search-form">
                 <div class="col-md-2">
                     <input type="text" name="search_trans_id" class="form-control form-control-sm" 
                            placeholder="Transaction ID" value="<?= h($search_trans_id) ?>">
@@ -255,7 +261,7 @@ foreach($paypal_transactions as $transaction) {
                            placeholder="Email" value="<?= h($search_email) ?>">
                 </div>
                 <div class="col-md-2">
-                    <select name="type_filter" class="form-control form-control-sm">
+                    <select name="type_filter" class="form-select form-select-sm">
                         <option value="">All Types</option>
                         <option value="Payment" <?= $type_filter == 'Payment' ? 'selected' : '' ?>>Payment</option>
                         <option value="Withdrawal" <?= $type_filter == 'Withdrawal' ? 'selected' : '' ?>>Withdrawal</option>
@@ -273,11 +279,11 @@ foreach($paypal_transactions as $transaction) {
                     <input type="date" name="date_to" class="form-control form-control-sm" 
                            value="<?= h($date_to) ?>" id="date_to">
                 </div>
-                <div class="col-md-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm me-1">
+                <div class="col-12 d-flex align-items-center gap-2 mt-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm">
+                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -303,11 +309,11 @@ foreach($paypal_transactions as $transaction) {
     </div>
 
     <div class="table-responsive">
-        <table class="table table-striped table-bordered" id="paypalDataTable" style="width:100%">
+        <table class="table table-hover align-middle" id="paypalDataTable" style="width:100%">
             <thead class="table-light">
                 <tr>
                     <th>S.No</th>
-                    <th>Date</th>
+                    <th class="col-date">Date</th>
                     <th>Time</th>
                     <th>Time Zone</th>
                     <th>Name</th>
@@ -322,7 +328,7 @@ foreach($paypal_transactions as $transaction) {
                     <th>Transaction ID</th>
                     <th>Item Title</th>
                     <th>Balance</th>
-                    <th>Imported At</th>
+                    <th class="col-datetime">Imported At</th>
                     <th>Actions</th>
                 </tr>
             </thead>

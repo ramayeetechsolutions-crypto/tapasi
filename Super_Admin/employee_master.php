@@ -406,10 +406,23 @@ if (isset($_POST['import_btn'])) {
         align-items: center;
         justify-content: center;
     }
+
+    .icon-wrapper i {
+        display: inline-block;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        will-change: transform;
+    }
     
-    .card:hover .icon-wrapper i {
-        transform: scale(1.05);
-        transition: transform 0.2s ease;
+    .border-hover:hover .icon-wrapper i {
+        transform: scale(1.22) !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .icon-wrapper i,
+        .border-hover:hover .icon-wrapper i {
+            transition: none !important;
+            transform: none !important;
+        }
     }
     
     a:hover {

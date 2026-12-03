@@ -409,11 +409,11 @@ if ($expenses && $expenses->num_rows > 0) {
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-3">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-2">
                         <input type="text" name="q" class="form-control form-control-sm" 
-                               placeholder="Search payee, contact, description..." value="<?= h($q) ?>">
+                               placeholder="Search payee, contact, desc..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
                         <input type="date" name="start_date" class="form-control form-control-sm" 
@@ -433,7 +433,7 @@ if ($expenses && $expenses->num_rows > 0) {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="date" <?= $sort === 'date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="payee" <?= $sort === 'payee' ? 'selected' : '' ?>>Sort by Payee</option>
@@ -447,11 +447,11 @@ if ($expenses && $expenses->num_rows > 0) {
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Asc</option>
                         </select>
                     </div> -->
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="expenses.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="expenses.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -467,13 +467,13 @@ if ($expenses && $expenses->num_rows > 0) {
                         <thead class="table-light">
                             <tr>
                                 <th width="50">S.No</th>
-                                <th width="100">Date</th>
+                                <th class="col-date">Date</th>
                                 <th>Payee</th>
                                 <th>Contact Person</th>
                                 <th>Purpose</th>
                                 <th>Description</th>
                                 <th width="120" class="text-end">Amount</th>
-                                <th width="120">Created Date</th>
+                                <th class="col-date">Created Date</th>
                                 <th width="150" class="text-center">Actions</th>
                             </tr>
                         </thead>

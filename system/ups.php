@@ -289,7 +289,7 @@ while($tr = $tRes->fetch_assoc()) $allTeams[] = $tr;
                 <form method="get" class="row g-2">
                     <div class="col-md-4"><input type="text" name="q" class="form-control form-control-sm" placeholder="Search UPS..." value="<?= h($q) ?>"></div>
                     <div class="col-md-3"><select name="team_id" class="form-select form-select-sm"><option value="">All Teams</option><?php foreach($allTeams as $t): ?><option value="<?= $t['team_id'] ?>" <?= $fteam_id == $t['team_id'] ? 'selected' : '' ?>><?= $t['team_name'] ?></option><?php endforeach; ?></select></div>
-                    <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button> <a href="ups.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a></div>
+                    <div class="col-md-3 d-flex align-items-center gap-2"><button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button> <a href="ups.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a></div>
                 </form>
             </div></div>
 
@@ -300,7 +300,7 @@ while($tr = $tRes->fetch_assoc()) $allTeams[] = $tr;
                             <th>S.No</th>
                             <th>UPS No.</th>
                             <th>Team</th>
-                            <th>UPS Assigned Date</th>
+                            <th class="col-date">UPS Assigned Date</th>
                             <th>Battery 1</th>
                             <th>Battery 2</th>
                             <th>Ageing</th>
@@ -323,7 +323,7 @@ while($tr = $tRes->fetch_assoc()) $allTeams[] = $tr;
                             <td><?= formatDate($row['date_battery1']) ?></td>
                             <td><?= formatDate($row['date_battery2']) ?></td>
                             <td><span class="badge bg-<?= $cls ?>"><?= $age ?> Months</span></td>
-                            <td><span class="badge bg-<?= $row['status']=='active'?'primary':'secondary'?>"><?= $row['status'] ?></span></td>
+                            <td><span class="badge <?= $row['status']=='active'?'badge-active':'badge-inactive'?>"><?= ucfirst($row['status']) ?></span></td>
                             <td><small><?= h($row['remarks']) ?></small></td>
                             <td class="text-center">
     <div class="btn-group btn-group-sm" role="group">

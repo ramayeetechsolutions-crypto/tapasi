@@ -431,80 +431,16 @@ body {
     }
 }
 
-/* This ensures the cards look the same but are clickable */
+/* This ensures the cards look the same but are clickable and use the shared Admin/SuperAdmin bounce */
 a.stat-card {
     text-decoration: none;
     color: inherit;
     display: flex;
-    overflow: hidden;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-a.stat-card::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -120%;
-    width: 55%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-    transform: skewX(-18deg);
-    transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-    pointer-events: none;
-}
-
-a.stat-card .stat-icon,
-a.stat-card .stat-value {
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.28s ease;
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
 }
 
 a.stat-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
     color: inherit;
-}
-
-a.stat-card:hover::after {
-    left: 140%;
-}
-
-a.stat-card:hover .stat-icon {
-    transform: scale(1.1) rotate(-4deg);
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.16);
-}
-
-a.stat-card:hover .stat-value {
-    transform: translateX(2px);
-}
-
-.content-card {
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 0.28s ease;
-}
-
-.content-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
-    border-color: #cbd5e1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    a.stat-card,
-    a.stat-card::after,
-    a.stat-card .stat-icon,
-    a.stat-card .stat-value,
-    .content-card {
-        transition: none;
-    }
-    a.stat-card:hover,
-    a.stat-card:hover .stat-icon,
-    a.stat-card:hover .stat-value,
-    .content-card:hover {
-        transform: none;
-    }
 }
 </style>
 
@@ -731,9 +667,19 @@ a.stat-card:hover .stat-value {
                                 <td><?php echo htmlspecialchars($backup['team']); ?></td>
                                 <td><?php echo htmlspecialchars($backup['backup_name']); ?></td>
                                 <td><?php echo date('d M Y', strtotime($backup['backup_date'])); ?></td>
-                                <td><span class="status-badge status-<?php echo htmlspecialchars($status_class); ?>">
-                                    <?php echo htmlspecialchars($backup['status']); ?>
-                                </span></td>
+                                <td>
+                                    <?php
+                                        $bStatus = strtolower(trim($backup['status'] ?? ''));
+                                        $bPill = 'sev-neutral';
+                                        if ($bStatus === 'completed' || $bStatus === 'end') $bPill = 'st-closed';
+                                        elseif ($bStatus === 'in progress' || $bStatus === 'inprogress' || $bStatus === 'in-progress') $bPill = 'st-reviewed';
+                                        elseif ($bStatus === 'pending' || $bStatus === 'start') $bPill = 'st-pending';
+                                        elseif ($bStatus === 'failed') $bPill = 'st-long-pending';
+                                    ?>
+                                    <span class="ui-pill <?php echo $bPill; ?>">
+                                        <?php echo htmlspecialchars($backup['status']); ?>
+                                    </span>
+                                </td>
                             </tr>
                         <?php endwhile; 
                         } else { ?>
@@ -778,9 +724,18 @@ a.stat-card:hover .stat-value {
                                 <td><?php echo htmlspecialchars(substr($complaint['issues'], 0, 30)) . '...'; ?></td>
                                 <td><?php echo htmlspecialchars($complaint['created_by']); ?></td>
                                 <td><?php echo date('d M Y', strtotime($complaint['complaint_date'])); ?></td>
-                                <td><span class="status-badge status-<?php echo htmlspecialchars($status_class); ?>">
-                                    <?php echo htmlspecialchars($complaint['status']); ?>
-                                </span></td>
+                                <td>
+                                    <?php
+                                        $cStatus = $complaint['status'] ?? '';
+                                        $cPill = 'st-pending';
+                                        if ($cStatus === 'Closed') $cPill = 'st-closed';
+                                        elseif ($cStatus === 'Long Pending') $cPill = 'st-long-pending';
+                                        elseif ($cStatus === 'Reviewed') $cPill = 'st-reviewed';
+                                    ?>
+                                    <span class="ui-pill <?php echo $cPill; ?>">
+                                        <?php echo htmlspecialchars($cStatus); ?>
+                                    </span>
+                                </td>
                             </tr>
                         <?php endwhile; 
                         } else { ?>

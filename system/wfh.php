@@ -633,8 +633,8 @@ if (!empty($typesTemporary)) {
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
                     <input type="hidden" name="tab" value="<?= h($activeTab) ?>">
                     <div class="col-md-4">
                         <input type="text" name="q" class="form-control form-control-sm" 
@@ -650,7 +650,7 @@ if (!empty($typesTemporary)) {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="active" <?= $fstatus === 'active' ? 'selected' : '' ?>>Active</option>
@@ -658,11 +658,11 @@ if (!empty($typesTemporary)) {
                             <option value="completed" <?= $fstatus === 'completed' ? 'selected' : '' ?>>Completed</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="wfh.php?tab=<?= h($activeTab) ?>" class="btn btn-outline-secondary btn-sm">
+                        <a href="wfh.php?tab=<?= h($activeTab) ?>" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -703,7 +703,7 @@ if (!empty($typesTemporary)) {
                                         <th>Name</th>
                                         <th>Team</th>
                                         <th>Shift</th>
-                                        <th>Allocation Date</th>
+                                        <th class="col-date">Allocation Date</th>
                                         <th>Status</th>
                                         <th width="120" class="text-center">Actions</th>
                                     </tr>
@@ -721,9 +721,9 @@ if (!empty($typesTemporary)) {
                                             <td><span class="badge bg-info"><?= h($row['shift']) ?></span></td>
                                             <td><?= formatDate($row['allocation_date']) ?></td>
                                             <td>
-                                                <span class="badge bg-<?= 
-                                                    $row['status'] === 'active' ? 'success' : 
-                                                    ($row['status'] === 'inactive' ? 'secondary' : 'warning') ?>">
+                                                <span class="badge <?= 
+                                                    $row['status'] === 'active' ? 'badge-active' : 
+                                                    ($row['status'] === 'inactive' ? 'badge-inactive' : 'bg-warning') ?>">
                                                     <?= ucfirst($row['status']) ?>
                                                 </span>
                                             </td>
@@ -782,7 +782,7 @@ if (!empty($typesTemporary)) {
                                         <th>Name</th>
                                         <th>Team</th>
                                         <th>Shift</th>
-                                        <th>Allocation Date</th>
+                                        <th class="col-date">Allocation Date</th>
                                         <th>Status</th>
                                         <th width="120" class="text-center">Actions</th>
                                     </tr>
@@ -800,9 +800,9 @@ if (!empty($typesTemporary)) {
                                             <td><span class="badge bg-warning text-dark"><?= h($row['shift']) ?></span></td>
                                             <td><?= formatDate($row['allocation_date']) ?></td>
                                             <td>
-                                                <span class="badge bg-<?= 
-                                                    $row['status'] === 'active' ? 'success' : 
-                                                    ($row['status'] === 'inactive' ? 'secondary' : 'warning') ?>">
+                                                <span class="badge <?= 
+                                                    $row['status'] === 'active' ? 'badge-active' : 
+                                                    ($row['status'] === 'inactive' ? 'badge-inactive' : 'bg-warning') ?>">
                                                     <?= ucfirst($row['status']) ?>
                                                 </span>
                                             </td>

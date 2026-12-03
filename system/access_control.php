@@ -725,8 +725,8 @@ $totalCards = $mysqli->query("SELECT COUNT(*) as cnt FROM tbl_access_cards")->fe
                                 <th>Name</th>
                                 <th>Team</th>
                                 
-                                <th>DOJ</th>
-                                <th>Issue Date</th>
+                                <th class="col-date">DOJ</th>
+                                <th class="col-date">Issue Date</th>
                                 <th>Status</th>
                                 <th>Remarks</th>
                                 <th>Card Fee</th>

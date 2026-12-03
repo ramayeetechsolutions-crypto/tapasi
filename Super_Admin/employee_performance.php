@@ -642,9 +642,9 @@ if (!$performances) {
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center" id="filterForm">
-                    <div class="col-md-3">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center" id="filterForm">
+                    <div class="col-md-2">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search employees..." value="<?= h($q) ?>">
                     </div>
@@ -665,7 +665,7 @@ if (!$performances) {
                             <option value="Q4" <?= $fquarter === 'Q4' ? 'selected' : '' ?>>Q4</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="employee" class="form-select form-select-sm">
                             <option value="">All Employees</option>
                             <?php 
@@ -686,11 +686,11 @@ if (!$performances) {
                             <option value="total_score" <?= $sort === 'total_score' ? 'selected' : '' ?>>Sort by Score</option>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="employee_performance.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="employee_performance.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -715,7 +715,7 @@ if (!$performances) {
                                 <th width="80">Attitude</th>
                                 <th width="80">Total</th>
                                 <th width="60">Grade</th>
-                                <th width="120">Review Date</th>
+                                <th class="col-date">Review Date</th>
                                 <th width="150" class="text-center">Actions</th>
                             </tr>
                         </thead>

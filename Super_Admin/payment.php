@@ -630,41 +630,45 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
         </div>
 
         <!-- Statistics Cards -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card stat-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-file-invoice me-2"></i>Unpaid Invoices</h5>
-                        <h2><?= $stats['unpaid_invoices'] ?></h2>
-                        <p class="mb-0">Pending Payments</p>
-                    </div>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-file-invoice"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Unpaid Invoices</div>
+                    <div class="sys-kpi-value"><?= $stats['unpaid_invoices'] ?></div>
+                    <div class="sys-kpi-sub">Pending Payments</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card stat-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-exchange-alt me-2"></i>Unmatched</h5>
-                        <h2><?= $stats['unmatched_transactions'] ?></h2>
-                        <p class="mb-0">Bank Transactions</p>
-                    </div>
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-exchange-alt"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Unmatched</div>
+                    <div class="sys-kpi-value"><?= $stats['unmatched_transactions'] ?></div>
+                    <div class="sys-kpi-sub">Bank Transactions</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card stat-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-check-circle me-2"></i>Today's Reconciliations</h5>
-                        <h2><?= $stats['today_reconciliations'] ?></h2>
-                        <p class="mb-0">Successful Matches</p>
-                    </div>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Reconciliations</div>
+                    <div class="sys-kpi-value"><?= $stats['today_reconciliations'] ?></div>
+                    <div class="sys-kpi-sub">Successful Matches</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card stat-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-money-bill-wave me-2"></i>Today's Collection</h5>
-                        <h2>₹<?= number_format($stats['today_collection'] ?? 0, 2) ?></h2>
-                        <p class="mb-0">Total Received</p>
-                    </div>
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-money-bill-wave"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Collection</div>
+                    <div class="sys-kpi-value">₹<?= number_format($stats['today_collection'] ?? 0, 2) ?></div>
+                    <div class="sys-kpi-sub">Total Received</div>
                 </div>
             </div>
         </div>
@@ -682,7 +686,7 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                             <table class="table table-hover align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>Date</th>
+                                        <th class="col-date">Date</th>
                                         <th>Ref No</th>
                                         <th>Remarks</th>
                                         <th>Amount (₹)</th>
@@ -693,8 +697,8 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                                     <?php if ($unmatched_transactions->num_rows > 0): ?>
                                         <?php while ($transaction = $unmatched_transactions->fetch_assoc()): ?>
                                         <tr>
-                                            <td>
-                                                <small><?= formatDate($transaction['value_date']) ?></small>
+                                            <td class="col-date">
+                                                <?= formatDate($transaction['value_date']) ?>
                                             </td>
                                             <td>
                                                 <span class="badge bg-secondary"><?= h($transaction['trans_id']) ?></span>
@@ -748,7 +752,7 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                                     <tr>
                                         <th>Invoice No</th>
                                         <th>Client</th>
-                                        <th>Date</th>
+                                        <th class="col-date">Date</th>
                                         <th>Template</th>
                                         <th>Amount</th>
                                         <th>Status</th>
@@ -768,8 +772,8 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                                                     <span class="badge bg-warning currency-badge"><?= h($invoice['currency']) ?></span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td>
-                                                <small><?= formatDate($invoice['invoice_date']) ?></small>
+                                            <td class="col-date">
+                                                <?= formatDate($invoice['invoice_date']) ?>
                                             </td>
                                             <td>
                                                 <small class="badge bg-info"><?= h($invoice['template'] ?? 'No Template') ?></small>
@@ -784,7 +788,7 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <span class="badge bg-warning">Pending</span>
+                                                <span class="ui-pill st-pending">Pending</span>
                                             </td>
                                         </tr>
                                         <?php endwhile; ?>
@@ -815,7 +819,7 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Date</th>
+                                <th class="col-date">Date</th>
                                 <th>Client</th>
                                 <th>Invoice No</th>
                                 <th>Transaction Ref</th>
@@ -829,8 +833,8 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                             <?php if ($reconciliations->num_rows > 0): ?>
                                 <?php while ($recon = $reconciliations->fetch_assoc()): ?>
                                 <tr class="<?= ($recon['original_currency'] !== 'INR' && $recon['original_currency'] !== null) ? 'foreign-currency-row' : '' ?>">
-                                    <td>
-                                        <small><?= formatDate($recon['reconciled_date']) ?></small>
+                                    <td class="col-date">
+                                        <?= formatDate($recon['reconciled_date']) ?>
                                     </td>
                                     <td>
                                         <?= h($recon['client_name']) ?>
@@ -866,7 +870,7 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <span class="badge bg-success"><?= h($recon['status']) ?></span>
+                                        <span class="ui-pill st-closed"><?= h($recon['status']) ?></span>
                                     </td>
                                 </tr>
                                 <?php endwhile; ?>

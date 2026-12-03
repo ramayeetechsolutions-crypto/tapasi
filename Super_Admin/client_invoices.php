@@ -142,23 +142,104 @@ if (isset($mysqli) && $mysqli) {
         .folder-header { background: #707981; color: white; padding: 10px 15px; margin: -15px -15px 15px -15px; border-radius: 5px 5px 0 0; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
         .file-list { list-style: none; padding: 0; margin: 0; }
         .file-item { padding: 8px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
-        .download-link { color: #007bff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
-        .highlight { background-color: yellow; font-weight: bold; }
+        .download-link {
+            color: #198754 !important;
+            background: transparent !important;
+            border: none !important;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .download-link:hover {
+            background-color: #198754 !important;
+            color: #ffffff !important;
+            text-decoration: none;
+        }
+        .download-link .file-icon,
+        .download-link i {
+            color: #198754 !important;
+            transition: color 0.2s ease;
+        }
+        .download-link:hover .file-icon,
+        .download-link:hover i {
+            color: #ffffff !important;
+        }
+        .download-link:hover .highlight {
+            background-color: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+        }
+        .highlight {
+            background-color: #fef3c7;
+            color: #92400e;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+        .folder-header .highlight {
+            background-color: rgba(255, 255, 255, 0.22);
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+        .summary {
+            margin-bottom: 14px;
+            color: #495057;
+            font-size: 0.92rem;
+        }
+        .search-results-info {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #0d6efd;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 18px;
+        }
+        .search-results-info h3 {
+            font-size: 1rem !important;
+            margin: 0 0 4px 0;
+        }
+        .search-results-info p {
+            margin: 0;
+            font-size: 0.88rem;
+            color: #64748b;
+        }
         
         /* Send Invoice button styles */
         .send-invoice-btn { 
-            background: #28a745; 
-            color: white; 
-            border: none; 
-            padding: 5px 10px; 
-            border-radius: 4px; 
+            background: transparent !important; 
+            color: #198754 !important; 
+            border: 1px solid transparent !important; 
+            padding: 5px 12px; 
+            border-radius: 6px; 
             cursor: pointer; 
             font-size: 13px; 
+            font-weight: 600;
             text-decoration: none;
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .send-invoice-btn i {
+            color: #198754 !important;
+            transition: color 0.18s ease;
         }
         .send-invoice-btn:hover {
-            background: #218838;
+            background-color: #198754 !important;
+            border-color: #198754 !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 6px rgba(25, 135, 84, 0.28);
+            text-decoration: none;
+        }
+        .send-invoice-btn:hover i {
+            color: #ffffff !important;
         }
         
         .journal-tag {
@@ -176,7 +257,8 @@ if (isset($mysqli) && $mysqli) {
     <script>
         function highlightText(text, searchTerm) {
             if (!searchTerm) return text;
-            const regex = new RegExp(`(${searchTerm})`, 'gi');
+            const escapedTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedTerm})`, 'gi');
             return text.replace(regex, '<span class="highlight">$1</span>');
         }
 
@@ -272,7 +354,7 @@ if (isset($mysqli) && $mysqli) {
                             <li class="file-item">
                                 <div>
                                     <a href="download.php?file=<?php echo urlencode($invoice['relative_path']); ?>" class="download-link" target="_blank">
-                                        <span class="file-icon">📄</span>
+                                        <span class="file-icon"><i class="fas fa-file-pdf"></i></span>
                                         <?php echo htmlspecialchars($invoice['filename']); ?>
                                     </a>
                                 </div>
@@ -284,7 +366,7 @@ if (isset($mysqli) && $mysqli) {
                                     <a href="send_client_invoices.php?file=<?php echo urlencode($invoice['relative_path']); ?>&client=<?php echo urlencode($folder_name); ?>" 
                                        class="send-invoice-btn" 
                                        onclick="return confirm('Send the file <?php echo addslashes($invoice['filename']); ?> to client <?php echo addslashes($folder_name); ?>?');">
-                                        ✉️ Send Invoice
+                                        <i class="fas fa-envelope"></i> Send Invoice
                                     </a>
                                 <?php 
                                 } else {

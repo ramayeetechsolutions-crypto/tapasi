@@ -223,29 +223,35 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
         <?php unset($_SESSION['message']); ?>
     <?php endif; ?>
 
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card totals-card">
-                <div class="card-body text-center">
-                    <h6 class="card-title">Total Deposits</h6>
-                    <h3 class="mb-0">₹<?= number_format($total_deposit, 2) ?></h3>
-                </div>
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-arrow-down"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Deposits</div>
+                <div class="sys-kpi-value">₹<?= number_format($total_deposit, 2) ?></div>
+                <div class="sys-kpi-sub">Bank credits</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card bg-light">
-                <div class="card-body text-center">
-                    <h6 class="card-title">Total Withdrawals</h6>
-                    <h3 class="mb-0 text-danger">₹<?= number_format($total_withdrawal, 2) ?></h3>
-                </div>
+        <div class="sys-kpi-card kpi-rose">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-arrow-up"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Withdrawals</div>
+                <div class="sys-kpi-value">₹<?= number_format($total_withdrawal, 2) ?></div>
+                <div class="sys-kpi-sub">Bank debits</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card bg-info text-white">
-                <div class="card-body text-center">
-                    <h6 class="card-title">Net Flow</h6>
-                    <h3 class="mb-0">₹<?= number_format($total_deposit - $total_withdrawal, 2) ?></h3>
-                </div>
+        <div class="sys-kpi-card kpi-cyan">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-balance-scale"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Net Flow</div>
+                <div class="sys-kpi-value">₹<?= number_format($total_deposit - $total_withdrawal, 2) ?></div>
+                <div class="sys-kpi-sub">Balance delta</div>
             </div>
         </div>
     </div>
@@ -254,15 +260,15 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
         <div class="card-header">
             <h6 class="mb-0">Search Filters</h6>
         </div>
-        <div class="card-body">
-            <form method="GET" class="row g-2 search-form">
-                <div class="col-md-3">
+        <div class="card-body py-3">
+            <form method="GET" class="row g-2 align-items-center search-form">
+                <div class="col-md-2">
                     <input type="text" name="search_trans_id" class="form-control form-control-sm" 
-                           placeholder="Search by Transaction ID" value="<?= h($search_trans_id) ?>">
+                           placeholder="Transaction ID" value="<?= h($search_trans_id) ?>">
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <input type="text" name="search_remarks" class="form-control form-control-sm" 
-                           placeholder="Search by Remarks" value="<?= h($search_remarks) ?>">
+                           placeholder="Search Remarks" value="<?= h($search_remarks) ?>">
                 </div>
                 <div class="col-md-2">
                     <input type="text" name="search_cheque_ref" class="form-control form-control-sm" 
@@ -278,11 +284,11 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
                     <input type="date" name="date_to" class="form-control form-control-sm" 
                            value="<?= h($date_to) ?>" id="date_to">
                 </div>
-                <div class="col-md-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm me-1">
+                <div class="col-md-2 d-flex align-items-center gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm">
+                    <a href="<?= $_SERVER['PHP_SELF'] ?>" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -306,21 +312,21 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
     </div>
 
     <div class="table-responsive">
-        <table class="table table-striped table-bordered" id="dataTable" style="width:100%">
+        <table class="table table-hover align-middle" id="dataTable" style="width:100%">
             <thead class="table-light">
                 <tr>
                     <th>ID</th>
                     <th>S.N.</th>
                     <th>Trans. ID</th>
-                    <th>Value Date</th>
-                    <th>Trans. Date</th>
-                    <th>Posted Date</th>
+                    <th class="col-date">Value Date</th>
+                    <th class="col-date">Trans. Date</th>
+                    <th class="col-date">Posted Date</th>
                     <th>Cheque/Ref No</th>
                     <th>Transaction Remarks</th>
                     <th>Withdrawal (₹)</th>
                     <th>Deposit (₹)</th>
                     <th>Balance (₹)</th>
-                    <th>Created At</th>
+                    <th class="col-datetime">Created At</th>
                     <th>Remarks-1</th>
                     <th>Remarks-2</th>
                     <th>Actions</th>

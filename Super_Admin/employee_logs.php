@@ -264,26 +264,35 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
         </div>
 
         <!-- Summary Cards -->
-        <div class="row">
-            <div class="col-md-4">
-                <div class="stat-card total">
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
                     <i class="fas fa-sign-in-alt"></i>
-                    <div class="number"><?php echo " " .$total_logins; ?></div>
-                    <div>Total Logins</div>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Logins</div>
+                    <div class="sys-kpi-value"><?= trim($total_logins) ?></div>
+                    <div class="sys-kpi-sub">Recorded sessions</div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="stat-card hours">
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon">
                     <i class="fas fa-clock"></i>
-                    <div class="number"><?php echo " " .$total_hours; ?></div>
-                    <div>Total Hours</div>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Hours</div>
+                    <div class="sys-kpi-value"><?= trim($total_hours) ?></div>
+                    <div class="sys-kpi-sub">Logged duration</div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="stat-card active">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
                     <i class="fas fa-user-clock"></i>
-                    <div class="number"><?php echo " " .$active_sessions; ?></div>
-                    <div>Active Sessions</div>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active Sessions</div>
+                    <div class="sys-kpi-value"><?= trim($active_sessions) ?></div>
+                    <div class="sys-kpi-sub">Currently online</div>
                 </div>
             </div>
         </div>
@@ -319,7 +328,7 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
                             </select>
                         </div>
                         <div class="col-md-2 d-flex align-items-end">
-                            <button type="submit" class="btn btn-primary w-100">
+                            <button type="submit" class="btn btn-primary w-100 text-nowrap">
                                 <i class="fas fa-filter me-1"></i> Apply Filters
                             </button>
                         </div>
@@ -342,14 +351,14 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
             </div>
             <div class="card-body">
                 <div class="table-responsive">
-                    <table id="logsTable" class="table table-striped table-hover">
+                    <table id="logsTable" class="table table-hover align-middle">
                         <thead>
                             <tr>
                                 <th>S.No</th>
                                 <th>Employee</th>
                                 <th>Role</th>
-                                <th>Login Time</th>
-                                <th>Logout Time</th>
+                                <th class="col-datetime">Login Time</th>
+                                <th class="col-datetime">Logout Time</th>
                                 <th>Duration</th>
                                 <th>IP Address</th>
                                 <th>Status</th>
@@ -370,8 +379,8 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
                                             <br><small class="text-muted"><?php echo htmlspecialchars($log['employee_username']); ?></small>
                                         </td>
                                         <td><?php echo htmlspecialchars($log['role_name']); ?></td>
-                                        <td><?php echo date('M j, Y g:i A', strtotime($log['login_time'])); ?></td>
-                                        <td>
+                                        <td class="col-datetime"><?php echo date('M j, Y g:i A', strtotime($log['login_time'])); ?></td>
+                                        <td class="col-datetime">
                                             <?php if ($log['logout_time']): ?>
                                                 <?php echo date('M j, Y g:i A', strtotime($log['logout_time'])); ?>
                                             <?php else: ?>
@@ -385,8 +394,19 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
                                             <code><?php echo htmlspecialchars($log['ip_address']); ?></code>
                                         </td>
                                         <td>
-                                            <span class="status-badge status-<?php echo $log['status']; ?>">
-                                                <?php echo ucfirst($log['status']); ?>
+                                            <?php
+                                                $logStatus = strtolower(trim($log['status'] ?? ''));
+                                                $logPill = 'sev-low';
+                                                if ($logStatus === 'active') {
+                                                    $logPill = 'st-closed';
+                                                } elseif ($logStatus === 'logout') {
+                                                    $logPill = 'sev-neutral';
+                                                } elseif ($logStatus === 'timeout') {
+                                                    $logPill = 'st-pending';
+                                                }
+                                            ?>
+                                            <span class="ui-pill <?= $logPill ?>">
+                                                <?php echo htmlspecialchars(ucfirst($log['status'])); ?>
                                             </span>
                                         </td>
                                         <td>

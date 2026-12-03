@@ -499,13 +499,13 @@ $result = $mysqli->query($sql);
                         <thead>
                             <tr>
                                 <th width="50">S.No</th>
-                                <th>Purchase Date</th>
+                                <th class="col-date">Purchase Date</th>
                                 <th>Model</th>
                                 <th>User</th>
                                 <th>Payment</th>
                                 <th>Payee</th>
                                 <th>Status</th>
-                                <th>Given Date</th>
+                                <th class="col-date">Given Date</th>
                                 <th width="100">Actions</th>
                             </tr>
                         </thead>
@@ -520,10 +520,10 @@ $result = $mysqli->query($sql);
                                     <td><?= h($row['payment'] ?: '—') ?></td>
                                     <td><?= h($row['vendor'] ?: '—') ?></td>
                                     <td>
-                                        <span class="badge <?= 
-                                            $row['status'] === 'Available' ? 'bg-success' : 
-                                            ($row['status'] === 'Allocated' ? 'bg-primary' : 
-                                            ($row['status'] === 'In-Repair' ? 'bg-warning' : 'bg-secondary')) ?>">
+                                        <span class="ui-pill <?= 
+                                            $row['status'] === 'Available' ? 'st-closed' : 
+                                            ($row['status'] === 'Allocated' ? 'sev-low' : 
+                                            ($row['status'] === 'In-Repair' ? 'st-pending' : 'sev-neutral')) ?>">
                                             <?= h($row['status'] ?: '—') ?>
                                         </span>
                                     </td>

@@ -367,29 +367,45 @@ table td:nth-child(26) {
     <div class="page-title-container"><h2 class="mb-0 text-white">Job Management</h2></div>
 
     <!-- Dashboard Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-total">
-                <div class="count"><?= $status_counts['Total'] ?></div>
-                <div class="label">Total Jobs</div>
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-blue">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-briefcase"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Jobs</div>
+                <div class="sys-kpi-value"><?= $status_counts['Total'] ?></div>
+                <div class="sys-kpi-sub">All tracked jobs</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-completed">
-                <div class="count"><?= $status_counts['Completed'] ?></div>
-                <div class="label">Completed</div>
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Completed</div>
+                <div class="sys-kpi-value"><?= $status_counts['Completed'] ?></div>
+                <div class="sys-kpi-sub">Finished stages</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-progress">
-                <div class="count"><?= $status_counts['In Progress'] ?></div>
-                <div class="label">In Progress</div>
+        <div class="sys-kpi-card kpi-amber">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-spinner"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">In Progress</div>
+                <div class="sys-kpi-value"><?= $status_counts['In Progress'] ?></div>
+                <div class="sys-kpi-sub">Active workflow</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-pending">
-                <div class="count"><?= $status_counts['Need to Assign'] ?></div>
-                <div class="label">Need to Assign</div>
+        <div class="sys-kpi-card kpi-rose">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Need to Assign</div>
+                <div class="sys-kpi-value"><?= $status_counts['Need to Assign'] ?></div>
+                <div class="sys-kpi-sub">Awaiting assignment</div>
             </div>
         </div>
     </div>
@@ -474,13 +490,11 @@ table td:nth-child(26) {
                                 $required_stages = $processStageMap[$normalized_process] ?? [];
                                 
                                 $final_status = $row['final_status'];
-                                $status_class = '';
+                                $status_class = 'ui-pill st-pending';
                                 if ($final_status === 'Completed') {
-                                    $status_class = 'status-completed';
+                                    $status_class = 'ui-pill st-closed';
                                 } elseif ($final_status === 'In Progress') {
-                                    $status_class = 'status-in-progress';
-                                } else {
-                                    $status_class = 'status-need-to-assign';
+                                    $status_class = 'ui-pill st-reviewed';
                                 }
                         ?>
                         <tr>
@@ -494,7 +508,7 @@ table td:nth-child(26) {
                             <!-- CE Status, Date, By -->
                             <td>
                                 <?php if (in_array('CE', $required_stages)): ?>
-                                    <span class="badge <?= $row['ce_status'] === 'Completed' ? 'bg-success' : ($row['ce_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['ce_status'] === 'Completed' ? 'st-closed' : ($row['ce_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['ce_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
@@ -512,7 +526,7 @@ table td:nth-child(26) {
                             <!-- LE Status, Date, By -->
                             <td>
                                 <?php if (in_array('LE', $required_stages)): ?>
-                                    <span class="badge <?= $row['le_status'] === 'Completed' ? 'bg-success' : ($row['le_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['le_status'] === 'Completed' ? 'st-closed' : ($row['le_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['le_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
@@ -525,7 +539,7 @@ table td:nth-child(26) {
                             <!-- PAG Status, Date, By -->
                             <td>
                                 <?php if (in_array('PAG', $required_stages)): ?>
-                                    <span class="badge <?= $row['pag_status'] === 'Completed' ? 'bg-success' : ($row['pag_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['pag_status'] === 'Completed' ? 'st-closed' : ($row['pag_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['pag_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
@@ -538,7 +552,7 @@ table td:nth-child(26) {
                             <!-- QC Status, Date, By -->
                             <td>
                                 <?php if (in_array('QC', $required_stages)): ?>
-                                    <span class="badge <?= $row['qc_status'] === 'Completed' ? 'bg-success' : ($row['qc_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['qc_status'] === 'Completed' ? 'st-closed' : ($row['qc_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['qc_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
@@ -558,11 +572,11 @@ table td:nth-child(26) {
                             <!-- Dispatch Date from jobs table -->
                             <td>
                                 <?php if (!empty($row['dispatch_date']) && $row['dispatch_date'] != '0000-00-00 00:00:00' && $row['dispatch_date'] != '30-11--0001 00:00'): ?>
-                                    <span class="badge bg-success">
+                                    <span class="ui-pill st-closed">
                                         <?= formatDateTime($row['dispatch_date'], 'd-m-Y H:i') ?>
                                     </span>
                                 <?php else: ?>
-                                    <span class="badge bg-secondary">Not Yet Dispatched</span>
+                                    <span class="ui-pill sev-neutral">Not Yet Dispatched</span>
                                 <?php endif; ?>
                             </td>
 

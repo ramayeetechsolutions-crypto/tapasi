@@ -475,14 +475,14 @@ unset($_SESSION['form_data']);
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-3">
-                        <input type="text" name="q" class="form-control" 
-                               placeholder="Search by member name, ID, month..." value="<?= h($q) ?>">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-2">
+                        <input type="text" name="q" class="form-control form-control-sm" 
+                               placeholder="Search member, ID, month..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="member" class="form-select">
+                        <select name="member" class="form-select form-select-sm">
                             <option value="">All Members</option>
                             <?php foreach($tds_members as $member_id => $member): ?>
                                 <option value="<?= h($member_id) ?>" <?= $fmember === $member_id ? 'selected' : '' ?>>
@@ -492,7 +492,7 @@ unset($_SESSION['form_data']);
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="month" class="form-select">
+                        <select name="month" class="form-select form-select-sm">
                             <option value="">All Months</option>
                             <?php foreach($unique_months as $month): ?>
                                 <option value="<?= h($month) ?>" <?= $fmonth === $month ? 'selected' : '' ?>>
@@ -502,14 +502,14 @@ unset($_SESSION['form_data']);
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="status" class="form-select">
+                        <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Pending" <?= $fstatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
                             <option value="Paid" <?= $fstatus === 'Paid' ? 'selected' : '' ?>>Paid</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <select name="sort" class="form-select">
+                    <div class="col-md-2">
+                        <select name="sort" class="form-select form-select-sm">
                             <option value="commission_date" <?= $sort === 'commission_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="member_name" <?= $sort === 'member_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="month" <?= $sort === 'month' ? 'selected' : '' ?>>Sort by Month</option>
@@ -522,11 +522,11 @@ unset($_SESSION['form_data']);
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Asc</option>
                         </select>
                     </div> -->
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="commission.php" class="btn btn-outline-secondary">
+                        <a href="commission.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -544,7 +544,7 @@ unset($_SESSION['form_data']);
                                 <th width="60">S.No</th>
                                 <th>Member ID</th>
                                 <th>Member Name</th>
-                                <th width="100">Date</th>
+                                <th class="col-date">Date</th>
                                 <th width="100">Month</th>
                                 <th width="120">Commission (₹)</th>
                                 <th width="100">TDS %</th>
@@ -560,7 +560,10 @@ unset($_SESSION['form_data']);
                                 <tr>
                                     <td class="fw-bold"><?= (int)$row['id'] ?></td>
                                     <td>
-                                        <span class="badge bg-primary"><?= h($row['member_id']) ?></span>
+                                        <span class="member-id-chip">
+                                            <span class="member-id-dot"><i class="fas fa-id-badge"></i></span>
+                                            <span class="member-id-code"><?= h($row['member_id']) ?></span>
+                                        </span>
                                     </td>
                                     <td>
                                         <span class="fw-semibold"><?= h($row['member_name']) ?></span>

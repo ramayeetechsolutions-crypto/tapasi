@@ -284,8 +284,61 @@ unset($_SESSION['form_data']);
         .status-badge {
             font-size: 0.75em;
         }
-        .team-badge {
-            font-size: 0.8em;
+        .team-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 3px 10px 3px 4px;
+            border-radius: 9999px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            max-width: 190px;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .team-chip:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.07);
+        }
+        .team-chip.is-all {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+        }
+        .team-avatar-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.68rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            text-transform: uppercase;
+            border: 1px solid transparent;
+        }
+        .team-avatar-dot.tone-slate { background: #e2e8f0; color: #334155; border-color: #cbd5e1; }
+        .team-avatar-dot.tone-blue { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+        .team-avatar-dot.tone-emerald { background: #d1fae5; color: #047857; border-color: #a7f3d0; }
+        .team-avatar-dot.tone-indigo { background: #e0e7ff; color: #4338ca; border-color: #c7d2fe; }
+        .team-avatar-dot.tone-amber { background: #fef3c7; color: #b45309; border-color: #fde68a; }
+        .team-avatar-dot.tone-teal { background: #ccfbf1; color: #0f766e; border-color: #99f6e4; }
+        .team-avatar-dot.is-all {
+            background: #4f46e5;
+            color: #ffffff;
+            border-color: #4338ca;
+        }
+        .team-name-label {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .team-chip.is-all .team-name-label {
+            color: #3730a3;
         }
         .char-count {
             font-size: 0.875em;
@@ -313,14 +366,14 @@ unset($_SESSION['form_data']);
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-4">
-                        <input type="text" name="q" class="form-control" 
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-2">
+                        <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search messages..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="team" class="form-select">
+                        <select name="team" class="form-select form-select-sm">
                             <option value="">All Teams</option>
                             <option value="all" <?= $fteam === 'all' ? 'selected' : '' ?>>All Company</option>
                             <?php foreach($teams as $team_id => $team): ?>
@@ -331,26 +384,26 @@ unset($_SESSION['form_data']);
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <input type="date" name="date" class="form-control" value="<?= h($fdate) ?>">
+                        <input type="date" name="date" class="form-control form-control-sm" value="<?= h($fdate) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="status" class="form-select">
+                        <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Active" <?= $fstatus === 'Active' ? 'selected' : '' ?>>Active</option>
                             <option value="Archived" <?= $fstatus === 'Archived' ? 'selected' : '' ?>>Archived</option>
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="sort" class="form-select">
+                        <select name="sort" class="form-select form-select-sm">
                             <option value="message_date" <?= $sort === 'message_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="team_name" <?= $sort === 'team_name' ? 'selected' : '' ?>>Sort by Team</option>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="team_message.php" class="btn btn-outline-secondary">
+                        <a href="team_message.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -366,9 +419,9 @@ unset($_SESSION['form_data']);
                         <thead class="table-light">
                             <tr>
                                 <th width="60">S.No</th>
-                                <th width="150">Team</th>
+                                <th width="185">Team</th>
                                 <th>Message</th>
-                                <th width="150">Date & Time</th>
+                                <th class="col-datetime">Date & Time</th>
                                 <th width="100">Status</th>
                                 <th width="150" class="text-center">Actions</th>
                             </tr>
@@ -376,11 +429,23 @@ unset($_SESSION['form_data']);
                         <tbody>
                             <?php if($messages && $messages->num_rows > 0): ?>
                                 <?php while($row = $messages->fetch_assoc()): ?>
+                                <?php
+                                    $tName = trim((string)($row['team_name'] ?? ''));
+                                    $isAllCompany = (strcasecmp($tName, 'All Company') === 0 || ($row['team_id'] ?? '') === 'all');
+                                    $tInitial = $tName !== '' ? strtoupper(substr($tName, 0, 1)) : '?';
+                                ?>
                                 <tr>
                                     <td class="fw-bold"><?= (int)$row['message_id'] ?></td>
                                     <td>
-                                        <span class="badge <?= getTeamBadgeClass($row['team_name']) ?> team-badge">
-                                            <?= h($row['team_name']) ?>
+                                        <span class="team-chip <?= $isAllCompany ? 'is-all' : '' ?>">
+                                            <span class="team-avatar-dot <?= $isAllCompany ? 'is-all' : getTeamToneClass($tName) ?>">
+                                                <?php if ($isAllCompany): ?>
+                                                    <i class="fas fa-users" style="font-size: 0.6rem;"></i>
+                                                <?php else: ?>
+                                                    <?= h($tInitial) ?>
+                                                <?php endif; ?>
+                                            </span>
+                                            <span class="team-name-label"><?= h($tName) ?></span>
                                         </span>
                                     </td>
                                     <td class="message-cell">
@@ -578,19 +643,6 @@ unset($_SESSION['form_data']);
             console.log('View message:', messageId);
         }
 
-        function getTeamBadgeClass(teamName) {
-            const teamClasses = {
-                'All Company': 'bg-primary',
-                'Sales Team': 'bg-success',
-                'Marketing Team': 'bg-info',
-                'Development Team': 'bg-warning',
-                'HR Team': 'bg-danger',
-                'Support Team': 'bg-secondary',
-                'Finance Team': 'bg-dark'
-            };
-            return teamClasses[teamName] || 'bg-primary';
-        }
-
         function truncateMessage(message, length = 80) {
             return message.length > length ? message.substring(0, length) + '...' : message;
         }
@@ -600,17 +652,10 @@ unset($_SESSION['form_data']);
 
 <?php
 // PHP helper functions
-function getTeamBadgeClass($teamName) {
-    $teamClasses = [
-        'All Company' => 'bg-primary',
-        'Sales Team' => 'bg-success',
-        'Marketing Team' => 'bg-info',
-        'Development Team' => 'bg-warning',
-        'HR Team' => 'bg-danger',
-        'Support Team' => 'bg-secondary',
-        'Finance Team' => 'bg-dark'
-    ];
-    return $teamClasses[$teamName] ?? 'bg-primary';
+function getTeamToneClass($teamName) {
+    $tones = ['tone-slate', 'tone-blue', 'tone-emerald', 'tone-indigo', 'tone-amber', 'tone-teal'];
+    $index = abs(crc32(strtolower(trim((string)$teamName)))) % count($tones);
+    return $tones[$index];
 }
 
 function truncateMessage($message, $length = 80) {

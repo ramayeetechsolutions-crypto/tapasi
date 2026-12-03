@@ -264,13 +264,13 @@ body{background:#f8f9fa;font-family:'Segoe UI',sans-serif}.main-content{ margin-
                         <thead class="table-light">
                             <tr>
                                 <th>S.No</th>
-                                <th>Purchase Date</th>
+                                <th class="col-date">Purchase Date</th>
                                 <th>Model</th>
                                 <th>User</th>
                                 <th>Payment</th>
                                 <th>Payee</th>
                                 <th>Status</th>
-                                <th>Given Date</th>
+                                <th class="col-date">Given Date</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -284,7 +284,10 @@ body{background:#f8f9fa;font-family:'Segoe UI',sans-serif}.main-content{ margin-
                                 <td><?= h($row['user']) ?></td>
                                 <td><?= h($row['payment']) ?></td>
                                 <td><?= h($row['vendor']) ?></td>
-                                <td><span class="badge bg-secondary"><?= h($row['status']) ?></span></td>
+                                <td>
+                                    <?php $mSt = trim($row['status'] ?? ''); ?>
+                                    <span class="ui-pill <?= $mSt === 'Available' ? 'st-closed' : ($mSt === 'Allocated' ? 'sev-low' : ($mSt === 'In-Repair' ? 'st-pending' : 'sev-neutral')) ?>"><?= h($mSt ?: '—') ?></span>
+                                </td>
                                 <td><?= h(formatDate($row['given_date'])) ?></td>
                                 <td>
                                     <a href="monitor.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-warning btn-sm"><i class="fas fa-edit"></i></a>

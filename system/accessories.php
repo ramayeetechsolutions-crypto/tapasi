@@ -626,7 +626,7 @@ if (!$accessories) {
                         <thead class="table-light">
                             <tr>
                                 <th>S.No</th>
-                                <th>Purchase Date</th>
+                                <th class="col-date">Purchase Date</th>
                                 <th>Mode</th>
                                 <th>Payee</th>
                                 <th>Product</th>

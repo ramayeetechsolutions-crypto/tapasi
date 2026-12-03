@@ -371,13 +371,13 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
                         <thead class="table-light">
                             <tr>
                                 <th width="60">ID</th>
-                                <th width="100">Date</th>
+                                <th class="col-date">Date</th>
                                 <th>Journal Issue</th>
-                                <th>Article</th>
+                                <th class="col-article">Article</th>
                                 <th width="100">Process</th>
                                 <th width="120">Assigned To</th>
-                                <th width="100">Due Date</th>
-                                <th width="100">Dispatch Date</th>
+                                <th class="col-due-date">Due Date</th>
+                                <th class="col-date">Dispatch Date</th>
                                 <th width="200">File Path</th>
                             </tr>
                         </thead>
@@ -408,9 +408,9 @@ $total_count = $count_result->fetch_assoc()['total'] ?? 0;
                                     </td>
                                     <td>
                                         <?php if ($row['dispatch_date'] && $row['dispatch_date'] != '0000-00-00' && $row['dispatch_date'] != '0000-00-00 00:00:00'): ?>
-                                            <span class="badge bg-success"><?= formatDate($row['dispatch_date']) ?></span>
+                                            <span class="ui-pill st-closed"><?= formatDate($row['dispatch_date']) ?></span>
                                         <?php else: ?>
-                                            <span class="badge bg-secondary">Pending</span>
+                                            <span class="ui-pill st-pending">Pending</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>

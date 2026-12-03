@@ -632,7 +632,7 @@ if (!$cpus) {
                         <thead class="table-light">
                             <tr>
                                 <th>S.No</th>
-                                <th>Purchase Date</th>
+                                <th class="col-date">Purchase Date</th>
                                 <th>Model</th>
                                 <th>Processor</th>
                                 <th>RAM</th>

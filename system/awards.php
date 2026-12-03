@@ -759,7 +759,7 @@ function getAwardColor($award_name) {
                                     <th width="4%">#</th>
                                     <th width="8%">ID</th>
                                     <th width="12%">Name</th>
-                                    <th width="10%">Joined Date</th>
+                                    <th class="col-date" width="10%">Joined Date</th>
                                     <th width="12%">Designation</th>
                                     <th width="10%">Joined Team</th>
                                     <th width="10%">Current Team</th>

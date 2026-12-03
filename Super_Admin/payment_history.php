@@ -417,11 +417,11 @@ if ($invoice_id > 0) {
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
+            <div class="card-body py-3">
+                <form method="get" class="d-flex flex-wrap flex-lg-nowrap align-items-center gap-2">
                     <?php if (!$invoice_id): ?>
-                    <div class="col-md-3">
-                        <select name="client_id" class="form-select">
+                    <div class="flex-fill" style="min-width: 140px;">
+                        <select name="client_id" class="form-select form-select-sm">
                             <option value="">All Clients</option>
                             <?php foreach($clients as $client_id_val => $client): ?>
                                 <option value="<?= h($client_id_val) ?>" <?= $client_id === $client_id_val ? 'selected' : '' ?>>
@@ -430,8 +430,8 @@ if ($invoice_id > 0) {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <select name="invoice_id" class="form-select">
+                    <div class="flex-fill" style="min-width: 150px;">
+                        <select name="invoice_id" class="form-select form-select-sm">
                             <option value="">All Invoices</option>
                             <?php foreach($invoices as $inv_id => $invoice): ?>
                                 <option value="<?= h($inv_id) ?>" <?= $invoice_id === $inv_id ? 'selected' : '' ?>>
@@ -444,8 +444,8 @@ if ($invoice_id > 0) {
                         <input type="hidden" name="invoice_id" value="<?= $invoice_id ?>">
                     <?php endif; ?>
                     
-                    <div class="col-md-2">
-                        <select name="status" class="form-select">
+                    <div style="min-width: 115px;">
+                        <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Pending" <?= $fstatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
                             <option value="Reconciled" <?= $fstatus === 'Reconciled' ? 'selected' : '' ?>>Reconciled</option>
@@ -453,27 +453,27 @@ if ($invoice_id > 0) {
                         </select>
                     </div>
                     
-                    <div class="col-md-2">
-                        <input type="date" name="date_from" class="form-control" placeholder="From Date" value="<?= h($fdate_from) ?>">
+                    <div style="min-width: 130px;">
+                        <input type="date" name="date_from" class="form-control form-control-sm" placeholder="From Date" value="<?= h($fdate_from) ?>">
                     </div>
                     
-                    <div class="col-md-2">
-                        <input type="date" name="date_to" class="form-control" placeholder="To Date" value="<?= h($fdate_to) ?>">
+                    <div style="min-width: 130px;">
+                        <input type="date" name="date_to" class="form-control form-control-sm" placeholder="To Date" value="<?= h($fdate_to) ?>">
                     </div>
                     
-                    <div class="col-md-1">
-                        <select name="sort" class="form-select">
+                    <div style="min-width: 95px;">
+                        <select name="sort" class="form-select form-select-sm">
                             <option value="created_at" <?= $sort === 'created_at' ? 'selected' : '' ?>>Date</option>
                             <option value="deposited_amount" <?= $sort === 'deposited_amount' ? 'selected' : '' ?>>Amount</option>
                             <option value="invoice_no" <?= $sort === 'invoice_no' ? 'selected' : '' ?>>Invoice</option>
                         </select>
                     </div>
-                    
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary me-2">
+
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="payment_history.php" class="btn btn-outline-secondary">
+                        <a href="payment_history.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -506,29 +506,45 @@ if ($invoice_id > 0) {
             }
             $payments->data_seek(0); // Reset pointer again for display
         ?>
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="summary-card">
-                    <div class="summary-value text-primary"><?= $total_payments ?></div>
-                    <div class="summary-label">Total Payments</div>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-receipt"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Payments</div>
+                    <div class="sys-kpi-value"><?= $total_payments ?></div>
+                    <div class="sys-kpi-sub">Recorded entries</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="summary-card">
-                    <div class="summary-value text-success">₹<?= number_format($total_deposited, 2) ?></div>
-                    <div class="summary-label">Total Deposited</div>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-money-bill-wave"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Deposited</div>
+                    <div class="sys-kpi-value">₹<?= number_format($total_deposited, 2) ?></div>
+                    <div class="sys-kpi-sub">Gross deposited</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="summary-card">
-                    <div class="summary-value text-warning">₹<?= number_format($total_tds, 2) ?></div>
-                    <div class="summary-label">Total TDS</div>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-percentage"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total TDS</div>
+                    <div class="sys-kpi-value">₹<?= number_format($total_tds, 2) ?></div>
+                    <div class="sys-kpi-sub">Deducted tax</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="summary-card">
-                    <div class="summary-value text-info">₹<?= number_format($total_net, 2) ?></div>
-                    <div class="summary-label">Total Net Amount</div>
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-wallet"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Net Amount</div>
+                    <div class="sys-kpi-value">₹<?= number_format($total_net, 2) ?></div>
+                    <div class="sys-kpi-sub">Net settled</div>
                 </div>
             </div>
         </div>
@@ -545,7 +561,7 @@ if ($invoice_id > 0) {
                                 <th width="120">Invoice No</th>
                                 <th>Client</th>
                                 <th width="150">Transaction Details</th>
-                                <th width="120">Payment Date</th>
+                                <th class="col-date">Payment Date</th>
                                 <th width="120">Deposited (₹)</th>
                                 <th width="100">TDS %</th>
                                 <th width="120">TDS Amount (₹)</th>
@@ -597,14 +613,10 @@ if ($invoice_id > 0) {
                                         <strong>₹<?= number_format($row['net_amount'], 2) ?></strong>
                                     </td>
                                     <td>
-                                        <span class="badge bg-<?= 
-                                            $row['status'] === 'Reconciled' ? 'success' : 
-                                            ($row['status'] === 'Pending' ? 'warning' : 'danger')
-                                        ?> status-badge">
-                                            <i class="fas fa-<?= 
-                                                $row['status'] === 'Reconciled' ? 'check-circle' : 
-                                                ($row['status'] === 'Pending' ? 'clock' : 'times-circle')
-                                            ?> me-1"></i>
+                                        <span class="ui-pill <?= 
+                                            $row['status'] === 'Reconciled' ? 'st-closed' : 
+                                            ($row['status'] === 'Pending' ? 'st-pending' : 'st-long-pending')
+                                        ?>">
                                             <?= h($row['status']) ?>
                                         </span>
                                         <?php if(!empty($row['reconciled_date'])): ?>

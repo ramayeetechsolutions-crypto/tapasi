@@ -405,46 +405,61 @@ include 'header.php';
     <?php endif; ?>
 
     <!-- Team Statistics -->
-    <div class="row mb-4">
-        <?php
-        // Get team statistics
-        $stats_query = "SELECT 
-                        COUNT(CASE WHEN la.status = 'Pending' THEN 1 END) as pending_count,
-                        COUNT(CASE WHEN la.status = 'Approved' THEN 1 END) as approved_count,
-                        COUNT(CASE WHEN la.status = 'Rejected' THEN 1 END) as rejected_count,
-                        SUM(CASE WHEN la.status = 'Approved' THEN la.total_hours ELSE 0 END) as total_approved_hours,
-                        COUNT(DISTINCT la.employee_username) as team_members
-                       FROM leave_applications la
-                       JOIN employee_master em ON la.employee_username = em.employee_username
-                       WHERE em.team_id = '$teamleader_team_id' 
-                       AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
-        
-        $stats_result = $mysqli->query($stats_query);
-        $stats = $stats_result->fetch_assoc();
-        ?>
-        
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['pending_count'] ?? 0 ?></div>
-                <div class="stat-label">Pending Claims</div>
+    <?php
+    // Get team statistics
+    $stats_query = "SELECT 
+                    COUNT(CASE WHEN la.status = 'Pending' THEN 1 END) as pending_count,
+                    COUNT(CASE WHEN la.status = 'Approved' THEN 1 END) as approved_count,
+                    COUNT(CASE WHEN la.status = 'Rejected' THEN 1 END) as rejected_count,
+                    SUM(CASE WHEN la.status = 'Approved' THEN la.total_hours ELSE 0 END) as total_approved_hours,
+                    COUNT(DISTINCT la.employee_username) as team_members
+                   FROM leave_applications la
+                   JOIN employee_master em ON la.employee_username = em.employee_username
+                   WHERE em.team_id = '$teamleader_team_id' 
+                   AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
+    
+    $stats_result = $mysqli->query($stats_query);
+    $stats = $stats_result->fetch_assoc();
+    ?>
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-amber">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-hourglass-half"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Pending Claims</div>
+                <div class="sys-kpi-value"><?= $stats['pending_count'] ?? 0 ?></div>
+                <div class="sys-kpi-sub">Awaiting review</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['approved_count'] ?? 0 ?></div>
-                <div class="stat-label">Approved Claims</div>
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Approved Claims</div>
+                <div class="sys-kpi-value"><?= $stats['approved_count'] ?? 0 ?></div>
+                <div class="sys-kpi-sub">Confirmed OT</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['rejected_count'] ?? 0 ?></div>
-                <div class="stat-label">Rejected Claims</div>
+        <div class="sys-kpi-card kpi-rose">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-times-circle"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Rejected Claims</div>
+                <div class="sys-kpi-value"><?= $stats['rejected_count'] ?? 0 ?></div>
+                <div class="sys-kpi-sub">Declined requests</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
-                <div class="stat-label">Total Approved Hours</div>
+        <div class="sys-kpi-card kpi-blue">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Approved Hours</div>
+                <div class="sys-kpi-value"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
+                <div class="sys-kpi-sub">Logged OT hours</div>
             </div>
         </div>
     </div>
@@ -604,12 +619,12 @@ include 'header.php';
                             <?php else: ?>
                             <th class="select-checkbox" style="width: 30px;"></th>
                             <?php endif; ?>
-                            <th>Date</th>
+                            <th class="col-date">Date</th>
                             <th>Employee</th>
                             <th>Type</th>
                             <th>Process</th>
-                            <th>Article</th>
-                            <th>Time & Duration</th>
+                            <th class="col-article">Article</th>
+                            <th class="col-datetime">Time & Duration</th>
                             <th>Count</th>
                             <th>Reason</th>
                             <th>Status</th>
@@ -659,7 +674,7 @@ include 'header.php';
                                     <td class="select-checkbox"></td>
                                     <?php endif; ?>
                                     
-                                    <td class="fw-bold"><?= $ot_date ?></td>
+                                    <td class="col-date fw-bold"><?= $ot_date ?></td>
                                     <td>
                                         <div class="fw-bold"><?= htmlspecialchars($row['employee_name']) ?></div>
                                         <div class="small text-muted"><?= htmlspecialchars($row['employee_username']) ?></div>
@@ -672,9 +687,9 @@ include 'header.php';
                                     <td>
                                         <span class="badge bg-info"><?= htmlspecialchars($process_display) ?></span>
                                     </td>
-                                    <td>
+                                    <td class="col-article">
                                         <?php if (!empty($row['article'])): ?>
-                                            <span class="badge bg-success"><?= htmlspecialchars($row['article']) ?></span>
+                                            <span class="badge bg-success d-inline-block text-truncate" style="max-width: 112px; vertical-align: middle;" title="<?= htmlspecialchars($row['article']) ?>"><?= htmlspecialchars($row['article']) ?></span>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
@@ -695,8 +710,15 @@ include 'header.php';
                                         <?= htmlspecialchars($row['reason']) ?>
                                     </td>
                                     <td>
-                                        <span class="badge status-<?= $row['status'] ?>">
-                                            <?= $row['status'] ?>
+                                        <?php
+                                            $otStatus = $row['status'] ?? '';
+                                            $otPill = 'sev-neutral';
+                                            if ($otStatus === 'Approved') $otPill = 'st-closed';
+                                            elseif ($otStatus === 'Pending') $otPill = 'st-pending';
+                                            elseif ($otStatus === 'Rejected') $otPill = 'st-long-pending';
+                                        ?>
+                                        <span class="ui-pill <?= $otPill ?>">
+                                            <?= htmlspecialchars($otStatus) ?>
                                         </span>
                                     </td>
                                     <td>

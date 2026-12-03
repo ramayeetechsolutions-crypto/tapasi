@@ -310,7 +310,7 @@ $jobs = $mysqli->query($sql);
                         <th class="ps-4">S.No</th>
                         <th>Job Information</th>
                         <th>Created By</th>
-                        <th>Created Date</th>
+                        <th class="col-date">Created Date</th>
                         <th class="text-center">Status</th>
                         <th class="text-end pe-4 text-nowrap" style="white-space: nowrap !important; min-width: 90px; width: 100px;">Actions</th>
                     </tr>

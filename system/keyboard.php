@@ -635,8 +635,8 @@ if (!$keyboards) {
                         <thead class="table-light">
                             <tr>
                                 <th>S.No</th>
-                                <th>Purchase Date</th>
-                                <th>Given Date</th>
+                                <th class="col-date">Purchase Date</th>
+                                <th class="col-date">Given Date</th>
                                 <th>Model</th>
                                 <th>Name</th>
                                 <th>Team</th>

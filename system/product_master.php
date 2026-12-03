@@ -459,7 +459,7 @@ $inactiveProducts = $mysqli->query("SELECT COUNT(*) as cnt FROM product_master W
                                     <td class="fw-semibold"><?= h($row['product_name']) ?></td>
                                     <td>
                                         <?php 
-                                        $statusClass = ($row['status'] == 'active') ? 'bg-success' : 'bg-secondary';
+                                        $statusClass = ($row['status'] == 'active') ? 'badge-active' : 'badge-inactive';
                                         $statusText = ($row['status'] == 'active') ? 'Active' : 'Inactive';
                                         ?>
                                         <span class="badge <?= $statusClass ?>"><?= $statusText ?></span>

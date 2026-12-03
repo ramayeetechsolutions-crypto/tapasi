@@ -595,11 +595,11 @@ $soldPersons = $mysqli->query("SELECT DISTINCT sold_person FROM tbl_scrap WHERE 
                             <?php endfor; ?>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="scrap.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="scrap.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -615,7 +615,7 @@ $soldPersons = $mysqli->query("SELECT DISTINCT sold_person FROM tbl_scrap WHERE 
                         <thead style="background-color:#707981; color:#fff;">
                             <tr>
                                 <th>S.No</th>
-                                <th>Date</th>
+                                <th class="col-date">Date</th>
                                 <th>Material</th>
                                 <th>Sold Person</th>
                                 <th>Count</th>

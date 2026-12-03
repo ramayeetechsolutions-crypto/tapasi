@@ -80,56 +80,188 @@ include 'header.php';
     <link rel="stylesheet" href="../custom_style.css">
     <style>
         body { background-color: #f8f9fa; }
-        .card { box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); }
-        .table th { background-color: #2c3e50; color: white; }
-        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 0.85em; font-weight: 500; }
-        .status-Pending { background-color: #fff3cd; color: #856404; }
-        .status-In-Progress { background-color: #d1ecf1; color: #0c5460; }
-        .status-Completed { background-color: #d4edda; color: #155724; }
-        .status-On-Hold { background-color: #f8d7da; color: #721c24; }
-        .qc-badge { padding: 4px 8px; border-radius: 4px; font-size: 0.85em; font-weight: 500; }
-        .qc-Pending { background-color: #e2e3e5; color: #383d41; }
-        .qc-Passed { background-color: #d4edda; color: #155724; }
-        .qc-Failed { background-color: #f8d7da; color: #721c24; }
-        .qc-Revised { background-color: #fff3cd; color: #856404; }
-        .complexity-badge { font-size: 0.8em; padding: 3px 6px; }
-        .complexity-AP_CRX { background-color: #0dcaf0; color: white; }
-        .complexity-PAG_QC { background-color: #20c997; color: white; }
-        .complexity-AP_QC { background-color: #ffc107; color: black; }
-        .complexity-CE_REF { background-color: #6f42c1; color: white; }
-        /* .ap-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
-        .stat-card { border-radius: 10px; padding: 15px; text-align: center; color: white; margin-bottom: 15px; }
-        .stat-total { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); } */
-        /* 1. Change main top banner to Grey and text to White */
-.ap-header { background-color: #707981 !important; color: white !important; } 
-
-.stat-card { border-radius: 10px; padding: 15px; text-align: center; color: white; margin-bottom: 15px; }
-
-/* 2. Change first statistics card to Grey */
- /* .stat-total { background-color: #707981 !important; } */
- .stat-total { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; }
-
-/* 3. Forces ALL card headers (Black and Sky Blue) to Grey with White text */
-.card-header {
-    background-color: #707981 !important;
-    color: white !important;
-}
-
-/* 4. Ensures titles (h5) and icons (i) inside headers are also White */
-.card-header h5, .card-header i {
-    color: white !important;
-}
-        .stat-completed { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
-        .stat-qc { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
-        .stat-tat { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
-        .employee-badge { background-color: #6c757d; color: white; font-size: 0.8em; padding: 2px 6px; }
-        .location-badge { background-color: #17a2b8; color: white; font-size: 0.8em; padding: 2px 6px; }
-        .view-only-badge { background-color: #dc3545; color: white; padding: 5px 10px; border-radius: 20px; font-size: 0.8em; }
-        .ap-summary-card { border-left: 5px solid #007bff; }
-        .ap-summary-completed { border-left: 5px solid #28a745; }
-        .ap-summary-progress { border-left: 5px solid #ffc107; }
-        .ap-summary-pending { border-left: 5px solid #6c757d; }
+        .card { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); border: 1px solid #e2e8f0; border-radius: 10px; }
+        .complexity-badge {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            white-space: nowrap;
+        }
+        .complexity-AP_CRX { background-color: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+        .complexity-PAG_QC { background-color: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .complexity-AP_QC { background-color: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .complexity-CE_REF { background-color: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+        .ap-header { background-color: #707981 !important; color: white !important; }
+        .card-header {
+            background-color: #707981 !important;
+            color: white !important;
+            border-top-left-radius: 10px !important;
+            border-top-right-radius: 10px !important;
+        }
+        .card-header h5, .card-header i {
+            color: white !important;
+        }
+        .employee-badge {
+            background-color: #f1f5f9;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+            font-size: 0.73rem;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+        }
+        .location-badge {
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .tat-pill {
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            font-size: 0.72rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .delta-pill {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 9999px;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .delta-early { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .delta-late { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+        .delta-ontime { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .view-only-badge {
+            background-color: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            padding: 5px 12px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .ap-summary-card,
+        .ap-summary-completed,
+        .ap-summary-progress,
+        .ap-summary-pending {
+            border-radius: 10px;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .ap-summary-card:hover,
+        .ap-summary-completed:hover,
+        .ap-summary-progress:hover,
+        .ap-summary-pending:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+        }
+        .ap-summary-card { border-left: 4px solid #3b82f6; }
+        .ap-summary-completed { border-left: 4px solid #10b981; }
+        .ap-summary-progress { border-left: 4px solid #f59e0b; }
+        .ap-summary-pending { border-left: 4px solid #64748b; }
         .progress-count { font-size: 1.2rem; font-weight: bold; }
+
+        /* AP Progress Table Proportions */
+        .ap-progress-table {
+            width: 100%;
+            margin-bottom: 0;
+        }
+        .ap-progress-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background-color: var(--ash, #6c757d) !important;
+            color: #ffffff !important;
+            font-size: 0.73rem !important;
+            font-weight: 600 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            white-space: nowrap !important;
+            padding: 10px 10px !important;
+            border-bottom: none;
+        }
+        .ap-progress-table tbody td {
+            font-size: 0.78rem !important;
+            vertical-align: middle !important;
+            padding: 9px 10px !important;
+            color: #1e293b;
+        }
+        .ap-progress-table th.col-sno,
+        .ap-progress-table td.col-sno {
+            width: 52px;
+            min-width: 52px;
+            text-align: center;
+            font-weight: 600;
+            color: #475569;
+        }
+        .ap-progress-table th.col-apid,
+        .ap-progress-table td.col-apid {
+            white-space: nowrap !important;
+        }
+        .ap-progress-table th.col-client,
+        .ap-progress-table td.col-client {
+            min-width: 145px;
+            max-width: 185px;
+            word-break: break-word;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.35;
+        }
+        .ap-progress-table th.col-article,
+        .ap-progress-table td.col-article {
+            width: 120px;
+            min-width: 105px;
+            max-width: 125px;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            font-weight: 500;
+            color: #0f172a;
+        }
+        .ap-progress-table th.col-datetime,
+        .ap-progress-table td.col-datetime {
+            min-width: 132px;
+            white-space: nowrap !important;
+            font-variant-numeric: tabular-nums;
+            font-weight: 500;
+            color: #334155;
+        }
+        .ap-progress-table th.col-dispatch,
+        .ap-progress-table td.col-dispatch {
+            min-width: 155px;
+            white-space: nowrap !important;
+            font-variant-numeric: tabular-nums;
+            font-weight: 500;
+            color: #334155;
+        }
+        .ap-progress-table th.col-remarks,
+        .ap-progress-table td.col-remarks {
+            min-width: 150px;
+            max-width: 220px;
+            word-break: break-word;
+        }
     </style>
 </head>
 <body>
@@ -157,33 +289,45 @@ include 'header.php';
         </div>
 
         <!-- Statistics Cards -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="stat-card stat-total">
-                    <i class="fas fa-folder fa-2x mb-2"></i>
-                    <h4><?= count($all_ap_records) ?></h4>
-                    <p>Total APs</p>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-folder"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total APs</div>
+                    <div class="sys-kpi-value"><?= count($all_ap_records) ?></div>
+                    <div class="sys-kpi-sub">Tracked AP projects</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card stat-completed">
-                    <i class="fas fa-file-alt fa-2x mb-2"></i>
-                    <h4><?= $total_articles ?></h4>
-                    <p>Total Articles</p>
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-file-alt"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Articles</div>
+                    <div class="sys-kpi-value"><?= $total_articles ?></div>
+                    <div class="sys-kpi-sub">All progress items</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card stat-qc">
-                    <i class="fas fa-check-circle fa-2x mb-2"></i>
-                    <h4><?= $completed_articles ?></h4>
-                    <p>Completed Articles</p>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Completed Articles</div>
+                    <div class="sys-kpi-value"><?= $completed_articles ?></div>
+                    <div class="sys-kpi-sub"><?= $completion_rate ?>% completion</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card stat-tat">
-                    <i class="fas fa-clock fa-2x mb-2"></i>
-                    <h4><?= $qc_pass_rate ?>%</h4>
-                    <p>QC Pass Rate</p>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">QC Pass Rate</div>
+                    <div class="sys-kpi-value"><?= $qc_pass_rate ?>%</div>
+                    <div class="sys-kpi-sub">Quality benchmark</div>
                 </div>
             </div>
         </div>
@@ -241,11 +385,25 @@ include 'header.php';
                                             Due: <?= date('d-M-Y', strtotime($ap['due_date'])) ?>
                                         </p>
                                         <div class="d-flex justify-content-between align-items-center mb-2">
-                                            <span class="badge bg-<?= $ap['priority'] == 'High' ? 'danger' : ($ap['priority'] == 'Medium' ? 'warning' : 'secondary') ?>">
-                                                <?= $ap['priority'] ?>
+                                            <?php
+                                                $apPriority = $ap['priority'] ?? '';
+                                                $apPrioPill = 'sev-neutral';
+                                                if ($apPriority === 'High') $apPrioPill = 'sev-high';
+                                                elseif ($apPriority === 'Medium') $apPrioPill = 'sev-medium';
+                                                elseif ($apPriority === 'Low') $apPrioPill = 'sev-low';
+
+                                                $apStatus = $ap['status'] ?? '';
+                                                $apStatusPill = 'sev-neutral';
+                                                if ($apStatus === 'Completed') $apStatusPill = 'st-closed';
+                                                elseif ($apStatus === 'In Progress') $apStatusPill = 'st-reviewed';
+                                                elseif ($apStatus === 'Pending') $apStatusPill = 'st-pending';
+                                                elseif ($apStatus === 'On Hold') $apStatusPill = 'st-long-pending';
+                                            ?>
+                                            <span class="ui-pill <?= $apPrioPill ?>">
+                                                <?= htmlspecialchars($apPriority) ?>
                                             </span>
-                                            <span class="status-badge status-<?= str_replace(' ', '-', $ap['status']) ?>">
-                                                <?= $ap['status'] ?>
+                                            <span class="ui-pill <?= $apStatusPill ?>">
+                                                <?= htmlspecialchars($apStatus) ?>
                                             </span>
                                         </div>
                                         <div class="progress mb-2" style="height: 6px;">
@@ -275,24 +433,24 @@ include 'header.php';
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 ap-progress-table">
                         <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
                             <tr>
-                                <th>S.No</th>
-                                <th>AP ID</th>
-                                <th>Client</th>
-                                <th>Article</th>
+                                <th class="col-sno">S.No</th>
+                                <th class="col-apid">AP ID</th>
+                                <th class="col-client">Client</th>
+                                <th class="col-article">Article</th>
                                 <th>Complexity</th>
                                 <th>Employee</th>
                                 <th>Location</th>
-                                <th>Start Time</th>
-                                <th>End Time</th>
+                                <th class="col-datetime">Start Time</th>
+                                <th class="col-datetime">End Time</th>
                                 <th>TAT</th>
-                                <th>Dispatch</th>
+                                <th class="col-dispatch">Dispatch</th>
                                 <th>Status</th>
                                 <th>QC Status</th>
                                 <th>QC By</th>
-                                <th>Remarks</th>
+                                <th class="col-remarks">Remarks</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -344,31 +502,32 @@ include 'header.php';
                                         $days_diff = $interval->days * ($interval->invert ? -1 : 1);
                                         
                                         if ($days_diff < 0) {
-                                            $dispatch_info = '<span class="badge bg-success ms-1">' . abs($days_diff) . 'd early</span>';
+                                            $dispatch_info = '<span class="delta-pill delta-early ms-1">' . abs($days_diff) . 'd early</span>';
                                         } elseif ($days_diff > 0) {
-                                            $dispatch_info = '<span class="badge bg-danger ms-1">+' . $days_diff . 'd late</span>';
+                                            $dispatch_info = '<span class="delta-pill delta-late ms-1">+' . $days_diff . 'd late</span>';
                                         } else {
-                                            $dispatch_info = '<span class="badge bg-info ms-1">On time</span>';
+                                            $dispatch_info = '<span class="delta-pill delta-ontime ms-1">On time</span>';
                                         }
                                     }
                                     ?>
                                     <tr>
-                                        <td class="fw-bold"><?= $counter++ ?></td>
-                                        <td>
-                                            <span class="badge bg-primary">
-                                                AP #<?= $progress['ap_id'] ?>
+                                        <td class="col-sno"><?= $counter++ ?></td>
+                                        <td class="col-apid">
+                                            <span class="member-id-chip">
+                                                <span class="member-id-dot"><i class="fas fa-hashtag"></i></span>
+                                                <span class="member-id-code">AP #<?= $progress['ap_id'] ?></span>
                                             </span>
                                         </td>
-                                        <td>
+                                        <td class="col-client">
                                             <?php if ($ap_info): ?>
-                                                <small><?= htmlspecialchars($ap_info['client_name']) ?></small>
+                                                <?= htmlspecialchars($ap_info['client_name']) ?>
                                             <?php else: ?>
                                                 <span class="text-muted">Unknown</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><strong><?= htmlspecialchars($progress['article_name']) ?></strong></td>
+                                        <td class="col-article" title="<?= htmlspecialchars($progress['article_name']) ?>"><?= htmlspecialchars($progress['article_name']) ?></td>
                                         <td>
-                                            <span class="badge complexity-badge complexity-<?= str_replace('/', '_', $progress['complexity']) ?>">
+                                            <span class="complexity-badge complexity-<?= str_replace('/', '_', $progress['complexity']) ?>">
                                                 <?= $progress['complexity'] ?>
                                             </span>
                                         </td>
@@ -392,10 +551,10 @@ include 'header.php';
                                                 <span class="text-muted">-</span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="small"><?= $start_time_display ?></td>
-                                        <td class="small"><?= $end_time_display ?></td>
-                                        <td><span class="badge bg-secondary"><?= $tat_display ?></span></td>
-                                        <td>
+                                        <td class="col-datetime"><?= $start_time_display ?></td>
+                                        <td class="col-datetime"><?= $end_time_display ?></td>
+                                        <td><span class="tat-pill"><?= $tat_display ?></span></td>
+                                        <td class="col-dispatch">
                                             <?php if ($progress['dispatch_date']): ?>
                                                 <?= date('d-M-Y', strtotime($progress['dispatch_date'])) ?>
                                                 <?= $dispatch_info ?>
@@ -404,19 +563,34 @@ include 'header.php';
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <span class="status-badge status-<?= str_replace(' ', '-', $progress['status']) ?>">
-                                                <?= $progress['status'] ?>
+                                            <?php
+                                                $pStatus = $progress['status'] ?? '';
+                                                $pStatusPill = 'sev-neutral';
+                                                if ($pStatus === 'Completed') $pStatusPill = 'st-closed';
+                                                elseif ($pStatus === 'In Progress') $pStatusPill = 'st-reviewed';
+                                                elseif ($pStatus === 'Pending') $pStatusPill = 'st-pending';
+                                                elseif ($pStatus === 'On Hold') $pStatusPill = 'st-long-pending';
+                                            ?>
+                                            <span class="ui-pill <?= $pStatusPill ?>">
+                                                <?= htmlspecialchars($pStatus) ?>
                                             </span>
                                         </td>
                                         <td>
-                                            <span class="qc-badge qc-<?= $progress['qc_status'] ?>">
-                                                <?= $progress['qc_status'] ?>
+                                            <?php
+                                                $qcStatus = $progress['qc_status'] ?? '';
+                                                $qcPill = 'sev-neutral';
+                                                if ($qcStatus === 'Passed') $qcPill = 'st-closed';
+                                                elseif ($qcStatus === 'Failed') $qcPill = 'st-long-pending';
+                                                elseif ($qcStatus === 'Pending') $qcPill = 'st-pending';
+                                            ?>
+                                            <span class="ui-pill <?= $qcPill ?>">
+                                                <?= htmlspecialchars($qcStatus ?: 'Pending') ?>
                                             </span>
                                         </td>
                                         <td class="small">
                                             <?= htmlspecialchars($progress['qc_checked_by'] ?: '-') ?>
                                         </td>
-                                        <td class="small">
+                                        <td class="col-remarks small">
                                             <div class="mb-1">
                                                 <?= htmlspecialchars($progress['remarks'] ?: '-') ?>
                                             </div>

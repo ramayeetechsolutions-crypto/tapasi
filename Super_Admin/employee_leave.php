@@ -70,29 +70,33 @@ include 'header.php';
     .status-Approved { background-color: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; }
     .status-Rejected { background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
     
-    /* Type Badges */
-    .type-OT_Claim { 
-        background-color: #6f42c1; 
-        color: white;
-        font-weight: bold;
-        padding: 4px 8px;
-        border-radius: 4px;
+    /* Type Badges (Soft Senior-UI Pills) */
+    .type-OT_Claim,
+    .type-Permission,
+    .type-Comp_Off_Leave {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 9999px;
+        border: 1px solid transparent;
+        white-space: nowrap;
     }
-    
-    .type-Permission { 
-        background-color: #0dcaf0; 
-        color: #000;
-        font-weight: bold;
-        padding: 4px 8px;
-        border-radius: 4px;
+    .type-OT_Claim {
+        background-color: #f3e8ff;
+        color: #6b21a8;
+        border-color: #d8b4fe;
     }
-    
-    .type-Comp_Off_Leave { 
-        background-color: #198754; 
-        color: white;
-        font-weight: bold;
-        padding: 4px 8px;
-        border-radius: 4px;
+    .type-Permission {
+        background-color: #ecfeff;
+        color: #0e7490;
+        border-color: #a5f3fc;
+    }
+    .type-Comp_Off_Leave {
+        background-color: #ecfdf5;
+        color: #047857;
+        border-color: #a7f3d0;
     }
     
     .card-header-custom { 
@@ -103,36 +107,50 @@ include 'header.php';
     }
     
     .time-display {
-        font-family: 'Courier New', monospace;
-        font-weight: bold;
-        color: #333;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        color: #1e293b;
+        white-space: nowrap;
     }
     
     .hours-badge {
-        background: linear-gradient(45deg, #FF9800, #FF5722);
-        color: white;
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-weight: bold;
-        font-size: 14px;
+        background: #fffbeb;
+        color: #b45309;
+        border: 1px solid #fde68a;
+        padding: 2px 9px;
+        border-radius: 9999px;
+        font-weight: 600;
+        font-size: 0.72rem;
+        display: inline-block;
+        white-space: nowrap;
     }
     
     .process-badge {
-        background: linear-gradient(45deg, #2196F3, #21CBF3);
-        color: white;
-        padding: 3px 8px;
-        border-radius: 4px;
-        font-size: 12px;
-        font-weight: bold;
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+        padding: 3px 9px;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        display: inline-block;
+        white-space: nowrap;
     }
     
     .article-badge {
-        background: linear-gradient(45deg, #4CAF50, #8BC34A);
-        color: white;
-        padding: 3px 8px;
-        border-radius: 4px;
-        font-size: 12px;
-        font-weight: bold;
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        padding: 3px 9px;
+        border-radius: 9999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        display: inline-block;
+        max-width: 115px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: middle;
     }
 </style>
 
@@ -255,11 +273,11 @@ include 'header.php';
                 <table class="table table-hover align-middle mb-0">
                     <thead class="bg-light">
                         <tr>
-                            <th class="ps-3">Date</th>
+                            <th class="ps-3 col-date">Date</th>
                             <th>Type</th>
                             <th>Process</th>
-                            <th>Article</th>
-                            <th>Time & Duration</th>
+                            <th class="col-article">Article</th>
+                            <th class="col-datetime">Time & Duration</th>
                             <th>Count</th>
                             <th>Reason</th>
                             <th>Status</th>
@@ -297,7 +315,7 @@ include 'header.php';
                                 $process_display = !empty($row['process_label']) ? $row['process_label'] : $row['process'];
                                 ?>
                                 <tr>
-                                    <td class="ps-3 fw-bold"><?= $ot_date ?></td>
+                                    <td class="ps-3 col-date fw-bold"><?= $ot_date ?></td>
                                     <td><span class="type-<?= $row['request_type'] ?>"><?= $type_label ?></span></td>
                                     <td>
                                         <?php if (!empty($process_display)): ?>
@@ -306,9 +324,9 @@ include 'header.php';
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td>
+                                    <td class="col-article">
                                         <?php if (!empty($row['article'])): ?>
-                                            <span class="article-badge"><?= htmlspecialchars($row['article']) ?></span>
+                                            <span class="article-badge" title="<?= htmlspecialchars($row['article']) ?>"><?= htmlspecialchars($row['article']) ?></span>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
@@ -321,7 +339,15 @@ include 'header.php';
                                     </td>
                                     <td class="fw-bold"><?= !empty($row['count']) ? number_format($row['count']) : '-' ?></td>
                                     <td class="small text-secondary"><?= htmlspecialchars($row['reason']) ?></td>
-                                    <td><span class="badge status-<?= $status ?>"><?= $status ?></span></td>
+                                    <td>
+                                        <?php
+                                            $leavePill = 'sev-neutral';
+                                            if ($status === 'Approved') $leavePill = 'st-closed';
+                                            elseif ($status === 'Pending') $leavePill = 'st-pending';
+                                            elseif ($status === 'Rejected') $leavePill = 'st-long-pending';
+                                        ?>
+                                        <span class="ui-pill <?= $leavePill ?>"><?= htmlspecialchars($status) ?></span>
+                                    </td>
                                     <td class="small text-danger"><?= htmlspecialchars($row['admin_remarks'] ?? '-') ?></td>
                                 </tr>
                                 <?php

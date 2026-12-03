@@ -114,8 +114,27 @@ require 'header.php';
             background: #f8f9fa; 
         }
         .card-header { background: var(--ash, #6c757d) !important; background-color: #6c757d !important; color: white !important; }
-        .btn-template { background: #20c997; border-color: #20c997; color: white; }
-        .btn-template:hover { background: #199d7a; border-color: #199d7a; }
+        .btn-template {
+            background: transparent !important;
+            border: 1px solid transparent !important;
+            color: #199d7a !important;
+            font-weight: 600 !important;
+            border-radius: 6px !important;
+            transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+        }
+        .btn-template i {
+            color: #199d7a !important;
+            transition: color 0.18s ease !important;
+        }
+        .btn-template:hover {
+            background-color: #199d7a !important;
+            border-color: #199d7a !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 6px rgba(25, 157, 122, 0.28) !important;
+        }
+        .btn-template:hover i {
+            color: #ffffff !important;
+        }
     </style>
 </head>
 <body>

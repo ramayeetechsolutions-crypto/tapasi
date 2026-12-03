@@ -598,13 +598,13 @@ if (!$mice) {
                         <thead class="table-light">
                             <tr>
                                 <th>S.No</th>
-                                <th>Purchase Date</th>
+                                <th class="col-date">Purchase Date</th>
                                 <th>Model</th>
                                 <th>User</th>
                                 <th>Payment</th>
                                 <th>Payee</th>
                                 <th>Status</th>
-                                <th>Given Date</th>
+                                <th class="col-date">Given Date</th>
                                 <th width="150" class="text-center">Actions</th>
                             </tr>
                         </thead>

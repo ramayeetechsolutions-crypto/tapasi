@@ -310,7 +310,7 @@ if ($results->num_rows > 0) {
             color: white;
         }
 
-table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; font-size: 0.9rem; }
+table td,th { vertical-align: middle; padding: 8px 10px; font-size: 0.8rem; }
 
 /* --- Vibrant Color Scheme --- */
 .status-in-progress {
@@ -343,32 +343,8 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
     display: inline-block;
 }
 
-/* Date and time styling */
-table td {
-    font-size: 0.85rem;
-}
-
 .badge {
     font-size: 0.75rem;
-}
-
-/* Ensure proper spacing for date columns */
-table th:nth-child(2),
-table td:nth-child(2),
-table th:nth-child(8),
-table td:nth-child(8),
-table th:nth-child(11),
-table td:nth-child(11),
-table th:nth-child(14),
-table td:nth-child(14),
-table th:nth-child(17),
-table td:nth-child(17),
-table th:nth-child(25),
-table td:nth-child(25),
-table th:nth-child(26),
-table td:nth-child(26) {
-    white-space: nowrap;
-    min-width: 120px;
 }
 
 /* Dashboard Cards */
@@ -395,61 +371,208 @@ table td:nth-child(26) {
     opacity: 0.9;
 }
 
-/* Team Leader Badge */
+/* Senior UI Team Leader Pill & Job Progress Table */
 .team-leader-badge {
-    background: linear-gradient(45deg, #8e2de2, #4a00e0);
-    color: white;
-    border-radius: 20px;
-    padding: 4px 12px;
-    font-size: 0.8rem;
+    background: #eef2ff;
+    color: #3730a3;
+    border: 1px solid #c7d2fe;
+    border-radius: 9999px;
+    padding: 3px 10px;
+    font-size: 0.74rem;
     font-weight: 600;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
 }
 
-/* Assigned TL Column */
-.tl-column {
-    min-width: 150px;
+.jobs-filter-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.jobs-table-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.process-chip {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.server-path-chip {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    font-weight: 500;
+    display: inline-block;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 </style>
 <?php require 'header.php';?>
+<style>
+#jobTable {
+    width: 100%;
+    margin-bottom: 0;
+}
+#jobTable thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--ash, #6c757d) !important;
+    color: #ffffff !important;
+    font-size: 0.73rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap !important;
+    padding: 10px 10px !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+#jobTable tbody td {
+    font-size: 0.78rem !important;
+    vertical-align: middle !important;
+    padding: 9px 10px !important;
+    color: #1e293b;
+}
+#jobTable th.col-sno,
+#jobTable td.col-sno {
+    width: 52px !important;
+    min-width: 52px !important;
+    text-align: center !important;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap !important;
+}
+#jobTable th.col-date,
+#jobTable td.col-date {
+    width: 112px !important;
+    min-width: 112px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    color: #334155;
+}
+#jobTable th.col-datetime,
+#jobTable td.col-datetime {
+    min-width: 132px !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums;
+    color: #475569;
+}
+#jobTable th.col-client,
+#jobTable td.col-client {
+    min-width: 150px !important;
+    max-width: 185px !important;
+    white-space: normal !important;
+    word-break: break-word;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.35;
+}
+#jobTable th.col-issue,
+#jobTable td.col-issue {
+    min-width: 115px !important;
+    max-width: 145px !important;
+    white-space: normal !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    color: #334155;
+}
+#jobTable th.col-article,
+#jobTable td.col-article {
+    width: 120px !important;
+    min-width: 105px !important;
+    max-width: 125px !important;
+    white-space: normal !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    font-weight: 500;
+    color: #0f172a;
+}
+#jobTable th.col-num,
+#jobTable td.col-num {
+    text-align: center !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums;
+}
+#jobTable th.tl-column,
+#jobTable td.tl-column {
+    min-width: 135px !important;
+    white-space: nowrap !important;
+}
+</style>
 
 <div class="container-fluid">
     <div class="page-title-container"><h2 class="mb-0 text-white">Team-wise Job</h2></div>
 
     <!-- Dashboard Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-total">
-                <div class="count"><?= $status_counts['Total'] ?></div>
-                <div class="label">Total Jobs</div>
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-blue">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-briefcase"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Jobs</div>
+                <div class="sys-kpi-value"><?= $status_counts['Total'] ?></div>
+                <div class="sys-kpi-sub">All tracked jobs</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-completed">
-                <div class="count"><?= $status_counts['Completed'] ?></div>
-                <div class="label">Completed</div>
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Completed</div>
+                <div class="sys-kpi-value"><?= $status_counts['Completed'] ?></div>
+                <div class="sys-kpi-sub">Finished stages</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-progress">
-                <div class="count"><?= $status_counts['In Progress'] ?></div>
-                <div class="label">In Progress</div>
+        <div class="sys-kpi-card kpi-amber">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-spinner"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">In Progress</div>
+                <div class="sys-kpi-value"><?= $status_counts['In Progress'] ?></div>
+                <div class="sys-kpi-sub">Active workflow</div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-pending">
-                <div class="count"><?= $status_counts['Need to Assign'] ?></div>
-                <div class="label">Need to Assign</div>
+        <div class="sys-kpi-card kpi-rose">
+            <div class="sys-kpi-icon">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Need to Assign</div>
+                <div class="sys-kpi-value"><?= $status_counts['Need to Assign'] ?></div>
+                <div class="sys-kpi-sub">Awaiting assignment</div>
             </div>
         </div>
     </div>
 
     <!-- Filter Form with Team Leader Dropdown -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="get" class="row gy-2 gx-3 align-items-center">
+    <div class="card jobs-filter-card mb-4">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-end">
                 <!-- Team Leader Dropdown -->
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label small mb-1">Select Team Leader</label>
                     <select name="selected_tl" class="form-select form-select-sm">
                         <option value="">All Teams</option>
@@ -471,10 +594,10 @@ table td:nth-child(26) {
                     <input type="text" name="client" placeholder="Client" value="<?=h($filter_client)?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div class="col-md-1">
                     <label class="form-label small mb-1">Process</label>
                     <select name="process" class="form-select form-select-sm">
-                        <option value="">All Processes</option>
+                        <option value="">All</option>
                         <option value="PAG" <?=$filter_process==='PAG'?'selected':''?>>TS</option>
                         <option value="CE+PAG" <?=$filter_process==='CE+PAG'?'selected':''?>>CE+TS</option>
                         <option value="CE" <?=$filter_process==='CE'?'selected':''?>>CE</option>
@@ -483,17 +606,17 @@ table td:nth-child(26) {
                     </select>
                 </div>
                 
-                <div class="col-md-2">
+                <div class="col-md-1">
                     <label class="form-label small mb-1">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div class="col-md-1">
                     <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div class="col-md-1">
                     <label class="form-label small mb-1">Sort By</label>
                     <select name="sort" class="form-select form-select-sm">
                         <option value="j.job_date" <?=$sort==='j.job_date'?'selected':''?>>Date</option>
@@ -512,12 +635,11 @@ table td:nth-child(26) {
                     </select>
                 </div> -->
                 
-                <div class="col-md-2">
-                    <label class="form-label small mb-1 d-block">&nbsp;</label>
-                    <button class="btn btn-primary btn-sm" type="submit">
+                <div class="col-md-2 d-flex align-items-center gap-2">
+                    <button class="btn btn-primary btn-sm text-nowrap" type="submit">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="job_management.php" class="btn btn-outline-secondary btn-sm">
+                    <a href="job_management.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -534,43 +656,43 @@ table td:nth-child(26) {
     </div>
 
     <!-- Table -->
-    <div class="card">
+    <div class="card jobs-table-card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:650px; overflow:auto;">
-                <table class="table table-striped table-bordered" id="jobTable">
+                <table class="table table-hover align-middle mb-0" id="jobTable">
                     <thead class="table-light">
                         <tr>
-                            <th>S.No</th>
-                            <th>Date</th>
-                            <th>Client</th>
-                            <th>Issue</th>
-                            <th>Article</th>
+                            <th class="col-sno">S.No</th>
+                            <th class="col-date">Date</th>
+                            <th class="col-client">Client</th>
+                            <th class="col-issue">Issue</th>
+                            <th class="col-article">Article</th>
                             <th>Process</th>
                             <th class="tl-column">Assigned TL</th>
                             <th>CE Status</th>
-                            <th>CE EQN</th>
-                            <th>CE REF</th>
-                            <th>CE Images</th>
-                            <th>CE Tables</th>
-                            <th>CE Date</th>
+                            <th class="col-num">CE EQN</th>
+                            <th class="col-num">CE REF</th>
+                            <th class="col-num">CE Images</th>
+                            <th class="col-num">CE Tables</th>
+                            <th class="col-datetime">CE Date</th>
                             <th>CE By</th>
                             <th>LE Status</th>
-                            <th>LE Date</th>
+                            <th class="col-datetime">LE Date</th>
                             <th>LE By</th>
                             <th>TS Status</th>
-                            <th>TS Date</th>
+                            <th class="col-datetime">TS Date</th>
                             <th>TS By</th>
                             <th>QC Status</th>
-                            <th>QC Date</th>
+                            <th class="col-datetime">QC Date</th>
                             <th>QC By</th>
-                            <th>Pages</th>
-                            <th>Images</th>
-                            <th>Tables</th>
-                            <th>Due Date</th>
-                            <th>R-TAT</th>
-                            <th>A-TAT</th>
-                            <th>Dispatch Date</th>
-                            <th>Upload Date</th>
+                            <th class="col-num">Pages</th>
+                            <th class="col-num">Images</th>
+                            <th class="col-num">Tables</th>
+                            <th class="col-date">Due Date</th>
+                            <th class="col-num">R-TAT</th>
+                            <th class="col-num">A-TAT</th>
+                            <th class="col-datetime">Dispatch Date</th>
+                            <th class="col-datetime">Upload Date</th>
                             <th>Upload By</th>
                             <th>File Path</th>
                             <th>Final Status</th>
@@ -585,22 +707,20 @@ table td:nth-child(26) {
                                 $required_stages = $processStageMap[$normalized_process] ?? [];
                                 
                                 $final_status = $row['final_status'];
-                                $status_class = '';
+                                $status_class = 'ui-pill st-pending';
                                 if ($final_status === 'Completed') {
-                                    $status_class = 'status-completed';
+                                    $status_class = 'ui-pill st-closed';
                                 } elseif ($final_status === 'In Progress') {
-                                    $status_class = 'status-in-progress';
-                                } else {
-                                    $status_class = 'status-need-to-assign';
+                                    $status_class = 'ui-pill st-reviewed';
                                 }
                         ?>
                         <tr>
-                            <td><?=$i++?></td>
-                            <td><?= formatDateTime($row['job_date'], 'd-m-Y') ?></td>
-                            <td><?=h($row['client_name'])?></td>
-                            <td><?=h($row['journal_issue'])?></td>
-                            <td><?=h($row['article'])?></td>
-                            <td><?=h($row['process'])?></td>
+                            <td class="col-sno"><?=$i++?></td>
+                            <td class="col-date"><?= formatDateTime($row['job_date'], 'd-m-Y') ?></td>
+                            <td class="col-client"><?=h($row['client_name'])?></td>
+                            <td class="col-issue"><?=h($row['journal_issue'])?></td>
+                            <td class="col-article" title="<?=h($row['article'])?>"><?=h($row['article'])?></td>
+                            <td><span class="process-chip"><?=h($row['process'])?></span></td>
                             
                             <!-- Assigned Team Leader Column -->
                             <td class="tl-column">
@@ -610,87 +730,87 @@ table td:nth-child(26) {
                                         <?= h($row['assigned_to']) ?>
                                     </span>
                                 <?php else: ?>
-                                    <span class="badge bg-secondary">Not Assigned</span>
+                                    <span class="ui-pill sev-neutral">Not Assigned</span>
                                 <?php endif; ?>
                             </td>
 
                             <!-- CE Status, Date, By -->
                             <td>
                                 <?php if (in_array('CE', $required_stages)): ?>
-                                    <span class="badge <?= $row['ce_status'] === 'Completed' ? 'bg-success' : ($row['ce_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['ce_status'] === 'Completed' ? 'st-closed' : ($row['ce_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['ce_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td><?=$row['ce_eq']?></td>
-                            <td><?=$row['ce_ref']?></td>
-                            <td><?=$row['ce_images']?></td>
-                            <td><?=$row['ce_tables']?></td>
+                            <td class="col-num"><?=$row['ce_eq']?></td>
+                            <td class="col-num"><?=$row['ce_ref']?></td>
+                            <td class="col-num"><?=$row['ce_images']?></td>
+                            <td class="col-num"><?=$row['ce_tables']?></td>
 
-                            <td><?= formatDateTime($row['ce_date'], 'd-m-Y H:i') ?></td>
+                            <td class="col-datetime"><?= formatDateTime($row['ce_date'], 'd-m-Y H:i') ?></td>
                             <td><?=h($row['ce_done_by']??'—')?></td>
 
                             <!-- LE Status, Date, By -->
                             <td>
                                 <?php if (in_array('LE', $required_stages)): ?>
-                                    <span class="badge <?= $row['le_status'] === 'Completed' ? 'bg-success' : ($row['le_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['le_status'] === 'Completed' ? 'st-closed' : ($row['le_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['le_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td><?= formatDateTime($row['le_date'], 'd-m-Y H:i') ?></td>
+                            <td class="col-datetime"><?= formatDateTime($row['le_date'], 'd-m-Y H:i') ?></td>
                             <td><?=h($row['le_done_by']??'—')?></td>
 
                             <!-- PAG Status, Date, By -->
                             <td>
                                 <?php if (in_array('PAG', $required_stages)): ?>
-                                    <span class="badge <?= $row['pag_status'] === 'Completed' ? 'bg-success' : ($row['pag_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['pag_status'] === 'Completed' ? 'st-closed' : ($row['pag_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['pag_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td><?= formatDateTime($row['pag_date'], 'd-m-Y H:i') ?></td>
+                            <td class="col-datetime"><?= formatDateTime($row['pag_date'], 'd-m-Y H:i') ?></td>
                             <td><?=h($row['pag_done_by']??'—')?></td>
 
                             <!-- QC Status, Date, By -->
                             <td>
                                 <?php if (in_array('QC', $required_stages)): ?>
-                                    <span class="badge <?= $row['qc_status'] === 'Completed' ? 'bg-success' : ($row['qc_status'] === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>">
+                                    <span class="ui-pill <?= $row['qc_status'] === 'Completed' ? 'st-closed' : ($row['qc_status'] === 'In Progress' ? 'st-reviewed' : 'st-pending') ?>">
                                         <?= h($row['qc_status'] ?? 'Need to Assign') ?>
                                     </span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
                             </td>
-                            <td><?= formatDateTime($row['qc_date'], 'd-m-Y H:i') ?></td>
+                            <td class="col-datetime"><?= formatDateTime($row['qc_date'], 'd-m-Y H:i') ?></td>
                             <td><?=h($row['qc_done_by']??'—')?></td>
 
-                            <td><?=$row['pages']?></td>
-                            <td><?=$row['images']?></td>
-                            <td><?=$row['tables_count']?></td>
-                            <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
-                            <td><?=intval($row['rtat'])?></td>
-                            <td><?=intval($row['atat'])?></td>
+                            <td class="col-num"><?=$row['pages']?></td>
+                            <td class="col-num"><?=$row['images']?></td>
+                            <td class="col-num"><?=$row['tables_count']?></td>
+                            <td class="col-date"><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
+                            <td class="col-num"><?=intval($row['rtat'])?></td>
+                            <td class="col-num"><?=intval($row['atat'])?></td>
 
                             <!-- Dispatch Date from jobs table -->
-                            <td>
+                            <td class="col-datetime">
                                 <?php if (!empty($row['dispatch_date']) && $row['dispatch_date'] != '0000-00-00 00:00:00' && $row['dispatch_date'] != '30-11--0001 00:00'): ?>
-                                    <span class="badge bg-success">
+                                    <span class="ui-pill st-closed">
                                         <?= formatDateTime($row['dispatch_date'], 'd-m-Y H:i') ?>
                                     </span>
                                 <?php else: ?>
-                                    <span class="badge bg-secondary">Not Yet Dispatched</span>
+                                    <span class="ui-pill sev-neutral">Not Yet Dispatched</span>
                                 <?php endif; ?>
                             </td>
 
                             <!-- Upload information from job_uploads table -->
-                            <td><?= formatDateTime($row['upload_date'], 'd-m-Y H:i') ?></td>
+                            <td class="col-datetime"><?= formatDateTime($row['upload_date'], 'd-m-Y H:i') ?></td>
                             <td><?= h($row['upload_by'] ?? '—') ?></td>
                             <td>
                                 <?php if (!empty($row['file_path'])): ?>
@@ -699,7 +819,7 @@ table td:nth-child(26) {
                                     </a>
                                     <!-- Recommended Option -->
                                     <div class="small mt-1 text-center">
-                                        <span class="text-white bg-danger p-1 rounded d-inline-block" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;">
+                                        <span class="server-path-chip" title="<?= h("TPS Server Path: " . $row['jfile_path']) ?>">
                                             <?= "TPS Server Path: " . $row['jfile_path'] ?>
                                         </span>
                                     </div>

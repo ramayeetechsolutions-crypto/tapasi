@@ -491,41 +491,45 @@ $years = range($current_year - 2, $current_year + 1);
         </div>
 
         <!-- Summary Cards -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card summary-card salary-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-users me-2"></i>Salary Records</h5>
-                        <h2><?= $tds_data['summary']['salary_records'] ?></h2>
-                        <p class="mb-0 mb-0 text-white-50 small">Employees with TDS</p>
-                    </div>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Salary Records</div>
+                    <div class="sys-kpi-value"><?= $tds_data['summary']['salary_records'] ?></div>
+                    <div class="sys-kpi-sub">Employees with TDS</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card summary-card commission-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-handshake me-2"></i>Commission Records</h5>
-                        <h2><?= $tds_data['summary']['commission_records'] ?></h2>
-                        <p class="mb-0">Members with TDS</p>
-                    </div>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-handshake"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Commission Records</div>
+                    <div class="sys-kpi-value"><?= $tds_data['summary']['commission_records'] ?></div>
+                    <div class="sys-kpi-sub">Members with TDS</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card summary-card client-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-building me-2"></i>Client Records</h5>
-                        <h2><?= $tds_data['summary']['client_records'] ?></h2>
-                        <p class="mb-0">Invoices with TDS</p>
-                    </div>
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-building"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Client Records</div>
+                    <div class="sys-kpi-value"><?= $tds_data['summary']['client_records'] ?></div>
+                    <div class="sys-kpi-sub">Invoices with TDS</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card summary-card total-card">
-                    <div class="card-body text-center">
-                        <h5><i class="fas fa-money-bill-wave me-2"></i>Total TDS</h5>
-                        <h2>₹<?= number_format($tds_data['summary']['grand_total_tds'], 2) ?></h2>
-                        <p class="mb-0">Total TDS Collection</p>
-                    </div>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-money-bill-wave"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total TDS</div>
+                    <div class="sys-kpi-value">₹<?= number_format($tds_data['summary']['grand_total_tds'], 2) ?></div>
+                    <div class="sys-kpi-sub">Total TDS Collection</div>
                 </div>
             </div>
         </div>
@@ -555,7 +559,10 @@ $years = range($current_year - 2, $current_year + 1);
                             <?php foreach($tds_data['salary_tds'] as $salary): ?>
                             <tr>
                                 <td>
-                                    <span class="badge bg-primary"><?= h($salary['employee_id']) ?></span>
+                                    <span class="member-id-chip">
+                                        <span class="member-id-dot"><i class="fas fa-id-badge"></i></span>
+                                        <span class="member-id-code"><?= h($salary['employee_id']) ?></span>
+                                    </span>
                                 </td>
                                 <td><?= h($salary['employee_name']) ?></td>
                                 <td>
@@ -620,7 +627,10 @@ $years = range($current_year - 2, $current_year + 1);
                             <?php foreach($tds_data['commission_tds'] as $commission): ?>
                             <tr>
                                 <td>
-                                    <span class="badge bg-primary"><?= h($commission['member_id']) ?></span>
+                                    <span class="member-id-chip">
+                                        <span class="member-id-dot"><i class="fas fa-id-badge"></i></span>
+                                        <span class="member-id-code"><?= h($commission['member_id']) ?></span>
+                                    </span>
                                 </td>
                                 <td><?= h($commission['member_name']) ?></td>
                                 <td class="amount-cell">₹<?= number_format($commission['commission_amount'], 2) ?></td>
@@ -634,7 +644,7 @@ $years = range($current_year - 2, $current_year + 1);
                                     <strong>₹<?= number_format($commission['net_amount'], 2) ?></strong>
                                 </td>
                                 <td>
-                                    <span class="badge <?= $commission['status'] === 'Paid' ? 'bg-success' : 'bg-warning' ?>">
+                                    <span class="ui-pill <?= $commission['status'] === 'Paid' ? 'st-closed' : 'st-pending' ?>">
                                         <?= h($commission['status']) ?>
                                     </span>
                                 </td>
@@ -676,7 +686,7 @@ $years = range($current_year - 2, $current_year + 1);
                                 <th>Invoice No</th>
                                 <th>Client Name</th>
                                 <th>Company</th>
-                                <th>Invoice Date</th>
+                                <th class="col-date">Invoice Date</th>
                                 <th>Total Amount (₹)</th>
                                 <th>TDS %</th>
                                 <th>TDS Amount (₹)</th>
@@ -692,8 +702,8 @@ $years = range($current_year - 2, $current_year + 1);
                                 </td>
                                 <td><?= h($client['client_name']) ?></td>
                                 <td><?= h($client['company_name']) ?></td>
-                                <td>
-                                    <small class="text-muted"><?= date('d-m-Y', strtotime($client['invoice_date'])) ?></small>
+                                <td class="col-date">
+                                    <?= date('d-m-Y', strtotime($client['invoice_date'])) ?>
                                 </td>
                                 <td class="amount-cell">₹<?= number_format($client['total_amount'], 2) ?></td>
                                 <td class="text-center">
@@ -706,7 +716,7 @@ $years = range($current_year - 2, $current_year + 1);
                                     <strong>₹<?= number_format($client['final_amount_after_tds'], 2) ?></strong>
                                 </td>
                                 <td>
-                                    <span class="badge <?= $client['status'] === 'Paid' ? 'bg-success' : ($client['status'] === 'Pending' ? 'bg-warning' : 'bg-danger') ?>">
+                                    <span class="ui-pill <?= $client['status'] === 'Paid' ? 'st-closed' : ($client['status'] === 'Pending' ? 'st-pending' : 'sev-high') ?>">
                                         <?= h($client['status']) ?>
                                     </span>
                                 </td>

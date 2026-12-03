@@ -220,11 +220,162 @@ require 'header.php';
 
         .btn-brown { background-color: brown !important; color: white !important; }
         .compact-form { max-height: 80vh; overflow-y: auto; }
-        .text-truncate { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .table th { font-size: 0.85rem; font-weight: 600; background-color: var(--ash, #6c757d) !important; }
-        .table td { font-size: 0.85rem; vertical-align: middle; }
-        .badge { font-size: 0.75rem; font-weight: 500; }
-        .text-truncate:hover { overflow: visible; white-space: normal; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); z-index: 1000; position: relative; }
+        .text-truncate { max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .text-truncate:hover { overflow: visible; white-space: normal; background: white; box-shadow: 0 2px 10px rgba(15,23,42,0.12); z-index: 1000; position: relative; border-radius: 4px; padding: 2px 6px; }
+
+        /* Senior UI Jobs Table Layout & Proportions */
+        .jobs-filter-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+            background: #ffffff;
+        }
+        .jobs-table-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        }
+        .jobs-table {
+            width: 100%;
+            margin-bottom: 0;
+        }
+        .jobs-table thead th {
+            font-size: 0.74rem !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            background-color: var(--ash, #6c757d) !important;
+            color: #ffffff !important;
+            padding: 10px 10px !important;
+            border-bottom: none;
+        }
+        .jobs-table tbody td {
+            font-size: 0.78rem !important;
+            vertical-align: middle;
+            padding: 10px 10px !important;
+            color: #1e293b;
+        }
+        .jobs-table th.col-sno,
+        .jobs-table td.col-sno {
+            width: 52px;
+            min-width: 52px;
+            text-align: center;
+            font-weight: 600;
+            color: #475569;
+        }
+        .jobs-table th.col-date,
+        .jobs-table td.col-date,
+        .jobs-table th.col-due-date,
+        .jobs-table td.col-due-date {
+            width: 112px;
+            min-width: 112px;
+            white-space: nowrap !important;
+            font-variant-numeric: tabular-nums;
+            font-weight: 500;
+            color: #334155;
+        }
+        .jobs-table th.col-client,
+        .jobs-table td.col-client {
+            min-width: 155px;
+            max-width: 190px;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.35;
+            word-break: break-word;
+        }
+        .jobs-table th.col-journal,
+        .jobs-table td.col-journal {
+            min-width: 110px;
+            max-width: 145px;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            color: #334155;
+        }
+        .jobs-table th.col-article,
+        .jobs-table td.col-article {
+            width: 120px;
+            min-width: 105px;
+            max-width: 125px;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            font-weight: 500;
+            color: #0f172a;
+        }
+        .jobs-table th.col-subject,
+        .jobs-table td.col-subject {
+            min-width: 135px;
+            max-width: 175px;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            color: #475569;
+        }
+        .jobs-table th.col-process,
+        .jobs-table td.col-process {
+            min-width: 100px;
+            max-width: 130px;
+        }
+        .jobs-table th.col-tm,
+        .jobs-table td.col-tm,
+        .jobs-table th.col-tl,
+        .jobs-table td.col-tl,
+        .jobs-table th.col-status,
+        .jobs-table td.col-status {
+            min-width: 114px;
+            white-space: nowrap;
+        }
+        .jobs-table th.col-assign,
+        .jobs-table td.col-assign {
+            min-width: 118px;
+        }
+        .jobs-table th.col-words,
+        .jobs-table td.col-words {
+            min-width: 105px;
+            white-space: nowrap;
+        }
+        .process-chip {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            font-size: 0.72rem;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+        .stage-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            margin-bottom: 3px;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1.3;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .stage-pill:last-child { margin-bottom: 0; }
+        .stage-pill.stage-ce { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .stage-pill.stage-le { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+        .stage-pill.stage-pag { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .stage-pill.stage-qc { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .stage-pill.stage-xml { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+        .stage-pill.stage-awaiting { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
+        .word-count-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1d4ed8;
+            font-size: 0.72rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
     </style>
 </head>
 <body>
@@ -240,60 +391,64 @@ require 'header.php';
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;"><h5 class="mb-0 text-white flex-grow-1" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-briefcase me-2" style="color: #ffffff !important;"></i>Jobs</h5></div>
 
         <!-- Filter form -->
-        <form method="get" class="row gy-2 gx-2 mb-3 align-items-end">
-            <div class="col-md-3">
-                <input type="text" name="search_client" value="<?= h($search_client) ?>" placeholder="Search by client" class="form-control form-control-sm">
+        <div class="card jobs-filter-card mb-3">
+            <div class="card-body py-2 px-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-3">
+                        <input type="text" name="search_client" value="<?= h($search_client) ?>" placeholder="Search by client" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <select name="selected_tl" class="form-select form-select-sm">
+                            <option value="">All Team Leaders</option>
+                            <?php foreach ($team_leaders as $tl): ?>
+                                <option value="<?= h($tl['employee_name']) ?>" <?= $selected_tl === $tl['employee_name'] ? 'selected' : '' ?>>
+                                    <?= h($tl['employee_name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="sort" class="form-select form-select-sm">
+                            <?php foreach ($allowed_sorts as $s): ?>
+                                <option value="<?= $s ?>" <?= $sort === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <!-- <div class="col-md-2">
+                        <select name="dir" class="form-select form-select-sm">
+                            <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Asc</option>
+                            <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Desc</option>
+                        </select>
+                    </div> -->
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                        <a href="jobs.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                    </div>
+                </form>
             </div>
-            <div class="col-md-3">
-                <select name="selected_tl" class="form-select form-select-sm">
-                    <option value="">All Team Leaders</option>
-                    <?php foreach ($team_leaders as $tl): ?>
-                        <option value="<?= h($tl['employee_name']) ?>" <?= $selected_tl === $tl['employee_name'] ? 'selected' : '' ?>>
-                            <?= h($tl['employee_name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="col-md-4">
-                <select name="sort" class="form-select form-select-sm">
-                    <?php foreach ($allowed_sorts as $s): ?>
-                        <option value="<?= $s ?>" <?= $sort === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <!-- <div class="col-md-2">
-                <select name="dir" class="form-select form-select-sm">
-                    <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Asc</option>
-                    <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Desc</option>
-                </select>
-            </div> -->
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                <a href="jobs.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
-            </div>
-        </form>
+        </div>
 
-        <div class="card">
+        <div class="card jobs-table-card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0 jobs-table">
                         <thead class="table-light">
                             <tr>
-                                <th>S.No</th>
-                                <th>Date</th>
-                                <th>Client</th>
-                                <th>Journal/Issue</th>
-                                <th>Article</th>
-                                <th>Mail Subject</th>
-                                <th>Process</th>
-                                <th>Assigned TM</th>
-                                <th>Job Assign</th>
-                                <th>Status</th>
-                                <th>Notes</th>
-                                <th>Queries</th>
-                                <th>Word Count</th>
-                                <th>Due Date</th>
-                                <th>Assigned TL</th>
+                                <th class="col-sno">S.No</th>
+                                <th class="col-date">Date</th>
+                                <th class="col-client">Client</th>
+                                <th class="col-journal">Journal/Issue</th>
+                                <th class="col-article">Article</th>
+                                <th class="col-subject">Mail Subject</th>
+                                <th class="col-process">Process</th>
+                                <th class="col-tm">Assigned TM</th>
+                                <th class="col-assign">Job Assign</th>
+                                <th class="col-status">Status</th>
+                                <th class="col-notes">Notes</th>
+                                <th class="col-queries">Queries</th>
+                                <th class="col-words">Word Count</th>
+                                <th class="col-due-date">Due Date</th>
+                                <th class="col-tl">Assigned TL</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -303,37 +458,38 @@ require 'header.php';
                                 $i=$i+1;
                             ?>
                                 <tr>
-                                    <td><?= $i; ?></td>
-                                    <td><?= formatDate($job['job_date']) ?></td>
-                                    <td><?= h($job['client_name']) ?></td>
-                                    <td><?= h($job['journal_issue']) ?></td>
-                                    <td><?= h($job['article']) ?></td>
-                                    <td><?= h($job['mail_subject']) ?></td>
-                                    <td><?= h($job['job_name']) ?></td>
+                                    <td class="col-sno"><?= $i; ?></td>
+                                    <td class="col-date"><?= formatDate($job['job_date']) ?></td>
+                                    <td class="col-client"><?= h($job['client_name']) ?></td>
+                                    <td class="col-journal"><?= h($job['journal_issue']) ?></td>
+                                    <td class="col-article" title="<?= h($job['article']) ?>"><?= h($job['article']) ?></td>
+                                    <td class="col-subject" title="<?= h($job['mail_subject']) ?>"><?= h($job['mail_subject']) ?></td>
+                                    <td class="col-process"><span class="process-chip"><?= h($job['job_name']) ?></span></td>
                                     
                                     <!-- Assigned TM Column -->
-                                    <td>
+                                    <td class="col-tm">
                                         <?php if (!empty($job['assigned_to_tm'])): ?>
-                                            <span class="badge bg-info text-white">
+                                            <span class="ui-pill sev-low">
                                                 <?= h($job['assigned_to_tm']) ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="badge bg-secondary">Not Assigned</span>
+                                            <span class="ui-pill sev-neutral">Not Assigned</span>
                                         <?php endif; ?>
                                     </td>
                                     
-                                    <td>
+                                    <td class="col-assign">
+                                        <div class="d-flex flex-column align-items-start">
                                         <?php
                                         $process_name = $job['job_name'];
                                         $norm_proc = normalize_process($process_name);
                                         $stages = $processStageMap[$norm_proc] ?? [];
 
-                                        $bg_colors = [
-                                            'CE'  => 'bg-primary text-white',
-                                            'LE'  => 'bg-info text-dark',
-                                            'PAG' => 'bg-success text-white',
-                                            'QC'  => 'bg-warning text-dark',
-                                            'XML' => 'bg-danger text-white'
+                                        $stage_classes = [
+                                            'CE'  => 'stage-ce',
+                                            'LE'  => 'stage-le',
+                                            'PAG' => 'stage-pag',
+                                            'QC'  => 'stage-qc',
+                                            'XML' => 'stage-xml'
                                         ];
 
                                         foreach ($stages as $stage):
@@ -341,38 +497,39 @@ require 'header.php';
                                             $stage_assigned = $job[$stage_field] ?? null;
 
                                             if ($stage_assigned) {
-                                                $display_text = $stage . '-' . h($stage_assigned); 
-                                                $bg_class = $bg_colors[$stage] ?? 'bg-light text-dark';
+                                                $display_text = $stage . ' - ' . h($stage_assigned); 
+                                                $pill_cls = $stage_classes[$stage] ?? 'stage-awaiting';
                                             } else {
-                                                $display_text = $stage . '-Awaiting'; 
-                                                $bg_class = 'bg-secondary text-white';
+                                                $display_text = $stage . ' - Awaiting'; 
+                                                $pill_cls = 'stage-awaiting';
                                             }
                                         ?>
-                                            <span class="badge <?= $bg_class ?> d-block mb-1" style="padding:4px 8px; font-size:0.8rem;">
+                                            <span class="stage-pill <?= $pill_cls ?>">
                                                 <?= $display_text ?>
                                             </span>
                                         <?php endforeach; ?>
+                                        </div>
                                     </td>
                                     
-                                    <td>
+                                    <td class="col-status">
                                         <?php
                                         $status = $job['status'] ?? 'Pending';
-                                        $status_colors = [
-                                            'Pending' => 'bg-warning text-dark',
-                                            'In Progress' => 'bg-info text-white', 
-                                            'Completed' => 'bg-success text-white'
+                                        $status_pills = [
+                                            'Pending' => 'st-pending',
+                                            'In Progress' => 'st-reviewed',
+                                            'Completed' => 'st-closed'
                                         ];
-                                        $badge_class = $status_colors[$status] ?? 'bg-secondary text-white';
+                                        $pill_class = $status_pills[$status] ?? 'sev-neutral';
                                         ?>
-                                        <span class="badge <?= $badge_class ?>" style="padding:6px 10px; font-size:0.85rem;">
+                                        <span class="ui-pill <?= $pill_class ?>">
                                             <?= h($status) ?>
                                         </span>
                                     </td>
                                     
                                     <!-- Notes Column -->
-                                    <td>
+                                    <td class="col-notes">
                                         <?php if (!empty($job['notes'])): ?>
-                                            <span class="d-inline-block text-truncate" style="max-width: 150px;" title="<?= h($job['notes']) ?>">
+                                            <span class="d-inline-block text-truncate" style="max-width: 140px;" title="<?= h($job['notes']) ?>">
                                                 <?= h(substr($job['notes'], 0, 50)) . (strlen($job['notes']) > 50 ? '...' : '') ?>
                                             </span>
                                         <?php else: ?>
@@ -381,9 +538,9 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Queries Column -->
-                                    <td>
+                                    <td class="col-queries">
                                         <?php if (!empty($job['queries'])): ?>
-                                            <span class="d-inline-block text-truncate" style="max-width: 150px;" title="<?= h($job['queries']) ?>">
+                                            <span class="d-inline-block text-truncate" style="max-width: 140px;" title="<?= h($job['queries']) ?>">
                                                 <?= h(substr($job['queries'], 0, 50)) . (strlen($job['queries']) > 50 ? '...' : '') ?>
                                             </span>
                                         <?php else: ?>
@@ -392,9 +549,9 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Word Count Column -->
-                                    <td>
+                                    <td class="col-words">
                                         <?php if (!empty($job['word_count']) && $job['word_count'] > 0): ?>
-                                            <span class="badge bg-primary text-white">
+                                            <span class="word-count-pill">
                                                 <?= number_format($job['word_count']) ?> words
                                             </span>
                                         <?php else: ?>
@@ -402,16 +559,16 @@ require 'header.php';
                                         <?php endif; ?>
                                     </td>
                                     
-                                    <td><?= formatDate($job['due_date']) ?></td>
+                                    <td class="col-due-date"><?= formatDate($job['due_date']) ?></td>
                                     
                                     <!-- Assigned TL Column -->
-                                    <td>
+                                    <td class="col-tl">
                                         <?php if (!empty($job['assigned_to'])): ?>
-                                            <span class="badge bg-success text-white">
+                                            <span class="ui-pill st-closed">
                                                 <?= h($job['assigned_to']) ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="badge bg-secondary">Not Assigned</span>
+                                            <span class="ui-pill sev-neutral">Not Assigned</span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>

@@ -169,10 +169,18 @@ foreach ($header_paths as $path) {
     box-shadow: 0 10px 25px rgba(0,0,0,0.1) !important;
 }
 .icon-wrapper {
-    transition: all 0.3s ease;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
 }
 .hover-shadow:hover .icon-wrapper {
-    transform: scale(1.1);
+    transform: scale(1.18);
+}
+@media (prefers-reduced-motion: reduce) {
+    .icon-wrapper,
+    .hover-shadow:hover .icon-wrapper {
+        transition: none;
+        transform: none;
+    }
 }
 .bg-gradient-primary {
     /* background: linear-gradient(135deg, #4e73df 0%, #224abe 100%); */

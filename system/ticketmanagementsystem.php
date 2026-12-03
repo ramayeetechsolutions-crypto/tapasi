@@ -540,11 +540,11 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                             <option value="department" <?= $sortBy === 'department' ? 'selected' : '' ?>>Sort by Team</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <button type="submit" class="btn btn-primary btn-sm">
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="ticketmanagementsystem.php" class="btn btn-outline-secondary btn-sm ms-2">
+                        <a href="ticketmanagementsystem.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -575,7 +575,7 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Date</th>
+                                <th class="col-date">Date</th>
                                 <th>Created By</th>
                                 <th>Team</th>
                                 <th>System No</th>
@@ -586,7 +586,7 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                                 <th>Assigned To</th>
                                 <th>Status</th>
                                 <th>Resolved By</th>
-                                <th>Resolved Date</th>
+                                <th class="col-date">Resolved Date</th>
                                 <th>TAT</th>
                                 <th>Comment</th>
                                 <th width="100" class="text-center">Actions</th>
@@ -605,31 +605,30 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                                 <td><?= h($row['complaint_type']) ?></td>
                                 <td>
                                     <?php 
-                                        $sev = strtolower(trim($row['severity']));
+                                        $sev = strtolower(trim($row['severity'] ?? ''));
                                         if ($sev === 'high') {
-                                            echo '<span class="badge bg-danger">High</span>';
-                                        } 
-                                        elseif ($sev === 'medium') {
-                                            echo '<span class="badge bg-warning text-dark">Medium</span>';
-                                        } 
-                                        elseif ($sev === 'low') {
-                                            echo '<span class="badge bg-primary">Low</span>';
-                                        } 
-                                        else {
-                                            echo h($row['severity']);
+                                            echo '<span class="ui-pill sev-high">High</span>';
+                                        } elseif ($sev === 'medium') {
+                                            echo '<span class="ui-pill sev-medium">Medium</span>';
+                                        } elseif ($sev === 'low') {
+                                            echo '<span class="ui-pill sev-low">Low</span>';
+                                        } elseif ($sev !== '') {
+                                            echo '<span class="ui-pill sev-neutral">' . h($row['severity']) . '</span>';
+                                        } else {
+                                            echo '<span class="text-muted">—</span>';
                                         }
                                     ?>
                                 </td>
                                 <td><?= h($row['assigned_to']) ?></td>
                                 <td>
                                     <?php if($row['status'] === 'Closed'): ?>
-                                        <span class="badge bg-success">Closed</span>
+                                        <span class="ui-pill st-closed">Closed</span>
                                     <?php elseif($row['status'] === 'Long Pending'): ?>
-                                        <span class="badge badge-long-pending">Long Pending</span>
+                                        <span class="ui-pill st-long-pending">Long Pending</span>
                                     <?php elseif($row['status'] === 'Reviewed'): ?>
-                                        <span class="badge bg-orange">Reviewed</span>
+                                        <span class="ui-pill st-reviewed">Reviewed</span>
                                     <?php else:?>
-                                        <span class="badge bg-warning">Pending</span>
+                                        <span class="ui-pill st-pending">Pending</span>
                                     <?php endif; ?>
                                 </td>
                                 <td><?= h($row['resolved_by']) ?></td>

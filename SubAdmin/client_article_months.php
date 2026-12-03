@@ -417,29 +417,45 @@ if ($export_type === 'excel') {
         </div>
 
         <!-- Statistics Cards -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="stat-card">
-                    <div class="stat-number"><?= formatNumber(count($yearly_totals['total_clients'])) ?></div>
-                    <div class="stat-label">Active Clients</div>
+        <div class="sys-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active Clients</div>
+                    <div class="sys-kpi-value"><?= formatNumber(count($yearly_totals['total_clients'])) ?></div>
+                    <div class="sys-kpi-sub">Selected year</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card articles">
-                    <div class="stat-number"><?= formatNumber($yearly_totals['total_articles']) ?></div>
-                    <div class="stat-label">Total Articles</div>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-file-alt"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Articles</div>
+                    <div class="sys-kpi-value"><?= formatNumber($yearly_totals['total_articles']) ?></div>
+                    <div class="sys-kpi-sub">Yearly articles</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card pages">
-                    <div class="stat-number"><?= formatNumber($yearly_totals['total_pages']) ?></div>
-                    <div class="stat-label">Total Pages</div>
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-copy"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Pages</div>
+                    <div class="sys-kpi-value"><?= formatNumber($yearly_totals['total_pages']) ?></div>
+                    <div class="sys-kpi-sub">Yearly pages</div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card images">
-                    <div class="stat-number"><?= formatNumber($yearly_totals['total_images'] + $yearly_totals['total_tables']) ?></div>
-                    <div class="stat-label">Images + Tables</div>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-images"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Images + Tables</div>
+                    <div class="sys-kpi-value"><?= formatNumber($yearly_totals['total_images'] + $yearly_totals['total_tables']) ?></div>
+                    <div class="sys-kpi-sub">Visual elements</div>
                 </div>
             </div>
         </div>

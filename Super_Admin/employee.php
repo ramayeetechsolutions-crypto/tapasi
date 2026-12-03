@@ -876,7 +876,7 @@ require 'header.php';
                     <tr>
                         <td class="field-name">Status</td>
                         <td class="field-value">
-                            <span class="badge <?= $employee_data['status']=='Active'?'bg-success':'bg-secondary' ?> status-badge">
+                            <span class="badge <?= $employee_data['status']=='Active'?'badge-active':'badge-inactive' ?> status-badge">
                                 <?= h($employee_data['status']) ?>
                             </span>
                         </td>
@@ -885,12 +885,12 @@ require 'header.php';
                         <td class="field-name">Verification Status</td>
                         <td class="field-value">
                             <?php if ($employee_data['emp_confirm'] == 1): ?>
-                                <span class="verified-badge">
-                                    <i class="fas fa-check-circle me-1"></i> Verified
+                                <span class="ui-pill st-closed">
+                                    Verified
                                 </span>
                             <?php else: ?>
-                                <span class="badge bg-warning status-badge">
-                                    <i class="fas fa-clock me-1"></i> Pending Verification
+                                <span class="ui-pill st-pending">
+                                    Pending Verification
                                 </span>
                             <?php endif; ?>
                         </td>

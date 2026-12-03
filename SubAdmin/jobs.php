@@ -510,28 +510,26 @@ require 'header.php';
             </div>
 
             <!-- Filter form -->
-            <form method="get" class="row gy-2 gx-2 mb-3 align-items-end">
-                <div class="col-md-4">
-                    <input type="text" name="search_client" value="<?= h($search_client) ?>" placeholder="Search by client" class="form-control form-control-sm">
+            <div class="card mb-3">
+                <div class="card-body py-2 px-3">
+                    <form method="get" class="row g-2 align-items-center">
+                        <div class="col-md-5">
+                            <input type="text" name="search_client" value="<?= h($search_client) ?>" placeholder="Search by client" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4">
+                            <select name="sort" class="form-select form-select-sm">
+                                <?php foreach ($allowed_sorts as $s): ?>
+                                    <option value="<?= $s ?>" <?= $sort === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-center gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                            <a href="jobs.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                        </div>
+                    </form>
                 </div>
-                <div class="col-md-3">
-                    <select name="sort" class="form-select form-select-sm">
-                        <?php foreach ($allowed_sorts as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <!-- <div class="col-md-2">
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Asc</option>
-                        <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Desc</option>
-                    </select>
-                </div> -->
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="jobs.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
-                </div>
-            </form>
+            </div>
 
             <div class="card">
                 <div class="card-body p-0">
@@ -540,14 +538,14 @@ require 'header.php';
                             <thead class="table-light">
                                 <tr>
                                     <th>S.NO</th>
-                                    <th>Date</th>
+                                    <th class="col-date">Date</th>
                                     <th>Client</th>
                                     <th>Journal/Issue</th>
-                                    <th>Article</th>
+                                    <th class="col-article">Article</th>
                                     <th>Process</th>
                                     <th>Job Assign</th>
                                     <th>Status</th>
-                                    <th>Due Date</th>
+                                    <th class="col-due-date">Due Date</th>
                                     <!--th>Actions</th-->
                                 </tr>
                             </thead>
@@ -559,10 +557,10 @@ require 'header.php';
                                 ?>
                                     <tr>
                                         <td><?= $i; ?></td>
-                                        <td><?= formatDate($job['job_date']) ?></td>
+                                        <td class="col-date"><?= formatDate($job['job_date']) ?></td>
                                         <td><?= h(!empty($job['team_client_name']) ? $job['team_client_name'] : $job['client_name']) ?></td>
                                         <td><?= h($job['journal_issue']) ?></td>
-                                        <td><?= h($job['article']) ?></td>
+                                        <td class="col-article" title="<?= h($job['article']) ?>"><?= h($job['article']) ?></td>
                                         <td><?= h($job['job_name']) ?></td>
                                         <td>
                                             <?php
@@ -601,18 +599,18 @@ require 'header.php';
                                             <?php
                                             // Determine badge color based on status
                                             $status = $job['status'] ?? 'Pending';
-                                            $status_colors = [
-                                                'Pending' => 'bg-warning text-dark',
-                                                'In Progress' => 'bg-info text-white', 
-                                                'Completed' => 'bg-success text-white'
+                                            $status_pills = [
+                                                'Pending' => 'st-pending',
+                                                'In Progress' => 'st-reviewed',
+                                                'Completed' => 'st-closed'
                                             ];
-                                            $badge_class = $status_colors[$status] ?? 'bg-secondary text-white';
+                                            $pill_class = $status_pills[$status] ?? 'sev-neutral';
                                             ?>
-                                            <span class="badge <?= $badge_class ?>" style="padding:6px 10px; font-size:0.85rem;">
+                                            <span class="ui-pill <?= $pill_class ?>">
                                                 <?= h($status) ?>
                                             </span>
                                         </td>
-                                        <td><?= formatDate($job['due_date']) ?></td>
+                                        <td class="col-due-date"><?= formatDate($job['due_date']) ?></td>
                                         <td>
                                             <div class="btn-group btn-group-sm">
                                                 <!--a href="jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" title="Edit"><i class="fa fa-edit"></i></a-->

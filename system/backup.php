@@ -653,11 +653,11 @@ $todayTotal = $startCount + $inprogressCount + $endCount;
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Ascending</option>
                         </select>
                     </div-->
-                    <div class="col-md-3">
-                        <button type="submit" class="btn btn-primary">
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="backup.php" class="btn btn-outline-secondary ms-2">
+                        <a href="backup.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -675,13 +675,13 @@ $todayTotal = $startCount + $inprogressCount + $endCount;
                                 <th>S.No</th>
                                 <th>Team</th>
                                 <th>Folder Name</th>
-                                <th>Backup Date</th>
+                                <th class="col-date">Backup Date</th>
                                 <th>Backup Name</th>
                                 <th>Year</th>
                                 <th>Path</th>
                                 <th>Status</th>
-                                <th>Start Date</th>
-                                <th>End Date</th>
+                                <th class="col-date">Start Date</th>
+                                <th class="col-date">End Date</th>
                                 <th width="120" class="text-center">Actions</th>
                             </tr>
                         </thead>
@@ -723,23 +723,23 @@ $todayTotal = $startCount + $inprogressCount + $endCount;
                                             $statusText = '';
                                             switch($row['status']) {
                                                 case 'start': 
-                                                    $statusClass = 'status-start'; 
+                                                    $statusClass = 'ui-pill sev-low'; 
                                                     $statusText = 'Start';
                                                     break;
                                                 case 'inprogress': 
-                                                    $statusClass = 'status-inprogress'; 
+                                                    $statusClass = 'ui-pill st-pending'; 
                                                     $statusText = 'In Progress';
                                                     break;
                                                 case 'end': 
-                                                    $statusClass = 'status-end'; 
+                                                    $statusClass = 'ui-pill st-closed'; 
                                                     $statusText = 'End';
                                                     break;
                                                 default: 
-                                                    $statusClass = 'bg-secondary';
+                                                    $statusClass = 'ui-pill sev-neutral';
                                                     $statusText = ucfirst($row['status']);
                                             }
                                             ?>
-                                            <span class="badge <?= $statusClass ?>"><?= $statusText ?></span>
+                                            <span class="<?= $statusClass ?>"><?= $statusText ?></span>
                                         <?php else: ?>
                                             <span class="text-muted">—</span>
                                         <?php endif; ?>

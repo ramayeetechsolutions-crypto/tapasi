@@ -717,14 +717,14 @@ unset($_SESSION['form_data']);
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-3">
-                        <input type="text" name="q" class="form-control" 
-                               placeholder="Search by employee name, username, ID, month..." value="<?= h($q) ?>">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-2">
+                        <input type="text" name="q" class="form-control form-control-sm" 
+                               placeholder="Search employee, ID, month..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="employee" class="form-select">
+                        <select name="employee" class="form-select form-select-sm">
                             <option value="">All Employees</option>
                             <?php foreach($employees as $employee_id => $employee): ?>
                                 <option value="<?= h($employee_id) ?>" <?= $femployee === $employee_id ? 'selected' : '' ?>>
@@ -734,7 +734,7 @@ unset($_SESSION['form_data']);
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="month" class="form-select">
+                        <select name="month" class="form-select form-select-sm">
                             <option value="">All Months</option>
                             <?php foreach($unique_months as $month): ?>
                                 <option value="<?= h($month) ?>" <?= $fmonth === $month ? 'selected' : '' ?>>
@@ -743,15 +743,15 @@ unset($_SESSION['form_data']);
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <select name="status" class="form-select">
+                    <div class="col-md-1">
+                        <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Generated" <?= $fstatus === 'Generated' ? 'selected' : '' ?>>Generated</option>
                             <option value="Paid" <?= $fstatus === 'Paid' ? 'selected' : '' ?>>Paid</option>
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="sort" class="form-select">
+                        <select name="sort" class="form-select form-select-sm">
                             <option value="salary_date" <?= $sort === 'salary_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="employee_name" <?= $sort === 'employee_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="salary_month" <?= $sort === 'salary_month' ? 'selected' : '' ?>>Sort by Month</option>
@@ -759,16 +759,16 @@ unset($_SESSION['form_data']);
                         </select>
                     </div>
                     <div class="col-md-1">
-                        <select name="dir" class="form-select">
+                        <select name="dir" class="form-select form-select-sm">
                             <option value="desc" <?= $dir === 'desc' ? 'selected' : '' ?>>Desc</option>
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Asc</option>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="salary.php" class="btn btn-outline-secondary">
+                        <a href="salary.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -787,7 +787,7 @@ unset($_SESSION['form_data']);
                                 <!--th>Employee ID</th-->
                                 <th>Employee Name</th>
                                 <th>Username</th>
-                                <th width="100">Date</th>
+                                <th class="col-date">Date</th>
                                 <th width="100">Month</th>
                                 <th width="120">Basic (₹)</th>
                                 <th width="120">Gross (₹)</th>

@@ -390,7 +390,7 @@ if (!$teams) {
                                 <th width="50">S.NO</th>
                                 <th>Team Name</th>
                                 <th width="100">Status</th>
-                                <th width="120">Created Date</th>
+                                <th class="col-date">Created Date</th>
                                 <th width="150" class="text-center">Actions</th>
                             </tr>
                         </thead>

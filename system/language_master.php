@@ -339,20 +339,20 @@ if (!$languages) {
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-4">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-3">
                         <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search languages..." value="<?= h($q) ?>">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Active" <?= $fstatus === 'Active' ? 'selected' : '' ?>>Active</option>
                             <option value="Inactive" <?= $fstatus === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="language_name" <?= $sort === 'language_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
@@ -364,11 +364,11 @@ if (!$languages) {
                             <option value="desc" <?= $dir === 'desc' ? 'selected' : '' ?>>Descending</option>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                    <div class="col-md-3 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="language_master.php" class="btn btn-outline-secondary btn-sm">
+                        <a href="language_master.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -386,7 +386,7 @@ if (!$languages) {
                                 <th width="50">ID</th>
                                 <th>Language Name</th>
                                 <th width="100">Status</th>
-                                <th width="120">Created Date</th>
+                                <th class="col-date">Created Date</th>
                                 <th width="150" class="text-center">Actions</th>
                             </tr>
                         </thead>

@@ -580,17 +580,88 @@ unset($_SESSION['form_data']);
             max-width: 300px;
             word-wrap: break-word;
         }
-        .status-badge {
-            font-size: 0.75em;
+        .client-cell-wrap {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
         }
-        .client-badge {
-            font-size: 0.8em;
+        .client-identity {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            max-width: 190px;
+        }
+        .client-avatar-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.68rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            text-transform: uppercase;
+            border: 1px solid transparent;
+        }
+        .client-avatar-dot.tone-slate { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+        .client-avatar-dot.tone-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .client-avatar-dot.tone-emerald { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .client-avatar-dot.tone-indigo { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+        .client-avatar-dot.tone-amber { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .client-avatar-dot.tone-teal { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+        .client-avatar-dot.is-all {
+            background: #eef2ff;
+            color: #4338ca;
+            border-color: #c7d2fe;
+        }
+        .client-name-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #0f172a;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+        .client-name-label.is-all {
+            color: #3730a3;
+        }
+        .msg-type-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 29px;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.66rem;
+            font-weight: 600;
+            line-height: 1.2;
+            letter-spacing: 0.015em;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+        }
+        .msg-type-chip i {
+            font-size: 0.6rem;
+            opacity: 0.85;
+        }
+        .msg-type-chip.type-invoice {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #b45309;
+        }
+        .msg-type-chip.type-production {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+            color: #1d4ed8;
+        }
+        .msg-type-chip.type-general {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+            color: #475569;
         }
         .char-count {
             font-size: 0.875em;
-        }
-        .email-type-badge {
-            font-size: 0.7em;
         }
         .email-results {
             max-height: 300px;
@@ -673,14 +744,14 @@ unset($_SESSION['form_data']);
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-3">
-                        <input type="text" name="q" class="form-control" 
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-2">
+                        <input type="text" name="q" class="form-control form-control-sm" 
                                placeholder="Search clients or messages..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="client" class="form-select">
+                        <select name="client" class="form-select form-select-sm">
                             <option value="">All Clients</option>
                             <option value="all" <?= $fclient === 'all' ? 'selected' : '' ?>>All Clients</option>
                             <?php foreach($clients as $client_id => $client): ?>
@@ -691,35 +762,35 @@ unset($_SESSION['form_data']);
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <input type="date" name="date" class="form-control" value="<?= h($fdate) ?>">
+                        <input type="date" name="date" class="form-control form-control-sm" value="<?= h($fdate) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="status" class="form-select">
+                        <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Sent" <?= $fstatus === 'Sent' ? 'selected' : '' ?>>Sent</option>
                             <option value="Delivered" <?= $fstatus === 'Delivered' ? 'selected' : '' ?>>Delivered</option>
                             <option value="Failed" <?= $fstatus === 'Failed' ? 'selected' : '' ?>>Failed</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <select name="email_type" class="form-select">
-                            <option value="">All Types</option>
+                    <div class="col-md-1">
+                        <select name="email_type" class="form-select form-select-sm">
+                            <option value="">Types</option>
                             <option value="general" <?= $femail_type === 'general' ? 'selected' : '' ?>>General</option>
                             <option value="invoice" <?= $femail_type === 'invoice' ? 'selected' : '' ?>>Invoice</option>
                             <option value="production" <?= $femail_type === 'production' ? 'selected' : '' ?>>Production</option>
                         </select>
                     </div>
                     <div class="col-md-1">
-                        <select name="sort" class="form-select">
+                        <select name="sort" class="form-select form-select-sm">
                             <option value="message_date" <?= $sort === 'message_date' ? 'selected' : '' ?>>Date</option>
                             <option value="client_name" <?= $sort === 'client_name' ? 'selected' : '' ?>>Client</option>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="client_message.php" class="btn btn-outline-secondary">
+                        <a href="client_message.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -735,27 +806,54 @@ unset($_SESSION['form_data']);
                         <thead class="table-light">
                             <tr>
                                 <th width="60">S.No</th>
-                                <th width="150">Client</th>
+                                <th width="185">Client</th>
                                 <th>Subject & Message</th>
                                 <th width="120">Email</th>
-                                <th width="150">Date & Time</th>
-                                <th width="100">Status</th>
-                                <th width="180" class="text-center">Actions</th>
+                                <th class="col-datetime">Date & Time</th>
+                                <th width="115">Status</th>
+                                <th width="160" class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if($messages && $messages->num_rows > 0): ?>
                                 <?php while($row = $messages->fetch_assoc()): ?>
+                                <?php
+                                    $cName = trim((string)($row['client_name'] ?? ''));
+                                    $isAllClients = (strcasecmp($cName, 'All Clients') === 0 || ($row['client_id'] ?? '') === 'all');
+                                    $eTypeKey = strtolower(trim((string)($row['email_type'] ?? 'general')));
+                                    $typeIcon = match ($eTypeKey) {
+                                        'invoice' => 'fa-file-invoice',
+                                        'production' => 'fa-cogs',
+                                        default => 'fa-tag',
+                                    };
+                                    $typeClass = match ($eTypeKey) {
+                                        'invoice' => 'type-invoice',
+                                        'production' => 'type-production',
+                                        default => 'type-general',
+                                    };
+                                    $cInitial = $cName !== '' ? strtoupper(substr($cName, 0, 1)) : '?';
+                                ?>
                                 <tr>
                                     <td class="fw-bold"><?= (int)$row['message_id'] ?></td>
                                     <td>
-                                        <span class="badge <?= getClientBadgeClass($row['client_name']) ?> client-badge">
-                                            <?= h($row['client_name']) ?>
-                                        </span>
-                                        <br>
-                                        <small class="badge bg-secondary email-type-badge">
-                                            <?= h(ucfirst($row['email_type'])) ?>
-                                        </small>
+                                        <div class="client-cell-wrap">
+                                            <div class="client-identity">
+                                                <span class="client-avatar-dot <?= $isAllClients ? 'is-all' : getClientToneClass($cName) ?>">
+                                                    <?php if ($isAllClients): ?>
+                                                        <i class="fas fa-users" style="font-size: 0.62rem;"></i>
+                                                    <?php else: ?>
+                                                        <?= h($cInitial) ?>
+                                                    <?php endif; ?>
+                                                </span>
+                                                <span class="client-name-label <?= $isAllClients ? 'is-all' : '' ?>">
+                                                    <?= h($cName) ?>
+                                                </span>
+                                            </div>
+                                            <span class="msg-type-chip <?= $typeClass ?>">
+                                                <i class="fas <?= $typeIcon ?>"></i>
+                                                <?= h(ucfirst($eTypeKey)) ?>
+                                            </span>
+                                        </div>
                                     </td>
                                     <td class="message-cell">
                                         <div class="fw-semibold text-primary"><?= h($row['email_subject']) ?></div>
@@ -771,7 +869,7 @@ unset($_SESSION['form_data']);
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <span class="badge <?= getStatusBadgeClass($row['status']) ?> status-badge">
+                                        <span class="<?= getStatusBadgeClass($row['status']) ?>">
                                             <?= h($row['status']) ?>
                                         </span>
                                     </td>
@@ -1047,7 +1145,7 @@ unset($_SESSION['form_data']);
                                     <strong>Subject:</strong> ${data.email_subject}
                                 </div>
                                 <div class="col-md-6">
-                                    <strong>Type:</strong> <span class="badge bg-secondary">${data.email_type}</span>
+                                    <strong>Type:</strong> <span class="msg-type-chip ms-0 type-${(data.email_type || 'general').toLowerCase()}">${data.email_type}</span>
                                 </div>
                             </div>
                             <div class="row mt-2">
@@ -1055,7 +1153,7 @@ unset($_SESSION['form_data']);
                                     <strong>Sent Date:</strong> ${data.message_date}
                                 </div>
                                 <div class="col-md-6">
-                                    <strong>Status:</strong> <span class="badge ${getStatusBadgeClass(data.status)}">${data.status}</span>
+                                    <strong>Status:</strong> <span class="${getStatusBadgeClass(data.status)}">${data.status}</span>
                                 </div>
                             </div>
                             <div class="mt-3">
@@ -1082,22 +1180,14 @@ unset($_SESSION['form_data']);
                 });
         }
 
-        function getClientBadgeClass(clientName) {
-            const colors = ['bg-success', 'bg-info', 'bg-warning', 'bg-danger', 'bg-secondary', 'bg-dark'];
-            const index = Math.abs(clientName.split('').reduce((a, b) => {
-                a = ((a << 5) - a) + b.charCodeAt(0);
-                return a & a;
-            }, 0)) % colors.length;
-            return colors[index];
-        }
-
         function getStatusBadgeClass(status) {
+            const key = String(status || '').trim().toLowerCase();
             const statusClasses = {
-                'Sent': 'bg-info',
-                'Delivered': 'bg-success',
-                'Failed': 'bg-danger'
+                'sent': 'ui-pill st-reviewed',
+                'delivered': 'ui-pill st-closed',
+                'failed': 'ui-pill sev-high'
             };
-            return statusClasses[status] || 'bg-primary';
+            return statusClasses[key] || 'ui-pill st-pending';
         }
 
         function truncateMessage(message, length = 80) {
@@ -1109,19 +1199,20 @@ unset($_SESSION['form_data']);
 
 <?php
 // PHP helper functions
-function getClientBadgeClass($clientName) {
-    $colors = ['bg-success', 'bg-info', 'bg-warning', 'bg-danger', 'bg-secondary', 'bg-dark'];
-    $index = abs(crc32($clientName)) % count($colors);
-    return $colors[$index];
+function getClientToneClass($clientName) {
+    $tones = ['tone-slate', 'tone-blue', 'tone-emerald', 'tone-indigo', 'tone-amber', 'tone-teal'];
+    $index = abs(crc32(strtolower(trim((string)$clientName)))) % count($tones);
+    return $tones[$index];
 }
 
 function getStatusBadgeClass($status) {
+    $key = strtolower(trim((string)$status));
     $statusClasses = [
-        'Sent' => 'bg-info',
-        'Delivered' => 'bg-success', 
-        'Failed' => 'bg-danger'
+        'sent' => 'ui-pill st-reviewed',
+        'delivered' => 'ui-pill st-closed',
+        'failed' => 'ui-pill sev-high'
     ];
-    return $statusClasses[$status] ?? 'bg-primary';
+    return $statusClasses[$key] ?? 'ui-pill st-pending';
 }
 
 function truncateMessage($message, $length = 80) {

@@ -409,14 +409,14 @@ if (empty($unique_months)) {
 
         <!-- Search and Filter Form -->
         <div class="card mb-4">
-            <div class="card-body">
-                <form method="get" class="row g-3 align-items-center">
-                    <div class="col-md-3">
-                        <input type="text" name="q" class="form-control" 
-                               placeholder="Search by invoice no, client, article..." value="<?= h($q) ?>">
+            <div class="card-body py-3">
+                <form method="get" class="row g-2 align-items-center">
+                    <div class="col-md-2">
+                        <input type="text" name="q" class="form-control form-control-sm" 
+                               placeholder="Search invoice, client, article..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
-                        <select name="client" class="form-select">
+                        <select name="client" class="form-select form-select-sm">
                             <option value="">All Clients</option>
                             <?php foreach($clients as $client_id => $client): ?>
                                 <option value="<?= h($client_id) ?>" <?= $fclient === $client_id ? 'selected' : '' ?>>
@@ -426,7 +426,7 @@ if (empty($unique_months)) {
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="status" class="form-select">
+                        <select name="status" class="form-select form-select-sm">
                             <option value="">All Status</option>
                             <option value="Pending" <?= $fstatus === 'Pending' ? 'selected' : '' ?>>Pending</option>
                             <option value="Paid" <?= $fstatus === 'Paid' ? 'selected' : '' ?>>Paid</option>
@@ -434,7 +434,7 @@ if (empty($unique_months)) {
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <select name="month" class="form-select">
+                        <select name="month" class="form-select form-select-sm">
                             <option value="">All Months</option>
                             <?php foreach($unique_months as $month): ?>
                                 <option value="<?= h($month) ?>" <?= $fmonth === $month ? 'selected' : '' ?>>
@@ -443,8 +443,8 @@ if (empty($unique_months)) {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <select name="sort" class="form-select">
+                    <div class="col-md-2">
+                        <select name="sort" class="form-select form-select-sm">
                             <option value="invoice_date" <?= $sort === 'invoice_date' ? 'selected' : '' ?>>Sort by Date</option>
                             <option value="invoice_no" <?= $sort === 'invoice_no' ? 'selected' : '' ?>>Sort by Invoice No</option>
                             <option value="client_name" <?= $sort === 'client_name' ? 'selected' : '' ?>>Sort by Client</option>
@@ -457,11 +457,11 @@ if (empty($unique_months)) {
                             <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Asc</option>
                         </select>
                     </div> -->
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary me-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="invoices1.php" class="btn btn-outline-secondary">
+                        <a href="invoices1.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
@@ -479,8 +479,8 @@ if (empty($unique_months)) {
                                 <th width="80">Invoice ID</th>
                                 <th width="120">Invoice No</th>
                                 <th>Client Details</th>
-                                <th>Job Details</th>
-                                <th width="100">Invoice Date</th>
+                                <th class="col-article">Job Details</th>
+                                <th class="col-date">Invoice Date</th>
                                 <th width="100">Process</th>
                                 <th width="120">Total Amount (₹)</th>
                                 <th width="120">GST/TDS (₹)</th>
@@ -545,14 +545,10 @@ if (empty($unique_months)) {
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <span class="badge bg-<?= 
-                                            $is_fully_paid ? 'success' : 
-                                            ($payment_count > 0 ? 'warning' : 'secondary')
+                                        <span class="ui-pill <?= 
+                                            $is_fully_paid ? 'st-closed' : 
+                                            ($payment_count > 0 ? 'st-pending' : 'sev-neutral')
                                         ?>">
-                                            <i class="fas fa-<?= 
-                                                $is_fully_paid ? 'check-circle' : 
-                                                ($payment_count > 0 ? 'clock' : 'money-bill')
-                                            ?> me-1"></i>
                                             <?= $is_fully_paid ? 'Fully Paid' : ($payment_count > 0 ? 'Partially Paid' : 'Unpaid') ?>
                                         </span>
                                         <?php if($payment_count > 0): ?>

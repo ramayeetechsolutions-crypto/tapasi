@@ -692,7 +692,7 @@ $allProducts = getAllProducts($mysqli);
                         <thead class="table-light">
                             <tr>
                                 <th>S. No.</th>
-                                <th>Date</th>
+                                <th class="col-date">Date</th>
                                 <th>Product</th>
                                 
                                 <th>Description</th>
