@@ -181,17 +181,7 @@ function getUserColorClass($val) {
 }
 
 function getUserCellStyle($cls) {
-    $reset = '--bs-table-bg:transparent;--bs-table-accent-bg:transparent;--bs-table-bg-state:transparent;--bs-table-bg-type:transparent;box-shadow:none !important;vertical-align:middle !important;';
-    if ($cls === 'bg-cell-unassigned') {
-        return $reset . 'background-color:#0d6efd !important;background:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
-    }
-    if ($cls === 'bg-cell-assigned') {
-        return $reset . 'background-color:#fd7e14 !important;background:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
-    }
-    if ($cls === 'bg-cell-completed') {
-        return $reset . 'background-color:#198754 !important;background:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
-    }
-    return $reset . 'background-color:#e9ecef !important;background:#e9ecef !important;color:#6c757d !important;font-weight:600 !important;';
+    return '';
 }
 
 function renderUserVal($val) {
@@ -243,12 +233,12 @@ function renderUnassignedTaskCell($val, $cls, $jid, $field, $current_user) {
     global $emp_lookup;
     $v = trim((string)$val);
     if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) {
-        return '<span style="font-size:11px; font-weight:600; color:#6c757d;">N/A</span>';
+        return '<span class="uq-task-pill uq-pill-na">N/A</span>';
     }
     if ($cls === 'bg-cell-unassigned') {
-        return '<button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm" '
-            . 'style="font-size:11px; height:24px; line-height:22px; color:#0d6efd !important; background-color:#ffffff !important; font-weight:700; border:none;" '
-            . 'onclick="assignTask(' . (int)$jid . ', \'' . h($field) . '\')">Assign</button>';
+        return '<button type="button" class="uq-assign-pill-btn" '
+            . 'onclick="assignTask(' . (int)$jid . ', \'' . h($field) . '\')">'
+            . '<i class="fas fa-user-plus"></i> Assign</button>';
     }
     if ($cls === 'bg-cell-assigned') {
         $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
@@ -256,19 +246,17 @@ function renderUnassignedTaskCell($val, $cls, $jid, $field, $current_user) {
         if ($is_mine && count($tokens) === 1) {
             $uname = trim(explode('/', $tokens[0])[0]);
             $disp_name = $emp_lookup[$uname] ?? $uname;
-            return '<div class="d-flex align-items-center justify-content-center gap-1">'
-                . '<span class="fw-semibold text-white" style="font-size:11px;">' . h($disp_name) . '</span>'
-                . '<input type="text" id="seq_' . h($field) . '_' . (int)$jid . '" class="form-control text-center px-1 shadow-none" '
-                . 'style="width:40px; height:24px; font-size:11px; border:1px solid #ffffff; border-radius:4px; color:#000; background-color:#ffffff;" '
+            return '<div class="uq-inline-complete">'
+                . '<span class="uq-assignee-name">' . h($disp_name) . '</span>'
+                . '<input type="text" id="seq_' . h($field) . '_' . (int)$jid . '" class="form-control shadow-none" '
                 . 'placeholder="#" onkeydown="if(event.key===\'Enter\'){event.preventDefault();completeTask(' . (int)$jid . ',\'' . h($field) . '\');}">'
-                . '<button type="button" class="btn btn-sm btn-light p-0 d-flex align-items-center justify-content-center shadow-sm" '
-                . 'style="width:24px; height:24px; border-radius:4px; border:none; color:#fd7e14; background-color:#ffffff; font-weight:bold;" '
+                . '<button type="button" class="btn uq-tick-btn" '
                 . 'onclick="completeTask(' . (int)$jid . ', \'' . h($field) . '\')" title="Complete Task">✓</button>'
                 . '</div>';
         }
-        return '<span class="fw-semibold text-white" style="font-size:11px;">' . renderUserVal($v) . '</span>';
+        return '<span class="uq-task-pill uq-pill-assigned"><span class="uq-dot"></span>' . renderUserVal($v) . '</span>';
     }
-    return '<span class="text-white" style="font-size:11.5px; font-weight:600;">' . renderUserVal($v) . '</span>';
+    return '<span class="uq-task-pill uq-pill-completed"><span class="uq-dot"></span>' . renderUserVal($v) . '</span>';
 }
 
 $search         = trim($_GET['search'] ?? '');
@@ -402,98 +390,34 @@ $inst_options = ['Both', 'Figure & Inline', 'Figures Only', 'No Images'];
 
 require 'header.php';
 ?>
-<style>
-    .page-title-container {
-        background: #6c757d;
-        color: #fff;
-        padding: 12px 20px;
-        border-radius: 12px;
-        margin-bottom: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    }
-    .page-title-container h4 {
-        margin: 0;
-        font-size: 1.2rem;
-        font-weight: 600;
-        color: #fff;
-    }
-    .uq-table th {
-        background: #495057 !important;
-        color: #fff !important;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        white-space: nowrap;
-        vertical-align: middle;
-        text-align: center;
-        border-color: #6c757d;
-        padding: 8px 6px;
-    }
-    .uq-table td {
-        font-size: 0.8rem;
-        vertical-align: middle;
-        text-align: center;
-        padding: 6px 8px;
-        border: 1px solid #dee2e6;
-    }
-    .uq-table > tbody > tr > td.bg-cell-unassigned,
-    .uq-table > tbody > tr:hover > td.bg-cell-unassigned {
-        background-color: #0d6efd !important;
-        color: #ffffff !important;
-        font-weight: bold !important;
-        box-shadow: none !important;
-    }
-    .uq-table > tbody > tr > td.bg-cell-assigned,
-    .uq-table > tbody > tr:hover > td.bg-cell-assigned {
-        background-color: #fd7e14 !important;
-        color: #ffffff !important;
-        font-weight: bold !important;
-        box-shadow: none !important;
-    }
-    .uq-table > tbody > tr > td.bg-cell-completed,
-    .uq-table > tbody > tr:hover > td.bg-cell-completed {
-        background-color: #198754 !important;
-        color: #ffffff !important;
-        font-weight: bold !important;
-        box-shadow: none !important;
-    }
-    .uq-table > tbody > tr > td.bg-cell-na,
-    .uq-table > tbody > tr:hover > td.bg-cell-na {
-        background-color: #e9ecef !important;
-        color: #6c757d !important;
-        font-weight: 600 !important;
-        box-shadow: none !important;
-    }
-</style>
-
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 uq-image-page">
     <div class="page-title-container">
-        <h4><i class="fas fa-table me-2"></i> Unassigned Jobs</h4>
-        <div class="d-flex align-items-center gap-3">
-            <span class="badge bg-light text-dark px-3 py-1"><?= h($current_user) ?></span>
+        <h4><i class="fas fa-table"></i> Unassigned Jobs</h4>
+        <div class="d-flex align-items-center flex-wrap gap-3">
+            <span class="uq-user-pill"><i class="fas fa-user-circle"></i> <?= h($current_user) ?></span>
             <div class="form-check form-switch m-0">
                 <input class="form-check-input" type="checkbox" id="showCompletedToggle" <?= $show_completed ? 'checked' : '' ?> onchange="toggleShowCompleted(this.checked)">
                 <label class="form-check-label text-white small fw-semibold" for="showCompletedToggle">Show Completed</label>
             </div>
-            <a href="uq_xml_unassigned.php" class="btn btn-light btn-sm"><i class="fas fa-sync-alt me-1"></i> Refresh</a>
+            <a href="uq_xml_unassigned.php" class="btn btn-light btn-sm uq-refresh-btn"><i class="fas fa-sync-alt me-1"></i> Refresh</a>
         </div>
     </div>
 
     <div id="ajaxAlertPlaceholder"></div>
 
     <!-- Filters -->
-    <div class="card shadow-sm border-0 mb-3">
-        <div class="card-body py-2">
-            <form method="GET" class="row g-2 align-items-end">
+    <div class="card jobs-filter-card mb-3">
+        <div class="card-body py-2 px-3">
+            <form method="GET" class="uq-filter-form">
                 <?php if ($show_completed): ?>
                     <input type="hidden" name="show_completed" value="1">
                 <?php endif; ?>
-                <div class="col-md-3">
+                <div class="uq-filter-field uq-filter-search">
+                    <label class="uq-filter-label">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" placeholder="Search Client / Journal / Article..." value="<?= h($search) ?>">
                 </div>
-                <div class="col-md-2">
+                <div class="uq-filter-field uq-filter-client">
+                    <label class="uq-filter-label">Client</label>
                     <select name="client" class="form-select form-select-sm">
                         <option value="">All Clients</option>
                         <?php foreach ($clients_list as $cl): ?>
@@ -501,32 +425,36 @@ require 'header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="uq-filter-field uq-filter-status">
+                    <label class="uq-filter-label">Jobs</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Jobs</option>
                         <option value="my_pending" <?= $filter_status === 'my_pending' ? 'selected' : '' ?>>My Pending</option>
                         <option value="my_done" <?= $filter_status === 'my_done' ? 'selected' : '' ?>>My Completed</option>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="uq-filter-field uq-filter-month">
+                    <label class="uq-filter-label">Month</label>
                     <input type="month" name="month" class="form-control form-control-sm" value="<?= h($filter_month) ?>" title="Filter by Month">
                 </div>
-                <div class="col-md-1">
+                <div class="uq-filter-field uq-filter-date">
+                    <label class="uq-filter-label">From Date</label>
                     <input type="date" name="from_date" class="form-control form-control-sm" value="<?= h($from_date) ?>" title="From Date">
                 </div>
-                <div class="col-md-1">
+                <div class="uq-filter-field uq-filter-date">
+                    <label class="uq-filter-label">To Date</label>
                     <input type="date" name="to_date" class="form-control form-control-sm" value="<?= h($to_date) ?>" title="To Date">
                 </div>
-                <div class="col-md-1 d-flex gap-1">
-                    <button type="submit" class="btn btn-primary btn-sm w-100" title="Apply Filters"><i class="fas fa-filter"></i></button>
-                    <a href="uq_xml_unassigned.php" class="btn btn-outline-secondary btn-sm" title="Reset"><i class="fas fa-undo"></i></a>
+                <div class="uq-filter-actions">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i>Apply Filters</button>
+                    <a href="uq_xml_unassigned.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i>Reset</a>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Table (13 Columns) -->
-    <div class="card shadow-sm border-0">
+    <div class="card jobs-table-card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height: 75vh; overflow: auto;">
                 <table class="table table-hover mb-0 uq-table">
@@ -564,13 +492,13 @@ require 'header.php';
                                 $jid          = (int)$row['job_id'];
                             ?>
                                 <tr>
-                                    <td><?= $sno++ ?></td>
-                                    <td class="text-nowrap"><?= h($rec_disp) ?></td>
-                                    <td class="text-start fw-semibold text-primary text-nowrap"><?= h($client_disp) ?></td>
-                                    <td class="text-start"><?= h($journal_disp) ?></td>
-                                    <td><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
+                                    <td class="col-sno"><?= $sno++ ?></td>
+                                    <td class="col-datetime"><?= h($rec_disp) ?></td>
+                                    <td class="col-client text-nowrap"><?= h($client_disp) ?></td>
+                                    <td class="col-journal"><?= h($journal_disp) ?></td>
+                                    <td class="col-article"><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
                                     <td>
-                                        <select id="inst_<?= $jid ?>" class="form-select form-select-sm" style="min-width:130px; font-size:0.78rem;">
+                                        <select id="inst_<?= $jid ?>" class="form-select form-select-sm" style="min-width:130px; font-size:0.76rem;">
                                             <option value="">-- Select --</option>
                                             <?php foreach ($inst_options as $opt): ?>
                                                 <option value="<?= h($opt) ?>" <?= strcasecmp($inst_val, $opt) === 0 ? 'selected' : '' ?>><?= h($opt) ?></option>
@@ -581,17 +509,17 @@ require 'header.php';
                                         </select>
                                     </td>
                                     <td>
-                                        <input type="text" id="path_<?= $jid ?>" class="form-control form-control-sm" style="min-width:150px; font-size:0.78rem;" value="<?= h($path_val) ?>">
+                                        <input type="text" id="path_<?= $jid ?>" class="form-control form-control-sm" style="min-width:150px; font-size:0.76rem;" value="<?= h($path_val) ?>">
                                     </td>
-                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderUnassignedTaskCell($row['_valImg'], $row['_clsImg'], $jid, 'Image_user', $current_user) ?></td>
-                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderUnassignedTaskCell($row['_valTbl'], $row['_clsTbl'], $jid, 'Table_user', $current_user) ?></td>
-                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderUnassignedTaskCell($row['_valWp'], $row['_clsWp'], $jid, 'WPContent_user', $current_user) ?></td>
-                                    <td class="text-nowrap"><?= h($desp_disp) ?></td>
+                                    <td><?= renderUnassignedTaskCell($row['_valImg'], $row['_clsImg'], $jid, 'Image_user', $current_user) ?></td>
+                                    <td><?= renderUnassignedTaskCell($row['_valTbl'], $row['_clsTbl'], $jid, 'Table_user', $current_user) ?></td>
+                                    <td><?= renderUnassignedTaskCell($row['_valWp'], $row['_clsWp'], $jid, 'WPContent_user', $current_user) ?></td>
+                                    <td class="col-datetime"><?= h($desp_disp) ?></td>
                                     <td>
-                                        <input type="text" id="remarks_<?= $jid ?>" class="form-control form-control-sm" style="min-width:150px; font-size:0.78rem;" value="<?= h($remarks_val) ?>">
+                                        <input type="text" id="remarks_<?= $jid ?>" class="form-control form-control-sm" style="min-width:150px; font-size:0.76rem;" value="<?= h($remarks_val) ?>">
                                     </td>
                                     <td class="text-nowrap">
-                                        <button type="button" class="btn btn-primary btn-sm px-3" onclick="saveRow(<?= $jid ?>)">
+                                        <button type="button" class="btn btn-primary btn-sm uq-save-btn" onclick="saveRow(<?= $jid ?>)">
                                             <i class="fas fa-save me-1"></i> Save
                                         </button>
                                     </td>

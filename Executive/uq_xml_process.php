@@ -109,16 +109,21 @@ function getUserColorClass($val) {
 }
 
 function getUserCellStyle($cls) {
+    return '';
+}
+
+function renderTaskStatusPill($val, $cls) {
+    $disp = renderUserVal($val);
     if ($cls === 'bg-cell-unassigned') {
-        return '--bs-table-bg:#0d6efd;--bs-table-accent-bg:transparent;background-color:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
+        return '<span class="uq-task-pill uq-pill-unassigned"><span class="uq-dot"></span>' . $disp . '</span>';
     }
     if ($cls === 'bg-cell-assigned') {
-        return '--bs-table-bg:#fd7e14;--bs-table-accent-bg:transparent;background-color:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
+        return '<span class="uq-task-pill uq-pill-assigned"><span class="uq-dot"></span>' . $disp . '</span>';
     }
     if ($cls === 'bg-cell-completed') {
-        return '--bs-table-bg:#198754;--bs-table-accent-bg:transparent;background-color:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
+        return '<span class="uq-task-pill uq-pill-completed"><span class="uq-dot"></span>' . $disp . '</span>';
     }
-    return '';
+    return '<span class="uq-task-pill uq-pill-na">' . $disp . '</span>';
 }
 
 function renderUserVal($val) {
@@ -294,65 +299,10 @@ ksort($clients_list);
 
 require 'header.php';
 ?>
-<style>
-    .page-title-container {
-        background: #6c757d;
-        color: #fff;
-        padding: 12px 20px;
-        border-radius: 12px;
-        margin-bottom: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-    }
-    .page-title-container h4 {
-        margin: 0;
-        font-size: 1.2rem;
-        font-weight: 600;
-        color: #fff;
-    }
-    .stat-box {
-        border-radius: 10px;
-        padding: 14px 18px;
-        color: #fff;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-    }
-    .stat-box .num { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
-    .stat-box .lbl { font-size: 0.78rem; text-transform: uppercase; opacity: 0.9; font-weight: 600; }
-    .uq-table th {
-        background-color: #5e6b77 !important;
-        color: #fff !important;
-        font-size: 11.5px;
-        text-transform: uppercase;
-        text-align: center;
-        vertical-align: middle;
-        white-space: nowrap;
-        border: 1px solid #4f5a64 !important;
-        padding: 8px 6px;
-    }
-    .uq-table td {
-        font-size: 12px;
-        vertical-align: middle;
-        border: 1px solid #dee2e6;
-        padding: 6px 8px;
-        text-align: center;
-    }
-    .uq-table tbody td.bg-cell-unassigned,
-    .uq-table tbody tr:hover td.bg-cell-unassigned { background-color: #0d6efd !important; color: #ffffff !important; font-weight: bold !important; box-shadow: none !important; }
-    .uq-table tbody td.bg-cell-assigned,
-    .uq-table tbody tr:hover td.bg-cell-assigned { background-color: #fd7e14 !important; color: #ffffff !important; font-weight: bold !important; box-shadow: none !important; }
-    .uq-table tbody td.bg-cell-completed,
-    .uq-table tbody tr:hover td.bg-cell-completed { background-color: #198754 !important; color: #ffffff !important; font-weight: bold !important; box-shadow: none !important; }
-</style>
-
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 uq-image-page">
     <div class="page-title-container">
-        <h4><i class="fas fa-clipboard-check me-2"></i> UQ XML Process</h4>
-        <a href="uq_xml_process.php" class="btn btn-light btn-sm"><i class="fas fa-sync-alt me-1"></i> Refresh</a>
+        <h4><i class="fas fa-clipboard-check"></i> UQ XML Process</h4>
+        <a href="uq_xml_process.php" class="btn btn-light btn-sm uq-refresh-btn"><i class="fas fa-sync-alt me-1"></i> Refresh</a>
     </div>
 
     <?php if ($message !== ''): ?>
@@ -362,36 +312,44 @@ require 'header.php';
         </div>
     <?php endif; ?>
 
-    <!-- Summary Cards -->
-    <div class="row g-2 mb-3">
-        <div class="col-md-4">
-            <div class="stat-box" style="background:#2c3e50;">
-                <div><div class="lbl">Total Image Jobs</div><div class="num"><?= number_format($stat_total) ?></div></div>
-                <i class="fas fa-list fa-lg opacity-75"></i>
+    <!-- Summary Cards (Super Admin KPI Pattern) -->
+    <div class="sys-kpi-grid">
+        <div class="sys-kpi-card kpi-slate">
+            <div class="sys-kpi-icon"><i class="fas fa-list"></i></div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">Total Image Jobs</div>
+                <div class="sys-kpi-value"><?= number_format($stat_total) ?></div>
+                <div class="sys-kpi-sub">All Image XML jobs</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="stat-box" style="background:#fd7e14;">
-                <div><div class="lbl">My Pending Tasks</div><div class="num"><?= number_format($stat_my_pending) ?></div></div>
-                <i class="fas fa-spinner fa-lg opacity-75"></i>
+        <div class="sys-kpi-card kpi-amber">
+            <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">My Pending Tasks</div>
+                <div class="sys-kpi-value"><?= number_format($stat_my_pending) ?></div>
+                <div class="sys-kpi-sub">Assigned to me</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="stat-box" style="background:#198754;">
-                <div><div class="lbl">My Completed Tasks</div><div class="num"><?= number_format($stat_my_done) ?></div></div>
-                <i class="fas fa-check-circle fa-lg opacity-75"></i>
+        <div class="sys-kpi-card kpi-emerald">
+            <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="sys-kpi-body">
+                <div class="sys-kpi-label">My Completed Tasks</div>
+                <div class="sys-kpi-value"><?= number_format($stat_my_done) ?></div>
+                <div class="sys-kpi-sub">Completed by me</div>
             </div>
         </div>
     </div>
 
     <!-- Filters -->
-    <div class="card shadow-sm border-0 mb-3">
-        <div class="card-body py-2">
-            <form method="GET" class="row g-2 align-items-end">
-                <div class="col-md-3">
+    <div class="card jobs-filter-card mb-3">
+        <div class="card-body py-2 px-3">
+            <form method="GET" class="uq-filter-form">
+                <div class="uq-filter-field uq-filter-search">
+                    <label class="uq-filter-label">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" placeholder="Search Client / Journal / Article..." value="<?= h($search) ?>">
                 </div>
-                <div class="col-md-2">
+                <div class="uq-filter-field uq-filter-client">
+                    <label class="uq-filter-label">Client</label>
                     <select name="client" class="form-select form-select-sm">
                         <option value="">All Clients</option>
                         <?php foreach ($clients_list as $cl): ?>
@@ -399,32 +357,36 @@ require 'header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="uq-filter-field uq-filter-status">
+                    <label class="uq-filter-label">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Jobs</option>
                         <option value="my_pending" <?= $filter_status === 'my_pending' ? 'selected' : '' ?>>My Pending</option>
                         <option value="my_done" <?= $filter_status === 'my_done' ? 'selected' : '' ?>>My Completed</option>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="uq-filter-field uq-filter-month">
+                    <label class="uq-filter-label">Month</label>
                     <input type="month" name="month" class="form-control form-control-sm" value="<?= h($filter_month) ?>" title="Filter by Month">
                 </div>
-                <div class="col-md-1">
+                <div class="uq-filter-field uq-filter-date">
+                    <label class="uq-filter-label">From Date</label>
                     <input type="date" name="from_date" class="form-control form-control-sm" value="<?= h($from_date) ?>" title="From Date">
                 </div>
-                <div class="col-md-1">
+                <div class="uq-filter-field uq-filter-date">
+                    <label class="uq-filter-label">To Date</label>
                     <input type="date" name="to_date" class="form-control form-control-sm" value="<?= h($to_date) ?>" title="To Date">
                 </div>
-                <div class="col-md-1 d-flex gap-1">
-                    <button type="submit" class="btn btn-primary btn-sm w-100" title="Apply Filters"><i class="fas fa-filter"></i></button>
-                    <a href="uq_xml_process.php" class="btn btn-outline-secondary btn-sm" title="Reset"><i class="fas fa-undo"></i></a>
+                <div class="uq-filter-actions">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i>Apply Filters</button>
+                    <a href="uq_xml_process.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i>Reset</a>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- Table (Exact 13 Columns) -->
-    <div class="card shadow-sm border-0">
+    <div class="card jobs-table-card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height: 70vh; overflow: auto;">
                 <table class="table table-hover mb-0 uq-table">
@@ -461,47 +423,49 @@ require 'header.php';
                                 $jid          = (int)$row['job_id'];
                             ?>
                                 <tr>
-                                    <td><?= $sno++ ?></td>
-                                    <td class="text-nowrap"><?= h($rec_disp) ?></td>
-                                    <td class="text-start fw-semibold text-primary"><?= h($client_disp) ?></td>
-                                    <td class="text-start"><?= h($journal_disp) ?></td>
-                                    <td><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
-                                    <td><?= h($inst_disp) ?></td>
-                                    <td class="text-start" style="max-width: 220px; word-break: break-all;"><?= h($path_disp) ?></td>
-                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderUserVal($row['_valImg']) ?></td>
-                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderUserVal($row['_valTbl']) ?></td>
-                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderUserVal($row['_valWp']) ?></td>
-                                    <td class="text-nowrap"><?= h($desp_disp) ?></td>
-                                    <td class="text-start" style="max-width: 180px;"><?= h($remarks_disp) ?></td>
+                                    <td class="col-sno"><?= $sno++ ?></td>
+                                    <td class="col-datetime"><?= h($rec_disp) ?></td>
+                                    <td class="col-client"><?= h($client_disp) ?></td>
+                                    <td class="col-journal"><?= h($journal_disp) ?></td>
+                                    <td class="col-article"><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
+                                    <td><?= $inst_disp !== '-' ? '<span class="uq-inst-chip">' . h($inst_disp) . '</span>' : '<span class="text-muted">-</span>' ?></td>
+                                    <td class="col-path"><?= h($path_disp) ?></td>
+                                    <td><?= renderTaskStatusPill($row['_valImg'], $row['_clsImg']) ?></td>
+                                    <td><?= renderTaskStatusPill($row['_valTbl'], $row['_clsTbl']) ?></td>
+                                    <td><?= renderTaskStatusPill($row['_valWp'], $row['_clsWp']) ?></td>
+                                    <td class="col-datetime"><?= h($desp_disp) ?></td>
+                                    <td class="col-remarks"><?= h($remarks_disp) ?></td>
                                     <td class="text-nowrap">
-                                        <?php if ($row['_myImg'] && !isUserTaskDone($row['Image_user'] ?? '', $current_user)): ?>
-                                            <form method="POST" class="d-inline">
-                                                <input type="hidden" name="action" value="complete_my_task">
-                                                <input type="hidden" name="job_id" value="<?= $jid ?>">
-                                                <input type="hidden" name="task_type" value="image">
-                                                <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Complete Image Task">IMG ✓</button>
-                                            </form>
-                                        <?php endif; ?>
-                                        <?php if ($row['_myTbl'] && !isUserTaskDone($row['Table_user'] ?? '', $current_user)): ?>
-                                            <form method="POST" class="d-inline">
-                                                <input type="hidden" name="action" value="complete_my_task">
-                                                <input type="hidden" name="job_id" value="<?= $jid ?>">
-                                                <input type="hidden" name="task_type" value="table">
-                                                <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Complete Table Task">TBL ✓</button>
-                                            </form>
-                                        <?php endif; ?>
-                                        <?php if ($row['_myWp'] && !isUserTaskDone($row['WPContent_user'] ?? '', $current_user)): ?>
-                                            <form method="POST" class="d-inline">
-                                                <input type="hidden" name="action" value="complete_my_task">
-                                                <input type="hidden" name="job_id" value="<?= $jid ?>">
-                                                <input type="hidden" name="task_type" value="wp">
-                                                <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Complete WP Task">WP ✓</button>
-                                            </form>
-                                        <?php endif; ?>
-                                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" title="Edit Remarks"
-                                                onclick="openRemarksModal(<?= $jid ?>, <?= json_encode($row['remarks'] ?? '') ?>)">
-                                            <i class="fas fa-edit"></i>
-                                        </button>
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <?php if ($row['_myImg'] && !isUserTaskDone($row['Image_user'] ?? '', $current_user)): ?>
+                                                <form method="POST" class="d-inline m-0">
+                                                    <input type="hidden" name="action" value="complete_my_task">
+                                                    <input type="hidden" name="job_id" value="<?= $jid ?>">
+                                                    <input type="hidden" name="task_type" value="image">
+                                                    <button type="submit" class="btn btn-sm uq-complete-btn" title="Complete Image Task">IMG ✓</button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <?php if ($row['_myTbl'] && !isUserTaskDone($row['Table_user'] ?? '', $current_user)): ?>
+                                                <form method="POST" class="d-inline m-0">
+                                                    <input type="hidden" name="action" value="complete_my_task">
+                                                    <input type="hidden" name="job_id" value="<?= $jid ?>">
+                                                    <input type="hidden" name="task_type" value="table">
+                                                    <button type="submit" class="btn btn-sm uq-complete-btn" title="Complete Table Task">TBL ✓</button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <?php if ($row['_myWp'] && !isUserTaskDone($row['WPContent_user'] ?? '', $current_user)): ?>
+                                                <form method="POST" class="d-inline m-0">
+                                                    <input type="hidden" name="action" value="complete_my_task">
+                                                    <input type="hidden" name="job_id" value="<?= $jid ?>">
+                                                    <input type="hidden" name="task_type" value="wp">
+                                                    <button type="submit" class="btn btn-sm uq-complete-btn" title="Complete WP Task">WP ✓</button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <button type="button" class="btn btn-sm uq-icon-btn uq-icon-edit" title="Edit Remarks"
+                                                    onclick="openRemarksModal(<?= $jid ?>, <?= json_encode($row['remarks'] ?? '') ?>)">
+                                                <i class="far fa-edit"></i>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -514,13 +478,13 @@ require 'header.php';
 </div>
 
 <!-- Edit Remarks Modal -->
-<div class="modal fade" id="remarksModal" tabindex="-1">
+<div class="modal fade uq-modal" id="remarksModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST">
                 <input type="hidden" name="action" value="update_tm_remarks">
                 <input type="hidden" name="job_id" id="rem_job_id">
-                <div class="modal-header bg-dark text-white py-2">
+                <div class="modal-header text-white py-2">
                     <h6 class="modal-title mb-0"><i class="fas fa-edit me-2"></i>Update Remarks</h6>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
