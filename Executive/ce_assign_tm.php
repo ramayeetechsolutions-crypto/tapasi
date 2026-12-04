@@ -572,7 +572,12 @@ $res_ce_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em
                                 FROM employee_master em 
                                 WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                   AND em.status = 'Active' 
-                                  AND (FIND_IN_SET('1', em.process) OR em.process = 'CE' OR em.team_id = 6) 
+                                  AND em.employee_username != 'TPS026'
+                                  AND (
+                                      FIND_IN_SET('1', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))
+                                      OR FIND_IN_SET('11', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))
+                                      OR FIND_IN_SET('12', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))
+                                  )
                                 ORDER BY em.employee_name ASC");
 if ($res_ce_filter) {
     while ($tm = $res_ce_filter->fetch_assoc()) {
