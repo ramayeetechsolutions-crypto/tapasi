@@ -135,8 +135,8 @@ if (isset($mysqli) && $mysqli) {
         .search-section { background: #e7f3ff; padding: 20px; border-radius: 8px; margin-bottom: 25px; }
         .search-form { display: flex; gap: 10px; align-items: center; }
         .search-input { flex: 1; padding: 10px 15px; border: 2px solid #007bff; border-radius: 25px; font-size: 16px; outline: none; }
-        .search-button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 25px; cursor: pointer; font-size: 16px; }
-        .clear-button { background: transparent; color: #6c757d; border: 1px solid #6c757d; padding: 10px 20px; border-radius: 25px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-block; transition: all 0.2s ease; }
+        .search-button { background: #007bff; color: white; border: 1px solid transparent; padding: 9px 20px; border-radius: 25px; cursor: pointer; font-size: 16px; line-height: 1.5; display: inline-flex; align-items: center; box-sizing: border-box; }
+        .clear-button { background: transparent; color: #6c757d; border: 1px solid #6c757d; padding: 9px 20px; border-radius: 25px; cursor: pointer; font-size: 16px; line-height: 1.5; text-decoration: none; display: inline-flex; align-items: center; box-sizing: border-box; transition: all 0.2s ease; }
         .clear-button:hover { background: #6c757d; color: #ffffff; text-decoration: none; }
         .folder-section { margin-bottom: 30px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; background: #f9f9f9; }
         .folder-header { background: #707981; color: white; padding: 10px 15px; margin: -15px -15px 15px -15px; border-radius: 5px 5px 0 0; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }

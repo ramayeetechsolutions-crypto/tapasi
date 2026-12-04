@@ -4881,35 +4881,72 @@ body .btn-outline-secondary:not(.page-title-container *):not(.page-header *):not
 /* Compact Apply Filters & Paired Reset Button Sizing Across All Logins */
 html body form button.btn:has(.fa-filter),
 html body button.btn:has(.fa-filter),
-html body .btn-primary:has(.fa-filter) {
+html body .btn-primary:has(.fa-filter),
+html.super-admin-portal body form:has(a.btn:has(.fa-undo), button.btn:has(.fa-undo)) button.btn:has(.fa-search),
+html.erp-unified-font-portal body form:has(a.btn:has(.fa-undo), button.btn:has(.fa-undo)) button.btn:has(.fa-search),
+html:has(a[href*="dashboard_md.php"]) body form:has(a.btn:has(.fa-undo), button.btn:has(.fa-undo)) button.btn:has(.fa-search),
+html:has(a[href*="client_article.php"]) body form:has(a.btn:has(.fa-undo), button.btn:has(.fa-undo)) button.btn:has(.fa-search),
+html:has(a[href*="access_control.php"]) body form:has(a.btn:has(.fa-undo), button.btn:has(.fa-undo)) button.btn:has(.fa-search),
+html.super-admin-portal body div:has(> button.btn:has(.fa-undo)) > button.btn:has(.fa-search),
+html.erp-unified-font-portal body div:has(> button.btn:has(.fa-undo)) > button.btn:has(.fa-search),
+html:has(a[href*="dashboard_md.php"]) body div:has(> button.btn:has(.fa-undo)) > button.btn:has(.fa-search),
+html:has(a[href*="client_article.php"]) body div:has(> button.btn:has(.fa-undo)) > button.btn:has(.fa-search),
+html:has(a[href*="access_control.php"]) body div:has(> button.btn:has(.fa-undo)) > button.btn:has(.fa-search) {
     width: auto !important;
     min-width: 0 !important;
     max-width: max-content !important;
     flex: 0 0 auto !important;
     flex-grow: 0 !important;
     justify-self: start !important;
+    box-sizing: border-box !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 5px 14px !important;
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    padding: 4px 14px !important;
+    border: 1px solid transparent !important;
     white-space: nowrap !important;
 }
 
-/* Keep paired Reset button balanced beside compact Apply Filters button */
+/* Keep paired Reset button height & sizing identical to Apply Filters (Super Admin, Admin & System + flex/w-100 pairs) */
 html body div:has(> button.btn:has(.fa-filter)) > a.btn.flex-grow-1,
 html body div:has(> button.btn:has(.fa-filter)) > a.btn.w-100,
 html body form:has(button.btn:has(.fa-filter)) a.btn-outline-secondary.w-100,
-html body form:has(button.btn:has(.fa-filter)) a.btn-outline-secondary.flex-grow-1 {
+html body form:has(button.btn:has(.fa-filter)) a.btn-outline-secondary.flex-grow-1,
+html.super-admin-portal body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) a.btn:has(.fa-undo),
+html.super-admin-portal body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) button.btn:has(.fa-undo),
+html.super-admin-portal body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > a.btn:has(.fa-undo),
+html.super-admin-portal body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > button.btn:has(.fa-undo),
+html.erp-unified-font-portal body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) a.btn:has(.fa-undo),
+html.erp-unified-font-portal body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) button.btn:has(.fa-undo),
+html.erp-unified-font-portal body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > a.btn:has(.fa-undo),
+html.erp-unified-font-portal body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > button.btn:has(.fa-undo),
+html:has(a[href*="dashboard_md.php"]) body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) a.btn:has(.fa-undo),
+html:has(a[href*="dashboard_md.php"]) body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) button.btn:has(.fa-undo),
+html:has(a[href*="dashboard_md.php"]) body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > a.btn:has(.fa-undo),
+html:has(a[href*="dashboard_md.php"]) body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > button.btn:has(.fa-undo),
+html:has(a[href*="client_article.php"]) body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) a.btn:has(.fa-undo),
+html:has(a[href*="client_article.php"]) body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) button.btn:has(.fa-undo),
+html:has(a[href*="client_article.php"]) body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > a.btn:has(.fa-undo),
+html:has(a[href*="client_article.php"]) body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > button.btn:has(.fa-undo),
+html:has(a[href*="access_control.php"]) body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) a.btn:has(.fa-undo),
+html:has(a[href*="access_control.php"]) body form:has(button.btn:has(.fa-filter), button.btn:has(.fa-search)) button.btn:has(.fa-undo),
+html:has(a[href*="access_control.php"]) body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > a.btn:has(.fa-undo),
+html:has(a[href*="access_control.php"]) body div:has(> button.btn:has(.fa-filter), > button.btn:has(.fa-search)) > button.btn:has(.fa-undo) {
     width: auto !important;
     min-width: 0 !important;
     max-width: max-content !important;
     flex: 0 0 auto !important;
     flex-grow: 0 !important;
     justify-self: start !important;
+    box-sizing: border-box !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 5px 14px !important;
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    padding: 4px 14px !important;
     white-space: nowrap !important;
 }
 
