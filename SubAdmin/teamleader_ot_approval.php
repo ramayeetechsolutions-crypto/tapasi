@@ -243,16 +243,59 @@ include 'header.php';
     /* Checkbox column */
     .select-checkbox { width: 30px; }
     
-    /* Action buttons */
-    .btn-approve { background-color: #28a745; color: white; }
-    .btn-reject { background-color: #dc3545; color: white; }
+    /* Action buttons (transparent with semantic color at rest, filled on hover) */
+    .btn-approve,
+    .btn-reject {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: 1px solid transparent !important;
+        font-weight: 600 !important;
+        font-size: 0.8rem !important;
+        padding: 4px 10px !important;
+        border-radius: 6px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        box-shadow: none !important;
+        transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+    }
+    .btn-approve,
+    .btn-approve i {
+        color: #198754 !important;
+    }
+    .btn-approve:hover {
+        background-color: #198754 !important;
+        border-color: #198754 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(25, 135, 84, 0.28) !important;
+    }
+    .btn-approve:hover i {
+        color: #ffffff !important;
+    }
+    .btn-reject,
+    .btn-reject i {
+        color: #dc3545 !important;
+    }
+    .btn-reject:hover {
+        background-color: #dc3545 !important;
+        border-color: #dc3545 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(220, 53, 69, 0.28) !important;
+    }
+    .btn-reject:hover i {
+        color: #ffffff !important;
+    }
     
     /* Disabled action buttons */
     .btn-disabled { 
-        background-color: #6c757d; 
-        color: white;
+        background: transparent !important;
+        background-color: transparent !important; 
+        color: #6c757d !important;
+        border: 1px solid transparent !important;
         cursor: not-allowed;
-        opacity: 0.6;
+        opacity: 0.75;
+        font-size: 0.8rem !important;
+        padding: 4px 10px !important;
     }
     
     /* Bulk action panel */
@@ -743,17 +786,17 @@ include 'header.php';
                                     </td>
                                     <td>
                                         <?php if ($is_pending): ?>
-                                            <div class="btn-group btn-group-sm">
-                                                <button class="btn btn-approve" onclick="approveClaim(<?= $row['id'] ?>)">
+                                            <div class="d-inline-flex align-items-center gap-2">
+                                                <button class="btn btn-sm btn-approve" onclick="approveClaim(<?= $row['id'] ?>)">
                                                     <i class="fa fa-check"></i> Approve
                                                 </button>
-                                                <button class="btn btn-reject" onclick="rejectClaim(<?= $row['id'] ?>)">
+                                                <button class="btn btn-sm btn-reject" onclick="rejectClaim(<?= $row['id'] ?>)">
                                                     <i class="fa fa-times"></i> Reject
                                                 </button>
                                             </div>
                                         <?php else: ?>
-                                            <div class="btn-group btn-group-sm">
-                                                <button class="btn btn-disabled" disabled>
+                                            <div class="d-inline-flex align-items-center">
+                                                <button class="btn btn-sm btn-disabled" disabled>
                                                     <i class="fa fa-check"></i> Approved
                                                 </button>
                                             </div>
