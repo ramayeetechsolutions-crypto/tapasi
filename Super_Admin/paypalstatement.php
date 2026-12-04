@@ -652,8 +652,14 @@ function openPayPalEditModal(id, note) {
 
 // Confirm PayPal Delete
 function confirmPayPalDelete(id) {
-    if (confirm('Are you sure you want to delete this PayPal transaction? This action cannot be undone.')) {
+    var msg = 'Are you sure you want to delete this PayPal transaction? This action cannot be undone.';
+    var proceed = function () {
         window.location.href = '<?= $_SERVER['PHP_SELF'] ?>?delete_id=' + id;
+    };
+    if (typeof window.saConfirmDelete === 'function') {
+        window.saConfirmDelete(msg, proceed);
+    } else if (confirm(msg)) {
+        proceed();
     }
 }
 

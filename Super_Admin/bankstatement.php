@@ -488,8 +488,14 @@ function exportTableToExcel(tableID, filename='') {
 }
 
 function confirmDelete(id) {
-    if (confirm('Are you sure you want to delete this transaction? This action cannot be undone.')) {
+    var msg = 'Are you sure you want to delete this transaction? This action cannot be undone.';
+    var proceed = function () {
         window.location.href = '<?= $_SERVER['PHP_SELF'] ?>?delete_id=' + id;
+    };
+    if (typeof window.saConfirmDelete === 'function') {
+        window.saConfirmDelete(msg, proceed);
+    } else if (confirm(msg)) {
+        proceed();
     }
 }
 

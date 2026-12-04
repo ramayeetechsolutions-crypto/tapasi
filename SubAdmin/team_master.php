@@ -157,8 +157,12 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
-$dir = strtolower($_GET['dir'] ?? 'desc');
+$sort = $_GET['sort'] ?? 'team_id';
+$sortable = ['team_id', 'team_name', 'created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'team_id';
+$defaultDir = ($sort === 'created_date') ? 'desc' : 'asc';
+$dir = strtolower($_GET['dir'] ?? $defaultDir);
+$dir = ($dir === 'desc') ? 'desc' : 'asc';
 
 // Build query
 $sql = "SELECT team_id, team_name, status, created_date FROM team_master";
@@ -358,6 +362,7 @@ if (!$teams) {
                     </div>
                     <div class="col-md-2 col-sm-6">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="team_id" <?= $sort === 'team_id' ? 'selected' : '' ?>>Default Order</option>
                             <option value="team_name" <?= $sort === 'team_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
                         </select>

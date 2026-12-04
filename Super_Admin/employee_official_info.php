@@ -22,14 +22,13 @@ if (isset($_GET['export'])) {
     $output = fopen('php://output', 'w');
     
     // Header - Official Columns Only
-    fputcsv($output, array('Employee ID', 'Name', 'DOJ', 'Designation', 'Shift', 'Salary', 'Bank', 'Account No', 'IFSC', 'PAN', 'UAN', 'Status'), ",", "\"", "\\");
+    fputcsv($output, array('Employee ID', 'Name', 'DOJ', 'Designation', 'Shift', 'Salary', 'Bank', 'Status'), ",", "\"", "\\");
     
     $exp_query = "SELECT * FROM employee_master ORDER BY employee_id DESC";
     $exp_run = $mysqli->query($exp_query);
     
     while($row = $exp_run->fetch_assoc()) {
         $doj = ($row['joining_date'] == '0000-00-00' || empty($row['joining_date'])) ? '' : date('d-m-Y', strtotime($row['joining_date']));
-        $account = "\t" . $row['account_no'];
 
         fputcsv($output, array(
             $row['employee_username'], 
@@ -39,10 +38,6 @@ if (isset($_GET['export'])) {
             $row['shift'],
             $row['salary'],
             $row['bank_name'], 
-            $account, 
-            $row['ifsc_code'], 
-            $row['pan_no'], 
-            $row['uan_no'], 
             $row['status']
         ), ",", "\"", "\\");
     }
@@ -143,10 +138,6 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                     <th>Salary (₹)</th>
                     <th>TDS %</th>
                     <th>TDS Amount</th>
-                    <th>Account No</th>
-                    <th>IFSC Code</th>
-                    <th>PAN No</th>
-                    <th>UAN No</th>
                     <th>Status</th>
                 </tr>
             </thead>
@@ -186,10 +177,6 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
 
                             $bank       = htmlspecialchars($row['bank_name'] ?? '-');
                             $branch     = htmlspecialchars($row['branch_name'] ?? '-');
-                            $acc_no     = htmlspecialchars($row['account_no'] ?? '-');
-                            $ifsc       = htmlspecialchars($row['ifsc_code'] ?? '-');
-                            $pan_no     = htmlspecialchars($row['pan_no'] ?? '-');
-                            $uan        = htmlspecialchars($row['uan_no'] ?? '-');
                             $esi        = htmlspecialchars($row['esi_no'] ?? '-');
                             $panImgPath = $row['pan_image_path'] ?? '';
                             $ppImgPath  = $row['passport_photo'] ?? '';
@@ -216,16 +203,12 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                                 <td><?= $salary ?></td>
                                 <td><span class="badge bg-warning text-dark"><?= $tds_per ?></span></td>
                                 <td class="text-danger"><?= $tds_amt ?></td>
-                                <td><?= $acc_no ?></td>
-                                <td><?= $ifsc ?></td>
-                                <td><?= $pan_no ?></td>
-                                <td><?= $uan ?></td>
                                 <td><span class="<?= $statusClass ?>"><?= $statusStr ?></span></td>
                             </tr>
 
                             <!-- EXPANDED ROW (OFFICIAL ONLY) -->
                             <tr class="collapse fade" id="details_<?= $uniqueId ?>">
-                                <td colspan="13" class="p-0">
+                                <td colspan="9" class="p-0">
                                     <div class="expanded-row">
                                         <!-- Header -->
                                         <div class="d-flex align-items-center mb-4 border-bottom pb-3">
@@ -255,7 +238,6 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                                                     <div class="mb-2"><div class="detail-label">Joining Date</div><div class="detail-value"><?= $doj ?></div></div>
                                                     
                                                     <div class="detail-section-title mt-3"><i class="fa fa-file-contract me-1"></i> Statutory</div>
-                                                    <div class="mb-2"><div class="detail-label">UAN No</div><div class="detail-value"><?= $uan ?></div></div>
                                                     <div class="mb-2"><div class="detail-label">ESI No</div><div class="detail-value"><?= $esi ?></div></div>
                                                 </div>
                                             </div>
@@ -265,8 +247,6 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                                                     <div class="detail-section-title"><i class="fa fa-university me-1"></i> Banking</div>
                                                     <div class="mb-2"><div class="detail-label">Bank Name</div><div class="detail-value"><?= $bank ?></div></div>
                                                     <div class="mb-2"><div class="detail-label">Branch</div><div class="detail-value"><?= $branch ?></div></div>
-                                                    <div class="mb-2"><div class="detail-label">Account No</div><div class="detail-value"><?= $acc_no ?></div></div>
-                                                    <div class="mb-2"><div class="detail-label">IFSC Code</div><div class="detail-value"><?= $ifsc ?></div></div>
 
                                                     <div class="detail-section-title mt-3"><i class="fa fa-paperclip me-1"></i> PAN Doc</div>
                                                     <?php if(!empty($panImgPath)): ?><a href="<?= $panImgPath ?>" target="_blank" class="doc-preview text-center text-decoration-none"><small>View PAN</small></a><?php else: ?><span class="text-muted small">No Document</span><?php endif; ?>
@@ -297,7 +277,7 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                             <?php
                         }
                     } else {
-                        echo "<tr><td colspan='13' class='text-center py-5 text-muted'>No records found</td></tr>";
+                        echo "<tr><td colspan='9' class='text-center py-5 text-muted'>No records found</td></tr>";
                     }
                     ?>
                 </tbody>

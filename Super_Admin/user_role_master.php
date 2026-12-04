@@ -1,9 +1,25 @@
- <?php require 'header.php';?>
+<?php
+if (session_status() === PHP_SESSION_NONE) { session_start(); }
+require_once 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'user_role_master');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reorder') {
+    if (!isset($_SESSION['supername'])) {
+        http_response_code(401);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit;
+    }
+    tapasi_handle_reorder_post($mysqli, 'user_role_master', 'role_id');
+}
+
+require 'header.php';
+?>
   <div class="main-content">
         <div class="job-master-container">
  
 <?php
-require 'db.php';
 //if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 // ---------- Helpers ----------
@@ -135,10 +151,10 @@ if ($mode === 'edit') {
 // ---------- Filters & Sorting ----------
 $q       = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort    = $_GET['sort'] ?? 'created_date';
+$sort    = $_GET['sort'] ?? 'display_order';
 $dir     = strtolower($_GET['dir'] ?? 'desc');
-$sortable = ['role_id','role_name','status','created_date'];
-if (!in_array($sort, $sortable, true)) $sort = 'created_date';
+$sortable = ['display_order','role_id','role_name','status','created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
 // Build query with employee name joined
@@ -155,7 +171,11 @@ if ($q !== '') {
 }
 if ($fstatus==='Active'||$fstatus==='Inactive'){ $cond[]="urm.status=?"; $params[]=$fstatus; $types.='s'; }
 if ($cond) $sql.=" WHERE ".implode(" AND ", $cond);
-$sql.=" ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (urm.display_order IS NULL) ASC, urm.display_order ASC, urm.created_date DESC, urm.role_id ASC";
+} else {
+    $sql .= " ORDER BY urm.$sort $dir";
+}
 
 
 if ($types) {
@@ -238,7 +258,7 @@ if ($types) {
   <div class="col-auto">
     <select name="sort" class="form-select form-select-sm">
       <?php foreach($sortable as $s): ?>
-        <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= ucfirst(str_replace('_',' ',$s)) ?></option>
+        <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= $s === 'display_order' ? 'Custom Order' : ucfirst(str_replace('_',' ',$s)) ?></option>
       <?php endforeach; ?>
     </select>
   </div>
@@ -257,10 +277,10 @@ if ($types) {
 <div class="card">
   <div class="card-body p-0">
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table id="userRoleMasterTable" class="table table-hover align-middle mb-0">
         <thead class="table-light">
           <tr>
-            <th>S.NO</th>
+            <th width="80">S.NO</th>
             <th>Role Name</th>
             <th>Description</th>
             <th>Permissions</th>
@@ -272,8 +292,8 @@ if ($types) {
         </thead>
         <tbody>
           <?php if($roles && $roles->num_rows): $i=0;while($row=$roles->fetch_assoc()): $i=$i+1;?>
-          <tr>
-            <td><?= $i ?></td>
+          <tr data-id="<?= (int)$row['role_id'] ?>" draggable="true" class="reorder-row">
+            <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
             <td><?= h($row['role_name']) ?></td>
             <td><?= h($row['role_description']) ?></td>
             <td><?= h($row['permissions']) ?></td>
@@ -310,3 +330,4 @@ if ($types) {
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<?php tapasi_render_drag_drop_table('#userRoleMasterTable', 'user_role_master.php'); ?>

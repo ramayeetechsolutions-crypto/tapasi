@@ -61,7 +61,7 @@ if (isset($_GET['export'])) {
     $output = fopen('php://output', 'w');
     
     // Header - General Columns Only
-    fputcsv($output, array('Employee ID', 'Name', 'Phone', 'Secondary Phone', 'Email', 'DOB', 'Gender', 'Blood Group', 'Father/Spouse', 'Address', 'Aadhar No'), ",", "\"", "\\");
+    fputcsv($output, array('Employee ID', 'Name', 'Phone', 'Secondary Phone', 'Email', 'DOB', 'Gender', 'Blood Group', 'Father/Spouse', 'Address', 'Aadhar No', 'Account No', 'IFSC Code', 'PAN No', 'UAN No'), ",", "\"", "\\");
     
     $exp_query = "SELECT * FROM employee_master ORDER BY employee_id DESC";
     $exp_run = $mysqli->query($exp_query);
@@ -71,6 +71,7 @@ if (isset($_GET['export'])) {
         $phone = "\t" . $row['phone'];
         $sec_phone = "\t" . $row['secondary_phone'];
         $aadhar = "\t" . $row['aadhar_no'];
+        $account = "\t" . ($row['account_no'] ?? '');
 
         fputcsv($output, array(
             $row['employee_username'], 
@@ -83,7 +84,11 @@ if (isset($_GET['export'])) {
             $row['blood_group'],
             $row['spouse_father_name'],
             $row['address'],
-            $aadhar
+            $aadhar,
+            $account,
+            $row['ifsc_code'] ?? '',
+            $row['pan_no'] ?? '',
+            $row['uan_no'] ?? ''
         ), ",", "\"", "\\");
     }
     fclose($output);
@@ -197,6 +202,10 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                     <th>Email</th>
                     <th>Aadhar No</th>
                     <th>Aadhar Doc</th>
+                    <th>Account No</th>
+                    <th>IFSC Code</th>
+                    <th>PAN No</th>
+                    <th>UAN No</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -226,6 +235,10 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                             $temp_addr  = htmlspecialchars($row['address'] ?? '-');
                             $perm_addr  = htmlspecialchars($row['permanent_address'] ?? '-');
                             $aadhar_no  = htmlspecialchars($row['aadhar_no'] ?? '-');
+                            $acc_no     = htmlspecialchars($row['account_no'] ?? '-');
+                            $ifsc       = htmlspecialchars($row['ifsc_code'] ?? '-');
+                            $pan_no     = htmlspecialchars($row['pan_no'] ?? '-');
+                            $uan        = htmlspecialchars($row['uan_no'] ?? '-');
                             $aadharImgPath = $row['aadhar_image_path'] ?? '';
                             $ppImgPath  = $row['passport_photo'] ?? '';
                             ?>
@@ -249,6 +262,10 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                                         <a href="<?= $aadharImgPath ?>" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/466/466146.png" class="img-icon"></a>
                                     <?php else: ?><span class="text-muted">-</span><?php endif; ?>
                                 </td>
+                                <td><?= $acc_no ?></td>
+                                <td><?= $ifsc ?></td>
+                                <td><?= $pan_no ?></td>
+                                <td><?= $uan ?></td>
                                 <td class="action-btns">
                                     <button onclick="confirmDelete(<?= $uniqueId ?>)" class="btn btn-sm delete-btn" title="Delete Employee">
                                         <i class="fa fa-trash"></i>
@@ -258,7 +275,7 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
 
                             <!-- EXPANDED ROW (GENERAL ONLY) -->
                             <tr class="collapse" id="details_<?= $uniqueId ?>" data-bs-parent="tbody">
-                                <td colspan="11" class="p-0">
+                                <td colspan="15" class="p-0">
                                     <div class="expanded-row">
                                         <!-- Header -->
                                         <div class="d-flex align-items-center mb-4 border-bottom pb-3">
@@ -305,6 +322,18 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                                                     <div class="mb-2"><div class="detail-label">Permanent Address</div><div class="detail-value small"><?= $perm_addr ?></div></div>
                                                 </div>
                                             </div>
+                                            <!-- Bank & Statutory -->
+                                            <div class="col-12">
+                                                <div class="p-3 bg-white rounded border">
+                                                    <div class="detail-section-title"><i class="fa fa-university me-1"></i> Bank & Statutory</div>
+                                                    <div class="row g-3">
+                                                        <div class="col-md-3"><div class="detail-label">Account No</div><div class="detail-value"><?= $acc_no ?></div></div>
+                                                        <div class="col-md-3"><div class="detail-label">IFSC Code</div><div class="detail-value"><?= $ifsc ?></div></div>
+                                                        <div class="col-md-3"><div class="detail-label">PAN No</div><div class="detail-value"><?= $pan_no ?></div></div>
+                                                        <div class="col-md-3"><div class="detail-label">UAN No</div><div class="detail-value"><?= $uan ?></div></div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -312,7 +341,7 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                             <?php
                         }
                     } else {
-                        echo "<tr><td colspan='11' class='text-center py-5 text-muted'>No records found</td></tr>";
+                        echo "<tr><td colspan='15' class='text-center py-5 text-muted'>No records found</td></tr>";
                     }
                     ?>
                 </tbody>
@@ -382,8 +411,14 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function confirmDelete(employeeId) {
-    if (confirm('Are you sure you want to delete this employee? This action cannot be undone.')) {
-        window.location.href = 'employee_general_info.php?delete=' + employeeId;
+    var msg = 'Are you sure you want to delete this employee? This action cannot be undone.';
+    var proceed = function () {
+        window.location.href = 'employee_general_info.php?delete=' + employeeId + '&confirm=1';
+    };
+    if (typeof window.saConfirmDelete === 'function') {
+        window.saConfirmDelete(msg, proceed);
+    } else if (confirm(msg)) {
+        proceed();
     }
 }
 

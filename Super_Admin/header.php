@@ -815,7 +815,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee</a>
                         <ul class="nav-dropdown">
-                            <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Employee</a></li>
+                            <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Profile</a></li>
                             <li><a href="employee_logs.php" class="<?= $currentPage === 'employee_logs.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-list"></i> Employee Logs</a></li>
                             <li><a href="employee_performance.php" class="<?= $currentPage === 'employee_performance.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Employee Performance</a></li>
                              <li><a href="ot_approval.php" class="<?= $currentPage === 'ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> OT Approvals</a></li>
@@ -905,5 +905,6 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
             </div>
         </div>
     </header>
+    <?php include __DIR__ . '/../portal_popconfirm_toast.php'; ?>
 </body>
 </html>

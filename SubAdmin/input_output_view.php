@@ -219,7 +219,7 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
                 <!--a href="add_job.php" class="btn btn-success btn-sm">
                     <i class="bi bi-plus-circle"></i> Add New Job
                 </a-->
-                  <form method="post" id="deleteForm" onsubmit="return confirmDelete()">
+                  <form method="post" id="deleteForm" onsubmit="return confirm('Are you sure you want to delete all data? This action cannot be undone.')">
                                 <input type="hidden" name="action" value="delete_all">
                                 <button type="submit" class="btn btn-delete">
                                     <i class="fas fa-trash me-1"></i>
@@ -409,8 +409,14 @@ function exportTableToExcel(tableID, filename='') {
 }
 
 function confirmDelete(id) {
-    if (confirm('Are you sure you want to delete this record? This action cannot be undone.')) {
+    var msg = 'Are you sure you want to delete this record? This action cannot be undone.';
+    var proceed = function () {
         window.location.href = '<?= $_SERVER['PHP_SELF'] ?>?delete_id=' + id;
+    };
+    if (typeof window.saConfirmDelete === 'function') {
+        window.saConfirmDelete(msg, proceed);
+    } else if (confirm(msg)) {
+        proceed();
     }
 }
 </script>

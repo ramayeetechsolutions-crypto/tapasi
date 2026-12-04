@@ -3,6 +3,8 @@ require 'db.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'currency_master');
 
 // Helper functions
 function h($s) { 
@@ -31,6 +33,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     debugLog('POST request received', $_POST);
     
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'reorder') {
+        if (!isset($_SESSION['supername'])) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+            exit;
+        }
+        tapasi_handle_reorder_post($mysqli, 'currency_master', 'currency_id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $currency_code = trim(strtoupper($_POST['currency_code'] ?? ''));
@@ -173,7 +185,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
-    // ... rest of your POST handlers remain the same ...
+    if ($action === 'delete') {
+        $currency_id = (int)($_POST['currency_id'] ?? 0);
+        $currency_name = '';
+
+        if ($currency_id > 0) {
+            $res = $mysqli->prepare("SELECT currency_name FROM currency_master WHERE currency_id = ?");
+            if ($res) {
+                $res->bind_param("i", $currency_id);
+                $res->execute();
+                $res->bind_result($currency_name);
+                $res->fetch();
+                $res->close();
+            }
+
+            $del = $mysqli->prepare("DELETE FROM currency_master WHERE currency_id = ?");
+            if (!$del) {
+                redirect_with(['msg' => 'Database error: ' . $mysqli->error, 'type' => 'danger']);
+            }
+            $del->bind_param("i", $currency_id);
+            if ($del->execute()) {
+                $del->close();
+                debugLog('Currency deleted successfully', ['id' => $currency_id, 'name' => $currency_name]);
+                redirect_with(['msg' => "Currency '$currency_name' deleted", 'type' => 'warning']);
+            } else {
+                $err = $del->error;
+                $del->close();
+                debugLog('Error deleting currency', $err);
+                redirect_with(['msg' => 'Error deleting currency: ' . $err, 'type' => 'danger']);
+            }
+        }
+    }
+
+    if ($action === 'toggle') {
+        $currency_id = (int)($_POST['currency_id'] ?? 0);
+
+        if ($currency_id > 0) {
+            $res = $mysqli->prepare("SELECT status, currency_name FROM currency_master WHERE currency_id = ?");
+            if ($res) {
+                $res->bind_param("i", $currency_id);
+                $res->execute();
+                $res->bind_result($current_status, $currency_name);
+                $res->fetch();
+                $res->close();
+
+                if ($currency_name) {
+                    $newStatus = ($current_status === 'Active') ? 'Inactive' : 'Active';
+                    $upd = $mysqli->prepare("UPDATE currency_master SET status = ?, last_updated = NOW() WHERE currency_id = ?");
+                    if ($upd) {
+                        $upd->bind_param("si", $newStatus, $currency_id);
+                        $upd->execute();
+                        $upd->close();
+                    }
+                    redirect_with(['msg' => "Currency '$currency_name' status changed to $newStatus", 'type' => 'info']);
+                }
+            }
+        }
+    }
     
     redirect_with();
 }
@@ -199,8 +267,12 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'currency_code';
-$dir = strtolower($_GET['dir'] ?? 'asc');
+$sort = $_GET['sort'] ?? 'display_order';
+$sortable = ['display_order', 'currency_code', 'currency_name', 'exchange_rate', 'created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
+$defaultDir = ($sort === 'created_date') ? 'desc' : 'asc';
+$dir = strtolower($_GET['dir'] ?? $defaultDir);
+$dir = ($dir === 'desc') ? 'desc' : 'asc';
 
 // Build query
 $sql = "SELECT currency_id, currency_code, currency_name, currency_symbol, exchange_rate, auto_update, status, created_date, last_updated FROM currency_master";
@@ -227,7 +299,11 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, currency_code ASC, currency_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 // Execute query
 if (!empty($types)) {
@@ -488,6 +564,7 @@ if (!$currencies) {
                     </div>
                     <div class="col-md-3">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="display_order" <?= $sort === 'display_order' ? 'selected' : '' ?>>Custom Order</option>
                             <option value="currency_code" <?= $sort === 'currency_code' ? 'selected' : '' ?>>Sort by Code</option>
                             <option value="currency_name" <?= $sort === 'currency_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="exchange_rate" <?= $sort === 'exchange_rate' ? 'selected' : '' ?>>Sort by Exchange Rate</option>
@@ -516,10 +593,10 @@ if (!$currencies) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="currencyMasterTable" class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th width="50">S.No</th>
+                                <th width="80">S.No</th>
                                 <th width="100">Code</th>
                                 <th>Currency Name</th>
                                 <th width="80">Symbol</th>
@@ -530,10 +607,10 @@ if (!$currencies) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if($currencies && $currencies->num_rows > 0): ?>
-                                <?php while($row = $currencies->fetch_assoc()): ?>
-                                <tr>
-                                    <td class="fw-bold"><?= (int)$row['currency_id'] ?></td>
+                            <?php if($currencies && $currencies->num_rows > 0): $sno = 0; ?>
+                                <?php while($row = $currencies->fetch_assoc()): $sno++; ?>
+                                <tr data-id="<?= (int)$row['currency_id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                     <td>
                                         <span class="currency-code"><?= h($row['currency_code']) ?></span>
                                         <?php if ($row['auto_update']): ?>
@@ -695,5 +772,6 @@ if (!$currencies) {
             }
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#currencyMasterTable', 'currency_master.php'); ?>
 </body>
 </html>
