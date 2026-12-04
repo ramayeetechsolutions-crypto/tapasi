@@ -585,7 +585,7 @@ if (!$rows || $rows->num_rows === 0) {
 
                 <div class="col-md-6">
                     <label class="form-label">Reporting Manager</label>
-                    <input type="text" class="form-control readonly-field" value="<?= h($editRow['reporting_manager'] ?? '') ?>" readonly>
+                    <input type="text" class="form-control readonly-field" value="Super Admin" readonly>
                 </div>
 
                 <!-- Document Images Section -->
@@ -847,7 +847,7 @@ if (!$rows || $rows->num_rows === 0) {
                     </tr>
                     <tr>
                         <td class="field-name">Reporting Manager</td>
-                        <td class="field-value"><?= h($employee_data['reporting_manager']) ?></td>
+                        <td class="field-value">Super Admin</td>
                     </tr>
                     
                     <tr>
