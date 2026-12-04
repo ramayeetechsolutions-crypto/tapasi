@@ -43,6 +43,17 @@ if ($left_clients_stmt) {
     $left_clients_stmt->close();
 }
 
+// Count passive clients (clients in client_master without jobs, matching client_master.php Passive filter)
+$passive_clients_count = 0;
+$passive_clients_stmt = $mysqli->prepare("SELECT COUNT(DISTINCT cm.client_id) as total FROM client_master cm LEFT JOIN jobs j ON cm.client_id = j.client_id WHERE j.client_id IS NULL");
+if ($passive_clients_stmt) {
+    $passive_clients_stmt->execute();
+    $passive_clients_result = $passive_clients_stmt->get_result();
+    $passive_clients_data = $passive_clients_result->fetch_assoc();
+    $passive_clients_count = (int)($passive_clients_data['total'] ?? 0);
+    $passive_clients_stmt->close();
+}
+
 // Count inactive clients (clients without jobs but might still be active in client_master)
 $inactive_clients_count = $client_count - $active_clients_count;
 
@@ -159,25 +170,25 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         </div>
     </div>
 
-    <!-- Quick Stats Row -->
-    <div class="row mb-4">
-        <div class="col-lg-3 col-md-6 mb-4">
-            <div class="stat-card elevated">
+    <!-- Quick Stats Row (5 Cards) -->
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+        <div class="col">
+            <div class="stat-card stat-passive elevated">
                 <div class="stat-header">
-                    <i class="fas fa-users stat-icon"></i>
-                    <h6>Total Clients</h6>
+                    <i class="fas fa-user-clock stat-icon"></i>
+                    <h6>Passive Clients</h6>
                 </div>
                 <div class="stat-body">
-                    <h2><?= number_format($client_count) ?></h2>
+                    <h2><?= number_format($passive_clients_count) ?></h2>
                     <div class="stat-trend">
-                        <span class="trend-up"><i class="fas fa-arrow-up"></i> All Time</span>
+                        <span><?= $client_count > 0 ? round(($passive_clients_count / $client_count) * 100, 1) : 0 ?>% of clients</span>
                     </div>
                 </div>
             </div>
         </div>
         
-        <div class="col-lg-3 col-md-6 mb-4">
-            <div class="stat-card elevated">
+        <div class="col">
+            <div class="stat-card stat-total-jobs elevated">
                 <div class="stat-header">
                     <i class="fas fa-tasks stat-icon"></i>
                     <h6>Total Jobs</h6>
@@ -191,8 +202,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="col-lg-3 col-md-6 mb-4">
-            <div class="stat-card elevated">
+        <div class="col">
+            <div class="stat-card stat-pending elevated">
                 <div class="stat-header">
                     <i class="fas fa-clock stat-icon"></i>
                     <h6>Pending</h6>
@@ -206,8 +217,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="col-lg-3 col-md-6 mb-4">
-            <div class="stat-card elevated">
+        <div class="col">
+            <div class="stat-card stat-completed elevated">
                 <div class="stat-header">
                     <i class="fas fa-check-circle stat-icon"></i>
                     <h6>Completed</h6>
@@ -216,6 +227,58 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                     <h2><?= number_format($completed_count) ?></h2>
                     <div class="stat-trend">
                         <span><?= $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 100, 1) : 0 ?>% completion rate</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="stat-card stat-today-jobs elevated">
+                <div class="stat-header">
+                    <i class="fas fa-calendar-day stat-icon"></i>
+                    <h6>Today's Jobs</h6>
+                </div>
+                <div class="stat-body">
+                    <h2><?= number_format($today_jobs_count) ?></h2>
+                    <div class="stat-trend">
+                        <span class="trend-up"><i class="fas fa-calendar-check"></i> New today</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Team Overview Row (Below 5 Cards) -->
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="dashboard-card elevated">
+                <div class="card-header">
+                    <h5><i class="fas fa-users-cog me-2"></i>Team Overview</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="team-stat">
+                                <div class="team-icon bg-primary">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                                <div class="team-info">
+                                    <h5><?= number_format($active_clients_count) ?></h5>
+                                    <p class="text-muted mb-0">WK Team Jobs</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="team-stat">
+                                <div class="team-icon bg-success">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <div class="team-info">
+                                    <h5><?= number_format($total_jobs_count) ?></h5>
+                                    <p class="text-muted mb-0">Unique Team Jobs</p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -236,6 +299,21 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                         <div class="col-md-6 mb-3">
                             <div class="mini-stat">
                                 <div class="d-flex align-items-center">
+                                    <div class="mini-stat-icon bg-primary">
+                                        <i class="fas fa-users"></i>
+                                    </div>
+                                    <div class="ms-3">
+                                        <h4><?= number_format($client_count) ?></h4>
+                                        <p class="text-muted mb-0 editable-term" id="term-total-clients" data-original="Total Clients">Total Clients</p>
+                                        <small class="text-primary">All Time</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6 mb-3">
+                            <div class="mini-stat">
+                                <div class="d-flex align-items-center">
                                     <div class="mini-stat-icon bg-success">
                                         <i class="fas fa-user-check"></i>
                                     </div>
@@ -250,7 +328,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                             </div>
                         </div>
                         
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-6">
                             <div class="mini-stat">
                                 <div class="d-flex align-items-center">
                                     <div class="mini-stat-icon bg-warning">
@@ -279,21 +357,6 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                                         <small class="text-danger">
                                             <?= $client_count > 0 ? round(($left_clients_count / $client_count) * 100, 1) : 0 ?>%
                                         </small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <div class="mini-stat">
-                                <div class="d-flex align-items-center">
-                                    <div class="mini-stat-icon bg-info">
-                                        <i class="fas fa-calendar-day"></i>
-                                    </div>
-                                    <div class="ms-3">
-                                        <h4><?= number_format($today_jobs_count) ?></h4>
-                                        <p class="text-muted mb-0 editable-term" id="term-todays-jobs" data-original="Today's Jobs">Today's Jobs</p>
-                                        <small class="text-info">New today</small>
                                     </div>
                                 </div>
                             </div>
@@ -422,34 +485,6 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                         </div>
                     </div>
                     
-                    <!-- Team Overview -->
-                    <div class="mt-4">
-                        <h6 class="section-subtitle">Team Overview</h6>
-                        <div class="row">
-                            <div class="col-md-6">
-                                <div class="team-stat">
-                                    <div class="team-icon bg-primary">
-                                        <i class="fas fa-building"></i>
-                                    </div>
-                                    <div class="team-info">
-                                        <h5><?= number_format($active_clients_count) ?></h5>
-                                        <p class="text-muted mb-0">WK Team Jobs</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="team-stat">
-                                    <div class="team-icon bg-success">
-                                        <i class="fas fa-chart-line"></i>
-                                    </div>
-                                    <div class="team-info">
-                                        <h5><?= number_format($total_jobs_count) ?></h5>
-                                        <p class="text-muted mb-0">Unique Team Jobs</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -597,30 +632,38 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 
 /* Stat Cards */
 .stat-card {
+    --card-accent: var(--primary-color);
+    --card-accent-end: var(--secondary-color);
     background: white;
     border-radius: var(--border-radius);
-    padding: 25px;
+    padding: 20px;
     height: 100%;
-    border-left: 4px solid var(--primary-color);
+    border-left: 4px solid var(--card-accent);
 }
+
+.stat-card.stat-passive { --card-accent: #8b5cf6; --card-accent-end: #6d28d9; }
+.stat-card.stat-total-jobs { --card-accent: #4361ee; --card-accent-end: #3f37c9; }
+.stat-card.stat-pending { --card-accent: #f59e0b; --card-accent-end: #d97706; }
+.stat-card.stat-completed { --card-accent: #10b981; --card-accent-end: #059669; }
+.stat-card.stat-today-jobs { --card-accent: #06b6d4; --card-accent-end: #0891b2; }
 
 .stat-header {
     display: flex;
     align-items: center;
-    margin-bottom: 15px;
+    margin-bottom: 14px;
 }
 
 .stat-icon {
-    width: 50px;
-    height: 50px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--card-accent), var(--card-accent-end));
     color: white;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
-    margin-right: 15px;
+    font-size: 18px;
+    margin-right: 12px;
     flex-shrink: 0;
 }
 
@@ -628,9 +671,9 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     color: #6c757d !important;
     font-weight: 600 !important;
     margin: 0;
-    font-size: 0.85rem !important;
+    font-size: 0.8rem !important;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
 }
 
 .stat-body h2 {
@@ -913,10 +956,10 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 <script>
 // Dashboard Terms Management
 const originalTerms = {
+    'term-total-clients': 'Total Clients',
     'term-active-clients': 'Active Clients',
     'term-without-jobs': 'Without Jobs',
     'term-left-clients': 'Left Clients',
-    'term-todays-jobs': 'Today\'s Jobs',
     'chart-active-clients': 'Active Clients',
     'chart-without-jobs': 'Clients Without Jobs',
     'chart-left-clients': 'Left Clients'

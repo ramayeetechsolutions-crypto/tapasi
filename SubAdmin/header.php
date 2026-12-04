@@ -945,5 +945,6 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
             });
         });
     </script>
+    <?php include __DIR__ . '/../portal_popconfirm_toast.php'; ?>
 </body>
 </html>

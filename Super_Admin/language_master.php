@@ -3,6 +3,8 @@ require 'db.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'language_master');
 
 // Helper functions
 function h($s) { 
@@ -24,6 +26,16 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'reorder') {
+        if (!isset($_SESSION['supername'])) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+            exit;
+        }
+        tapasi_handle_reorder_post($mysqli, 'language_master', 'language_id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $language_name = trim($_POST['language_name'] ?? '');
@@ -157,8 +169,12 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
-$dir = strtolower($_GET['dir'] ?? 'desc');
+$sort = $_GET['sort'] ?? 'display_order';
+$sortable = ['display_order', 'language_name', 'created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
+$defaultDir = ($sort === 'language_name') ? 'asc' : 'desc';
+$dir = strtolower($_GET['dir'] ?? $defaultDir);
+$dir = ($dir === 'asc') ? 'asc' : 'desc';
 
 // Build query
 $sql = "SELECT language_id, language_name, status, created_date FROM language_master";
@@ -183,7 +199,11 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, created_date DESC, language_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 // Execute query
 if (!empty($types)) {
@@ -354,6 +374,7 @@ if (!$languages) {
                     </div>
                     <div class="col-md-2 col-sm-6">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="display_order" <?= $sort === 'display_order' ? 'selected' : '' ?>>Custom Order</option>
                             <option value="language_name" <?= $sort === 'language_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
                         </select>
@@ -380,10 +401,10 @@ if (!$languages) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table id="languageMasterTable" class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th width="50">S.No</th>
+                                <th width="80">S.No</th>
                                 <th>Language Name</th>
                                 <th width="100">Status</th>
                                 <th class="col-date">Created Date</th>
@@ -391,10 +412,10 @@ if (!$languages) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if($languages && $languages->num_rows > 0): ?>
-                                <?php while($row = $languages->fetch_assoc()): ?>
-                                <tr>
-                                    <td class="fw-bold"><?= (int)$row['language_id'] ?></td>
+                            <?php if($languages && $languages->num_rows > 0): $sno = 0; ?>
+                                <?php while($row = $languages->fetch_assoc()): $sno++; ?>
+                                <tr data-id="<?= (int)$row['language_id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                     <td>
                                         <span class="fw-semibold"><?= h($row['language_name']) ?></span>
                                     </td>
@@ -468,5 +489,6 @@ if (!$languages) {
             // Filters are submitted via the Apply Filters button.
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#languageMasterTable', 'language_master.php'); ?>
 </body>
 </html>
