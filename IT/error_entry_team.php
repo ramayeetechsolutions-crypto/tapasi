@@ -256,16 +256,19 @@ if ($mode === 'edit') {
     if (!$editEntry) $mode = 'view';
 }
 
-// Search and Filter variables
-$q                  = trim($_GET['q'] ?? '');
-$filter_week        = trim($_GET['week'] ?? '');
-$filter_client      = trim($_GET['client'] ?? $_GET['client_name'] ?? '');
-$filter_article     = trim($_GET['article'] ?? '');
-$filter_employee    = trim($_GET['team'] ?? $_GET['employee'] ?? '');
-$filter_status      = trim($_GET['status'] ?? '');
-$filter_sort        = trim($_GET['sort'] ?? 'error_date');
+// Search and Filter variables (matching Sales/error_entry.php)
+$q                     = trim($_GET['q'] ?? '');
+$filter_client         = trim($_GET['client_name'] ?? '');
+$filter_team           = trim($_GET['team'] ?? '');
+$filter_department     = trim($_GET['department'] ?? '');
+$filter_error_type     = trim($_GET['error_type'] ?? '');
+$filter_yn             = trim($_GET['yn'] ?? '');
+$filter_error_made_by  = trim($_GET['error_made_by'] ?? '');
+$filter_error_taken_by = trim($_GET['error_taken_by'] ?? '');
+$filter_from_month     = trim($_GET['from_month'] ?? '');
+$filter_to_month       = trim($_GET['to_month'] ?? '');
 
-// Build SQL query on error_log table (DESCENDING order, all error logs including IT, Sales, and Production)
+// Build SQL query on error_log table
 $sql = "SELECT id, week, error_date, team, department, error_taken_by, internal_external, client_name, article, error_type, error_subtype, yn, error_made_by, reason, error_photo, status, created_date 
         FROM error_log";
 $cond = [];
@@ -279,37 +282,57 @@ if ($q !== '') {
     $types .= 'ssssssss';
 }
 
-if ($filter_week !== '') {
-    $cond[] = "week = ?";
-    $params[] = $filter_week;
-    $types .= 's';
-}
-
 if ($filter_client !== '') {
     $cond[] = "client_name = ?";
     $params[] = $filter_client;
     $types .= 's';
 }
 
-if ($filter_article !== '') {
-    $cond[] = "article = ?";
-    $params[] = $filter_article;
+if ($filter_team !== '') {
+    $cond[] = "team = ?";
+    $params[] = $filter_team;
     $types .= 's';
 }
 
-if ($filter_employee !== '') {
-    $cond[] = "(error_made_by = ? OR error_taken_by = ? OR error_made_by LIKE ? OR error_taken_by LIKE ?)";
-    $like = "%$filter_employee%";
-    $params[] = $filter_employee;
-    $params[] = $filter_employee;
-    $params[] = $like;
-    $params[] = $like;
-    $types .= 'ssss';
+if ($filter_department !== '') {
+    $cond[] = "department = ?";
+    $params[] = $filter_department;
+    $types .= 's';
 }
 
-if ($filter_status !== '') {
-    $cond[] = "status = ?";
-    $params[] = $filter_status;
+if ($filter_error_type !== '') {
+    $cond[] = "error_type = ?";
+    $params[] = $filter_error_type;
+    $types .= 's';
+}
+
+if ($filter_yn === 'Yes' || $filter_yn === 'No') {
+    $cond[] = "yn = ?";
+    $params[] = $filter_yn;
+    $types .= 's';
+}
+
+if ($filter_error_made_by !== '') {
+    $cond[] = "error_made_by = ?";
+    $params[] = $filter_error_made_by;
+    $types .= 's';
+}
+
+if ($filter_error_taken_by !== '') {
+    $cond[] = "error_taken_by = ?";
+    $params[] = $filter_error_taken_by;
+    $types .= 's';
+}
+
+if ($filter_from_month !== '') {
+    $cond[] = "DATE_FORMAT(error_date, '%Y-%m') >= ?";
+    $params[] = $filter_from_month;
+    $types .= 's';
+}
+
+if ($filter_to_month !== '') {
+    $cond[] = "DATE_FORMAT(error_date, '%Y-%m') <= ?";
+    $params[] = $filter_to_month;
     $types .= 's';
 }
 
@@ -317,18 +340,7 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-// Default sort is Date DESCENDING
-if ($filter_sort === 'week') {
-    $sql .= " ORDER BY week DESC, error_date DESC";
-} elseif ($filter_sort === 'client') {
-    $sql .= " ORDER BY client_name ASC, error_date DESC";
-} elseif ($filter_sort === 'id') {
-    $sql .= " ORDER BY id DESC";
-} elseif ($filter_sort === 'created_date') {
-    $sql .= " ORDER BY created_date DESC, error_date DESC";
-} else {
-    $sql .= " ORDER BY error_date DESC, id DESC";
-}
+$sql .= " ORDER BY error_date DESC, id DESC";
 
 if (!empty($types)) {
     $stmt = $mysqli->prepare($sql);
@@ -339,19 +351,11 @@ if (!empty($types)) {
     $entries = $mysqli->query($sql);
 }
 
-// Fetch unique filter values across all error logs (IT, Sales, Production)
-$unique_weeks = $mysqli->query("SELECT DISTINCT week FROM error_log WHERE week != '' ORDER BY week DESC");
-$unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' ORDER BY client_name ASC");
-$unique_articles = $mysqli->query("SELECT DISTINCT article FROM error_log WHERE article != '' ORDER BY article ASC");
-// Fetch all employees/names present in error_log so dropdown matches table data
-$all_employees = $mysqli->query("SELECT DISTINCT name FROM (
-    SELECT error_made_by AS name FROM error_log WHERE error_made_by != '' AND error_made_by IS NOT NULL
-    UNION
-    SELECT error_taken_by AS name FROM error_log WHERE error_taken_by != '' AND error_taken_by IS NOT NULL
-) AS emps ORDER BY name ASC");
-if (!$all_employees || $all_employees->num_rows === 0) {
-    $all_employees = $mysqli->query("SELECT employee_name AS name FROM employee_master WHERE status = 'Active' ORDER BY employee_name ASC");
-}
+// Get unique values for filter dropdowns
+$unique_clients = $mysqli->query("SELECT DISTINCT client_name FROM error_log WHERE client_name != '' ORDER BY client_name");
+$unique_made_by = $mysqli->query("SELECT DISTINCT error_made_by FROM error_log WHERE error_made_by != '' ORDER BY error_made_by");
+$unique_taken_by = $mysqli->query("SELECT DISTINCT error_taken_by FROM error_log WHERE error_taken_by != '' ORDER BY error_taken_by");
+$unique_months = $mysqli->query("SELECT DISTINCT DATE_FORMAT(error_date, '%Y-%m') as ym, DATE_FORMAT(error_date, '%M (%Y)') as label FROM error_log WHERE error_date IS NOT NULL AND YEAR(error_date) > 0 ORDER BY ym DESC");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -452,6 +456,28 @@ if (!$all_employees || $all_employees->num_rows === 0) {
         .table-responsive {
             max-height: 600px;
             overflow-y: auto;
+            overflow-x: auto;
+        }
+        #errorLogTable th:last-child,
+        #errorLogTable td:last-child {
+            position: sticky;
+            right: 0;
+            z-index: 2;
+            box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08);
+        }
+        #errorLogTable thead th:last-child {
+            z-index: 4;
+            background-color: #6c757d !important;
+            color: #ffffff !important;
+        }
+        #errorLogTable tbody td:last-child {
+            background-color: #ffffff;
+        }
+        #errorLogTable tbody tr:nth-of-type(even) td:last-child {
+            background-color: #f8f9fa;
+        }
+        #errorLogTable tbody tr:hover td:last-child {
+            background-color: #eceff1;
         }
     </style>
     <!-- Global Tapasi Stylesheet -->
@@ -519,6 +545,7 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                             <div class="mb-3">
                                 <label for="department" class="form-label">Department</label>
                                 <select class="form-control select2" id="department" name="department">
+                                    <option value="All team" <?= ($editEntry['department'] ?? '') === 'All team' ? 'selected' : '' ?>>All team</option>
                                     <option value="IT" <?= ($editEntry['department'] ?? 'IT') === 'IT' ? 'selected' : '' ?>>IT</option>
                                     <option value="XML" <?= ($editEntry['department'] ?? '') === 'XML' ? 'selected' : '' ?>>XML</option>
                                     <option value="AP" <?= ($editEntry['department'] ?? '') === 'AP' ? 'selected' : '' ?>>AP</option>
@@ -651,91 +678,97 @@ if (!$all_employees || $all_employees->num_rows === 0) {
                 
                 <form method="get" class="row g-3 align-items-center" id="searchForm">
                     <div class="col-md-2">
-                        <input type="text" name="q" class="form-control form-control-sm" 
-                               placeholder="Global search..." value="<?= h($q) ?>">
+                        <select name="client_name" class="form-select form-select-sm">
+                            <option value="">Sort by Client</option>
+                            <?php if($unique_clients && $unique_clients->num_rows > 0): $unique_clients->data_seek(0); while($client = $unique_clients->fetch_assoc()): ?>
+                                <option value="<?= h($client['client_name']) ?>" <?= $filter_client === $client['client_name'] ? 'selected' : '' ?>><?= h($client['client_name']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
                     </div>
+                    
+                    <!-- SORT BY TEAM -->
                     <div class="col-md-2">
-                        <select name="week" class="form-select form-select-sm">
-                            <option value="">All Weeks</option>
-                            <?php if ($unique_weeks && $unique_weeks->num_rows > 0): ?>
-                                <?php $unique_weeks->data_seek(0); ?>
-                                <?php while ($w = $unique_weeks->fetch_assoc()): ?>
-                                <option value="<?= h($w['week']) ?>" <?= $filter_week === $w['week'] ? 'selected' : '' ?>>
-                                    <?= h($w['week']) ?>
-                                </option>
-                                <?php endwhile; ?>
-                            <?php endif; ?>
+                        <select name="team" class="form-select form-select-sm">
+                            <option value="">Sort by Team</option>
+                            <option value="WK" <?= $filter_team === 'WK' ? 'selected' : '' ?>>WK</option>
+                            <option value="UQ" <?= $filter_team === 'UQ' ? 'selected' : '' ?>>UQ</option>
                         </select>
                     </div>
+
+                    <!-- SORT BY DEPT -->
                     <div class="col-md-2">
-                        <select name="client" class="form-select form-select-sm">
-                            <option value="">All Clients</option>
-                            <?php if ($unique_clients && $unique_clients->num_rows > 0): ?>
-                                <?php $unique_clients->data_seek(0); ?>
-                                <?php while ($c = $unique_clients->fetch_assoc()): ?>
-                                <option value="<?= h($c['client_name']) ?>" <?= $filter_client === $c['client_name'] ? 'selected' : '' ?>>
-                                    <?= h($c['client_name']) ?>
-                                </option>
-                                <?php endwhile; ?>
-                            <?php endif; ?>
+                        <select name="department" class="form-select form-select-sm">
+                            <option value="">Sort by Dept</option>
+                            <option value="All team" <?= $filter_department === 'All team' ? 'selected' : '' ?>>All team</option>
+                            <?php if($departments_from_master && $departments_from_master->num_rows > 0): $departments_from_master->data_seek(0); while($dept_row = $departments_from_master->fetch_assoc()): ?>
+                                <option value="<?= h($dept_row['department_name']) ?>" <?= $filter_department === $dept_row['department_name'] ? 'selected' : '' ?>><?= h($dept_row['department_name']) ?></option>
+                            <?php endwhile; endif; ?>
                         </select>
                     </div>
+
                     <div class="col-md-2">
-                        <select name="article" class="form-select form-select-sm">
-                            <option value="">All Articles</option>
-                            <?php if ($unique_articles && $unique_articles->num_rows > 0): ?>
-                                <?php $unique_articles->data_seek(0); ?>
-                                <?php while ($art = $unique_articles->fetch_assoc()): ?>
-                                <option value="<?= h($art['article']) ?>" <?= $filter_article === $art['article'] ? 'selected' : '' ?>>
-                                    <?= h($art['article']) ?>
-                                </option>
-                                <?php endwhile; ?>
-                            <?php endif; ?>
+                        <select name="error_type" class="form-select form-select-sm">
+                            <option value="">Sort by Error Types</option>
+                            <?php 
+                                $types_list = ['NA', 'Acknowledgement Issue', 'Technical Issue', 'Missed TAT'];
+                                foreach($types_list as $type): 
+                            ?>
+                                <option value="<?= h($type) ?>" <?= $filter_error_type === $type ? 'selected' : '' ?>><?= h($type) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
+                    
                     <div class="col-md-2">
-                        <select name="team" class="form-select form-control-sm">
-                            <option value="">All employees</option>
-                            <?php if ($all_employees && $all_employees->num_rows > 0): ?>
-                                <?php $all_employees->data_seek(0); ?>
-                                <?php while ($emp = $all_employees->fetch_assoc()): ?>
-                                <option value="<?= h($emp['name']) ?>" <?= $filter_employee === $emp['name'] ? 'selected' : '' ?>>
-                                    <?= h($emp['name']) ?>
-                                </option>
-                                <?php endwhile; ?>
-                            <?php endif; ?>
+                        <select name="yn" class="form-select form-select-sm">
+                            <option value="">Sort by Y/N</option>
+                            <option value="Yes" <?= $filter_yn === 'Yes' ? 'selected' : '' ?>>Yes</option>
+                            <option value="No" <?= $filter_yn === 'No' ? 'selected' : '' ?>>No</option>
                         </select>
                     </div>
-                    <div class="col-md-1">
-                        <select name="status" class="form-select form-control-sm">
-                            <option value="">All Status</option>
-                            <option value="Active" <?= $filter_status === 'Active' ? 'selected' : '' ?>>Active</option>
-                            <option value="Inactive" <?= $filter_status === 'Inactive' ? 'selected' : '' ?>>Inactive</option>
+
+                    <div class="col-md-2">
+                        <select name="error_made_by" class="form-select form-select-sm">
+                            <option value="">Sort by Error Made By</option>
+                            <?php if($unique_made_by && $unique_made_by->num_rows > 0): $unique_made_by->data_seek(0); while($mb = $unique_made_by->fetch_assoc()): ?>
+                                <option value="<?= h($mb['error_made_by']) ?>" <?= $filter_error_made_by === $mb['error_made_by'] ? 'selected' : '' ?>><?= h($mb['error_made_by']) ?></option>
+                            <?php endwhile; endif; ?>
                         </select>
                     </div>
-                    <div class="col-md-1">
-                        <select name="sort" class="form-select form-control-sm">
-                            <option value="error_date" <?= ($filter_sort === 'error_date' || $filter_sort === 'date') ? 'selected' : '' ?>>Date (DESC)</option>
-                            <option value="id" <?= $filter_sort === 'id' ? 'selected' : '' ?>>ID (DESC)</option>
-                            <option value="week" <?= $filter_sort === 'week' ? 'selected' : '' ?>>Week</option>
-                            <option value="client" <?= $filter_sort === 'client' ? 'selected' : '' ?>>Client</option>
+
+                    <div class="col-md-2">
+                        <select name="error_taken_by" class="form-select form-select-sm">
+                            <option value="">Sort by Error Taken By</option>
+                            <?php if($unique_taken_by && $unique_taken_by->num_rows > 0): $unique_taken_by->data_seek(0); while($tb = $unique_taken_by->fetch_assoc()): ?>
+                                <option value="<?= h($tb['error_taken_by']) ?>" <?= $filter_error_taken_by === $tb['error_taken_by'] ? 'selected' : '' ?>><?= h($tb['error_taken_by']) ?></option>
+                            <?php endwhile; endif; ?>
                         </select>
                     </div>
-                    <div class="col-md-12 mt-2">
-                        <button type="submit" class="btn btn-primary btn-sm me-2">
+
+                    <div class="col-md-2">
+                        <select name="from_month" class="form-select form-select-sm">
+                            <option value="">From Month</option>
+                            <?php if($unique_months && $unique_months->num_rows > 0): $unique_months->data_seek(0); while($m = $unique_months->fetch_assoc()): ?>
+                                <option value="<?= h($m['ym']) ?>" <?= $filter_from_month === $m['ym'] ? 'selected' : '' ?>><?= h($m['label']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <select name="to_month" class="form-select form-select-sm">
+                            <option value="">To Month</option>
+                            <?php if($unique_months && $unique_months->num_rows > 0): $unique_months->data_seek(0); while($m = $unique_months->fetch_assoc()): ?>
+                                <option value="<?= h($m['ym']) ?>" <?= $filter_to_month === $m['ym'] ? 'selected' : '' ?>><?= h($m['label']) ?></option>
+                            <?php endwhile; endif; ?>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-2 d-flex gap-1">
+                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1 text-nowrap">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="error_entry_team.php" class="btn btn-outline-secondary btn-sm me-2">
+                        <a href="<?= h(basename($_SERVER['PHP_SELF'])) ?>" class="btn btn-outline-secondary btn-sm flex-grow-1 text-nowrap">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
-                        <span class="text-muted">
-                            <i class="fas fa-info-circle me-1"></i>
-                            <?php if ($entries && $entries->num_rows > 0): ?>
-                                <?= $entries->num_rows ?> entries found
-                            <?php else: ?>
-                                No entries found
-                            <?php endif; ?>
-                        </span>
                     </div>
                 </form>
             </div>
