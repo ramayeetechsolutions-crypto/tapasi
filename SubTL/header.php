@@ -31,7 +31,16 @@ session_write_close();
 // --- DATABASE LOGIC FOR DYNAMIC MENU ---
 
 // Step 1: Fetch employee process IDs and team_id
-$sql = "SELECT process, team_id FROM employee_master WHERE employee_id = ?";
+$sql = "SELECT em.process, em.team_id, tm.team_name,
+               CASE WHEN EXISTS (
+                   SELECT 1 FROM employee_master rm
+                   LEFT JOIN team_master rtm ON rm.team_id = rtm.team_id
+                   WHERE TRIM(rm.employee_name) = TRIM(em.reporting_manager)
+                     AND LOWER(rtm.team_name) LIKE '%image%'
+               ) THEN 1 ELSE 0 END AS is_rm_image
+        FROM employee_master em
+        LEFT JOIN team_master tm ON em.team_id = tm.team_id
+        WHERE em.employee_id = ?";
 $stmt = $mysqli->prepare($sql);
 $stmt->bind_param("i", $employee_id);
 $stmt->execute();
@@ -39,9 +48,13 @@ $result = $stmt->get_result();
 
 $show_ce = $show_le = $show_pag = $show_qc = $show_faq = false;
 $user_team_id = 0;
+$is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
 
 if ($row = $result->fetch_assoc()) {
     $user_team_id = (int)($row['team_id'] ?? 0);
+    if (stripos((string)($row['team_name'] ?? ''), 'image') !== false || !empty($row['is_rm_image'])) {
+        $is_image_team = true;
+    }
     $process_ids = $row['process'];
     if (!empty($process_ids)) {
         $sql2 = "SELECT process_name FROM process_master WHERE process_id IN ($process_ids)";
@@ -542,6 +555,78 @@ if ($result && $row = $result->fetch_assoc()) {
                             </li>
                         </ul>
                     </li>  
+                    <!-- Image Jobs (Image Team Only - TL & Team Members) -->
+                    <?php if (!empty($is_image_team)): ?>
+                    <li>
+                        <a href="#"><i class="fas fa-images"></i> Image Jobs</a>
+                        <ul class="nav-dropdown">
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-code"></i> UQ XML</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="uq_xml_process.php" class="<?= $currentPage === 'uq_xml_process.php' ? 'active' : '' ?>"><i class="fas fa-cogs"></i> UQ XML Process</a></li>
+                                    <li><a href="uq_xml_unassigned.php" class="<?= $currentPage === 'uq_xml_unassigned.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> UQ XML Unassigned</a></li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-file-alt"></i> UQ PAG</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="#"><i class="fas fa-cogs"></i> UQ PAG Process</a></li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-layer-group"></i> UQ AP</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="#"><i class="fas fa-cogs"></i> UQ AP Process</a></li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-code"></i> WK XML</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="#"><i class="fas fa-cogs"></i> WK XML Process</a></li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-layer-group"></i> WK AP</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="#"><i class="fas fa-cogs"></i> WK AP Process</a></li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-file-alt"></i> WK PAG</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="#"><i class="fas fa-cogs"></i> WK PAG Process</a></li>
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="#" style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span><i class="fas fa-edit"></i> WK CRX</span>
+                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                </a>
+                                <ul class="nav-subdropdown">
+                                    <li><a href="#"><i class="fas fa-cogs"></i> WK CRX Process</a></li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+                    <?php endif; ?>
                     <!-- Jobs Dropdown (UQ Team Only - other teams show till Reports) -->
                     <?php if (($user_team_id ?? 0) == 2): ?>
                     <li>

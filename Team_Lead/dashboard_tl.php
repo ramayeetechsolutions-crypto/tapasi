@@ -368,21 +368,21 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
             </div>
         </div>
         <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
-                <div class="stat-icon clients" style="background:#0984e3"><i class="fas fa-user-check"></i></div>
-                <div class="stat-info"><h3 class="text-primary"><?= $active_client_count ?></h3><p>Active Clients</p></div>
+            <div class="stat-card compact-card" style="border-left-color: #0984e3;">
+                <div class="stat-icon" style="background:#0984e3"><i class="fas fa-user-check"></i></div>
+                <div class="stat-info"><h3><?= number_format($active_client_count) ?></h3><p>Active Clients</p></div>
             </div>
         </div>
         <div class="col-md-3">
             <div class="stat-card compact-card" style="border-left-color: #f39c12;">
-                <div class="stat-icon clients" style="background:#f39c12"><i class="fas fa-user-clock"></i></div>
-                <div class="stat-info"><h3 style="color:#f39c12"><?= $passive_client_count ?></h3><p>Passive Clients</p></div>
+                <div class="stat-icon" style="background:#f39c12"><i class="fas fa-user-clock"></i></div>
+                <div class="stat-info"><h3><?= number_format($passive_client_count) ?></h3><p>Passive Clients</p></div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
-                <div class="stat-icon clients" style="background:#d63031"><i class="fas fa-user-slash"></i></div>
-                <div class="stat-info"><h3 class="text-danger"><?= $inactive_client_count ?></h3><p>Inactive Clients</p></div>
+            <div class="stat-card compact-card" style="border-left-color: #d63031;">
+                <div class="stat-icon" style="background:#d63031"><i class="fas fa-user-slash"></i></div>
+                <div class="stat-info"><h3><?= number_format($inactive_client_count) ?></h3><p>Inactive Clients</p></div>
             </div>
         </div>
     </div>

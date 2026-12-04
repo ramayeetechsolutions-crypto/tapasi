@@ -1,0 +1,548 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
+if (!isset($_SESSION['username'])) {
+    header("Location: ../index.php");
+    exit;
+}
+
+require 'db.php';
+
+function h($s) {
+    return htmlspecialchars((string)$s, ENT_QUOTES);
+}
+
+$current_user = $_SESSION['username'] ?? '';
+
+$emp_lookup = [];
+$emp_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master");
+if ($emp_res) {
+    while ($er = $emp_res->fetch_assoc()) {
+        $emp_lookup[trim($er['employee_username'])] = trim($er['employee_name']);
+    }
+}
+
+$message = '';
+$message_type = '';
+
+// Executive Action: Mark own assigned task (Image_user / Table_user / WPContent_user) as completed (✓)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    $action = $_POST['action'];
+    $job_id = (int)($_POST['job_id'] ?? 0);
+
+    if ($action === 'complete_my_task' && $job_id > 0 && $current_user !== '') {
+        $col_map = [
+            'image' => 'Image_user',
+            'table' => 'Table_user',
+            'wp'    => 'WPContent_user'
+        ];
+        $task_key = $_POST['task_type'] ?? '';
+        if (isset($col_map[$task_key])) {
+            $db_col = $col_map[$task_key];
+            $cur_res = $mysqli->query("SELECT `$db_col` FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
+            if ($cur_res && $cur_row = $cur_res->fetch_assoc()) {
+                $tokens = array_values(array_filter(array_map('trim', explode(',', (string)$cur_row[$db_col]))));
+                $updated = false;
+                $today_str = date('d-m');
+                foreach ($tokens as &$tok) {
+                    $uname = trim(explode('/', $tok)[0]);
+                    if (strcasecmp($uname, $current_user) === 0) {
+                        if (strpos($tok, '✓') === false) {
+                            $tok = $uname . '/' . $today_str . ' ✓';
+                        }
+                        $updated = true;
+                    }
+                }
+                unset($tok);
+                if ($updated) {
+                    $new_val = implode(', ', $tokens);
+                    $upd = $mysqli->prepare("UPDATE unique_xml_jobs SET `$db_col`=?, updated_at=NOW(), updated_by=? WHERE job_id=?");
+                    if ($upd) {
+                        $upd->bind_param("ssi", $new_val, $current_user, $job_id);
+                        if ($upd->execute()) {
+                            $message = "Task marked as completed.";
+                            $message_type = "success";
+                        }
+                        $upd->close();
+                    }
+                }
+            }
+        }
+    } elseif ($action === 'update_tm_remarks' && $job_id > 0) {
+        $remarks = trim($_POST['remarks'] ?? '');
+        $upd = $mysqli->prepare("UPDATE unique_xml_jobs SET remarks=?, updated_at=NOW(), updated_by=? WHERE job_id=?");
+        if ($upd) {
+            $upd->bind_param("ssi", $remarks, $current_user, $job_id);
+            if ($upd->execute()) {
+                $message = "Remarks updated successfully.";
+                $message_type = "success";
+            }
+            $upd->close();
+        }
+    }
+}
+
+function formatDateTimeDisp($dt) {
+    $v = trim((string)$dt);
+    if ($v === '' || $v === '0000-00-00' || $v === '0000-00-00 00:00:00') return '-';
+    $ts = strtotime($v);
+    return $ts ? date('d-M-Y H:i', $ts) : h($v);
+}
+
+function getUserColorClass($val) {
+    $v = trim((string)$val);
+    if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) return '';
+    if ($v === '' || $v === '-') return 'bg-cell-unassigned';
+    $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
+    if (empty($tokens)) return 'bg-cell-unassigned';
+    foreach ($tokens as $tok) {
+        $low = strtolower($tok);
+        if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
+            return 'bg-cell-assigned';
+        }
+    }
+    return 'bg-cell-completed';
+}
+
+function getUserCellStyle($cls) {
+    if ($cls === 'bg-cell-unassigned') {
+        return '--bs-table-bg:#0d6efd;--bs-table-accent-bg:transparent;background-color:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
+    }
+    if ($cls === 'bg-cell-assigned') {
+        return '--bs-table-bg:#fd7e14;--bs-table-accent-bg:transparent;background-color:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
+    }
+    if ($cls === 'bg-cell-completed') {
+        return '--bs-table-bg:#198754;--bs-table-accent-bg:transparent;background-color:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
+    }
+    return '';
+}
+
+function renderUserVal($val) {
+    global $emp_lookup;
+    $v = trim((string)$val);
+    if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) return 'N/A';
+    if ($v === '' || $v === '-') return 'Assign';
+    $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== ''));
+    $mapped = [];
+    foreach ($tokens as $tok) {
+        $parts = preg_split('/[\/\s]+/', $tok);
+        $uname = $parts[0] ?? '';
+        if ($uname !== '' && isset($emp_lookup[$uname])) {
+            $tok = preg_replace('/^' . preg_quote($uname, '/') . '/', $emp_lookup[$uname], $tok, 1);
+        }
+        $mapped[] = h($tok);
+    }
+    return implode(', ', $mapped);
+}
+
+function resolveImageTaskVal($is_col_na, $user_val) {
+    $u = trim((string)$user_val);
+    if (strcasecmp($u, 'N/A') === 0 || strcasecmp($u, 'NA') === 0) return 'N/A';
+    if ($is_col_na && ($u === '' || $u === '-')) return 'N/A';
+    if ($u === '' || $u === '-') return '-';
+    return $u;
+}
+
+function isAssignedToUser($val, $username) {
+    if ($username === '') return false;
+    $tokens = array_filter(array_map('trim', explode(',', (string)$val)));
+    foreach ($tokens as $tok) {
+        $uname = trim(explode('/', $tok)[0]);
+        if (strcasecmp($uname, $username) === 0) return true;
+    }
+    return false;
+}
+
+function isUserTaskDone($val, $username) {
+    $tokens = array_filter(array_map('trim', explode(',', (string)$val)));
+    foreach ($tokens as $tok) {
+        $uname = trim(explode('/', $tok)[0]);
+        if (strcasecmp($uname, $username) === 0 && strpos($tok, '✓') !== false) return true;
+    }
+    return false;
+}
+
+$search        = trim($_GET['search'] ?? '');
+$filter_client = trim($_GET['client'] ?? '');
+$filter_status = trim($_GET['status'] ?? '');
+$filter_month  = trim($_GET['month'] ?? '');
+$from_date     = trim($_GET['from_date'] ?? '');
+$to_date       = trim($_GET['to_date'] ?? '');
+
+$where = [];
+$params = [];
+$types = '';
+
+$where[] = "jm.job_name LIKE '%XML%'";
+$where[] = "(
+    (cjt.instruction_to_image IS NOT NULL AND TRIM(cjt.instruction_to_image) != '' AND TRIM(cjt.instruction_to_image) != '-' AND LOWER(TRIM(cjt.instruction_to_image)) != 'no images')
+    OR (cjt.Image_user IS NOT NULL AND TRIM(cjt.Image_user) NOT IN ('', '-', 'N/A', 'NA'))
+    OR (cjt.Table_user IS NOT NULL AND TRIM(cjt.Table_user) NOT IN ('', '-', 'N/A', 'NA'))
+    OR (cjt.WPContent_user IS NOT NULL AND TRIM(cjt.WPContent_user) NOT IN ('', '-', 'N/A', 'NA'))
+)";
+
+if ($search !== '') {
+    $where[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ? OR j.journal_issue LIKE ? OR cjt.journal_name_client LIKE ? OR j.article LIKE ? OR cjt.articles LIKE ? OR cjt.remarks LIKE ?)";
+    $like = "%$search%";
+    $params = array_merge($params, [$like, $like, $like, $like, $like, $like, $like]);
+    $types .= "sssssss";
+}
+if ($filter_client !== '') {
+    $where[] = "(c.client_name = ? OR c.team_client_name = ?)";
+    $params[] = $filter_client;
+    $params[] = $filter_client;
+    $types .= "ss";
+}
+if ($filter_month !== '') {
+    $where[] = "DATE_FORMAT(COALESCE(cjt.rec_date, j.job_date), '%Y-%m') = ?";
+    $params[] = $filter_month;
+    $types .= "s";
+}
+if ($from_date !== '') {
+    $where[] = "DATE(COALESCE(cjt.rec_date, j.job_date)) >= ?";
+    $params[] = $from_date;
+    $types .= "s";
+}
+if ($to_date !== '') {
+    $where[] = "DATE(COALESCE(cjt.rec_date, j.job_date)) <= ?";
+    $params[] = $to_date;
+    $types .= "s";
+}
+
+$where_sql = "WHERE " . implode(" AND ", $where);
+
+$sql = "SELECT
+            j.job_id, j.job_date, j.client_id, c.client_name, c.team_client_name,
+            j.journal_issue, j.article,
+            cjt.rec_date, cjt.journal_name_client, cjt.issue, cjt.articles,
+            cjt.instruction_to_image, cjt.image_path,
+            cjt.Image_user, cjt.Table_user, cjt.WPContent_user,
+            cjt.despatched_date, cjt.remarks, cjt.job_status
+        FROM jobs j
+        JOIN client_master c ON j.client_id = c.client_id
+        JOIN job_master jm ON j.process_id = jm.job_id
+        LEFT JOIN unique_xml_jobs cjt ON cjt.job_id = j.job_id
+        $where_sql
+        ORDER BY COALESCE(cjt.rec_date, j.job_date) DESC, j.job_id DESC";
+
+$stmt = $mysqli->prepare($sql);
+if (!empty($params)) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$res = $stmt->get_result();
+
+$rows = [];
+$clients_list = [];
+$stat_total = 0;
+$stat_my_pending = 0;
+$stat_my_done = 0;
+
+while ($r = $res->fetch_assoc()) {
+    $cname = trim((string)($r['team_client_name'] ?: $r['client_name']));
+    if ($cname !== '') $clients_list[$cname] = $cname;
+
+    $inst = trim((string)($r['instruction_to_image'] ?? ''));
+    $img_na = ($inst === '' || $inst === '-' || strtolower($inst) === 'no images');
+
+    $valImg = resolveImageTaskVal($img_na, $r['Image_user'] ?? '');
+    $valTbl = resolveImageTaskVal(false, $r['Table_user'] ?? '');
+    $valWp  = resolveImageTaskVal(false, $r['WPContent_user'] ?? '');
+
+    $clsImg = getUserColorClass($valImg);
+    $clsTbl = getUserColorClass($valTbl);
+    $clsWp  = getUserColorClass($valWp);
+
+    $my_img = isAssignedToUser($r['Image_user'] ?? '', $current_user);
+    $my_tbl = isAssignedToUser($r['Table_user'] ?? '', $current_user);
+    $my_wp  = isAssignedToUser($r['WPContent_user'] ?? '', $current_user);
+    $is_mine = ($my_img || $my_tbl || $my_wp);
+
+    $my_done = false;
+    if ($is_mine) {
+        $all_mine_done = true;
+        if ($my_img && !isUserTaskDone($r['Image_user'] ?? '', $current_user)) $all_mine_done = false;
+        if ($my_tbl && !isUserTaskDone($r['Table_user'] ?? '', $current_user)) $all_mine_done = false;
+        if ($my_wp && !isUserTaskDone($r['WPContent_user'] ?? '', $current_user)) $all_mine_done = false;
+        $my_done = $all_mine_done;
+    }
+
+    if ($filter_status === 'my_pending' && (!$is_mine || $my_done)) continue;
+    if ($filter_status === 'my_done' && (!$is_mine || !$my_done)) continue;
+
+    $stat_total++;
+    if ($is_mine && !$my_done) $stat_my_pending++;
+    if ($is_mine && $my_done) $stat_my_done++;
+
+    $r['_valImg'] = $valImg;
+    $r['_valTbl'] = $valTbl;
+    $r['_valWp']  = $valWp;
+    $r['_clsImg'] = $clsImg;
+    $r['_clsTbl'] = $clsTbl;
+    $r['_clsWp']  = $clsWp;
+    $r['_myImg']  = $my_img;
+    $r['_myTbl']  = $my_tbl;
+    $r['_myWp']   = $my_wp;
+    $rows[] = $r;
+}
+$stmt->close();
+ksort($clients_list);
+
+require 'header.php';
+?>
+<style>
+    .page-title-container {
+        background: #6c757d;
+        color: #fff;
+        padding: 12px 20px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .page-title-container h4 {
+        margin: 0;
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: #fff;
+    }
+    .stat-box {
+        border-radius: 10px;
+        padding: 14px 18px;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .stat-box .num { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+    .stat-box .lbl { font-size: 0.78rem; text-transform: uppercase; opacity: 0.9; font-weight: 600; }
+    .uq-table th {
+        background-color: #5e6b77 !important;
+        color: #fff !important;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        text-align: center;
+        vertical-align: middle;
+        white-space: nowrap;
+        border: 1px solid #4f5a64 !important;
+        padding: 8px 6px;
+    }
+    .uq-table td {
+        font-size: 12px;
+        vertical-align: middle;
+        border: 1px solid #dee2e6;
+        padding: 6px 8px;
+        text-align: center;
+    }
+    .uq-table tbody td.bg-cell-unassigned,
+    .uq-table tbody tr:hover td.bg-cell-unassigned { background-color: #0d6efd !important; color: #ffffff !important; font-weight: bold !important; box-shadow: none !important; }
+    .uq-table tbody td.bg-cell-assigned,
+    .uq-table tbody tr:hover td.bg-cell-assigned { background-color: #fd7e14 !important; color: #ffffff !important; font-weight: bold !important; box-shadow: none !important; }
+    .uq-table tbody td.bg-cell-completed,
+    .uq-table tbody tr:hover td.bg-cell-completed { background-color: #198754 !important; color: #ffffff !important; font-weight: bold !important; box-shadow: none !important; }
+</style>
+
+<div class="container-fluid px-4 py-3">
+    <div class="page-title-container">
+        <h4><i class="fas fa-clipboard-check me-2"></i> UQ XML Process</h4>
+        <a href="uq_xml_process.php" class="btn btn-light btn-sm"><i class="fas fa-sync-alt me-1"></i> Refresh</a>
+    </div>
+
+    <?php if ($message !== ''): ?>
+        <div class="alert alert-<?= h($message_type) ?> alert-dismissible fade show py-2" role="alert">
+            <?= h($message) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    <?php endif; ?>
+
+    <!-- Summary Cards -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-4">
+            <div class="stat-box" style="background:#2c3e50;">
+                <div><div class="lbl">Total Image Jobs</div><div class="num"><?= number_format($stat_total) ?></div></div>
+                <i class="fas fa-list fa-lg opacity-75"></i>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-box" style="background:#fd7e14;">
+                <div><div class="lbl">My Pending Tasks</div><div class="num"><?= number_format($stat_my_pending) ?></div></div>
+                <i class="fas fa-spinner fa-lg opacity-75"></i>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-box" style="background:#198754;">
+                <div><div class="lbl">My Completed Tasks</div><div class="num"><?= number_format($stat_my_done) ?></div></div>
+                <i class="fas fa-check-circle fa-lg opacity-75"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-2">
+            <form method="GET" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <input type="text" name="search" class="form-control form-control-sm" placeholder="Search Client / Journal / Article..." value="<?= h($search) ?>">
+                </div>
+                <div class="col-md-2">
+                    <select name="client" class="form-select form-select-sm">
+                        <option value="">All Clients</option>
+                        <?php foreach ($clients_list as $cl): ?>
+                            <option value="<?= h($cl) ?>" <?= $filter_client === $cl ? 'selected' : '' ?>><?= h($cl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All Jobs</option>
+                        <option value="my_pending" <?= $filter_status === 'my_pending' ? 'selected' : '' ?>>My Pending</option>
+                        <option value="my_done" <?= $filter_status === 'my_done' ? 'selected' : '' ?>>My Completed</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="month" name="month" class="form-control form-control-sm" value="<?= h($filter_month) ?>" title="Filter by Month">
+                </div>
+                <div class="col-md-1">
+                    <input type="date" name="from_date" class="form-control form-control-sm" value="<?= h($from_date) ?>" title="From Date">
+                </div>
+                <div class="col-md-1">
+                    <input type="date" name="to_date" class="form-control form-control-sm" value="<?= h($to_date) ?>" title="To Date">
+                </div>
+                <div class="col-md-1 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm w-100" title="Apply Filters"><i class="fas fa-filter"></i></button>
+                    <a href="uq_xml_process.php" class="btn btn-outline-secondary btn-sm" title="Reset"><i class="fas fa-undo"></i></a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table (Exact 13 Columns) -->
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 70vh; overflow: auto;">
+                <table class="table table-hover mb-0 uq-table">
+                    <thead style="position: sticky; top: 0; z-index: 5;">
+                        <tr>
+                            <th>S.NO</th>
+                            <th>REC. DATE (TIME)</th>
+                            <th>CLIENT NAME</th>
+                            <th>JOURNAL / ISSUE</th>
+                            <th>NO.OF ARTICLE</th>
+                            <th>IMAGE INST.</th>
+                            <th>IMAGE PATH</th>
+                            <th>IMAGE</th>
+                            <th>TABLE</th>
+                            <th>WP</th>
+                            <th>DESPATCHED DATE</th>
+                            <th>REMARKS</th>
+                            <th>ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($rows)): ?>
+                            <tr><td colspan="13" class="text-center text-muted py-4">No Image XML jobs found.</td></tr>
+                        <?php else: ?>
+                            <?php $sno = 1; foreach ($rows as $row):
+                                $rec_disp     = formatDateTimeDisp($row['rec_date'] ?: $row['job_date']);
+                                $client_disp  = $row['team_client_name'] ?: $row['client_name'];
+                                $journal_disp = trim((string)($row['journal_name_client'] ?: $row['journal_issue']));
+                                $art_disp     = trim((string)($row['articles'] ?: $row['article']));
+                                $inst_disp    = trim((string)($row['instruction_to_image'] ?? '')) ?: '-';
+                                $path_disp    = trim((string)($row['image_path'] ?? '')) ?: '-';
+                                $desp_disp    = formatDateTimeDisp($row['despatched_date'] ?? '');
+                                $remarks_disp = trim((string)($row['remarks'] ?? '')) ?: '-';
+                                $jid          = (int)$row['job_id'];
+                            ?>
+                                <tr>
+                                    <td><?= $sno++ ?></td>
+                                    <td class="text-nowrap"><?= h($rec_disp) ?></td>
+                                    <td class="text-start fw-semibold text-primary"><?= h($client_disp) ?></td>
+                                    <td class="text-start"><?= h($journal_disp) ?></td>
+                                    <td><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
+                                    <td><?= h($inst_disp) ?></td>
+                                    <td class="text-start" style="max-width: 220px; word-break: break-all;"><?= h($path_disp) ?></td>
+                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderUserVal($row['_valImg']) ?></td>
+                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderUserVal($row['_valTbl']) ?></td>
+                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderUserVal($row['_valWp']) ?></td>
+                                    <td class="text-nowrap"><?= h($desp_disp) ?></td>
+                                    <td class="text-start" style="max-width: 180px;"><?= h($remarks_disp) ?></td>
+                                    <td class="text-nowrap">
+                                        <?php if ($row['_myImg'] && !isUserTaskDone($row['Image_user'] ?? '', $current_user)): ?>
+                                            <form method="POST" class="d-inline">
+                                                <input type="hidden" name="action" value="complete_my_task">
+                                                <input type="hidden" name="job_id" value="<?= $jid ?>">
+                                                <input type="hidden" name="task_type" value="image">
+                                                <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Complete Image Task">IMG ✓</button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <?php if ($row['_myTbl'] && !isUserTaskDone($row['Table_user'] ?? '', $current_user)): ?>
+                                            <form method="POST" class="d-inline">
+                                                <input type="hidden" name="action" value="complete_my_task">
+                                                <input type="hidden" name="job_id" value="<?= $jid ?>">
+                                                <input type="hidden" name="task_type" value="table">
+                                                <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Complete Table Task">TBL ✓</button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <?php if ($row['_myWp'] && !isUserTaskDone($row['WPContent_user'] ?? '', $current_user)): ?>
+                                            <form method="POST" class="d-inline">
+                                                <input type="hidden" name="action" value="complete_my_task">
+                                                <input type="hidden" name="job_id" value="<?= $jid ?>">
+                                                <input type="hidden" name="task_type" value="wp">
+                                                <button type="submit" class="btn btn-success btn-sm py-0 px-2" title="Complete WP Task">WP ✓</button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" title="Edit Remarks"
+                                                onclick="openRemarksModal(<?= $jid ?>, <?= json_encode($row['remarks'] ?? '') ?>)">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Remarks Modal -->
+<div class="modal fade" id="remarksModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="action" value="update_tm_remarks">
+                <input type="hidden" name="job_id" id="rem_job_id">
+                <div class="modal-header bg-dark text-white py-2">
+                    <h6 class="modal-title mb-0"><i class="fas fa-edit me-2"></i>Update Remarks</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label small fw-bold">Remarks</label>
+                    <textarea name="remarks" id="rem_text" class="form-control form-control-sm" rows="3"></textarea>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save Remarks</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function openRemarksModal(jobId, remarks) {
+    document.getElementById('rem_job_id').value = jobId;
+    document.getElementById('rem_text').value = remarks || '';
+    new bootstrap.Modal(document.getElementById('remarksModal')).show();
+}
+</script>
+</body>
+</html>
