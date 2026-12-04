@@ -600,6 +600,7 @@ if (!$entries) $entries = false;
                                 <label for="department" class="form-label">Department</label>
                                 <select class="form-control select2" id="department" name="department" data-placeholder="Select or type department">
                                     <option value=""></option>
+                                    <option value="All team" <?= ($editEntry['department'] ?? '') === 'All team' ? 'selected' : '' ?>>All team</option>
                                     <?php if($departments_from_master && $departments_from_master->num_rows > 0): $departments_from_master->data_seek(0); while($dept_row = $departments_from_master->fetch_assoc()): ?>
                                         <option value="<?= h($dept_row['department_name']) ?>" <?= ($editEntry['department'] ?? '') === $dept_row['department_name'] ? 'selected' : '' ?>><?= h($dept_row['department_name']) ?></option>
                                     <?php endwhile; endif; ?>
@@ -782,6 +783,7 @@ if (!$entries) $entries = false;
                     <div class="col-md-2">
                         <select name="department" class="form-select form-select-sm">
                             <option value="">Sort by Dept</option>
+                            <option value="All team" <?= $filter_department === 'All team' ? 'selected' : '' ?>>All team</option>
                             <?php if($departments_from_master && $departments_from_master->num_rows > 0): $departments_from_master->data_seek(0); while($dept_row = $departments_from_master->fetch_assoc()): ?>
                                 <option value="<?= h($dept_row['department_name']) ?>" <?= $filter_department === $dept_row['department_name'] ? 'selected' : '' ?>><?= h($dept_row['department_name']) ?></option>
                             <?php endwhile; endif; ?>

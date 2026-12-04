@@ -22,9 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         // Verify OT claim belongs to team member in same team
         $verify_query = "SELECT la.*, em.team_id 
                          FROM leave_applications la
-                         JOIN employee_master em ON la.employee_username = em.employee_username
+                         JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                          WHERE la.id = '$ot_id' 
-                         AND em.user_role_id IN (2, 3, 9, 10) 
+                         AND (em.user_role_id IN (2, 3, 9, 10, 18) OR em.team_id IN (8, 9)) 
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
         $verify_result = $mysqli->query($verify_query);
         
@@ -63,9 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         // Verify all selected claims belong to team members AND are pending
         $verify_query = "SELECT la.id 
                          FROM leave_applications la
-                         JOIN employee_master em ON la.employee_username = em.employee_username
+                         JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                          WHERE la.id IN ($ids_str) 
-                         AND em.user_role_id IN (2, 3, 9, 10) 
+                         AND (em.user_role_id IN (2, 3, 9, 10, 18) OR em.team_id IN (8, 9)) 
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                          AND la.status = 'Pending'";
         $verify_result = $mysqli->query($verify_query);
@@ -128,12 +128,12 @@ if ($month_filter != 'all' && is_numeric($month_filter) && (int)$month_filter >=
 // Fetch employee list for filter dropdown
 $emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name 
                       FROM employee_master em 
-                      WHERE em.user_role_id IN (2, 3, 9, 10)
+                      WHERE (em.user_role_id IN (2, 3, 9, 10, 18) OR em.team_id IN (8, 9))
                          OR em.employee_username IN (
                              SELECT DISTINCT la.employee_username 
                              FROM leave_applications la 
-                             JOIN employee_master em2 ON la.employee_username = em2.employee_username 
-                             WHERE em2.user_role_id IN (2, 3, 9, 10) 
+                             JOIN employee_master em2 ON (la.employee_username = em2.employee_username OR la.employee_username = em2.employee_name COLLATE utf8mb4_general_ci) 
+                             WHERE (em2.user_role_id IN (2, 3, 9, 10, 18) OR em2.team_id IN (8, 9)) 
                              AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                          )
                       ORDER BY em.employee_name ASC";
@@ -170,9 +170,9 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
                     la.approved_by as 'Approved By',
                     DATE_FORMAT(la.approved_at, '%d-%b-%Y %H:%i') as 'Approved Date'
                    FROM leave_applications la
-                   JOIN employee_master em ON la.employee_username = em.employee_username
+                   JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                    LEFT JOIN process_master pm ON la.process = pm.process_id
-                   WHERE em.user_role_id IN (2, 3, 9, 10) 
+                   WHERE (em.user_role_id IN (2, 3, 9, 10, 18) OR em.team_id IN (8, 9)) 
                    AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                    $status_condition
                    $type_condition
@@ -462,8 +462,8 @@ include 'header.php';
                     SUM(CASE WHEN la.status = 'Approved' THEN la.total_hours ELSE 0 END) as total_approved_hours,
                     COUNT(DISTINCT la.employee_username) as team_members
                    FROM leave_applications la
-                   JOIN employee_master em ON la.employee_username = em.employee_username
-                   WHERE em.user_role_id IN (2, 3, 9, 10) 
+                   JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
+                   WHERE (em.user_role_id IN (2, 3, 9, 10, 18) OR em.team_id IN (8, 9)) 
                    AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
     
     $stats_result = $mysqli->query($stats_query);
@@ -689,9 +689,9 @@ include 'header.php';
                                 em.process as emp_process,
                                 pm.process_name
                                FROM leave_applications la
-                               JOIN employee_master em ON la.employee_username = em.employee_username
+                               JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                                LEFT JOIN process_master pm ON la.process = pm.process_id
-                               WHERE em.user_role_id IN (2, 3, 9, 10) 
+                               WHERE (em.user_role_id IN (2, 3, 9, 10, 18) OR em.team_id IN (8, 9)) 
                                AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                                $status_condition
                                $type_condition

@@ -9,7 +9,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 
 $cePages = ['mail_subject_master.php', 'jobs.php', 'ce_assign_tm.php', 'jobmgmt_ce.php', 'ce_meeting.php'];
 $lePages = ['alljobs.php', 'le_assign_tm.php', 'jobmgmt_le.php', 'le_meeting.php'];
-$tsPages = ['pag_assign_tm.php', 'jobmgmt_pag.php', 'ts_meeting.php'];
+$tsPages = ['ts_mail_subject_master.php', 'ts_jobs.php', 'pag_assign_tm.php', 'jobmgmt_pag.php', 'ts_meeting.php'];
 $qcPages = ['qc_assign_tm.php', 'qc_crx_assign_tm.php', 'jobmgmt_qc.php', 'qc_meeting.php'];
 $apPages = ['ap_mail_subject_master.php', 'ap_jobs.php', 'ap_assign.php', 'jobmgmt_ap.php', 'ap_meeting.php'];
 $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_report.php'];
@@ -79,12 +79,12 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
     <a href="#" class="<?= in_array($currentPage, $tsPages) ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> TS</a>
     <ul class="nav-dropdown">
         <li>
-            <a href="<?= $subtl_prefix ?>mail_subject_master.php" class="<?= $currentPage === 'mail_subject_master.php' ? 'active' : '' ?>">
+            <a href="<?= $subtl_prefix ?>ts_mail_subject_master.php" class="<?= $currentPage === 'ts_mail_subject_master.php' ? 'active' : '' ?>">
                 <i class="fas fa-envelope"></i> Job Entry
             </a>
         </li>
         <li>
-            <a href="<?= $subtl_prefix ?>jobs.php" class="<?= $currentPage === 'jobs.php' ? 'active' : '' ?>">
+            <a href="<?= $subtl_prefix ?>ts_jobs.php" class="<?= $currentPage === 'ts_jobs.php' ? 'active' : '' ?>">
                 <i class="fas fa-tasks"></i> Manage Jobs
             </a>
         </li>
