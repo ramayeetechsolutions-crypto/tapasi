@@ -88,7 +88,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         $client_team_raw = trim($r[21] ?? 'Common'); // V: Legacy Client Type
                         $off = 0;
                     }
-                    $client_team = in_array($client_team_raw, ['UQ', 'XML', 'Common'], true) ? $client_team_raw : 'Common';
+                    if ($client_team_raw === 'Common') $client_team_raw = 'UQ & XML';
+                    $client_team = in_array($client_team_raw, ['UQ', 'XML', 'UQ & XML', 'WK', 'WK XML'], true) ? $client_team_raw : 'UQ & XML';
 
                     $country = trim($r[1 + $off] ?? 'India');         // Country
                     $currency = trim($r[2 + $off] ?? '');             // Currency
@@ -277,9 +278,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $frequency = $mysqli->real_escape_string(trim($_POST['frequency'] ?? ''));
         $link = $mysqli->real_escape_string(trim($_POST['link'] ?? ''));
         $payment_mode = $mysqli->real_escape_string(trim($_POST['payment_mode'] ?? ''));
-        $client_team = trim($_POST['client_team'] ?? 'Common');
-        if (!in_array($client_team, ['UQ', 'XML', 'Common'], true)) {
-            $client_team = 'Common';
+        $client_team = trim($_POST['client_team'] ?? 'UQ & XML');
+        if ($client_team === 'Common') $client_team = 'UQ & XML';
+        if (!in_array($client_team, ['UQ', 'XML', 'UQ & XML', 'WK', 'WK XML'], true)) {
+            $client_team = 'UQ & XML';
         }
         $client_team = $mysqli->real_escape_string($client_team);
         $status = trim($_POST['status'] ?? 'Active');
@@ -369,9 +371,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $frequency = trim($_POST['frequency'] ?? '');
             $link = trim($_POST['link'] ?? '');
             $payment_mode = trim($_POST['payment_mode'] ?? '');
-            $client_team = trim($_POST['client_team'] ?? 'Common');
-            if (!in_array($client_team, ['UQ', 'XML', 'Common'], true)) {
-                $client_team = 'Common';
+            $client_team = trim($_POST['client_team'] ?? 'UQ & XML');
+            if ($client_team === 'Common') $client_team = 'UQ & XML';
+            if (!in_array($client_team, ['UQ', 'XML', 'UQ & XML', 'WK', 'WK XML'], true)) {
+                $client_team = 'UQ & XML';
             }
             $status = trim($_POST['status'] ?? 'Active');
             if (!in_array($status, ['Active', 'Passive', 'Inactive'])) {
@@ -607,10 +610,14 @@ if (in_array($fstatus, ['Active', 'Passive', 'Inactive'])) {
     $params[] = $fstatus;
     $types .= 's';
 }
-if (in_array($fclient_team, ['UQ', 'XML', 'Common'], true)) {
-    $cond[] = "COALESCE(NULLIF(cm.client_team, ''), 'Common') = ?";
-    $params[] = $fclient_team;
-    $types .= 's';
+if (in_array($fclient_team, ['UQ', 'XML', 'UQ & XML', 'WK', 'WK XML'], true)) {
+    if ($fclient_team === 'UQ & XML') {
+        $cond[] = "COALESCE(NULLIF(cm.client_team, ''), 'UQ & XML') IN ('UQ & XML', 'Common')";
+    } else {
+        $cond[] = "cm.client_team = ?";
+        $params[] = $fclient_team;
+        $types .= 's';
+    }
 }
 
 if ($cond) {
@@ -981,13 +988,16 @@ require 'header.php';
                         </select>
                     </div>
 
-                    <!-- Client Type (UQ / XML / Common) -->
+                    <!-- Client Type (UQ / XML / UQ & XML / WK / WK XML) -->
                     <div class="col-md-3">
                         <label class="form-label small">Client Type</label>
+                        <?php $curr_ct = ($editClient['client_team'] ?? 'UQ & XML'); if ($curr_ct === '' || $curr_ct === 'Common') $curr_ct = 'UQ & XML'; ?>
                         <select name="client_team" class="form-select form-select-sm">
-                            <option value="Common" <?= ($editClient['client_team'] ?? 'Common')==='Common'?'selected':'' ?>>Common</option>
-                            <option value="UQ" <?= ($editClient['client_team'] ?? '')==='UQ'?'selected':'' ?>>UQ</option>
-                            <option value="XML" <?= ($editClient['client_team'] ?? '')==='XML'?'selected':'' ?>>XML</option>
+                            <option value="UQ" <?= $curr_ct==='UQ'?'selected':'' ?>>UQ</option>
+                            <option value="XML" <?= $curr_ct==='XML'?'selected':'' ?>>XML</option>
+                            <option value="UQ & XML" <?= $curr_ct==='UQ & XML'?'selected':'' ?>>UQ &amp; XML</option>
+                            <option value="WK" <?= $curr_ct==='WK'?'selected':'' ?>>WK</option>
+                            <option value="WK XML" <?= $curr_ct==='WK XML'?'selected':'' ?>>WK XML</option>
                         </select>
                     </div>
 
@@ -1088,7 +1098,9 @@ require 'header.php';
                         <option value="">Sort by Client Type</option>
                         <option value="UQ" <?= $fclient_team==='UQ'?'selected':'' ?>>UQ</option>
                         <option value="XML" <?= $fclient_team==='XML'?'selected':'' ?>>XML</option>
-                        <option value="Common" <?= $fclient_team==='Common'?'selected':'' ?>>Common</option>
+                        <option value="UQ & XML" <?= $fclient_team==='UQ & XML'?'selected':'' ?>>UQ &amp; XML</option>
+                        <option value="WK" <?= $fclient_team==='WK'?'selected':'' ?>>WK</option>
+                        <option value="WK XML" <?= $fclient_team==='WK XML'?'selected':'' ?>>WK XML</option>
                     </select>
                 </div>
                 <div class="col-md-2">
@@ -1158,8 +1170,8 @@ require 'header.php';
                             <td class="text-muted text-center sticky-left-col"><?= $i ?></td>
                             <td class="sticky-left-col">
                                 <?php
-                                    $ct_val = trim((string)($row['client_team'] ?? 'Common'));
-                                    if ($ct_val === '') $ct_val = 'Common';
+                                    $ct_val = trim((string)($row['client_team'] ?? 'UQ & XML'));
+                                    if ($ct_val === '' || $ct_val === 'Common') $ct_val = 'UQ & XML';
                                 ?>
                                 <span class="badge bg-light text-dark border"><?= h($ct_val) ?></span>
                             </td>
@@ -1167,7 +1179,7 @@ require 'header.php';
                             <td class="sticky-left-col"><strong><?= h($row['currency'] ?? '') ?></strong></td>
                             <td class="sticky-left-col"><?= h($row['payment'] ?? '') ?></td>
                             <td class="sticky-left-col sticky-left-last"><?= h($row['frequency'] ?? '') ?></td>
-                            <td><span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25"><?= !empty($row['date']) ? h($row['date']) : '—'; ?></span></td>
+                            <td><span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25"><?= !empty($row['date']) ? h($row['date']) : 'â€”'; ?></span></td>
                             <td><strong><?= h($row['initial']) ?></strong></td>
                             <td class="fw-bold text-primary"><?= h($row['client_name']) ?></td>
                             <td><?= h($row['team_client_name'] ?? '') ?></td>

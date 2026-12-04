@@ -24,7 +24,7 @@ function h($s) {
 }
 
 function formatDate($d) {
-    if (empty($d) || $d === '0000-00-00' || $d === '0000-00-00 00:00:00') return '—';
+    if (empty($d) || $d === '0000-00-00' || $d === '0000-00-00 00:00:00') return 'â€”';
     return date('d-m-Y', strtotime($d));
 }
 
@@ -60,18 +60,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         if ($action === 'edit') {
             $mail_id = (int)($_POST['mail_id'] ?? 0);
-            // Safety check: Don't update if it's already in jobs
-            $check = $mysqli->prepare("SELECT COUNT(*) FROM jobs WHERE mail_subject COLLATE utf8mb4_general_ci = (SELECT mail_subject COLLATE utf8mb4_general_ci FROM ap_mail_subject_master WHERE mail_id = ?)");
-            $check->bind_param("i", $mail_id);
-            $check->execute();
-            if ($check->get_result()->fetch_row()[0] == 0) {
-                $stmt = $mysqli->prepare("UPDATE ap_mail_subject_master SET mail_subject = ?, date = ?, last_updated = NOW() WHERE mail_id = ?");
-                $stmt->bind_param("ssi", $mail_subject, $date, $mail_id);
-                $stmt->execute();
-                redirect_with(['msg' => "Updated successfully", 'type' => 'success']);
-            } else {
-                redirect_with(['msg' => "Cannot edit: This subject is linked to a job record.", 'type' => 'warning']);
+            $old_stmt = $mysqli->prepare("SELECT mail_subject FROM ap_mail_subject_master WHERE mail_id = ?");
+            $old_stmt->bind_param("i", $mail_id);
+            $old_stmt->execute();
+            $old_row = $old_stmt->get_result()->fetch_assoc();
+            $old_subject = $old_row['mail_subject'] ?? '';
+            $old_stmt->close();
+
+            $stmt = $mysqli->prepare("UPDATE ap_mail_subject_master SET mail_subject = ?, date = ?, last_updated = NOW() WHERE mail_id = ?");
+            $stmt->bind_param("ssi", $mail_subject, $date, $mail_id);
+            $stmt->execute();
+            $stmt->close();
+
+            if ($old_subject !== '' && $old_subject !== $mail_subject) {
+                $upd_jobs = $mysqli->prepare("UPDATE jobs SET mail_subject = ? WHERE mail_subject COLLATE utf8mb4_general_ci = ?");
+                if ($upd_jobs) {
+                    $upd_jobs->bind_param("ss", $mail_subject, $old_subject);
+                    $upd_jobs->execute();
+                    $upd_jobs->close();
+                }
             }
+            redirect_with(['msg' => "Updated successfully", 'type' => 'success']);
         }
     }
     

@@ -33,9 +33,11 @@ if ($t_res && $t_row = $t_res->fetch_assoc()) {
     $sales_team_id = (int)$t_row['team_id'];
 }
 
-// Common team filter condition for Sales Executives (EXCLUDING TL themselves and EXCLUDING UQ/other teams)
+// Exclude Sales Executives (team_id=9 / role=18) and IT (team_id=8) Ã¢â‚¬â€ their Permission & OT approvals go to Super Admin
 $team_filter_sql = "(em.team_id = '$sales_team_id' OR em.reporting_manager = '$tl_user_esc' OR em.reporting_manager = '$tl_name_esc') 
-                    AND em.employee_username != '$tl_user_esc'";
+                    AND em.employee_username != '$tl_user_esc'
+                    AND em.team_id NOT IN (8, 9)
+                    AND em.user_role_id != 18";
 
 // --- 1. HANDLE APPROVAL/REJECTION ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -47,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         // Verify OT claim belongs to a Sales team member
         $verify_query = "SELECT la.*, em.team_id 
                          FROM leave_applications la
-                         JOIN employee_master em ON la.employee_username = em.employee_username
+                         JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                          WHERE la.id = '$ot_id' 
                          AND $team_filter_sql
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
@@ -90,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         
         $verify_query = "SELECT la.id 
                          FROM leave_applications la
-                         JOIN employee_master em ON la.employee_username = em.employee_username
+                         JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                          WHERE la.id IN ($ids_str) 
                          AND $team_filter_sql
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
@@ -159,7 +161,7 @@ $emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name
                          OR em.employee_username IN (
                              SELECT DISTINCT la.employee_username 
                              FROM leave_applications la 
-                             JOIN employee_master em2 ON la.employee_username = em2.employee_username 
+                             JOIN employee_master em2 ON (la.employee_username = em2.employee_username OR la.employee_username = em2.employee_name COLLATE utf8mb4_general_ci) 
                              WHERE ($team_filter_sql) 
                              AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                          )
@@ -383,7 +385,7 @@ include 'header.php';
                             SUM(CASE WHEN la.status = 'Approved' THEN la.total_hours ELSE 0 END) as total_approved_hours,
                             COUNT(DISTINCT la.employee_username) as team_members
                            FROM leave_applications la
-                           JOIN employee_master em ON la.employee_username = em.employee_username
+                           JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                            WHERE $team_filter_sql 
                            AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
             
@@ -594,7 +596,7 @@ include 'header.php';
                                     em.process as emp_process,
                                     pm.process_name
                                    FROM leave_applications la
-                                   JOIN employee_master em ON la.employee_username = em.employee_username
+                                   JOIN employee_master em ON (la.employee_username = em.employee_username OR la.employee_username = em.employee_name COLLATE utf8mb4_general_ci)
                                    LEFT JOIN process_master pm ON la.process = pm.process_id
                                    WHERE $team_filter_sql 
                                    AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')

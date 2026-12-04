@@ -12,39 +12,11 @@ if (!isset($_SESSION['itname']) && !isset($_SESSION['infoname']) && !isset($_SES
     exit; 
 }
 
-$pageTitle = "Client Dashboard";
+$pageTitle = "IT Dashboard";
 $currentPage = "dashboard.php";
 
 // Current user
 $current_user = $_SESSION['username'] ?? 'User';
-
-// TOTAL CLIENTS & STATUS COUNTS (Dynamic and accurate directly from client_master)
-$total_clients = 0;
-$active_clients = 0;
-$passive_clients = 0;
-$inactive_clients = 0;
-
-$status_res = $mysqli->query("SELECT status, COUNT(*) as total FROM client_master GROUP BY status");
-if ($status_res) {
-    while ($row = $status_res->fetch_assoc()) {
-        $st = ucfirst(strtolower(trim((string)($row['status'] ?? ''))));
-        $cnt = (int)($row['total'] ?? 0);
-        $total_clients += $cnt;
-        if ($st === 'Passive') {
-            $passive_clients += $cnt;
-        } elseif ($st === 'Inactive') {
-            $inactive_clients += $cnt;
-        } else {
-            // Default Active or empty to Active
-            $active_clients += $cnt;
-        }
-    }
-}
-
-// Calculate percentages accurately
-$active_percentage = $total_clients > 0 ? round(($active_clients / $total_clients) * 100, 1) : 0;
-$passive_percentage = $total_clients > 0 ? round(($passive_clients / $total_clients) * 100, 1) : 0;
-$inactive_percentage = $total_clients > 0 ? round(($inactive_clients / $total_clients) * 100, 1) : 0;
 
 include 'header.php';
 $current_user = !empty($displayName) ? $displayName : ($current_user ?? 'User');
@@ -228,7 +200,7 @@ $current_user = !empty($displayName) ? $displayName : ($current_user ?? 'User');
         <!-- Header -->
         <div class="page-title-container">
             <div>
-                <h1 class="dashboard-title mb-0 text-white"><i class="fas fa-chart-line me-2"></i>Client Dashboard</h1>
+                <h1 class="dashboard-title mb-0 text-white"><i class="fas fa-home me-2"></i>Welcome</h1>
                 <p class="dashboard-subtitle mb-0 text-white-50 small">
                     Welcome, <strong><?= htmlspecialchars($current_user) ?></strong> • 
                     <?= date('M j, Y') ?>
@@ -239,65 +211,26 @@ $current_user = !empty($displayName) ? $displayName : ($current_user ?? 'User');
             </div>
         </div>
 
-        <!-- Stats Cards -->
-        <div class="row">
-            <!-- Total Clients -->
-            <div class="col-md-3">
-                <div class="stat-card total">
-                    <div class="stat-icon text-primary">
-                        <i class="fas fa-users"></i>
+        <!-- Welcome Information -->
+        <div class="card border-0 shadow mt-4 overflow-hidden" style="border-radius: 16px; background: linear-gradient(135deg, #4361ee 0%, #3a0ca3 55%, #7209b7 100%); color: #ffffff; position: relative;">
+            <div style="position: absolute; top: -40px; right: -40px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); pointer-events: none;"></div>
+            <div style="position: absolute; bottom: -55px; right: 90px; width: 130px; height: 130px; border-radius: 50%; background: rgba(76, 201, 240, 0.14); pointer-events: none;"></div>
+            <div class="card-body p-4 p-md-5 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3" style="position: relative; z-index: 1;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 56px; height: 56px; border-radius: 14px; background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); font-size: 1.5rem; color: #ffd166;">
+                        <i class="fas fa-hand-sparkles"></i>
                     </div>
-                    <div class="stat-number"><?= number_format($total_clients) ?></div>
-                    <div class="stat-label">Total Clients</div>
-                    <div class="stat-percentage total">100% of total</div>
-                    <div class="progress">
-                        <div class="progress-bar bg-primary" style="width: 100%"></div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Active Clients -->
-            <div class="col-md-3">
-                <div class="stat-card active">
-                    <div class="stat-icon text-success">
-                        <i class="fas fa-user-check"></i>
-                    </div>
-                    <div class="stat-number"><?= number_format($active_clients) ?></div>
-                    <div class="stat-label">Active Clients</div>
-                    <div class="stat-percentage active"><?= $active_percentage ?>% of total</div>
-                    <div class="progress">
-                        <div class="progress-bar bg-success" style="width: <?= max(0, min(100, $active_percentage)) ?>%"></div>
+                    <div>
+                        <h4 class="fw-bold mb-1 text-white">Welcome, <?= htmlspecialchars($current_user) ?>!</h4>
+                        <p class="mb-0" style="color: rgba(255, 255, 255, 0.88); font-size: 0.95rem;">
+                            You are logged in to the <strong>IT Portal</strong>. Use the navigation menu above to access your account, employee details, system tools, and reports.
+                        </p>
                     </div>
                 </div>
-            </div>
-            
-            <!-- Passive Clients -->
-            <div class="col-md-3">
-                <div class="stat-card passive">
-                    <div class="stat-icon text-warning">
-                        <i class="fas fa-user-clock"></i>
-                    </div>
-                    <div class="stat-number"><?= number_format($passive_clients) ?></div>
-                    <div class="stat-label">Passive Clients</div>
-                    <div class="stat-percentage passive"><?= $passive_percentage ?>% of total</div>
-                    <div class="progress">
-                        <div class="progress-bar bg-warning" style="width: <?= max(0, min(100, $passive_percentage)) ?>%"></div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Inactive Clients -->
-            <div class="col-md-3">
-                <div class="stat-card inactive">
-                    <div class="stat-icon text-danger">
-                        <i class="fas fa-user-times"></i>
-                    </div>
-                    <div class="stat-number"><?= number_format($inactive_clients) ?></div>
-                    <div class="stat-label">Inactive Clients</div>
-                    <div class="stat-percentage inactive"><?= $inactive_percentage ?>% of total</div>
-                    <div class="progress">
-                        <div class="progress-bar bg-danger" style="width: <?= max(0, min(100, $inactive_percentage)) ?>%"></div>
-                    </div>
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                    <span class="badge px-3 py-2" style="background: rgba(255, 255, 255, 0.18); color: #ffffff; border-radius: 999px; font-weight: 500; font-size: 0.85rem;">
+                        <i class="fas fa-calendar-alt me-1 text-warning"></i> <?= date('l, M j, Y') ?>
+                    </span>
                 </div>
             </div>
         </div>
@@ -305,17 +238,5 @@ $current_user = !empty($displayName) ? $displayName : ($current_user ?? 'User');
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        document.querySelectorAll('.stat-card').forEach(card => {
-            card.addEventListener('mouseenter', function() {
-                this.style.transform = 'translateY(-3px)';
-            });
-            card.addEventListener('mouseleave', function() {
-                this.style.transform = 'translateY(0)';
-            });
-        });
-    });
-</script>
 </body>
 </html>

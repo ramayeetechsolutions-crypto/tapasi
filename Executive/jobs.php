@@ -147,9 +147,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $job_id = (int)($_POST['job_id'] ?? 0);
     $job_date = $_POST['job_date'] ?: date('Y-m-d');
     $client_id = (int)($_POST['client_id'] ?? 0);
-    $journal_name = trim($_POST['journal'] ?? '');
-    $issue_name = trim($_POST['issue'] ?? '');
-    $journal = trim($journal_name . ($issue_name !== '' ? ' ' . $issue_name : ''));
+    $journal = trim($_POST['journal_issue'] ?? '');
+    $journal_name = $journal;
+    $issue_name = '';
     $mail_subject = trim($_POST['mail_subject'] ?? '');
     $notes = trim($_POST['notes'] ?? '');
     $queries = trim($_POST['queries'] ?? '');
@@ -1259,25 +1259,16 @@ require 'header.php';
                             </div>
                             
                             <div class="row g-2">
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label class="form-label">
-                                        Journal <span class="required-asterisk">*</span>
+                                        Journal / Issue <span class="required-asterisk">*</span>
                                     </label>
-                                    <input type="text" name="journal" class="form-control" required 
-                                           value="<?= h($mode === 'edit' ? (!empty($edit_job['journal']) ? $edit_job['journal'] : $edit_job['journal_issue']) : '') ?>" 
-                                           placeholder="e.g., Nature">
-                                </div>
-
-                                <div class="col-md-4">
-                                    <label class="form-label">
-                                        Issue
-                                    </label>
-                                    <input type="text" name="issue" class="form-control" 
-                                           value="<?= h($mode === 'edit' ? ($edit_job['issue'] ?? '') : '') ?>" 
-                                           placeholder="e.g., V25">
+                                    <input type="text" name="journal_issue" class="form-control" required 
+                                           value="<?= h($mode === 'edit' ? (!empty($edit_job['journal_issue']) ? $edit_job['journal_issue'] : trim(($edit_job['journal'] ?? '') . ' ' . ($edit_job['issue'] ?? ''))) : '') ?>" 
+                                           placeholder="e.g., Nature V25">
                                 </div>
                                 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
                                     <label class="form-label">Mail Subject</label>
                                     <input type="text" name="mail_subject" class="form-control" 
                                            value="<?= h($mode === 'edit' ? $edit_job['mail_subject'] : $mail_subject); ?>" 
@@ -1377,7 +1368,7 @@ require 'header.php';
                                     
                                     <div class="info-box">
                                         <i class="fas fa-info-circle"></i>
-                                        Line 1 → Article 1, Line 2 → Article 2, etc. Word count is required.
+                                        Line 1 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Article 1, Line 2 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Article 2, etc. Word count is required.
                                     </div>
                                 </div>
                                 
@@ -1519,8 +1510,7 @@ require 'header.php';
                                 <th>S.No</th>
                                 <th>Date</th>
                                 <th>Client</th>
-                                <th>Journal</th>
-                                <th>Issue</th>
+                                <th>Journal/Issue</th>
                                 <th>Article</th>
                                 <th>Process</th>
                                 <th>Job Assign</th>
@@ -1542,8 +1532,7 @@ require 'header.php';
                                     <td><?= $i; ?></td>
                                     <td><?= formatDate($job['job_date']) ?></td>
                                     <td><?= h($job['team_client_name'] ?: $job['client_name']) ?></td>
-                                    <td><?= h(!empty($job['journal']) ? $job['journal'] : $job['journal_issue']) ?></td>
-                                    <td><?= !empty($job['issue']) ? h($job['issue']) : '<span class="text-muted">-</span>' ?></td>
+                                    <td><?= h(!empty($job['journal_issue']) ? $job['journal_issue'] : trim(($job['journal'] ?? '') . ' ' . ($job['issue'] ?? ''))) ?></td>
                                     <td><?= h($job['article']) ?></td>
                                     <td><?= h($job['job_name']) ?></td>
                                     
@@ -1653,7 +1642,7 @@ require 'header.php';
                                 </tr>
                             <?php endwhile; else: ?>
                                 <tr>
-                                    <td colspan="14" class="text-center py-4 text-muted">
+                                    <td colspan="13" class="text-center py-4 text-muted">
                                         <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
                                         No jobs found
                                     </td>
@@ -1774,7 +1763,7 @@ require 'header.php';
                 return false;
             }
             
-            const journalInput = document.querySelector('input[name="journal"]');
+            const journalInput = document.querySelector('input[name="journal_issue"]');
             if (!journalInput || !journalInput.value.trim()) {
                 alert('Please enter a journal.');
                 e.preventDefault();
