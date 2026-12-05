@@ -242,10 +242,14 @@ $current_ip_count = $ce_ip;
 <main class="main-content">
     
     <div class="page-title-container">
-        <h1><i class="fas fa-chart-line"></i>Dashboard</h1>
+        <div>
+            <h1><i class="fas fa-chart-line"></i>Dashboard</h1>
+            <p class="mb-0 mt-1" style="color: rgba(255,255,255,0.88); font-size: 0.85rem;">Welcome back! <?php echo htmlspecialchars($current_user_name); ?></p>
+        </div>
+        <span class="date-badge bg-white text-dark px-3 py-1 rounded-pill fw-semibold" style="font-size: 0.78rem;">
+            <i class="fas fa-calendar-alt me-1 text-primary"></i> <?= date('d M Y') ?>
+        </span>
     </div>
-    <!-- <p class="page-description">Welcome back! <?php echo $ename;?></p> -->
-     <p class="page-description">Welcome back! <?php echo $current_user_name; ?></p>
 
     
     <!-- ROW 1: CLIENTS -->

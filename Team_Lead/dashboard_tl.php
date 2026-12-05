@@ -377,7 +377,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Total Clients</div>
                     <div class="sys-kpi-value"><?= $total_client_count ?></div>
-                    <div class="sys-kpi-sub">All registered clients</div>
                 </div>
             </div>
         </div>
@@ -387,7 +386,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Active Clients</div>
                     <div class="sys-kpi-value"><?= number_format($active_client_count) ?></div>
-                    <div class="sys-kpi-sub">Currently active</div>
                 </div>
             </div>
         </div>
@@ -397,7 +395,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Passive Clients</div>
                     <div class="sys-kpi-value"><?= number_format($passive_client_count) ?></div>
-                    <div class="sys-kpi-sub">Low recent activity</div>
                 </div>
             </div>
         </div>
@@ -407,7 +404,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Inactive Clients</div>
                     <div class="sys-kpi-value"><?= number_format($inactive_client_count) ?></div>
-                    <div class="sys-kpi-sub">No active jobs</div>
                 </div>
             </div>
         </div>
@@ -421,7 +417,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">CE Words</div>
                     <div class="sys-kpi-value"><?= number_format($total_ce_words) ?></div>
-                    <div class="sys-kpi-sub">Total copyediting volume</div>
                 </div>
             </div>
         </div>
@@ -431,7 +426,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">TS Pages</div>
                     <div class="sys-kpi-value"><?= $total_pag_pages ?></div>
-                    <div class="sys-kpi-sub">Total typesetting pages</div>
                 </div>
             </div>
         </div>
@@ -441,7 +435,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">AP Articles</div>
                     <div class="sys-kpi-value"><?= $total_ap_articles ?></div>
-                    <div class="sys-kpi-sub">Author proof articles</div>
                 </div>
             </div>
         </div>
@@ -451,7 +444,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">XML Articles</div>
                     <div class="sys-kpi-value"><?= $total_xml_articles ?></div>
-                    <div class="sys-kpi-sub">XML workflow articles</div>
                 </div>
             </div>
         </div>
@@ -465,7 +457,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Need to Assign</div>
                     <div class="sys-kpi-value"><?= $need_to_assign_count ?></div>
-                    <div class="sys-kpi-sub"><?= $nta_per ?>% of total jobs</div>
                 </div>
             </div>
         </div>
@@ -475,7 +466,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">In Progress</div>
                     <div class="sys-kpi-value"><?= $in_progress_count ?></div>
-                    <div class="sys-kpi-sub"><?= $ip_per ?>% of total jobs</div>
                 </div>
             </div>
         </div>
@@ -485,7 +475,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Completed</div>
                     <div class="sys-kpi-value"><?= $completed_count ?></div>
-                    <div class="sys-kpi-sub"><?= $c_per ?>% completion rate</div>
                 </div>
             </div>
         </div>
@@ -495,7 +484,6 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Total Jobs</div>
                     <div class="sys-kpi-value"><?= $total_jobs_count ?></div>
-                    <div class="sys-kpi-sub">100% tracked</div>
                 </div>
             </div>
         </div>
