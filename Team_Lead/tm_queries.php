@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require 'db.php';
 session_start();
 ini_set('display_errors', 1);
@@ -151,13 +151,12 @@ if (!$queries) {
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <style>
         body {
-            background-color: #f8f9fa;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
             margin: 0;
             padding: 0;
         }
         .main-content {
-            padding: 20px;
+            padding: 0 16px 24px 16px;
             max-width: 100%;
             margin: 0;
         }
@@ -165,17 +164,18 @@ if (!$queries) {
             padding: 0;
         }
         .table th {
-            /* background-color: #2c3e50; */
-            background-color: #707981 !important; 
-            color: white;
-            border: none;
+            background-color: #6c757d !important;
+            color: #ffffff !important;
+            border-color: #5a6268 !important;
+            white-space: nowrap;
         }
         .table td {
             vertical-align: middle;
         }
         .card {
-            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-            border: 1px solid rgba(0, 0, 0, 0.125);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
             margin-bottom: 20px;
             height: 100%;
         }
@@ -199,74 +199,118 @@ if (!$queries) {
         .status-in_progress { background-color: #0dcaf0; color: #000; }
         .status-resolved { background-color: #198754; color: #fff; }
         .user-info {
-            /* background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); */
-             background-color: #707981 !important;
+            background-color: #6c757d !important;
             color: white;
-            padding: 10px 15px;
-            border-radius: 5px;
-            margin-bottom: 15px;
+            padding: 14px 22px;
+            border-radius: 12px;
+            margin-bottom: 18px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
         }
         .btn-submit {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border: none;
-            color: white;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+            border: none !important;
+            border-radius: 8px !important;
+            color: #ffffff !important;
             width: 100%;
-            padding: 10px;
-            font-size: 16px;
-            font-weight: 600;
+            padding: 10px 16px !important;
+            font-size: 0.88rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
         .btn-submit:hover {
-            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
-            color: white;
+            background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
         }
-        .form-section {
-            background: white;
-            border-radius: 8px;
-            padding: 25px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        }
+        .form-section,
         .table-section {
-            background: white;
-            border-radius: 8px;
-            padding: 25px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            height: calc(100vh - 200px);
-            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+            height: 100%;
         }
         .section-title {
-            color: #2c3e50;
-            border-bottom: 2px solid #667eea;
-            padding-bottom: 10px;
-            margin-bottom: 20px;
-            font-weight: 600;
+            color: #1e293b !important;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+            font-weight: 700 !important;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-title i {
+            color: #2563eb;
         }
         .form-control:focus {
-            border-color: #667eea;
-            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+            border-color: #2563eb;
+            box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.15);
         }
         .filter-card {
-            background: #f8f9fa;
-            border: 1px solid #dee2e6;
-            border-radius: 8px;
-            padding: 15px;
-            margin-bottom: 20px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
         }
         .info-box {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            text-align: center;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #4361ee;
+            color: #1e293b;
+            padding: 12px 14px;
+            border-radius: 10px;
+            margin-bottom: 4px;
+            text-align: left;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .info-box.info-box-name {
+            border-left-color: #06b6d4;
+        }
+        .info-box:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
         }
         .info-box h6 {
-            margin: 0;
-            font-weight: 600;
+            margin: 0 0 3px 0;
+            font-size: 0.72rem !important;
+            font-weight: 600 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: #64748b !important;
+        }
+        .info-box h6 i {
+            color: #4361ee;
+        }
+        .info-box.info-box-name h6 i {
+            color: #0891b2;
         }
         .info-box p {
-            margin: 5px 0 0 0;
-            font-size: 14px;
-            opacity: 0.9;
+            margin: 0;
+            font-size: 0.92rem !important;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .queries-table-wrap {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            overflow-x: auto;
+            overflow-y: auto;
+            max-height: 500px;
+        }
+        .queries-table-wrap .table {
+            width: 100% !important;
+            margin-bottom: 0 !important;
+        }
+        .query-count-badge {
+            font-size: 0.74rem !important;
+            padding: 5px 10px !important;
+            border-radius: 6px !important;
+            font-weight: 600 !important;
         }
         @media (max-width: 768px) {
             .table-section {
@@ -301,16 +345,16 @@ if (!$queries) {
                         <h4 class="section-title"><i class="fas fa-edit me-2"></i>Submit New Query</h4>
                         
                         <!-- User Info Boxes -->
-                        <div class="row mb-4">
+                        <div class="row g-3 mb-3">
                             <div class="col-md-6">
                                 <div class="info-box">
-                                    <h6><i class="fas fa-user me-2"></i>Username</h6>
+                                    <h6><i class="fas fa-user me-1"></i> Username</h6>
                                     <p><?= h($current_username) ?></p>
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="info-box">
-                                    <h6><i class="fas fa-id-badge me-2"></i>Name</h6>
+                                <div class="info-box info-box-name">
+                                    <h6><i class="fas fa-id-badge me-1"></i> Name</h6>
                                     <p><?= h($current_name) ?></p>
                                 </div>
                             </div>
@@ -370,9 +414,9 @@ if (!$queries) {
                 <!-- Right Column: Data Table -->
                 <div class="col-lg-7 col-md-12">
                     <div class="table-section">
-                        <div class="d-flex justify-content-between align-items-center mb-4">
-                            <h4 class="section-title mb-0"><i class="fas fa-list me-2"></i>My Query History</h4>
-                            <span class="badge bg-primary">
+                        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                            <h4 class="section-title mb-0 border-0 pb-0"><i class="fas fa-list me-1"></i>My Query History</h4>
+                            <span class="badge bg-primary query-count-badge">
                                 <?php if($queries): ?>
                                     <?= $queries->num_rows ?> query(ies)
                                 <?php else: ?>
@@ -406,9 +450,9 @@ if (!$queries) {
                         </div>
 
                         <!-- Queries Table -->
-                        <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
-                            <table class="table table-hover align-middle">
-                                <thead class="sticky-top" style="background-color: #2c3e50;">
+                        <div class="table-responsive queries-table-wrap">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="sticky-top">
                                     <tr>
                                         <th width="120">Received Date</th>
                                         <th>Client</th>

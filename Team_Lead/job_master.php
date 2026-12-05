@@ -378,9 +378,9 @@ require 'header.php';
                                 <td class="fw-bold"><?= $i ?></td>
                                 <td class="fw-semibold text-dark"><?= h($row['job_name']) ?></td>
                                 <td>
-                                    <button type="button" class="btn btn-sm <?= $row['status']==='Active' ? 'btn-success' : 'btn-danger' ?>" style="border-radius: 4px; pointer-events: none; padding: 3px 12px; font-size: 12px;">
-                                        <?= h($row['status']) ?>
-                                    </button>
+                                    <span class="badge-status <?= $row['status']==='Active' ? 'badge-active' : 'badge-inactive' ?>" style="pointer-events: none;">
+                                        <i class="fa-solid fa-circle me-1" style="font-size: 0.5rem;"></i> <?= h($row['status']) ?>
+                                    </span>
                                 </td>
                                 <td><?= h($row['job_description']) ?></td>
                                 <td><?= h($row['created_name'] ?: $row['created_by']) ?></td>
