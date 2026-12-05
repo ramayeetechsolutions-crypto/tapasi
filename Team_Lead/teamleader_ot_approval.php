@@ -13,11 +13,31 @@ if (session_status() === PHP_SESSION_NONE) {
 $teamleader_username = $_SESSION['username'] ?? '';
 $teamleader_id = $_SESSION['uid'] ?? 0;
 
-// Get team leader's team
-$tl_query = "SELECT team_id FROM employee_master WHERE employee_username = '$teamleader_username'";
+// Get team leader's team and name
+$safe_tl_username = $mysqli->real_escape_string($teamleader_username);
+$tl_query = "SELECT team_id, employee_name FROM employee_master WHERE employee_username = '$safe_tl_username'";
 $tl_result = $mysqli->query($tl_query);
-$teamleader_data = $tl_result->fetch_assoc();
-$teamleader_team_id = $teamleader_data['team_id'] ?? 0;
+$teamleader_data = $tl_result ? $tl_result->fetch_assoc() : [];
+$teamleader_team_id = (int)($teamleader_data['team_id'] ?? 0);
+$teamleader_name = trim((string)($teamleader_data['employee_name'] ?? ''));
+$safe_tl_name = $mysqli->real_escape_string($teamleader_name);
+
+$tl_match_parts = [];
+$tl_match_parts_em2 = [];
+if ($safe_tl_name !== '') {
+    $tl_match_parts[] = "TRIM(em.reporting_manager) = '$safe_tl_name'";
+    $tl_match_parts_em2[] = "TRIM(em2.reporting_manager) = '$safe_tl_name'";
+}
+if ($safe_tl_username !== '') {
+    $tl_match_parts[] = "TRIM(em.reporting_manager) = '$safe_tl_username'";
+    $tl_match_parts_em2[] = "TRIM(em2.reporting_manager) = '$safe_tl_username'";
+}
+if ($teamleader_team_id > 0) {
+    $tl_match_parts[] = "(em.team_id > 0 AND em.team_id = '$teamleader_team_id')";
+    $tl_match_parts_em2[] = "(em2.team_id > 0 AND em2.team_id = '$teamleader_team_id')";
+}
+$tl_member_condition = !empty($tl_match_parts) ? '(' . implode(' OR ', $tl_match_parts) . ')' : '1=0';
+$tl_member_condition_em2 = !empty($tl_match_parts_em2) ? '(' . implode(' OR ', $tl_match_parts_em2) . ')' : '1=0';
 
 // --- 1. HANDLE APPROVAL/REJECTION ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -31,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          FROM leave_applications la
                          JOIN employee_master em ON la.employee_username = em.employee_username
                          WHERE la.id = '$ot_id' 
-                         AND em.team_id = '$teamleader_team_id' 
+                         AND $tl_member_condition 
                          AND em.user_role_id IN (4, 11) 
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
         $verify_result = $mysqli->query($verify_query);
@@ -73,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          FROM leave_applications la
                          JOIN employee_master em ON la.employee_username = em.employee_username
                          WHERE la.id IN ($ids_str) 
-                         AND em.team_id = '$teamleader_team_id' 
+                         AND $tl_member_condition 
                          AND em.user_role_id IN (4, 11) 
                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                          AND la.status = 'Pending'";
@@ -137,12 +157,12 @@ if ($month_filter != 'all' && is_numeric($month_filter) && (int)$month_filter >=
 // Fetch employee list for filter dropdown
 $emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name 
                       FROM employee_master em 
-                      WHERE (em.team_id = '$teamleader_team_id' AND em.user_role_id IN (4, 11))
+                      WHERE ($tl_member_condition AND em.user_role_id IN (4, 11))
                          OR em.employee_username IN (
                              SELECT DISTINCT la.employee_username 
                              FROM leave_applications la 
                              JOIN employee_master em2 ON la.employee_username = em2.employee_username 
-                             WHERE em2.team_id = '$teamleader_team_id' 
+                             WHERE $tl_member_condition_em2 
                              AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                          )
                       ORDER BY em.employee_name ASC";
@@ -181,7 +201,7 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
                    FROM leave_applications la
                    JOIN employee_master em ON la.employee_username = em.employee_username
                    LEFT JOIN process_master pm ON la.process = pm.process_id
-                   WHERE em.team_id = '$teamleader_team_id' 
+                   WHERE $tl_member_condition 
                    AND em.user_role_id IN (4, 11) 
                    AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                    $status_condition
@@ -476,7 +496,7 @@ include 'header.php';
                         COUNT(DISTINCT la.employee_username) as team_members
                        FROM leave_applications la
                        JOIN employee_master em ON la.employee_username = em.employee_username
-                       WHERE em.team_id = '$teamleader_team_id' 
+                       WHERE $tl_member_condition 
                        AND em.user_role_id IN (4, 11) 
                        AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
         
@@ -689,7 +709,7 @@ include 'header.php';
                                FROM leave_applications la
                                JOIN employee_master em ON la.employee_username = em.employee_username
                                LEFT JOIN process_master pm ON la.process = pm.process_id
-                               WHERE em.team_id = '$teamleader_team_id' 
+                               WHERE $tl_member_condition 
                                AND em.user_role_id IN (4, 11) 
                                AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
                                $status_condition
