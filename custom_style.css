@@ -6826,8 +6826,8 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
 }
 
 .uq-image-page .uq-table td.col-client {
-    min-width: 150px !important;
-    max-width: 195px !important;
+    min-width: 130px !important;
+    max-width: 175px !important;
     text-align: left !important;
     font-weight: 600 !important;
     color: #0f172a !important;
@@ -6835,25 +6835,25 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
 }
 
 .uq-image-page .uq-table td.col-journal {
-    min-width: 135px !important;
-    max-width: 185px !important;
+    min-width: 110px !important;
+    max-width: 165px !important;
     text-align: left !important;
     color: #334155 !important;
     word-break: break-word !important;
 }
 
 .uq-image-page .uq-table td.col-article {
-    width: 105px !important;
-    min-width: 95px !important;
-    max-width: 120px !important;
+    width: 90px !important;
+    min-width: 80px !important;
+    max-width: 110px !important;
     font-weight: 600 !important;
     color: #0f172a !important;
     font-variant-numeric: tabular-nums !important;
 }
 
 .uq-image-page .uq-table td.col-path {
-    min-width: 150px !important;
-    max-width: 220px !important;
+    min-width: 100px !important;
+    max-width: 185px !important;
     text-align: left !important;
     color: #475569 !important;
     font-size: 0.74rem !important;
@@ -6862,8 +6862,8 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
 }
 
 .uq-image-page .uq-table td.col-remarks {
-    min-width: 145px !important;
-    max-width: 200px !important;
+    min-width: 100px !important;
+    max-width: 175px !important;
     text-align: left !important;
     color: #475569 !important;
     word-break: break-word !important;
@@ -6881,96 +6881,83 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
     white-space: nowrap !important;
 }
 
-/* Task Status Pills & Interactive Controls (Solid Bold Colors Without Hover) */
-.uq-image-page .uq-task-pill {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 6px !important;
-    padding: 4px 12px !important;
-    border-radius: 9999px !important;
-    font-size: 0.74rem !important;
-    font-weight: 600 !important;
-    line-height: 1.25 !important;
-    white-space: nowrap !important;
-    border: 1px solid transparent !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
-}
-
-.uq-image-page .uq-task-pill .uq-dot {
-    width: 6px !important;
-    height: 6px !important;
-    border-radius: 50% !important;
-    flex-shrink: 0 !important;
-}
-
-.uq-image-page .uq-task-pill.uq-pill-unassigned {
-    background: #0d6efd !important;
+/* Task Status Cells (Full-Cell Solid Box Colors Matching Image Team Reference) */
+.uq-image-page .uq-table tbody td.bg-cell-unassigned,
+.uq-image-page .uq-table tbody tr:hover td.bg-cell-unassigned {
     background-color: #0d6efd !important;
-    border-color: #0d6efd !important;
+    background: #0d6efd !important;
     color: #ffffff !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    border-left: 1px solid #dee2e6 !important;
+    border-right: 1px solid #dee2e6 !important;
+    border-bottom: 1px solid #dee2e6 !important;
+    box-shadow: none !important;
 }
-.uq-image-page .uq-task-pill.uq-pill-unassigned .uq-dot { background-color: #ffffff !important; }
 
-.uq-image-page .uq-task-pill.uq-pill-unassigned:hover .uq-dot {
-    background-color: #ffffff !important;
-}
-
-.uq-image-page .uq-task-pill.uq-pill-assigned {
-    background: #fd7e14 !important;
+.uq-image-page .uq-table tbody td.bg-cell-assigned,
+.uq-image-page .uq-table tbody tr:hover td.bg-cell-assigned {
     background-color: #fd7e14 !important;
-    border-color: #fd7e14 !important;
+    background: #fd7e14 !important;
     color: #ffffff !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    border-left: 1px solid #dee2e6 !important;
+    border-right: 1px solid #dee2e6 !important;
+    border-bottom: 1px solid #dee2e6 !important;
+    box-shadow: none !important;
 }
-.uq-image-page .uq-task-pill.uq-pill-assigned .uq-dot { background-color: #ffffff !important; }
 
-.uq-image-page .uq-task-pill.uq-pill-assigned:hover .uq-dot {
-    background-color: #ffffff !important;
-}
-
-.uq-image-page .uq-task-pill.uq-pill-completed {
-    background: #198754 !important;
+.uq-image-page .uq-table tbody td.bg-cell-completed,
+.uq-image-page .uq-table tbody tr:hover td.bg-cell-completed {
     background-color: #198754 !important;
-    border-color: #198754 !important;
+    background: #198754 !important;
     color: #ffffff !important;
-}
-.uq-image-page .uq-task-pill.uq-pill-completed .uq-dot { background-color: #ffffff !important; }
-
-.uq-image-page .uq-task-pill.uq-pill-completed:hover .uq-dot {
-    background-color: #ffffff !important;
-}
-
-.uq-image-page .uq-task-pill.uq-pill-na {
-    background: #6c757d !important;
-    background-color: #6c757d !important;
-    border-color: #6c757d !important;
-    color: #ffffff !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    border-left: 1px solid #dee2e6 !important;
+    border-right: 1px solid #dee2e6 !important;
+    border-bottom: 1px solid #dee2e6 !important;
+    box-shadow: none !important;
 }
 
-/* Unassigned Interactive Controls inside Task Cells (Solid Colors Without Hover) */
+.uq-image-page .uq-table tbody td.bg-cell-na,
+.uq-image-page .uq-table tbody tr:hover td.bg-cell-na {
+    background-color: #f8f9fa !important;
+    background: #f8f9fa !important;
+    color: #212529 !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+    border-left: 1px solid #dee2e6 !important;
+    border-right: 1px solid #dee2e6 !important;
+    border-bottom: 1px solid #dee2e6 !important;
+    box-shadow: none !important;
+}
+
+/* Unassigned Interactive Controls inside Task Cells */
 .uq-image-page .uq-assign-pill-btn {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 5px !important;
-    padding: 4px 14px !important;
+    padding: 4px 16px !important;
     border-radius: 9999px !important;
     font-size: 0.74rem !important;
-    font-weight: 600 !important;
-    background: #0d6efd !important;
-    background-color: #0d6efd !important;
-    border: 1px solid #0d6efd !important;
-    color: #ffffff !important;
-    box-shadow: 0 1px 3px rgba(13, 110, 253, 0.24) !important;
+    font-weight: 700 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    border: none !important;
+    color: #0d6efd !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14) !important;
     cursor: pointer !important;
-    transition: background-color 0.16s ease, border-color 0.16s ease !important;
+    transition: opacity 0.15s ease, transform 0.15s ease !important;
 }
 
 .uq-image-page .uq-assign-pill-btn:hover {
-    background: #0b5ed7 !important;
-    background-color: #0b5ed7 !important;
-    border-color: #0a58ca !important;
-    color: #ffffff !important;
+    background: #f8f9fa !important;
+    background-color: #f8f9fa !important;
+    color: #0a58ca !important;
+    transform: translateY(-1px) !important;
 }
 
 .uq-image-page .uq-inline-complete {
@@ -6978,27 +6965,25 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
     align-items: center !important;
     justify-content: center !important;
     gap: 5px !important;
-    padding: 3px 8px !important;
-    border-radius: 8px !important;
-    background: #fd7e14 !important;
-    background-color: #fd7e14 !important;
-    border: 1px solid #fd7e14 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
 }
 
 .uq-image-page .uq-inline-complete .uq-assignee-name {
     font-size: 0.74rem !important;
-    font-weight: 600 !important;
+    font-weight: 700 !important;
     color: #ffffff !important;
     white-space: nowrap !important;
 }
 
 .uq-image-page .uq-inline-complete input.form-control {
-    width: 44px !important;
+    width: 42px !important;
     height: 24px !important;
     font-size: 0.74rem !important;
     padding: 0 4px !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 5px !important;
+    border: 1px solid #ffffff !important;
+    border-radius: 4px !important;
     background: #ffffff !important;
     color: #0f172a !important;
     text-align: center !important;
@@ -7008,16 +6993,16 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
     width: 24px !important;
     height: 24px !important;
     padding: 0 !important;
-    border-radius: 5px !important;
+    border-radius: 4px !important;
     background: #ffffff !important;
-    border: 1px solid #ffffff !important;
-    color: #198754 !important;
+    border: none !important;
+    color: #fd7e14 !important;
     font-weight: 700 !important;
     font-size: 0.78rem !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease !important;
+    transition: background-color 0.16s ease, color 0.16s ease !important;
 }
 
 .uq-image-page .uq-inline-complete .uq-tick-btn:hover {
@@ -7083,7 +7068,11 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
     background: #f59e0b !important;
     border-color: #f59e0b !important;
 }
-.uq-image-page .uq-icon-btn.uq-icon-assign i { color: #ffffff !important; }
+
+.uq-image-page .uq-icon-btn.uq-icon-assign i {
+    color: #ffffff !important;
+}
+
 .uq-image-page .uq-icon-btn.uq-icon-assign:hover {
     background: #d97706 !important;
     border-color: #d97706 !important;

@@ -184,7 +184,7 @@ function formatDateTimeDisp($dt) {
 
 function getUserColorClass($val) {
     $v = trim((string)$val);
-    if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) return '';
+    if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) return 'bg-cell-na';
     if ($v === '' || $v === '-') return 'bg-cell-unassigned';
     $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
     if (empty($tokens)) return 'bg-cell-unassigned';
@@ -198,21 +198,16 @@ function getUserColorClass($val) {
 }
 
 function getUserCellStyle($cls) {
-    return '';
-}
-
-function renderTaskStatusPill($val, $cls) {
-    $disp = renderUserVal($val);
     if ($cls === 'bg-cell-unassigned') {
-        return '<span class="uq-task-pill uq-pill-unassigned"><span class="uq-dot"></span>' . $disp . '</span>';
+        return '--bs-table-bg:#0d6efd;--bs-table-accent-bg:transparent;background-color:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
     }
     if ($cls === 'bg-cell-assigned') {
-        return '<span class="uq-task-pill uq-pill-assigned"><span class="uq-dot"></span>' . $disp . '</span>';
+        return '--bs-table-bg:#fd7e14;--bs-table-accent-bg:transparent;background-color:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
     }
     if ($cls === 'bg-cell-completed') {
-        return '<span class="uq-task-pill uq-pill-completed"><span class="uq-dot"></span>' . $disp . '</span>';
+        return '--bs-table-bg:#198754;--bs-table-accent-bg:transparent;background-color:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
     }
-    return '<span class="uq-task-pill uq-pill-na">' . $disp . '</span>';
+    return '--bs-table-bg:#f8f9fa;--bs-table-accent-bg:transparent;background-color:#f8f9fa !important;color:#212529 !important;font-weight:500 !important;';
 }
 
 function renderUserVal($val) {
@@ -513,9 +508,9 @@ require 'header.php';
                                     <td class="col-article"><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
                                     <td><?= $inst_disp !== '-' ? '<span class="uq-inst-chip">' . h($inst_disp) . '</span>' : '<span class="text-muted">-</span>' ?></td>
                                     <td class="col-path"><?= h($path_disp) ?></td>
-                                    <td><?= renderTaskStatusPill($row['_valImg'], $row['_clsImg']) ?></td>
-                                    <td><?= renderTaskStatusPill($row['_valTbl'], $row['_clsTbl']) ?></td>
-                                    <td><?= renderTaskStatusPill($row['_valWp'], $row['_clsWp']) ?></td>
+                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderUserVal($row['_valImg']) ?></td>
+                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderUserVal($row['_valTbl']) ?></td>
+                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderUserVal($row['_valWp']) ?></td>
                                     <td class="col-datetime"><?= h($desp_disp) ?></td>
                                     <td class="col-remarks"><?= h($remarks_disp) ?></td>
                                     <td class="text-nowrap">

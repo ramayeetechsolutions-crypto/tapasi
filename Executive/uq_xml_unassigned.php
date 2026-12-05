@@ -181,7 +181,17 @@ function getUserColorClass($val) {
 }
 
 function getUserCellStyle($cls) {
-    return '';
+    $reset = '--bs-table-bg:transparent;--bs-table-accent-bg:transparent;--bs-table-bg-state:transparent;--bs-table-bg-type:transparent;box-shadow:none !important;vertical-align:middle !important;';
+    if ($cls === 'bg-cell-unassigned') {
+        return $reset . 'background-color:#0d6efd !important;background:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
+    }
+    if ($cls === 'bg-cell-assigned') {
+        return $reset . 'background-color:#fd7e14 !important;background:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
+    }
+    if ($cls === 'bg-cell-completed') {
+        return $reset . 'background-color:#198754 !important;background:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
+    }
+    return $reset . 'background-color:#f8f9fa !important;background:#f8f9fa !important;color:#212529 !important;font-weight:500 !important;';
 }
 
 function renderUserVal($val) {
@@ -233,12 +243,12 @@ function renderUnassignedTaskCell($val, $cls, $jid, $field, $current_user) {
     global $emp_lookup;
     $v = trim((string)$val);
     if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) {
-        return '<span class="uq-task-pill uq-pill-na">N/A</span>';
+        return 'N/A';
     }
     if ($cls === 'bg-cell-unassigned') {
         return '<button type="button" class="uq-assign-pill-btn" '
             . 'onclick="assignTask(' . (int)$jid . ', \'' . h($field) . '\')">'
-            . '<i class="fas fa-user-plus"></i> Assign</button>';
+            . 'Assign</button>';
     }
     if ($cls === 'bg-cell-assigned') {
         $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
@@ -254,9 +264,9 @@ function renderUnassignedTaskCell($val, $cls, $jid, $field, $current_user) {
                 . 'onclick="completeTask(' . (int)$jid . ', \'' . h($field) . '\')" title="Complete Task">✓</button>'
                 . '</div>';
         }
-        return '<span class="uq-task-pill uq-pill-assigned"><span class="uq-dot"></span>' . renderUserVal($v) . '</span>';
+        return '<span class="fw-semibold text-white" style="font-size:11.5px;">' . renderUserVal($v) . '</span>';
     }
-    return '<span class="uq-task-pill uq-pill-completed"><span class="uq-dot"></span>' . renderUserVal($v) . '</span>';
+    return '<span class="text-white" style="font-size:11.5px; font-weight:700;">' . renderUserVal($v) . '</span>';
 }
 
 $search         = trim($_GET['search'] ?? '');
@@ -511,9 +521,9 @@ require 'header.php';
                                     <td>
                                         <input type="text" id="path_<?= $jid ?>" class="form-control form-control-sm" style="min-width:150px; font-size:0.76rem;" value="<?= h($path_val) ?>">
                                     </td>
-                                    <td><?= renderUnassignedTaskCell($row['_valImg'], $row['_clsImg'], $jid, 'Image_user', $current_user) ?></td>
-                                    <td><?= renderUnassignedTaskCell($row['_valTbl'], $row['_clsTbl'], $jid, 'Table_user', $current_user) ?></td>
-                                    <td><?= renderUnassignedTaskCell($row['_valWp'], $row['_clsWp'], $jid, 'WPContent_user', $current_user) ?></td>
+                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderUnassignedTaskCell($row['_valImg'], $row['_clsImg'], $jid, 'Image_user', $current_user) ?></td>
+                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderUnassignedTaskCell($row['_valTbl'], $row['_clsTbl'], $jid, 'Table_user', $current_user) ?></td>
+                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderUnassignedTaskCell($row['_valWp'], $row['_clsWp'], $jid, 'WPContent_user', $current_user) ?></td>
                                     <td class="col-datetime"><?= h($desp_disp) ?></td>
                                     <td>
                                         <input type="text" id="remarks_<?= $jid ?>" class="form-control form-control-sm" style="min-width:150px; font-size:0.76rem;" value="<?= h($remarks_val) ?>">
