@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -666,7 +666,7 @@ require 'header.php';
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Global Tapasi Stylesheet -->
-    <link rel="stylesheet" href="../custom_style.css">
+    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <style>
         * {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

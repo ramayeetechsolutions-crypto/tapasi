@@ -576,7 +576,7 @@ require 'header.php';
             border-right: 1px solid #dee2e6 !important;
             border-left: none !important;
             font-weight: 600;
-            font-size: 11px !important;
+            font-size: 0.74rem !important;
             text-transform: uppercase;
             letter-spacing: 0.025em;
             padding: 6px 8px !important;
@@ -596,7 +596,7 @@ require 'header.php';
         .table-sticky-assign tbody td {
             vertical-align: middle !important;
             padding: 4px 6px !important;
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
             color: #334155 !important;
             border-top: none !important;
             border-bottom: 1px solid #dee2e6 !important;
@@ -614,18 +614,18 @@ require 'header.php';
 
         .table tbody td *,
         .table-sticky-assign tbody td * {
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
         }
 
         .table tbody td small,
         .table-sticky-assign tbody td small {
-            font-size: 9px !important;
+            font-size: 0.72rem !important;
             line-height: 1.1 !important;
         }
 
         .table .badge,
         .table-sticky-assign .badge {
-            font-size: 10px !important;
+            font-size: 0.72rem !important;
             padding: 2px 6px !important;
             font-weight: 600 !important;
             border-radius: 4px !important;
@@ -897,7 +897,7 @@ require 'header.php';
                             <th>CE Moved Dt</th>
                             <th>Rec. Date</th>
                             <th>Client</th>
-                            <th>Journal</th>
+                            <th class="col-journal" style="width: 110px; min-width: 110px; max-width: 110px;">Journal</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>EQN</th>
                             <th>Pages</th>
@@ -945,7 +945,7 @@ require 'header.php';
                                     
                                     <!-- Job Info -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
-                                    <td><?= h($row['journal_issue'] ?? $row['jobs_issue'] ?? 'N/A') ?></td>
+                                    <td class="col-journal" style="width: 110px; min-width: 110px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['journal_issue'] ?? $row['jobs_issue'] ?? '') ?>"><?= h($row['journal_issue'] ?? $row['jobs_issue'] ?? 'N/A') ?></td>
                                     <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['article'] ?? $row['jobs_article'] ?? '') ?>"><?= h($row['article'] ?? $row['jobs_article'] ?? 'N/A') ?></td>
                                     
                                     <!-- Counts -->

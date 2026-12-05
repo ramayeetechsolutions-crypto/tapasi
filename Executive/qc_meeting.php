@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
@@ -778,7 +778,7 @@ if (!empty($team_data)) {
             background-color: #5e6b77 !important; 
             color: #ffffff !important;
             font-weight: 600;
-            font-size: 11px !important;
+            font-size: 0.74rem !important;
             text-transform: uppercase;
             letter-spacing: 0.025em;
             padding: 6px 8px !important;
@@ -798,7 +798,7 @@ if (!empty($team_data)) {
         .table td,
         .table tbody td {
             padding: 4px 6px !important;
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
             color: #334155 !important;
             vertical-align: middle !important;
             border-top: none !important;
@@ -814,16 +814,16 @@ if (!empty($team_data)) {
         }
 
         .table tbody td * {
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
         }
 
         .table tbody td small {
-            font-size: 9px !important;
+            font-size: 0.72rem !important;
             line-height: 1.1 !important;
         }
 
         .table .badge {
-            font-size: 10px !important;
+            font-size: 0.72rem !important;
             padding: 2px 6px !important;
             font-weight: 600 !important;
             border-radius: 4px !important;

@@ -1909,7 +1909,8 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
     }
     // --- INSERT THE DELETE FUNCTION HERE ---
     function deleteJob(jobId) {
-        if (confirm("Are you sure you want to delete this record? This action cannot be undone.")) {
+        var msg = "Are you sure you want to delete this record? This action cannot be undone.";
+        var proceed = function () {
             const form = document.createElement('form');
             form.method = 'POST';
             form.innerHTML = `
@@ -1918,6 +1919,11 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
             `;
             document.body.appendChild(form);
             form.submit();
+        };
+        if (typeof window.saConfirmDelete === 'function') {
+            window.saConfirmDelete(msg, proceed);
+        } else if (confirm(msg)) {
+            proceed();
         }
     }
     </script>

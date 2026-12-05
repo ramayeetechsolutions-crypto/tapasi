@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || $datetime == '0000-00-00 00:00:00' || $datetime == '0000-00-00') return '—';
@@ -207,16 +207,16 @@ table td { vertical-align: middle; padding: 6px 8px; font-size: 0.85rem; }
 function getStatusBadge($status) {
     $st = trim((string)$status);
     if (empty($st) || $st === 'Need to Assign') {
-        return '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Need to Assign</span>';
+        return '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
     }
     if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
-        return '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Completed</span>';
+        return '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     }
     if (strcasecmp($st, 'Pending') === 0) {
-        return '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Pending</span>';
+        return '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     }
     $label = (strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0) ? 'In Progress' : h($st);
-    return '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">' . $label . '</span>';
+    return '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
 }
 ?>
 
@@ -228,11 +228,47 @@ function getStatusBadge($status) {
     </div>
 
     <!-- Dashboard Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3"><div class="dashboard-card card-total"><div class="count"><?= $status_counts['Total'] ?></div><div class="label">Total AP Jobs</div></div></div>
-        <div class="col-md-3"><div class="dashboard-card card-completed"><div class="count"><?= $status_counts['Completed'] ?></div><div class="label">AP Completed</div></div></div>
-        <div class="col-md-3"><div class="dashboard-card card-progress"><div class="count"><?= $status_counts['In Progress'] ?></div><div class="label">AP In Progress</div></div></div>
-        <div class="col-md-3"><div class="dashboard-card card-pending"><div class="count"><?= $status_counts['Need to Assign'] ?></div><div class="label">AP Need to Assign</div></div></div>
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-clipboard-list"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total AP Jobs</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Total'] ?></div>
+                    <div class="sys-kpi-sub">All AP jobs</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">AP Completed</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Completed'] ?></div>
+                    <div class="sys-kpi-sub">Finished jobs</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">AP In Progress</div>
+                    <div class="sys-kpi-value"><?= $status_counts['In Progress'] ?></div>
+                    <div class="sys-kpi-sub">Currently active</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">AP Need to Assign</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Need to Assign'] ?></div>
+                    <div class="sys-kpi-sub">Awaiting assignment</div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Filter Form -->

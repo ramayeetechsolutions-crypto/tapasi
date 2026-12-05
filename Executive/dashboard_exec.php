@@ -190,9 +190,14 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 <main class="main-content">
     
     <div class="page-title-container">
-        <h1><i class="fas fa-chart-line"></i>Dashboard</h1>
+        <div>
+            <h1><i class="fas fa-chart-line"></i>Dashboard</h1>
+            <p class="mb-0 mt-1" style="color: rgba(255,255,255,0.88); font-size: 0.85rem;">Welcome back! <?php echo htmlspecialchars($ename); ?></p>
+        </div>
+        <span class="date-badge bg-white text-dark px-3 py-1 rounded-pill fw-semibold" style="font-size: 0.78rem;">
+            <i class="fas fa-calendar-alt me-1 text-primary"></i> <?= date('d M Y') ?>
+        </span>
     </div>
-    <p class="page-description">Welcome back! <?php echo htmlspecialchars($ename); ?></p>
     
     <!-- Weekly Target Section -->
     <div class="row mb-4">
@@ -267,7 +272,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     </div>
     
     <div class="stats-cards">
-        <div class="stat-card">
+        <div class="stat-card card-clients">
             <div class="stat-icon clients">
                 <i class="fas fa-users"></i>
             </div>
@@ -277,8 +282,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="stat-card">
-            <div class="stat-icon" style="background:#f39c12">
+        <div class="stat-card card-passive">
+            <div class="stat-icon passive">
                 <i class="fas fa-user-clock"></i>
             </div>
             <div class="stat-info">
@@ -287,7 +292,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="stat-card">
+        <div class="stat-card card-pending">
             <div class="stat-icon pending">
                 <i class="fas fa-clock"></i>
             </div>
@@ -297,8 +302,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="stat-card">
-            <div class="stat-icon progress">
+        <div class="stat-card card-progress">
+            <div class="stat-icon in-progress">
                 <i class="fas fa-spinner"></i>
             </div>
             <div class="stat-info">
@@ -307,7 +312,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="stat-card">
+        <div class="stat-card card-completed">
             <div class="stat-icon completed">
                 <i class="fas fa-check-circle"></i>
             </div>
@@ -317,7 +322,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="stat-card">
+        <div class="stat-card card-today">
             <div class="stat-icon today">
                 <i class="fas fa-calendar-day"></i>
             </div>
@@ -327,7 +332,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
         
-        <div class="stat-card">
+        <div class="stat-card card-total">
             <div class="stat-icon total">
                 <i class="fas fa-tasks"></i>
             </div>
@@ -563,45 +568,71 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 /* Stats Cards */
 .stats-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 20px;
-    margin-bottom: 30px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
+}
+
+@media (max-width: 1199px) {
+    .stats-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+    .stats-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+    .stats-cards { grid-template-columns: 1fr; }
 }
 
 .stat-card {
-    background: white;
+    background: #ffffff;
     border-radius: 12px;
-    padding: 25px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    border-left: 4px solid #007bff;
+    padding: 18px 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    border-left: 4px solid #4361ee;
     display: flex;
     align-items: center;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 .stat-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);
+    transform: translateY(-3px);
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.11);
 }
 
+.stat-card.card-clients { border-left-color: #667eea !important; }
+.stat-card.card-passive { border-left-color: #f59e0b !important; }
+.stat-card.card-pending { border-left-color: #ec4899 !important; }
+.stat-card.card-progress { border-left-color: #06b6d4 !important; }
+.stat-card.card-completed { border-left-color: #10b981 !important; }
+.stat-card.card-today { border-left-color: #f97316 !important; }
+.stat-card.card-total { border-left-color: #4361ee !important; }
+
 .stat-icon {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-right: 20px;
-    font-size: 24px;
-    color: white;
+    margin-right: 16px;
+    font-size: 20px;
+    color: #ffffff;
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+    transition: transform 0.25s ease;
 }
 
-.stat-icon.clients { background: linear-gradient(45deg, #667eea, #764ba2); }
-.stat-icon.pending { background: linear-gradient(45deg, #f093fb, #f5576c); }
-.stat-icon.progress { background: linear-gradient(45deg, #4facfe, #00f2fe); }
-.stat-icon.completed { background: linear-gradient(45deg, #43e97b, #38f9d7); }
-.stat-icon.today { background: linear-gradient(45deg, #fa709a, #fee140); }
-.stat-icon.total { background: linear-gradient(45deg, #a8edea, #fed6e3); }
+.stat-card:hover .stat-icon {
+    transform: scale(1.08);
+}
+
+.stat-icon.clients { background: linear-gradient(135deg, #667eea, #764ba2); }
+.stat-icon.passive { background: linear-gradient(135deg, #f59e0b, #d97706); }
+.stat-icon.pending { background: linear-gradient(135deg, #ec4899, #db2777); }
+.stat-icon.in-progress { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+.stat-icon.completed { background: linear-gradient(135deg, #10b981, #059669); }
+.stat-icon.today { background: linear-gradient(135deg, #f97316, #ea580c); }
+.stat-icon.total { background: linear-gradient(135deg, #4361ee, #3f37c9); }
 
 .stat-info h3 {
     font-size: 2rem;
@@ -718,16 +749,22 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 
 /* General Card Styling */
 .card {
-    border: none;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
     margin-bottom: 0;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
 }
 
 .card-header {
     background: white;
-    border-bottom: 1px solid #e9ecef;
-    padding: 20px;
+    border-bottom: 1px solid #eef2f7;
+    padding: 16px 22px;
     border-radius: 12px 12px 0 0 !important;
 }
 
@@ -738,32 +775,37 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 }
 
 .card-body {
-    padding: 25px;
+    padding: 22px;
 }
 
 /* Page Header */
 .page-title-container {
-    display: block !important;
+    display: flex !important;
+    align-items: center !important;
     visibility: visible !important;
     background: var(--ash, #6c757d) !important;
     color: white !important;
-    padding: 8px 12px;
+    padding: 12px 20px;
     border-radius: 12px;
-    margin: 0 0 20px 0;
+    margin: 0 0 14px 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .page-title-container h1 {
-    display: block !important;
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
     margin: 0;
-    font-size: 1.1rem;
-    font-weight: 700;
+    font-size: 1.25rem;
+    font-weight: 600;
     color: white !important;
 }
 
 .page-description {
-    color: #6c757d;
-    font-size: 1.1rem;
-    margin-bottom: 30px;
+    color: #64748b;
+    font-size: 0.95rem;
+    font-weight: 500;
+    margin-bottom: 20px;
 }
 
 /* Responsive Design */
