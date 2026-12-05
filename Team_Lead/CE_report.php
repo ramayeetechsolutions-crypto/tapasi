@@ -447,33 +447,45 @@ foreach ($performance_data as &$emp) {
         </div>
 
         <!-- Team Statistics -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="stat-card employees">
-                    <i class="fas fa-users fa-2x"></i>
-                    <h3><?= $team_stats['total_employees'] ?></h3>
-                    <p>Team Members</p>
+        <div class="row mb-4 g-3">
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-indigo">
+                    <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Team Members</div>
+                        <div class="sys-kpi-value"><?= $team_stats['total_employees'] ?></div>
+                        <div class="sys-kpi-sub">Active members</div>
+                    </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card target">
-                    <i class="fas fa-bullseye fa-2x"></i>
-                    <h3><?= number_format($team_stats['total_target']) ?></h3>
-                    <p>Total Target</p>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-rose">
+                    <div class="sys-kpi-icon"><i class="fas fa-bullseye"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Target</div>
+                        <div class="sys-kpi-value"><?= number_format($team_stats['total_target']) ?></div>
+                        <div class="sys-kpi-sub">Weekly target</div>
+                    </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card achieved">
-                    <i class="fas fa-check-circle fa-2x"></i>
-                    <h3><?= number_format($team_stats['total_achieved']) ?></h3>
-                    <p>Total Achieved</p>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-cyan">
+                    <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Achieved</div>
+                        <div class="sys-kpi-value"><?= number_format($team_stats['total_achieved']) ?></div>
+                        <div class="sys-kpi-sub">Completed output</div>
+                    </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stat-card errors">
-                    <i class="fas fa-exclamation-triangle fa-2x"></i>
-                    <h3><?= $team_stats['total_errors'] ?></h3>
-                    <p>Total Errors</p>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-amber">
+                    <div class="sys-kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Errors</div>
+                        <div class="sys-kpi-value"><?= $team_stats['total_errors'] ?></div>
+                        <div class="sys-kpi-sub">Quality issues</div>
+                    </div>
                 </div>
             </div>
         </div>
