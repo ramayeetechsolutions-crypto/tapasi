@@ -789,7 +789,7 @@ if ($row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php'];
+                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php'];
                 $jobsPages = ['summary.php', 'client_data.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
@@ -858,6 +858,18 @@ if ($row = $result->fetch_assoc()) {
         </a>
     </li>
 
+        <?php if (!empty($is_image_team)): ?>
+        <li class="nav-item">
+            <a class="nav-link <?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>" href="error_entry_wk.php">
+                <i class="fa fa-calculator"></i> Error Log (WK)
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link <?= $currentPage === 'error_entry_uq.php' ? 'active' : '' ?>" href="error_entry_uq.php">
+                <i class="fa fa-calculator"></i> Error Log (UQ)
+            </a>
+        </li>
+        <?php else: ?>
          <li class="nav-item">
             <a class="nav-link <?= $currentPage === 'error_entry_team.php' ? 'active' : '' ?>" href="error_entry_team.php">
                 <i class="fa fa-calculator"></i> Error Log (Team)
@@ -868,6 +880,7 @@ if ($row = $result->fetch_assoc()) {
                 <i class="fa fa-calculator"></i> Error Log (Sales)
             </a>
         </li>
+        <?php endif; ?>
     </ul>
 </li>
 

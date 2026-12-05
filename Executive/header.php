@@ -473,7 +473,7 @@ if ($result && $row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['error_entry_team.php'];
+                $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php'];
                 $jobsPages = ['summary.php', 'client_data.php', 'job_management.php', 'tm_queries.php'];
                 ?>
                 <ul class="nav-menu">
@@ -539,11 +539,24 @@ if ($result && $row = $result->fetch_assoc()) {
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Reports</a>
                         <ul class="nav-dropdown">
+                            <?php if (!empty($is_image_team)): ?>
+                            <li>
+                                <a href="error_entry_wk.php" class="<?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-exclamation-triangle"></i> Error Log (WK)
+                                </a>
+                            </li>
+                            <li>
+                                <a href="error_entry_uq.php" class="<?= $currentPage === 'error_entry_uq.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-exclamation-triangle"></i> Error Log (UQ)
+                                </a>
+                            </li>
+                            <?php else: ?>
                           <li>
                                 <a href="error_entry_team.php" class="<?= $currentPage === 'error_entry_team.php' ? 'active' : '' ?>">
                                     <i class="fas fa-exclamation-triangle"></i> Error Log
                                 </a>
                             </li>
+                            <?php endif; ?>
                         </ul>
                     </li>  
                     <!-- Image Jobs (Image Team Only - TL & Team Members) -->
