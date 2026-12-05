@@ -1365,11 +1365,6 @@ require 'header.php';
                                                       rows="3"><?= h($_POST['wordcount_textarea'] ?? '') ?></textarea>
                                         </div>
                                     </div>
-                                    
-                                    <div class="info-box">
-                                        <i class="fas fa-info-circle"></i>
-                                        Line 1 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Article 1, Line 2 ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Article 2, etc. Word count is required.
-                                    </div>
                                 </div>
                                 
                                 <!-- Individual Fields Method (Hidden by Default) -->
