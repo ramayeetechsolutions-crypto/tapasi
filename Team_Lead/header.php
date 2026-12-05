@@ -1245,20 +1245,21 @@ if ($row = $result->fetch_assoc()) {
                 rows.forEach(function(row, rowIdx) {
                     var isEven = (rowIdx % 2 === 1); // Row 1 (0) = White, Row 2 (1) = Light Ash
                     var rowBg = isEven ? '#f2f4f6' : '#ffffff';
-                    if (row.classList.contains('row-dark-purple') || row.classList.contains('row-purple')) {
-                        rowBg = '#d8b4fe';
-                    } else if (row.classList.contains('row-light-purple')) {
-                        rowBg = '#f3e8ff';
-                    }
                     var cells = row.children;
                     for (var i = 0; i < cells.length; i++) {
                         var cell = cells[i];
+                        var cellBg = rowBg;
+                        if (cell.classList.contains('cell-dark-purple')) {
+                            cellBg = '#d8b4fe';
+                        } else if (cell.classList.contains('cell-light-purple')) {
+                            cellBg = '#f3e8ff';
+                        }
                         if (i <= freezeIndex) {
                             cell.classList.add('sticky-assign-col', 'sticky-assign-cell');
                             cell.style.setProperty('position', 'sticky', 'important');
                             cell.style.setProperty('left', leftOffsets[i] + 'px', 'important');
                             cell.style.setProperty('z-index', (i === freezeIndex ? '15' : '10'), 'important');
-                            cell.style.setProperty('background-color', rowBg, 'important');
+                            cell.style.setProperty('background-color', cellBg, 'important');
                             if (i === freezeIndex) {
                                 cell.classList.add('sticky-assign-col-last');
                             } else {
@@ -1277,25 +1278,30 @@ if ($row = $result->fetch_assoc()) {
                     if (!row.dataset.stickyHoverBound) {
                         row.dataset.stickyHoverBound = '1';
                         row.addEventListener('mouseenter', function() {
-                            var hoverBg = '#e9ecef';
-                            if (this.classList.contains('row-dark-purple') || this.classList.contains('row-purple')) {
-                                hoverBg = '#c49bfb';
-                            } else if (this.classList.contains('row-light-purple')) {
-                                hoverBg = '#ede9fe';
-                            }
                             var sCells = this.querySelectorAll('.sticky-assign-col, .sticky-assign-cell');
-                            sCells.forEach(function(sc) { sc.style.setProperty('background-color', hoverBg, 'important'); });
+                            sCells.forEach(function(sc) {
+                                var hoverBg = '#e9ecef';
+                                if (sc.classList.contains('cell-dark-purple')) {
+                                    hoverBg = '#c49bfb';
+                                } else if (sc.classList.contains('cell-light-purple')) {
+                                    hoverBg = '#ede9fe';
+                                }
+                                sc.style.setProperty('background-color', hoverBg, 'important');
+                            });
                         });
                         row.addEventListener('mouseleave', function() {
                             var curEven = (Array.from(this.parentNode.children).indexOf(this) % 2 === 1);
                             var bg = curEven ? '#f2f4f6' : '#ffffff';
-                            if (this.classList.contains('row-dark-purple') || this.classList.contains('row-purple')) {
-                                bg = '#d8b4fe';
-                            } else if (this.classList.contains('row-light-purple')) {
-                                bg = '#f3e8ff';
-                            }
                             var sCells = this.querySelectorAll('.sticky-assign-col, .sticky-assign-cell');
-                            sCells.forEach(function(sc) { sc.style.setProperty('background-color', bg, 'important'); });
+                            sCells.forEach(function(sc) {
+                                var cBg = bg;
+                                if (sc.classList.contains('cell-dark-purple')) {
+                                    cBg = '#d8b4fe';
+                                } else if (sc.classList.contains('cell-light-purple')) {
+                                    cBg = '#f3e8ff';
+                                }
+                                sc.style.setProperty('background-color', cBg, 'important');
+                            });
                         });
                     }
                 });
