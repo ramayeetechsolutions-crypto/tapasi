@@ -145,6 +145,7 @@ while ($cur_dt <= $end_dt) {
     }
     $daily[$dt] = [
         'date' => $dt,
+        'display_date' => $cur_dt->format('j-M'),
         'week' => $wk_label,
         'ce_rcd' => 0, 'ce_wci' => 0, 'ce_upld' => 0, 'ce_wco' => 0, 'ce_pending' => 0,
         'le_rcd' => 0, 'le_upld' => 0, 'le_pending' => 0,
@@ -189,7 +190,7 @@ foreach ($ce_rcd_map as $dt => $r) {
 $ce_upld_map = fetchDateMap($mysqli,
     "SELECT DATE(COALESCE(CASE WHEN YEAR(c.ce_comp_date) > 0 THEN c.ce_comp_date END, CASE WHEN YEAR(c.ce_date) > 0 THEN c.ce_date END, c.last_updated)) AS dt,
             COUNT(*) AS cnt,
-            COALESCE(SUM(COALESCE(NULLIF(c.word_count, 0), j.word_count, 0)), 0) AS wc
+            COALESCE(SUM(CAST(COALESCE(NULLIF(c.fqa_count, ''), '0') AS UNSIGNED)), 0) AS wc
      FROM ce c
      JOIN jobs j ON j.job_id = c.job_id
      WHERE (LOWER(TRIM(COALESCE(c.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(c.ce_status,''))) LIKE '%completed%')
@@ -250,8 +251,7 @@ foreach ($pag_rcd_map as $dt => $r) {
 
 $pag_upld_map = fetchDateMap($mysqli,
     "SELECT DATE(COALESCE(CASE WHEN YEAR(p.pag_date) > 0 THEN p.pag_date END, p.last_updated)) AS dt,
-            COUNT(*) AS cnt,
-            COALESCE(SUM(COALESCE(NULLIF(p.pages, 0), j.page_count, 0)), 0) AS pages
+            COUNT(*) AS cnt
      FROM pag p
      JOIN jobs j ON j.job_id = p.job_id
      WHERE LOWER(TRIM(COALESCE(p.status,''))) LIKE '%completed%'
@@ -262,6 +262,21 @@ $pag_upld_map = fetchDateMap($mysqli,
 foreach ($pag_upld_map as $dt => $r) {
     if (isset($daily[$dt])) {
         $daily[$dt]['pag_upld']  = (int)$r['cnt'];
+    }
+}
+
+$qc_pages_map = fetchDateMap($mysqli,
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(q.qc_date) > 0 THEN q.qc_date END, q.last_updated, q.created_at)) AS dt,
+            COALESCE(SUM(COALESCE(NULLIF(p.pages, 0), j.page_count, 0)), 0) AS pages
+     FROM qc q
+     JOIN jobs j ON j.job_id = q.job_id
+     LEFT JOIN pag p ON p.job_id = q.job_id
+     WHERE DATE(COALESCE(CASE WHEN YEAR(q.qc_date) > 0 THEN q.qc_date END, q.last_updated, q.created_at)) BETWEEN ? AND ?
+     GROUP BY dt",
+    $range_start, $range_end
+);
+foreach ($qc_pages_map as $dt => $r) {
+    if (isset($daily[$dt])) {
         $daily[$dt]['pag_pages'] = (int)$r['pages'];
     }
 }
@@ -340,26 +355,36 @@ $gt = [
     'ap_rcd' => 0, 'ap_upld' => 0, 'ap_pending' => 0,
 ];
 
+$today_date = date('Y-m-d');
 foreach ($daily as $dt => &$row) {
-    $ce_run  = max(0, $ce_run + $row['ce_rcd'] - $row['ce_upld']);
-    $le_run  = max(0, $le_run + $row['le_rcd'] - $row['le_upld']);
-    $pag_run = max(0, $pag_run + $row['pag_rcd'] - $row['pag_upld']);
-    $ap_run  = max(0, $ap_run + $row['ap_rcd'] - $row['ap_upld']);
+    if ($dt <= $today_date) {
+        $ce_run  = max(0, $ce_run + $row['ce_rcd'] - $row['ce_upld']);
+        $le_run  = max(0, $le_run + $row['le_rcd'] - $row['le_upld']);
+        $pag_run = max(0, $pag_run + $row['pag_rcd'] - $row['pag_upld']);
+        $ap_run  = max(0, $ap_run + $row['ap_rcd'] - $row['ap_upld']);
 
-    $row['ce_pending']  = $ce_run;
-    $row['le_pending']  = $le_run;
-    $row['pag_pending'] = $pag_run;
-    $row['ap_pending']  = $ap_run;
+        $row['ce_pending']  = $ce_run;
+        $row['le_pending']  = $le_run;
+        $row['pag_pending'] = $pag_run;
+        $row['ap_pending']  = $ap_run;
+    } else {
+        $row['ce_pending']  = 0;
+        $row['le_pending']  = 0;
+        $row['pag_pending'] = 0;
+        $row['ap_pending']  = 0;
+    }
 
     $wk = $row['week'];
     foreach (['ce_rcd','ce_wci','ce_upld','ce_wco','le_rcd','le_upld','pag_rcd','pag_upld','pag_pages','ap_rcd','ap_upld'] as $k) {
         $weekly[$wk][$k] += $row[$k];
         $gt[$k] += $row[$k];
     }
-    $weekly[$wk]['ce_pending']  = $ce_run;
-    $weekly[$wk]['le_pending']  = $le_run;
-    $weekly[$wk]['pag_pending'] = $pag_run;
-    $weekly[$wk]['ap_pending']  = $ap_run;
+    if ($dt <= $today_date) {
+        $weekly[$wk]['ce_pending']  = $ce_run;
+        $weekly[$wk]['le_pending']  = $le_run;
+        $weekly[$wk]['pag_pending'] = $pag_run;
+        $weekly[$wk]['ap_pending']  = $ap_run;
+    }
 }
 unset($row);
 
@@ -529,8 +554,9 @@ for ($w = 1; $w <= 53; $w++) {
         .th-pag { background-color: #0f766e !important; color: #fff !important; }
         .th-ap { background-color: #b45309 !important; color: #fff !important; }
         .row-week, .row-week > td { background-color: #eef2ff !important; color: #1e293b !important; font-weight: 700; }
-        .row-gt, .row-gt > td { background-color: #e2e8f0 !important; color: #0f172a !important; font-weight: 700; }
+        .row-gt, .row-gt > td { background-color: #000000 !important; color: #ffffff !important; font-weight: 700; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: none !important; border-color: #334155 !important; }
         .tat-badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+        .row-tat-green, .row-tat-green > td, table.summary-table tbody tr.row-tat-green > td { background-color: #16a34a !important; color: #ffffff !important; font-weight: 700 !important; --bs-table-bg: #16a34a !important; --bs-table-striped-bg: #16a34a !important; --bs-table-hover-bg: #16a34a !important; --bs-table-accent-bg: #16a34a !important; box-shadow: none !important; border-color: #15803d !important; }
         .opening-input { width: 52px; font-size: 11px; padding: 1px 4px; text-align: center; display: inline-block; }
         .res-input { width: 64px; font-size: 12px; padding: 2px 6px; text-align: center; margin: 0 auto; }
         .sticky-col-table thead th:first-child,
@@ -543,7 +569,9 @@ for ($w = 1; $w <= 53; $w++) {
         .sticky-col-table thead th:first-child { z-index: 5; }
         .sticky-col-table tbody tr:not(.row-week):not(.row-gt) td:first-child { background-color: #ffffff !important; }
         .sticky-col-table tbody tr.row-week td:first-child { background-color: #eef2ff !important; }
-        .sticky-col-table tbody tr.row-gt td:first-child { background-color: #e2e8f0 !important; color: #0f172a !important; }
+        .sticky-col-table tbody tr.row-gt td,
+        .sticky-col-table tbody tr.row-gt:hover td,
+        .sticky-col-table tbody tr.row-gt td:first-child { background-color: #000000 !important; color: #ffffff !important; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: none !important; }
     </style>
 </head>
 <body>
@@ -658,12 +686,12 @@ for ($w = 1; $w <= 53; $w++) {
                             <button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#weeklyPane" type="button">Weekly Summary</button>
                         </li>
                     </ul>
-                    <div class="small text-muted">
-                        Opening Pending:
-                        CE <input type="number" id="opCe" class="form-control form-control-sm opening-input" value="<?= $ce_opening ?>" onchange="saveOpening()">
-                        LE <input type="number" id="opLe" class="form-control form-control-sm opening-input" value="<?= $le_opening ?>" onchange="saveOpening()">
-                        PAG <input type="number" id="opPag" class="form-control form-control-sm opening-input" value="<?= $pag_opening ?>" onchange="saveOpening()">
-                        AP <input type="number" id="opAp" class="form-control form-control-sm opening-input" value="<?= $ap_opening ?>" onchange="saveOpening()">
+                    <div class="d-flex flex-wrap align-items-center gap-2" style="font-size: 13px; font-weight: 700;">
+                        <span style="color: #0f172a; font-size: 14px;">Files in Hand:</span>
+                        <span style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; padding:3px 10px; border-radius:6px;">CE <span id="opCe" style="margin-left:4px; font-size:14px;"><?= $ce_opening ?></span></span>
+                        <span style="background:#f5f3ff; border:1px solid #ddd6fe; color:#6d28d9; padding:3px 10px; border-radius:6px;">LE <span id="opLe" style="margin-left:4px; font-size:14px;"><?= $le_opening ?></span></span>
+                        <span style="background:#f0fdfa; border:1px solid #99f6e4; color:#0f766e; padding:3px 10px; border-radius:6px;">PAG <span id="opPag" style="margin-left:4px; font-size:14px;"><?= $pag_opening ?></span></span>
+                        <span style="background:#fffbeb; border:1px solid #fde68a; color:#b45309; padding:3px 10px; border-radius:6px;">AP <span id="opAp" style="margin-left:4px; font-size:14px;"><?= $ap_opening ?></span></span>
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -701,7 +729,7 @@ for ($w = 1; $w <= 53; $w++) {
                                     <tbody>
                                         <?php foreach ($daily as $r): ?>
                                         <tr>
-                                            <td class="fw-semibold"><?= h($r['date']) ?></td>
+                                            <td class="fw-semibold"><?= h($r['display_date']) ?></td>
                                             <td><?= $r['ce_rcd'] ?></td>
                                             <td><?= number_format($r['ce_wci']) ?></td>
                                             <td><?= $r['ce_upld'] ?></td>
@@ -739,23 +767,24 @@ for ($w = 1; $w <= 53; $w++) {
                                             <td><?= $wr['ap_pending'] ?></td>
                                         </tr>
                                         <?php endforeach; ?>
-                                        <tr class="row-gt">
-                                            <td>GT</td>
-                                            <td><?= number_format($gt['ce_rcd']) ?></td>
-                                            <td><?= number_format($gt['ce_wci']) ?></td>
-                                            <td><?= number_format($gt['ce_upld']) ?></td>
-                                            <td><?= number_format($gt['ce_wco']) ?></td>
-                                            <td><?= number_format($gt['ce_pending']) ?></td>
-                                            <td><?= number_format($gt['le_rcd']) ?></td>
-                                            <td><?= number_format($gt['le_upld']) ?></td>
-                                            <td><?= number_format($gt['le_pending']) ?></td>
-                                            <td><?= number_format($gt['pag_rcd']) ?></td>
-                                            <td><?= number_format($gt['pag_upld']) ?></td>
-                                            <td><?= number_format($gt['pag_pages']) ?></td>
-                                            <td><?= number_format($gt['pag_pending']) ?></td>
-                                            <td><?= number_format($gt['ap_rcd']) ?></td>
-                                            <td><?= number_format($gt['ap_upld']) ?></td>
-                                            <td><?= number_format($gt['ap_pending']) ?></td>
+                                        <tr class="row-gt" style="background-color: #000000 !important; color: #ffffff !important;">
+                                            <?php $gt_style = 'background-color: #000000 !important; color: #ffffff !important;'; ?>
+                                            <td style="<?= $gt_style ?>">GT</td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_wci']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_wco']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_pending']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['le_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['le_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['le_pending']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_pages']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_pending']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ap_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ap_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ap_pending']) ?></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -802,23 +831,24 @@ for ($w = 1; $w <= 53; $w++) {
                                             <td><?= $wr['ap_pending'] ?></td>
                                         </tr>
                                         <?php endforeach; ?>
-                                        <tr class="row-gt">
-                                            <td>GT</td>
-                                            <td><?= number_format($gt['ce_rcd']) ?></td>
-                                            <td><?= number_format($gt['ce_wci']) ?></td>
-                                            <td><?= number_format($gt['ce_upld']) ?></td>
-                                            <td><?= number_format($gt['ce_wco']) ?></td>
-                                            <td><?= number_format($gt['ce_pending']) ?></td>
-                                            <td><?= number_format($gt['le_rcd']) ?></td>
-                                            <td><?= number_format($gt['le_upld']) ?></td>
-                                            <td><?= number_format($gt['le_pending']) ?></td>
-                                            <td><?= number_format($gt['pag_rcd']) ?></td>
-                                            <td><?= number_format($gt['pag_upld']) ?></td>
-                                            <td><?= number_format($gt['pag_pages']) ?></td>
-                                            <td><?= number_format($gt['pag_pending']) ?></td>
-                                            <td><?= number_format($gt['ap_rcd']) ?></td>
-                                            <td><?= number_format($gt['ap_upld']) ?></td>
-                                            <td><?= number_format($gt['ap_pending']) ?></td>
+                                        <tr class="row-gt" style="background-color: #000000 !important; color: #ffffff !important;">
+                                            <?php $gt_style = 'background-color: #000000 !important; color: #ffffff !important;'; ?>
+                                            <td style="<?= $gt_style ?>">GT</td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_wci']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_wco']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ce_pending']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['le_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['le_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['le_pending']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_pages']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['pag_pending']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ap_rcd']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ap_upld']) ?></td>
+                                            <td style="<?= $gt_style ?>"><?= number_format($gt['ap_pending']) ?></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -858,14 +888,13 @@ for ($w = 1; $w <= 53; $w++) {
                                     <td class="fw-semibold text-danger">MISSED TAT</td>
                                     <?php foreach ($weeks_in_range as $wk): ?><td><?= $client_tat[$wk]['missed'] ?></td><?php endforeach; ?>
                                 </tr>
-                                <tr>
+                                <tr class="row-tat-green">
                                     <td class="fw-semibold">TAT (%)</td>
                                     <?php foreach ($weeks_in_range as $wk):
                                         $t = $client_tat[$wk]['total'];
                                         $pct = $t > 0 ? round(($client_tat[$wk]['on'] / $t) * 100, 2) : null;
-                                        $cls = ($pct === null) ? 'bg-secondary' : ($pct >= 95 ? 'bg-success' : ($pct >= 85 ? 'bg-warning text-dark' : 'bg-danger'));
                                     ?>
-                                        <td><span class="badge <?= $cls ?> tat-badge"><?= $pct !== null ? $pct . '%' : '—' ?></span></td>
+                                        <td><?= $pct !== null ? $pct . '%' : '—' ?></td>
                                     <?php endforeach; ?>
                                 </tr>
                             </tbody>
@@ -911,14 +940,13 @@ for ($w = 1; $w <= 53; $w++) {
                                             <td class="fw-semibold text-danger">MISSED</td>
                                             <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['missed'] ?></td><?php endforeach; ?>
                                         </tr>
-                                        <tr>
+                                        <tr class="row-tat-green">
                                             <td class="fw-semibold">TAT (%)</td>
                                             <?php foreach ($weeks_in_range as $wk):
                                                 $t = $st_data[$wk]['total'];
                                                 $pct = $t > 0 ? round(($st_data[$wk]['on'] / $t) * 100, 2) : null;
-                                                $cls = ($pct === null) ? 'bg-secondary' : ($pct >= 95 ? 'bg-success' : ($pct >= 85 ? 'bg-warning text-dark' : 'bg-danger'));
                                             ?>
-                                                <td><span class="badge <?= $cls ?> tat-badge"><?= $pct !== null ? $pct . '%' : '—' ?></span></td>
+                                                <td><?= $pct !== null ? $pct . '%' : '—' ?></td>
                                             <?php endforeach; ?>
                                         </tr>
                                     </tbody>
@@ -1035,10 +1063,10 @@ function exportSummaryExcel() {
     const stageTats = <?= json_encode($stage_tats) ?>;
     const resources = <?= json_encode($resources) ?>;
     const op = {
-        ce: parseInt(document.getElementById('opCe').value, 10) || 0,
-        le: parseInt(document.getElementById('opLe').value, 10) || 0,
-        pag: parseInt(document.getElementById('opPag').value, 10) || 0,
-        ap: parseInt(document.getElementById('opAp').value, 10) || 0
+        ce: <?= (int)$ce_opening ?>,
+        le: <?= (int)$le_opening ?>,
+        pag: <?= (int)$pag_opening ?>,
+        ap: <?= (int)$ap_opening ?>
     };
 
     const tdStyle = 'border:1px solid #94a3b8;padding:4px 6px;text-align:center;font-family:Calibri,Arial,sans-serif;font-size:11pt;';
@@ -1106,9 +1134,9 @@ function exportSummaryExcel() {
         `<td style="${tdStyle}${bg}">${r.pag_rcd}</td><td style="${tdStyle}${bg}">${r.pag_upld}</td><td style="${tdStyle}${bg}">${fmt(r.pag_pages)}</td><td style="${tdStyle}${bg}font-weight:bold;">${r.pag_pending}</td>` +
         `<td style="${tdStyle}${bg}">${r.ap_rcd}</td><td style="${tdStyle}${bg}">${r.ap_upld}</td><td style="${tdStyle}${bg}font-weight:bold;">${r.ap_pending}</td>`;
 
-    daily.forEach(r => leftRows.push(makeProdRow(r.date, r, '')));
+    daily.forEach(r => leftRows.push(makeProdRow(r.display_date || r.date, r, '')));
     weeks.forEach(w => leftRows.push(makeProdRow(w, weekly[w], 'background:#eef2ff;')));
-    leftRows.push(makeProdRow('GT', gt, 'background:#e2e8f0;'));
+    leftRows.push(makeProdRow('GT', gt, 'background:#000000;color:#ffffff;font-weight:bold;'));
 
     const totalRows = Math.max(leftRows.length, rightRows.length);
     let html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table>';
