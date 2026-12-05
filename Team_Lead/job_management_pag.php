@@ -413,29 +413,45 @@ table td:nth-child(17) {
     <div class="page-title-container"><h2 class="mb-0 text-white">PAG & CE+PAG Job Management</h2></div>
 
     <!-- Dashboard Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-total">
-                <div class="count"><?= $status_counts['Total'] ?></div>
-                <div class="label">Total Jobs</div>
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-clipboard-list"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Jobs</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Total'] ?></div>
+                    <div class="sys-kpi-sub">All PAG jobs</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-completed">
-                <div class="count"><?= $status_counts['Completed'] ?></div>
-                <div class="label">Completed</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Completed</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Completed'] ?></div>
+                    <div class="sys-kpi-sub">Finished jobs</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-progress">
-                <div class="count"><?= $status_counts['In Progress'] ?></div>
-                <div class="label">In Progress</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Progress</div>
+                    <div class="sys-kpi-value"><?= $status_counts['In Progress'] ?></div>
+                    <div class="sys-kpi-sub">Currently active</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-pending">
-                <div class="count"><?= $status_counts['Need to Assign'] ?></div>
-                <div class="label">Need to Assign</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Need to Assign</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Need to Assign'] ?></div>
+                    <div class="sys-kpi-sub">Awaiting assignment</div>
+                </div>
             </div>
         </div>
     </div>

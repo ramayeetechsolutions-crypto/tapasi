@@ -6547,6 +6547,8 @@ html:has(a[href*="access_control.php"]) {
     --erp-table-text-size: 0.78rem;
 }
 
+html.super-admin-portal body table th,
+html.erp-unified-font-portal body table th,
 html.super-admin-portal body table thead th,
 html.erp-unified-font-portal body table thead th,
 html:has(a[href*="dashboard_md.php"]) body table thead th,
@@ -6556,12 +6558,17 @@ html.super-admin-portal body .table thead th,
 html.erp-unified-font-portal body .table thead th,
 html:has(a[href*="dashboard_md.php"]) body .table thead th,
 html:has(a[href*="client_article.php"]) body .table thead th,
-html:has(a[href*="access_control.php"]) body .table thead th {
+html:has(a[href*="access_control.php"]) body .table thead th,
+html.erp-unified-font-portal body table#jobTable thead th,
+html.erp-unified-font-portal body table#jobsTable thead th,
+html.erp-unified-font-portal body table#ceTable thead th {
     font-size: 0.74rem !important;
     font-weight: 600 !important;
     letter-spacing: 0.03em !important;
 }
 
+html.super-admin-portal body table td,
+html.erp-unified-font-portal body table td,
 html.super-admin-portal body table tbody td,
 html.erp-unified-font-portal body table tbody td,
 html:has(a[href*="dashboard_md.php"]) body table tbody td,
@@ -6572,6 +6579,11 @@ html.erp-unified-font-portal body .table tbody td,
 html:has(a[href*="dashboard_md.php"]) body .table tbody td,
 html:has(a[href*="client_article.php"]) body .table tbody td,
 html:has(a[href*="access_control.php"]) body .table tbody td,
+html.erp-unified-font-portal body table#jobTable tbody td,
+html.erp-unified-font-portal body table#jobsTable tbody td,
+html.erp-unified-font-portal body table#ceTable tbody td,
+html.erp-unified-font-portal body table tbody td > *:not(small):not(.badge):not(.ui-pill):not(.stage-pill):not(.process-chip):not(.word-count-pill):not(.member-id-code):not(.msg-type-chip):not(i):not([class*="fa-"]):not([class*="bi-"]):not(button):not(.btn),
+html.erp-unified-font-portal body table#jobTable tbody td *:not(small):not(.badge):not(.ui-pill):not(.stage-pill):not(.process-chip):not(.word-count-pill):not(.member-id-code):not(.msg-type-chip):not(i):not([class*="fa-"]):not([class*="bi-"]):not(button):not(.btn),
 html.super-admin-portal body .details-table td,
 html.erp-unified-font-portal body .details-table td,
 html:has(a[href*="dashboard_md.php"]) body .details-table td,
@@ -6592,6 +6604,7 @@ html:has(a[href*="access_control.php"]) body .field-value {
 
 html.super-admin-portal body table td small:not(.badge),
 html.erp-unified-font-portal body table td small:not(.badge),
+html.erp-unified-font-portal body table#jobTable tbody td small:not(.badge),
 html:has(a[href*="dashboard_md.php"]) body table td small:not(.badge),
 html:has(a[href*="client_article.php"]) body table td small:not(.badge),
 html:has(a[href*="access_control.php"]) body table td small:not(.badge) {
@@ -6600,6 +6613,7 @@ html:has(a[href*="access_control.php"]) body table td small:not(.badge) {
 
 html.super-admin-portal body table td .badge,
 html.erp-unified-font-portal body table td .badge,
+html.erp-unified-font-portal body table#jobTable tbody td .badge,
 html:has(a[href*="dashboard_md.php"]) body table td .badge,
 html:has(a[href*="client_article.php"]) body table td .badge,
 html:has(a[href*="access_control.php"]) body table td .badge,
@@ -7129,3 +7143,318 @@ html:has(a[href*="access_control.php"]) body table td .msg-type-chip {
     border-top: 1px solid #e2e8f0 !important;
     padding: 10px 18px !important;
 }
+
+/* =========================================================================
+   13. TL, SUBTL & EXECUTIVE LOGINS - SUPER ADMIN CARD, ANIMATION & TOAST POLISH
+   ========================================================================= */
+html.erp-unified-font-portal .stat-card,
+html.erp-unified-font-portal .compact-card,
+html.erp-unified-font-portal .dashboard-card {
+    border-radius: 12px !important;
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important;
+}
+
+html.erp-unified-font-portal .today-stat-item,
+html.erp-unified-font-portal .info-item {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease !important;
+}
+
+html.erp-unified-font-portal .today-stat-item:hover,
+html.erp-unified-font-portal .info-item:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.erp-unified-font-portal .sa-toast-title {
+    font-size: 0.82rem !important;
+    font-weight: 700 !important;
+}
+
+html.erp-unified-font-portal .sa-toast-msg {
+    font-size: 0.8rem !important;
+    line-height: 1.35 !important;
+}
+
+html.erp-unified-font-portal .sa-popconfirm-title {
+    font-size: 1.05rem !important;
+}
+
+html.erp-unified-font-portal .sa-popconfirm-message {
+    font-size: 0.88rem !important;
+}
+
+/* ==========================================================================
+   14. TEAM LEAD PORTAL (html.tl-portal) - SUPER ADMIN CARD UI ACROSS ALL PAGES
+   ========================================================================== */
+html.tl-portal body .stats-card,
+html.tl-portal body .dashboard-card:not(.card),
+html.tl-portal body .stat-card:not(.sa-stat-card),
+html.tl-portal body .card.stat-card,
+html.tl-portal body .summary-card,
+html.tl-portal body .card.summary-card,
+html.tl-portal body .status-summary-card {
+    --card-accent: #4361ee;
+    --card-accent-end: #3f37c9;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #212529 !important;
+    border: none !important;
+    border-left: 4px solid var(--card-accent) !important;
+    border-radius: 12px !important;
+    padding: 18px 20px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important;
+}
+
+html.tl-portal body .stats-card {
+    display: flex !important;
+    align-items: center !important;
+    gap: 15px !important;
+    text-align: left !important;
+}
+
+html.tl-portal body .stats-card .stats-info {
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    align-items: flex-start !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+}
+
+html.tl-portal body .dashboard-card:not(.card) {
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    text-align: left !important;
+}
+
+html.tl-portal body .stats-card.card-total,
+html.tl-portal body .dashboard-card.card-total,
+html.tl-portal body .status-summary-card.summary-total,
+html.tl-portal body .row:has(.stat-label)>.col-md-3:nth-child(4)>.stat-card:not(:has(.stat-icon)) {
+    --card-accent: #4361ee;
+    --card-accent-end: #3f37c9;
+}
+
+html.tl-portal body .stats-card.card-need,
+html.tl-portal body .dashboard-card.card-pending,
+html.tl-portal body .dashboard-card.card-orange,
+html.tl-portal body .stat-card.pending,
+html.tl-portal body .stats-card.pending,
+html.tl-portal body .summary-card.in-progress,
+html.tl-portal body .status-summary-card.summary-inprogress,
+html.tl-portal body .status-summary-card.summary-warning,
+html.tl-portal body .row:has(.stat-label)>.col-md-3:nth-child(1)>.stat-card:not(:has(.stat-icon)) {
+    --card-accent: #f59e0b;
+    --card-accent-end: #d97706;
+}
+
+html.tl-portal body .stats-card.card-progress,
+html.tl-portal body .dashboard-card.card-progress,
+html.tl-portal body .stat-card.achieved,
+html.tl-portal body .status-summary-card.summary-info {
+    --card-accent: #06b6d4;
+    --card-accent-end: #0891b2;
+}
+
+html.tl-portal body .stats-card.card-completed,
+html.tl-portal body .stats-card.card-assigned,
+html.tl-portal body .stats-card.card-qc,
+html.tl-portal body .stats-card.card-pag,
+html.tl-portal body .dashboard-card.card-completed,
+html.tl-portal body .dashboard-card.card-green,
+html.tl-portal body .summary-card.completed,
+html.tl-portal body .status-summary-card.summary-end,
+html.tl-portal body .status-summary-card.summary-start,
+html.tl-portal body .row:has(.stat-label)>.col-md-3:nth-child(2)>.stat-card:not(:has(.stat-icon)) {
+    --card-accent: #10b981;
+    --card-accent-end: #059669;
+}
+
+html.tl-portal body .stat-card.errors,
+html.tl-portal body .stat-card.long-pending,
+html.tl-portal body .stats-card.long-pending,
+html.tl-portal body .stats-card.inactive,
+html.tl-portal body .dashboard-card.card-red,
+html.tl-portal body .status-summary-card.summary-critical,
+html.tl-portal body .row:has(.stat-label)>.col-md-3:nth-child(3)>.stat-card:not(:has(.stat-icon)) {
+    --card-accent: #ef4444;
+    --card-accent-end: #dc2626;
+}
+
+html.tl-portal body .stats-card.card-content,
+html.tl-portal body .dashboard-card.card-purple,
+html.tl-portal body .stat-card.employees {
+    --card-accent: #6c5ce7;
+    --card-accent-end: #5243c2;
+}
+
+html.tl-portal body .stats-card.card-images,
+html.tl-portal body .stat-card.target {
+    --card-accent: #ec4899;
+    --card-accent-end: #db2777;
+}
+
+html.tl-portal body .stats-card h2,
+html.tl-portal body .stats-card h3,
+html.tl-portal body .stats-card h4,
+html.tl-portal body .stats-card .count,
+html.tl-portal body .dashboard-card:not(.card) .count,
+html.tl-portal body .dashboard-card:not(.card) h2,
+html.tl-portal body .dashboard-card:not(.card) h3,
+html.tl-portal body .stat-card:not(.sa-stat-card) h2,
+html.tl-portal body .stat-card:not(.sa-stat-card) h3,
+html.tl-portal body .stat-card:not(.sa-stat-card) .stat-number,
+html.tl-portal body .card.stat-card h2,
+html.tl-portal body .card.stat-card h3,
+html.tl-portal body .card.stat-card h4,
+html.tl-portal body .summary-card h3,
+html.tl-portal body .summary-card .stat-number,
+html.tl-portal body .status-summary-card h3 {
+    color: #212529 !important;
+    font-weight: 700 !important;
+    font-size: 1.65rem !important;
+    line-height: 1.15 !important;
+    margin: 2px 0 0 0 !important;
+}
+
+html.tl-portal body .stats-card p,
+html.tl-portal body .stats-card h6,
+html.tl-portal body .stats-card .label,
+html.tl-portal body .stats-card small,
+html.tl-portal body .stats-card .text-muted,
+html.tl-portal body .stats-card small.text-muted,
+html.tl-portal body .dashboard-card:not(.card) .label,
+html.tl-portal body .dashboard-card:not(.card) p,
+html.tl-portal body .stat-card:not(.sa-stat-card) p,
+html.tl-portal body .stat-card:not(.sa-stat-card) .stat-label,
+html.tl-portal body .card.stat-card p,
+html.tl-portal body .card.stat-card h6,
+html.tl-portal body .card.stat-card small,
+html.tl-portal body .summary-card p,
+html.tl-portal body .summary-card h6,
+html.tl-portal body .status-summary-card p {
+    color: #6c757d !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    font-size: 0.78rem !important;
+    letter-spacing: 0.45px !important;
+    opacity: 1 !important;
+    margin: 0 0 4px 0 !important;
+}
+
+html.tl-portal body .stats-card .stats-icon,
+html.tl-portal body .stats-card .stats-icon[style] {
+    width: 48px !important;
+    height: 48px !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, var(--card-accent), var(--card-accent-end)) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
+}
+
+html.tl-portal body .stats-card .stats-icon i,
+html.tl-portal body .stats-card .stats-icon[style] i {
+    color: #ffffff !important;
+}
+
+html.tl-portal body .stats-card:hover .stats-icon {
+    transform: scale(1.14) !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16) !important;
+}
+
+html.tl-portal body .stat-card:not(.sa-stat-card) > i,
+html.tl-portal body .card.summary-card i {
+    color: var(--card-accent) !important;
+}
+
+/* Input & Output (job_management.php) .mini-kpi cards */
+html.tl-portal body .mini-kpi {
+    --card-accent: #4361ee;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #212529 !important;
+    border: 1px solid #eef2f7 !important;
+    border-left: 3px solid var(--card-accent) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
+    display: flex !important;
+    flex-direction: column-reverse !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 8px 6px !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+html.tl-portal body .mini-kpi:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1) !important;
+}
+
+html.tl-portal body .mini-kpi .kpi-icon {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 6px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin-bottom: 4px !important;
+    background: color-mix(in srgb, var(--card-accent) 12%, transparent) !important;
+    color: var(--card-accent) !important;
+    font-size: 0.78rem !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+html.tl-portal body .mini-kpi .kpi-icon i {
+    color: inherit !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.tl-portal body .mini-kpi:hover .kpi-icon {
+    background: var(--card-accent) !important;
+    color: #ffffff !important;
+    transform: translateY(-2px) scale(1.15) !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14) !important;
+}
+
+html.tl-portal body .mini-kpi:hover .kpi-icon i {
+    transform: rotate(-8deg) scale(1.08) !important;
+}
+
+html.tl-portal body .team-summary-title i {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.tl-portal body .team-summary-box:hover .team-summary-title i {
+    transform: scale(1.2) rotate(-6deg) !important;
+}
+
+html.tl-portal body .mini-kpi .count {
+    color: #212529 !important;
+    font-weight: 700 !important;
+    font-size: 1rem !important;
+    line-height: 1.15 !important;
+}
+
+html.tl-portal body .mini-kpi .label {
+    color: #6c757d !important;
+    font-weight: 600 !important;
+    font-size: 0.62rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.3px !important;
+    margin-bottom: 2px !important;
+}
+
+html.tl-portal body .mini-kpi.card-ce-received,
+html.tl-portal body .mini-kpi.card-ts-received { --card-accent: #4361ee; }
+html.tl-portal body .mini-kpi.card-ce-assigned { --card-accent: #f59e0b; }
+html.tl-portal body .mini-kpi.card-ce-completed,
+html.tl-portal body .mini-kpi.card-ts-completed { --card-accent: #10b981; }
+html.tl-portal body .mini-kpi.card-ce-pending,
+html.tl-portal body .mini-kpi.card-ts-pending { --card-accent: #ef4444; }
+html.tl-portal body .mini-kpi.card-ts-pages { --card-accent: #8b5cf6; }

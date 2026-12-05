@@ -172,7 +172,7 @@ $processes_result = $mysqli->query($processes_sql);
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css">
     <!-- Global Tapasi Stylesheet -->
-    <link rel="stylesheet" href="../custom_style.css">
+    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <style>
         body {
             background-color: #f8f9fa;
@@ -359,40 +359,44 @@ $processes_result = $mysqli->query($processes_sql);
         </div>
 
         <!-- Summary Cards -->
-        <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; color: #ffffff !important;">
-                    <div class="card-body text-center">
-                        <i class="fas fa-users fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
-                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Total Employees</h6>
-                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= count($employee_details) ?></div>
+        <div class="row mb-4 g-3">
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-indigo">
+                    <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Employees</div>
+                        <div class="sys-kpi-value"><?= count($employee_details) ?></div>
+                        <div class="sys-kpi-sub">Active team members</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important; color: #ffffff !important;">
-                    <div class="card-body text-center">
-                        <i class="fas fa-calendar-alt fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
-                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Reporting Period</h6>
-                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= date('d M', strtotime($start_date)) ?> - <?= date('d M', strtotime($end_date)) ?></div>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-rose">
+                    <div class="sys-kpi-icon"><i class="fas fa-calendar-alt"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Reporting Period</div>
+                        <div class="sys-kpi-value" style="font-size: 1.25rem !important;"><?= date('d M', strtotime($start_date)) ?> - <?= date('d M', strtotime($end_date)) ?></div>
+                        <div class="sys-kpi-sub">Selected date range</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important; color: #ffffff !important;">
-                    <div class="card-body text-center">
-                        <i class="fas fa-font fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
-                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Days in Report</h6>
-                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= count($dates) ?></div>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-cyan">
+                    <div class="sys-kpi-icon"><i class="fas fa-font"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Days in Report</div>
+                        <div class="sys-kpi-value"><?= count($dates) ?></div>
+                        <div class="sys-kpi-sub">Tracked working days</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="card summary-card border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%) !important; color: #ffffff !important;">
-                    <div class="card-body text-center">
-                        <i class="fas fa-tasks fa-2x mb-2 text-white" style="color: #ffffff !important;"></i>
-                        <h6 class="text-white mb-2" style="color: #ffffff !important;">Total Weeks</h6>
-                        <div class="stat-number text-white" style="color: #ffffff !important;"><?= count($week_numbers) ?></div>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-emerald">
+                    <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Weeks</div>
+                        <div class="sys-kpi-value"><?= count($week_numbers) ?></div>
+                        <div class="sys-kpi-sub">Weeks in period</div>
                     </div>
                 </div>
             </div>
