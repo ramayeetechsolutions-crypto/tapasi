@@ -6,6 +6,11 @@ require 'db.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
+// Ensure department column exists in employee_master
+$dept_col_check = $mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'department'");
+if ($dept_col_check && $dept_col_check->num_rows === 0) {
+    $mysqli->query("ALTER TABLE employee_master ADD COLUMN department VARCHAR(50) NULL DEFAULT NULL");
+}
 $session_username  = $_SESSION['username'] ?? ($_SESSION['ename'] ?? '');
 $session_uid       = $_SESSION['uid'] ?? 0;
 $current_user_role = $_SESSION["role_name"] ?? '';
@@ -150,10 +155,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $account_no        = trim($_POST['account_no'] ?? '');
         $ifsc_code         = trim($_POST['ifsc_code'] ?? '');
         
-        // Team, Designation, Shift
+        // Team, Designation, Shift, Department
         $team_id        = (int)($_POST['team_id'] ?? 0);
         $designation_id = (int)($_POST['designation_id'] ?? 0);
         $shift          = trim($_POST['shift'] ?? 'General');
+        $department     = trim($_POST['department'] ?? '');
         
         // Process multiple selected processes
         if (isset($_POST['process'])) {
@@ -273,6 +279,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         $update_fields[] = "shift = ?";
         $update_params[] = $shift;
+        $update_types .= "s";
+
+        $update_fields[] = "department = ?";
+        $update_params[] = $department;
         $update_types .= "s";
         
         // Add image fields if they were uploaded
@@ -478,10 +488,22 @@ require 'header.php';
         cursor: pointer;
     }
     
+    .btn-header-action,
+    .btn-header-action span,
+    .btn-header-action i {
+        color: #212529 !important;
+    }
+
     .btn-header-action:hover {
         background-color: #f8f9fa !important;
         color: #0d6efd !important;
         transform: translateY(-1px);
+    }
+
+    .btn-header-action:hover span,
+    .btn-header-action:hover i {
+        color: #0d6efd !important;
+    }
         box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12) !important;
     }
     
@@ -562,9 +584,9 @@ require 'header.php';
                 </h1>
             </div>
             <div>
-                <a href="employee_master.php" class="btn btn-header-action">
-                    <i class="fas fa-arrow-left"></i>
-                    <span>Back to List</span>
+                <a href="employee_master.php" class="btn btn-header-action" style="color: #212529 !important; background-color: #ffffff !important;">
+                    <i class="fas fa-arrow-left" style="color: #212529 !important;"></i>
+                    <span style="color: #212529 !important;">Back to List</span>
                 </a>
             </div>
         </div>
@@ -605,7 +627,7 @@ require 'header.php';
                     <input type="date" name="joining_date" class="form-control" value="<?= h($editRow['joining_date'] ?? $today) ?>">
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Team</label>
                     <select name="team_id" class="form-select">
                         <option value="">Select Team</option>
@@ -619,7 +641,7 @@ require 'header.php';
                     </select>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Designation</label>
                     <select name="designation_id" class="form-select">
                         <option value="">Select Designation</option>
@@ -633,11 +655,21 @@ require 'header.php';
                     </select>
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label">Shift</label>
                     <select name="shift" class="form-select">
                         <option value="General" <?= ($editRow['shift'] ?? 'General') === 'General' ? 'selected' : '' ?>>General</option>
                         <option value="WFH" <?= ($editRow['shift'] ?? '') === 'WFH' ? 'selected' : '' ?>>WFH</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Department</label>
+                    <select name="department" class="form-select">
+                        <option value="">Select Department</option>
+                        <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP'] as $deptOpt): ?>
+                            <option value="<?= $deptOpt ?>" <?= (($editRow['department'] ?? '') === $deptOpt) ? 'selected' : '' ?>><?= $deptOpt ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
@@ -787,6 +819,7 @@ require 'header.php';
                                 <th>DOB</th>
                                 <th>DOJ</th>
                                 <th>Team</th>
+                                <th>Department</th>
                                 <th>Designation</th>
                                 <th>Process</th>
                                 <th width="80">Emp Verified</th>
@@ -825,6 +858,7 @@ require 'header.php';
                                     <td><?= formatDate($r['date_of_birth']) ?></td>
                                     <td><?= formatDate($r['joining_date']) ?></td>
                                     <td><?= h($r['team_name'] ?: '—') ?></td>
+                                    <td><?= h($r['department'] ?: '—') ?></td>
                                     <td><?= h($r['designation_name'] ?: '—') ?></td>
                                     <td><?= h($process_name) ?: '—' ?></td>
                                     

@@ -297,10 +297,7 @@ $team_data = [];
 if (!empty($user_employee_name)) {
     $tm_sql = "SELECT employee_id, employee_username, employee_name, process, joining_date 
                FROM employee_master 
-               WHERE " . ($is_uq_team ? "(reporting_manager = ? OR 1=1)" : "reporting_manager = ?") . " AND status = 'Active'";
-    if ($is_uq_team) {
-        $tm_sql .= " AND employee_username IN ('TPS026', 'TPS047', 'TPS063', 'TPSC50')";
-    }
+               WHERE " . ($is_uq_team ? "(reporting_manager = ? OR 1=1)" : "reporting_manager = ?") . " AND status = 'Active' AND department = 'AP'";
     
     // Apply TM Filter
     if (!empty($filter_tm)) {
@@ -729,11 +726,11 @@ if (!empty($team_data)) {
     </div>
 
 <?php
-        // Fetch values for Dropdowns
+        // Fetch values for Dropdowns (Only AP Department Members)
         if ($is_uq_team) {
-            $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND employee_username IN ('TPS026', 'TPS047', 'TPS063', 'TPSC50') ORDER BY employee_name ASC");
+            $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND department = 'AP' ORDER BY employee_name ASC");
         } else {
-            $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE reporting_manager = '$user_employee_name' AND status = 'Active' ORDER BY employee_name ASC");
+            $tm_filter_qry = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE reporting_manager = '$user_employee_name' AND status = 'Active' AND department = 'AP' ORDER BY employee_name ASC");
         }
         
         // Exact processes list (matching CE Meeting)

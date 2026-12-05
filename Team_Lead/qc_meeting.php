@@ -377,16 +377,7 @@ if (!empty($user_employee_name)) {
                FROM employee_master em 
                WHERE (em.reporting_manager = ? OR em.reporting_manager LIKE CONCAT('%', ?, '%')) 
                  AND em.status = 'Active'
-                 AND (
-                     FIND_IN_SET('3', em.process) 
-                     OR FIND_IN_SET('20', em.process) 
-                     OR FIND_IN_SET('68', em.process) 
-                     OR FIND_IN_SET('67', em.process)
-                     OR FIND_IN_SET('9', em.process)
-                     OR em.process = 'TS'
-                     OR em.team_id = 5
-                 )
-                 AND em.employee_username != 'TPS026'";
+                 AND em.department = 'QC'";
     
     // Apply TM Filter
     if (!empty($filter_tm)) {
@@ -967,21 +958,12 @@ if (!empty($team_data)) {
     </div>
 
 <?php
-        // Fetch values for Dropdowns (Only 9 TS/QC Team Members)
+        // Fetch values for Dropdowns (Only QC Department Members)
         $tm_filter_qry = $mysqli->query("SELECT em.employee_username, em.employee_name 
                                          FROM employee_master em 
                                          WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                            AND em.status = 'Active' 
-                                           AND (
-                                               FIND_IN_SET('3', em.process) 
-                                               OR FIND_IN_SET('20', em.process) 
-                                               OR FIND_IN_SET('68', em.process) 
-                                               OR FIND_IN_SET('67', em.process)
-                                               OR FIND_IN_SET('9', em.process)
-                                               OR em.process = 'TS'
-                                               OR em.team_id = 5
-                                           )
-                                           AND em.employee_username != 'TPS026'
+                                           AND em.department = 'QC'
                                          ORDER BY em.employee_name ASC");
         
         // Exact 17 processes from screenshot (CE & PAG Processes)
