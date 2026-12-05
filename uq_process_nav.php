@@ -6,6 +6,44 @@ if (!isset($subtl_prefix)) {
     $subtl_prefix = ($current_dir_name === 'SubTL') ? '' : '../SubTL/';
 }
 $currentPage = basename($_SERVER['PHP_SELF']);
+$currentProcessParam = strtoupper(trim((string)($_GET['process'] ?? '')));
+
+// Unread process notification counts for current user (Header Signal)
+$pn_unread = ['CE' => 0, 'LE' => 0, 'TS' => 0, 'QC' => 0, 'AP' => 0, 'WK' => 0];
+$pn_user = trim((string)($_SESSION['username'] ?? ''));
+if (isset($mysqli) && $mysqli instanceof mysqli && $pn_user !== '') {
+    $tbl_chk = @$mysqli->query("SHOW TABLES LIKE 'process_notifications'");
+    $rd_chk  = @$mysqli->query("SHOW TABLES LIKE 'process_notification_reads'");
+    if ($tbl_chk && $tbl_chk->num_rows > 0 && $rd_chk && $rd_chk->num_rows > 0) {
+        $pn_stmt = $mysqli->prepare("
+            SELECT pn.process_type, COUNT(*) AS cnt
+            FROM process_notifications pn
+            LEFT JOIN process_notification_reads pnr
+                ON pnr.notification_id = pn.id AND pnr.employee_username = ?
+            WHERE pnr.id IS NULL
+            GROUP BY pn.process_type
+        ");
+        if ($pn_stmt) {
+            $pn_stmt->bind_param("s", $pn_user);
+            $pn_stmt->execute();
+            $pn_res = $pn_stmt->get_result();
+            while ($pn_r = $pn_res->fetch_assoc()) {
+                $pt = strtoupper(trim((string)$pn_r['process_type']));
+                if (isset($pn_unread[$pt])) {
+                    $pn_unread[$pt] = (int)$pn_r['cnt'];
+                }
+            }
+            $pn_stmt->close();
+        }
+    }
+}
+
+if (!function_exists('renderPnBadge')) {
+    function renderPnBadge($cnt) {
+        if ((int)$cnt <= 0) return '';
+        return ' <span class="pn-nav-signal" title="New Notification / Update">' . (int)$cnt . '</span>';
+    }
+}
 
 $cePages = ['mail_subject_master.php', 'jobs.php', 'ce_assign_tm.php', 'jobmgmt_ce.php', 'ce_meeting.php'];
 $lePages = ['alljobs.php', 'le_assign_tm.php', 'jobmgmt_le.php', 'le_meeting.php'];
@@ -14,10 +52,33 @@ $qcPages = ['qc_assign_tm.php', 'qc_crx_assign_tm.php', 'jobmgmt_qc.php', 'qc_me
 $apPages = ['ap_mail_subject_master.php', 'ap_jobs.php', 'ap_assign.php', 'jobmgmt_ap.php', 'ap_meeting.php'];
 $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_report.php'];
 ?>
+<style>
+.pn-nav-signal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    background-color: #ef4444;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+    animation: pnPulse 1.5s infinite;
+}
+@keyframes pnPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.12); opacity: 0.78; }
+}
+</style>
 
 <!-- CE Section -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $cePages) ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> CE</a>
+    <a href="#" class="<?= (in_array($currentPage, $cePages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'CE')) ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> CE<?= renderPnBadge($pn_unread['CE']) ?></a>
     <ul class="nav-dropdown">
         <li>
             <a href="<?= $subtl_prefix ?>mail_subject_master.php" class="<?= $currentPage === 'mail_subject_master.php' ? 'active' : '' ?>">
@@ -44,12 +105,17 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-handshake"></i> CE Meeting
             </a>
         </li>
+        <li>
+            <a href="<?= $subtl_prefix ?>process_notifications.php?process=CE" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'CE') ? 'active' : '' ?>">
+                <i class="fas fa-bell"></i> CE Notification<?= renderPnBadge($pn_unread['CE']) ?>
+            </a>
+        </li>
     </ul>
 </li>
 
 <!-- LE Section -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $lePages) ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> LE</a>
+    <a href="#" class="<?= (in_array($currentPage, $lePages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'LE')) ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> LE<?= renderPnBadge($pn_unread['LE']) ?></a>
     <ul class="nav-dropdown">
         <li>
             <a href="<?= $subtl_prefix ?>alljobs.php?job=CE" class="<?= ($currentPage === 'alljobs.php') ? 'active' : '' ?>">
@@ -71,12 +137,17 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-handshake"></i> LE Meeting
             </a>
         </li>
+        <li>
+            <a href="<?= $subtl_prefix ?>process_notifications.php?process=LE" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'LE') ? 'active' : '' ?>">
+                <i class="fas fa-bell"></i> LE Notification<?= renderPnBadge($pn_unread['LE']) ?>
+            </a>
+        </li>
     </ul>
 </li>
 
 <!-- TS Section -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $tsPages) ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> TS</a>
+    <a href="#" class="<?= (in_array($currentPage, $tsPages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'TS')) ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> TS<?= renderPnBadge($pn_unread['TS']) ?></a>
     <ul class="nav-dropdown">
         <li>
             <a href="<?= $subtl_prefix ?>ts_mail_subject_master.php" class="<?= $currentPage === 'ts_mail_subject_master.php' ? 'active' : '' ?>">
@@ -103,12 +174,17 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-handshake"></i> TS Meeting
             </a>
         </li>
+        <li>
+            <a href="<?= $subtl_prefix ?>process_notifications.php?process=TS" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'TS') ? 'active' : '' ?>">
+                <i class="fas fa-bell"></i> TS Notification<?= renderPnBadge($pn_unread['TS']) ?>
+            </a>
+        </li>
     </ul>
 </li>
 
 <!-- QC Section -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $qcPages) ? 'active' : '' ?>"><i class="fas fa-check-double"></i> QC</a>
+    <a href="#" class="<?= (in_array($currentPage, $qcPages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'QC')) ? 'active' : '' ?>"><i class="fas fa-check-double"></i> QC<?= renderPnBadge($pn_unread['QC']) ?></a>
     <ul class="nav-dropdown">
         <li>
             <a href="<?= $subtl_prefix ?>qc_assign_tm.php" class="<?= $currentPage === 'qc_assign_tm.php' ? 'active' : '' ?>">
@@ -130,12 +206,17 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-handshake"></i> QC Meeting
             </a>
         </li>
+        <li>
+            <a href="<?= $subtl_prefix ?>process_notifications.php?process=QC" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'QC') ? 'active' : '' ?>">
+                <i class="fas fa-bell"></i> QC Notification<?= renderPnBadge($pn_unread['QC']) ?>
+            </a>
+        </li>
     </ul>
 </li>
 
 <!-- AP Section -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $apPages) ? 'active' : '' ?>"><i class="fas fa-layer-group"></i> AP</a>
+    <a href="#" class="<?= (in_array($currentPage, $apPages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'AP')) ? 'active' : '' ?>"><i class="fas fa-layer-group"></i> AP<?= renderPnBadge($pn_unread['AP']) ?></a>
     <ul class="nav-dropdown">
         <li>
             <a href="<?= $subtl_prefix ?>ap_mail_subject_master.php" class="<?= $currentPage === 'ap_mail_subject_master.php' ? 'active' : '' ?>">
@@ -162,12 +243,17 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-handshake"></i> AP Meeting
             </a>
         </li>
+        <li>
+            <a href="<?= $subtl_prefix ?>process_notifications.php?process=AP" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'AP') ? 'active' : '' ?>">
+                <i class="fas fa-bell"></i> AP Notification<?= renderPnBadge($pn_unread['AP']) ?>
+            </a>
+        </li>
     </ul>
 </li>
 
 <!-- WK Section -->
 <li>
-    <a href="#" class="<?= in_array($currentPage, $wkPages) ? 'active' : '' ?>"><i class="fas fa-book"></i> WK</a>
+    <a href="#" class="<?= (in_array($currentPage, $wkPages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'WK')) ? 'active' : '' ?>"><i class="fas fa-book"></i> WK<?= renderPnBadge($pn_unread['WK']) ?></a>
     <ul class="nav-dropdown">
         <li>
             <a href="<?= $subtl_prefix ?>wk_ts_assign.php" class="<?= $currentPage === 'wk_ts_assign.php' ? 'active' : '' ?>">
@@ -187,6 +273,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
         <li>
             <a href="<?= $subtl_prefix ?>wk_report.php" class="<?= $currentPage === 'wk_report.php' ? 'active' : '' ?>">
                 <i class="fas fa-file-alt"></i> WK Report
+            </a>
+        </li>
+        <li>
+            <a href="<?= $subtl_prefix ?>process_notifications.php?process=WK" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'WK') ? 'active' : '' ?>">
+                <i class="fas fa-bell"></i> WK Notification<?= renderPnBadge($pn_unread['WK']) ?>
             </a>
         </li>
     </ul>
