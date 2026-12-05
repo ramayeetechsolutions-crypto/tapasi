@@ -255,7 +255,7 @@ if (!empty($user_employee_name)) {
                FROM employee_master em 
                WHERE (em.reporting_manager = ? OR em.reporting_manager LIKE CONCAT('%', ?, '%')) 
                  AND em.status = 'Active'
-                 AND (FIND_IN_SET('2', em.process) OR em.process = 'LE' OR em.team_id = 10)";
+                 AND em.department = 'LE'";
     
     // Apply TM Filter
     if (!empty($filter_tm)) {
@@ -766,12 +766,12 @@ if (!function_exists('h')) {
     </div>
 
 <?php
-        // Fetch values for Dropdowns (Only 6 LE Team Members)
+        // Fetch values for Dropdowns (Only LE Department Members)
         $tm_filter_qry = $mysqli->query("SELECT em.employee_username, em.employee_name 
                                          FROM employee_master em 
                                          WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                            AND em.status = 'Active' 
-                                           AND (FIND_IN_SET('2', em.process) OR em.process = 'LE' OR em.team_id = 10) 
+                                           AND em.department = 'LE' 
                                          ORDER BY em.employee_name ASC");
         
         // Exact 17 processes from screenshot (CE & PAG Processes)

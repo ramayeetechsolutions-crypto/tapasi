@@ -478,10 +478,22 @@ require 'header.php';
         cursor: pointer;
     }
     
+    .btn-header-action,
+    .btn-header-action span,
+    .btn-header-action i {
+        color: #212529 !important;
+    }
+
     .btn-header-action:hover {
         background-color: #f8f9fa !important;
         color: #0d6efd !important;
         transform: translateY(-1px);
+    }
+
+    .btn-header-action:hover span,
+    .btn-header-action:hover i {
+        color: #0d6efd !important;
+    }
         box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12) !important;
     }
     
@@ -562,9 +574,9 @@ require 'header.php';
                 </h1>
             </div>
             <div>
-                <a href="employee_master.php" class="btn btn-header-action">
-                    <i class="fas fa-arrow-left"></i>
-                    <span>Back to List</span>
+                <a href="employee_master.php" class="btn btn-header-action" style="color: #212529 !important; background-color: #ffffff !important;">
+                    <i class="fas fa-arrow-left" style="color: #212529 !important;"></i>
+                    <span style="color: #212529 !important;">Back to List</span>
                 </a>
             </div>
         </div>
