@@ -175,11 +175,6 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             echo json_encode(['success' => false, 'message' => 'Please fill both LE Start Time and End Time before marking as Completed.']);
             exit;
         } elseif ($target_type === 'le_qc') {
-            $le_side_done = in_array($curr_status, ['LE Done', 'Completed', 'LE & LE-QC Done']);
-            if (!$le_side_done) {
-                echo json_encode(['success' => false, 'message' => 'Please complete LE Assignment before marking LE-QC Assignment as Completed.']);
-                exit;
-            }
             if (empty($curr_data['le_qc_start_time']) || empty($curr_data['le_qc_end_time'])) {
                 echo json_encode(['success' => false, 'message' => 'Please fill both LE-QC Start Time and End Time before marking as Completed.']);
                 exit;
@@ -240,9 +235,9 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $chk_stmt->close();
             
             $chk_status = $chk_res['status'] ?? '';
-            $is_fully_done = in_array($chk_status, ['Completed', 'Done', 'LE & LE-QC Done']);
+            $is_fully_done = in_array($chk_status, ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done']);
             if (!$is_fully_done) {
-                echo json_encode(['success' => false, 'message' => 'Cannot move! Please complete both LE Assignment and LE-QC Assignment first.']);
+                echo json_encode(['success' => false, 'message' => 'Cannot move! Please complete LE-QC Assignment first.']);
                 exit;
             }
         }
@@ -1168,6 +1163,7 @@ require 'header.php';
                             <th>LE Assignment</th>
                             <th>LE-QC Assignment</th>
                             <th>Status</th>
+                            <th>Moved</th>
                             <th>Priority</th>
                             <th>TAT</th>
                         </tr>
@@ -1471,16 +1467,23 @@ require 'header.php';
                                     <!-- Status Button Column -->
                                     <td>
                                         <?php $sb_val = $row['status_button'] ?? ''; ?>
-                                        <select class="form-select form-select-sm p-1 <?= $sb_val === 'Moved' ? 'bg-success text-white' : '' ?>" style="font-size: 11px; width: 140px;" data-previous="<?= h($sb_val) ?>" onfocus="this.setAttribute('data-previous', this.value)" onchange="updateInlineField(<?= $row['id'] ?>, 'status_button', this.value, this); this.className='form-select form-select-sm p-1 ' + (this.value==='Moved'?'bg-success text-white':'');">
+                                        <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 140px;" data-previous="<?= h($sb_val) ?>" onfocus="this.setAttribute('data-previous', this.value)" onchange="updateInlineField(<?= $row['id'] ?>, 'status_button', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $sb_options = ['Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction', 'Moved'];
+                                            $sb_options = ['Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction'];
                                             foreach($sb_options as $opt) {
                                                 $selected = ($sb_val === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";
                                             }
                                             ?>
                                         </select>
+                                    </td>
+
+                                    <!-- Moved Column -->
+                                    <td style="text-align: center; vertical-align: middle;">
+                                        <button type="button" class="btn btn-sm btn-success" style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;" onclick="updateInlineField(<?= $row['id'] ?>, 'status_button', 'Moved', this)" title="Move">
+                                            <i class="fas fa-paper-plane me-1"></i> Move
+                                        </button>
                                     </td>
 
                                     <!-- Priority Column -->
@@ -1633,21 +1636,6 @@ require 'header.php';
             // Frontend validation to enforce time completion
             if (newStatus === 'Completed') {
                 if (row) {
-                    // Check if LE is Completed before allowing LE-QC Completed
-                    if (type === 'le_qc') {
-                        let leSelect = Array.from(row.querySelectorAll('select')).find(s => {
-                            let oc = s.getAttribute('onchange') || '';
-                            return oc.includes("'le'") && !oc.includes("'le_qc'");
-                        });
-                        let leDone = leSelect && leSelect.value === 'Completed';
-
-                        if (!leDone) {
-                            showNotification('danger', 'Please complete LE Assignment before marking LE-QC Assignment as Completed!');
-                            if (selectElement) selectElement.value = prevValue;
-                            return;
-                        }
-                    }
-
                     let startTitle = (type === 'le') ? 'LE Start' : 'LE QC Start';
                     let endTitle = (type === 'le') ? 'LE End' : 'LE QC End';
                     
@@ -1728,9 +1716,9 @@ require 'header.php';
                     leQcDone = leqcSelect ? (leqcSelect.value === 'Completed') : false;
                 }
 
-                if (!leDone || !leQcDone) {
-                    showNotification('danger', 'Cannot move! Please complete both LE Assignment and LE-QC Assignment first.');
-                    if (element) {
+                if (!leQcDone) {
+                    showNotification('danger', 'Cannot move! Please complete LE-QC Assignment first.');
+                    if (element && element.tagName === 'SELECT') {
                         const prevVal = element.getAttribute('data-previous') || '';
                         element.value = prevVal;
                         element.className = 'form-select form-select-sm p-1 ' + (prevVal === 'Moved' ? 'bg-success text-white' : '');
@@ -1833,36 +1821,38 @@ require 'header.php';
                     showNotification('success', `${typeLabel} assigned to ${leName} successfully!`);
                     selectElement.setAttribute('data-assigned', selectedValue);
                     selectElement.setAttribute('data-previous', selectedValue);
+                    selectElement.value = selectedValue;
                     
                     const row = document.getElementById('row-' + leId);
                     if (row) {
                         row.classList.add('assigned');
-                        const cell = selectElement.closest('td');
-                        if (cell) {
-                            let infoContainer = cell.querySelector('.member-info-container');
-                            if (!infoContainer) {
-                                infoContainer = document.createElement('div');
-                                infoContainer.className = 'member-info-container';
-                                cell.insertBefore(infoContainer, selectElement);
-                            }
-                            const iconClass = (type === 'le_qc') ? 'fa-search' : 'fa-file-alt';
-                            const titleText = (type === 'le_qc') ? 'LE QC TM' : 'LE TM';
-                            infoContainer.innerHTML = `
-                                <div class="le-badge in-progress mb-1" title="${titleText}">
-                                    <i class="fas ${iconClass}"></i> ${escapeHtml(selectedValue)}
-                                </div>
-                                <small class="text-muted d-block mb-1">${escapeHtml(leName)}</small>
-                            `;
+                    }
+                    const cell = selectElement.closest('td');
+                    if (cell) {
+                        let infoContainer = cell.querySelector('.member-info-container');
+                        if (!infoContainer) {
+                            infoContainer = document.createElement('div');
+                            infoContainer.className = 'member-info-container';
+                            cell.insertBefore(infoContainer, selectElement);
+                        }
+                        const iconClass = (type === 'le_qc') ? 'fa-search' : 'fa-file-alt';
+                        const titleText = (type === 'le_qc') ? 'LE QC TM' : 'LE TM';
+                        infoContainer.innerHTML = `
+                            <div class="le-badge in-progress mb-1" title="${titleText}">
+                                <i class="fas ${iconClass}"></i> ${escapeHtml(selectedValue)}
+                            </div>
+                            <small class="text-muted d-block mb-1">${escapeHtml(leName)}</small>
+                        `;
 
-                            if (selectElement.options.length > 0) {
-                                selectElement.options[0].text = (type === 'le_qc') ? 'Change LE-QC TM' : 'Change LE TM';
-                            }
+                        if (selectElement.options.length > 0) {
+                            selectElement.options[0].text = (type === 'le_qc') ? 'Change LE-QC TM' : 'Change LE TM';
+                        }
+                        selectElement.value = selectedValue;
 
-                            const statusSelect = cell.querySelector('select.form-select');
-                            if (statusSelect && (statusSelect.value === 'Need to Assign' || statusSelect.value === '')) {
-                                statusSelect.value = 'In Progress';
-                                statusSelect.setAttribute('data-previous', 'In Progress');
-                            }
+                        const statusSelect = cell.querySelector('select.form-select');
+                        if (statusSelect && (statusSelect.value === 'Need to Assign' || statusSelect.value === '')) {
+                            statusSelect.value = 'In Progress';
+                            statusSelect.setAttribute('data-previous', 'In Progress');
                         }
                     }
                 } else {

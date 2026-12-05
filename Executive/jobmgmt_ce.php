@@ -258,6 +258,7 @@ $sql = "SELECT
     -- CE table fields
     COALESCE(ce.eq, j.equations, 0) as ce_eq, 
     COALESCE(ce.ref, j.ref, 0) as ce_ref, 
+    COALESCE(ce.fqa_count, 0) as fqa_count,
     COALESCE(ce.images, j.images, 0) as ce_images, 
     COALESCE(ce.tables_count, j.tables, 0) as ce_tables,
     COALESCE(ce.ce_comp_date, ce.ce_date) as ce_date, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time, ce.done_by AS ce_done_by, ce.status AS ce_status,
@@ -894,6 +895,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <th>REF Status</th>
                             <th>REF Count</th>
                             <th>FQA Status</th>
+                            <th>FQA Count</th>
                             <th>CE Start</th>
                             <th>CE End</th>
                             <th>REF Start</th>
@@ -1028,6 +1030,9 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
 
                             <!-- 13. FQA Status -->
                             <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map) ?></td>
+
+                            <!-- FQA Count -->
+                            <td><?= h($row['fqa_count'] ?? '0') ?></td>
 
                             <!-- CE Times -->
                             <td><?= !empty($row['ce_start_time']) ? date('H:i', strtotime($row['ce_start_time'])) : '—' ?></td>

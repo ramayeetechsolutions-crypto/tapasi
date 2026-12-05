@@ -101,10 +101,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $date_from = $_GET['date_from'] ?? '';
 $date_to = $_GET['date_to'] ?? '';
 
+// Ensure query_received_date & ce_id columns exist
+$chk_qr1 = $mysqli->query("SHOW COLUMNS FROM queries LIKE 'ce_id'");
+if ($chk_qr1 && $chk_qr1->num_rows == 0) {
+    $mysqli->query("ALTER TABLE queries ADD COLUMN ce_id INT NULL DEFAULT NULL");
+}
+$chk_qr2 = $mysqli->query("SHOW COLUMNS FROM queries LIKE 'query_received_date'");
+if ($chk_qr2 && $chk_qr2->num_rows == 0) {
+    $mysqli->query("ALTER TABLE queries ADD COLUMN query_received_date DATE NULL DEFAULT NULL");
+}
+
 // Build query to show only current user's queries (Added client, issue, article)
 $sql = "SELECT q.id, q.employee_username, q.name, q.query_date, q.query, q.status, 
                q.admin_response, q.response_date, q.created_at,
-               q.client, q.issue, q.article
+               q.client, q.issue, q.article, q.query_received_date, q.ce_id
         FROM queries q
         WHERE q.employee_username = ?";
         
@@ -484,7 +494,13 @@ if (!$queries) {
                                             </td>
                                             <!-- Query Received Date -->
                                             <td>
-                                                <small class="text-muted"><?= h(formatDate($row['created_at'] ?? $row['query_date'])) ?></small>
+                                                <?php if (!empty($row['query_received_date'])): ?>
+                                                    <small class="fw-bold text-success"><?= h(formatDate($row['query_received_date'])) ?></small>
+                                                <?php elseif (!empty($row['ce_id'])): ?>
+                                                    <small class="text-muted">—</small>
+                                                <?php else: ?>
+                                                    <small class="text-muted"><?= h(formatDate($row['created_at'] ?? $row['query_date'])) ?></small>
+                                                <?php endif; ?>
                                             </td>
                                         </tr>
 

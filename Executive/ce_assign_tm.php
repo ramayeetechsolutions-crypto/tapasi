@@ -321,6 +321,88 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $stmt->bind_param("si", $val, $ce_id);
         }
         if ($stmt->execute()) {
+            // Sync Query Sent / Query Received remarks to queries table
+            if ($field === 'remarks' && ($val === 'Query Sent' || $val === 'Query Received')) {
+                $chk_q1 = $mysqli->query("SHOW COLUMNS FROM queries LIKE 'ce_id'");
+                if ($chk_q1 && $chk_q1->num_rows == 0) {
+                    $mysqli->query("ALTER TABLE queries ADD COLUMN ce_id INT NULL DEFAULT NULL");
+                }
+                $chk_q2 = $mysqli->query("SHOW COLUMNS FROM queries LIKE 'query_received_date'");
+                if ($chk_q2 && $chk_q2->num_rows == 0) {
+                    $mysqli->query("ALTER TABLE queries ADD COLUMN query_received_date DATE NULL DEFAULT NULL");
+                }
+
+                $q_job_stmt = $mysqli->prepare("SELECT j.job_date, COALESCE(NULLIF(c.team_client_name,''), c.client_name) AS client_name, j.journal_issue, j.article FROM ce JOIN jobs j ON ce.job_id = j.job_id LEFT JOIN client_master c ON j.client_id = c.client_id WHERE ce.id = ?");
+                $q_job = null;
+                if ($q_job_stmt) {
+                    $q_job_stmt->bind_param("i", $ce_id);
+                    $q_job_stmt->execute();
+                    $q_job = $q_job_stmt->get_result()->fetch_assoc();
+                    $q_job_stmt->close();
+                }
+
+                $q_date = !empty($q_job['job_date']) ? substr($q_job['job_date'], 0, 10) : date('Y-m-d');
+                $q_client = $q_job['client_name'] ?? '';
+                $q_issue = $q_job['journal_issue'] ?? '';
+                $q_article = $q_job['article'] ?? '';
+                $q_user = $_SESSION['username'] ?? '';
+                $q_name = $q_user;
+                if ($q_user !== '') {
+                    $un_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE employee_username = ? LIMIT 1");
+                    if ($un_stmt) {
+                        $un_stmt->bind_param("s", $q_user);
+                        $un_stmt->execute();
+                        $un_res = $un_stmt->get_result()->fetch_assoc();
+                        if (!empty($un_res['employee_name'])) $q_name = $un_res['employee_name'];
+                        $un_stmt->close();
+                    }
+                }
+
+                $ex_stmt = $mysqli->prepare("SELECT id FROM queries WHERE ce_id = ? LIMIT 1");
+                $ex_id = 0;
+                if ($ex_stmt) {
+                    $ex_stmt->bind_param("i", $ce_id);
+                    $ex_stmt->execute();
+                    $ex_row = $ex_stmt->get_result()->fetch_assoc();
+                    $ex_id = (int)($ex_row['id'] ?? 0);
+                    $ex_stmt->close();
+                }
+
+                if ($val === 'Query Sent') {
+                    if ($ex_id > 0) {
+                        $uq = $mysqli->prepare("UPDATE queries SET query = 'Query Sent', query_date = ?, client = ?, issue = ?, article = ?, query_received_date = NULL WHERE id = ?");
+                        if ($uq) {
+                            $uq->bind_param("ssssi", $q_date, $q_client, $q_issue, $q_article, $ex_id);
+                            $uq->execute();
+                            $uq->close();
+                        }
+                    } else {
+                        $iq = $mysqli->prepare("INSERT INTO queries (employee_username, name, query_date, query, client, issue, article, status, ce_id) VALUES (?, ?, ?, 'Query Sent', ?, ?, ?, 'pending', ?)");
+                        if ($iq) {
+                            $iq->bind_param("ssssssi", $q_user, $q_name, $q_date, $q_client, $q_issue, $q_article, $ce_id);
+                            $iq->execute();
+                            $iq->close();
+                        }
+                    }
+                } elseif ($val === 'Query Received') {
+                    $today_q = date('Y-m-d');
+                    if ($ex_id > 0) {
+                        $uq = $mysqli->prepare("UPDATE queries SET query = 'Query Received', query_received_date = ? WHERE id = ?");
+                        if ($uq) {
+                            $uq->bind_param("si", $today_q, $ex_id);
+                            $uq->execute();
+                            $uq->close();
+                        }
+                    } else {
+                        $iq = $mysqli->prepare("INSERT INTO queries (employee_username, name, query_date, query, client, issue, article, status, ce_id, query_received_date) VALUES (?, ?, ?, 'Query Received', ?, ?, ?, 'pending', ?, ?)");
+                        if ($iq) {
+                            $iq->bind_param("ssssssis", $q_user, $q_name, $q_date, $q_client, $q_issue, $q_article, $ce_id, $today_q);
+                            $iq->execute();
+                            $iq->close();
+                        }
+                    }
+                }
+            }
             // Also sync counts to jobs table so report page & downstream modules see the update
             $job_field_map = [
                 'word_count'   => 'word_count',
@@ -1655,7 +1737,7 @@ require 'header.php';
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 110px;" data-prev="<?= h($row['remarks'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $remarks_options = ['Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $remarks_options = ['Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
                                             foreach($remarks_options as $opt) {
                                                 $selected = (isset($row['remarks']) && $row['remarks'] === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";

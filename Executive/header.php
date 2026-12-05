@@ -637,22 +637,19 @@ if ($result && $row = $result->fetch_assoc()) {
                         <a href="#" class="<?= in_array($currentPage, $jobsPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Jobs</a>
                         <ul class="nav-dropdown">
                             <li>
-                                <a href="job_management.php" class="<?= in_array($currentPage, ['job_management.php', 'summary.php', 'client_data.php']) ? 'active' : '' ?>" style="display:flex; justify-content:space-between; align-items:center;">
-                                    <span><i class="fas fa-chart-pie"></i> Input &amp; Output</span>
-                                    <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
+                                <a href="job_management.php" class="<?= $currentPage === 'job_management.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-chart-pie"></i> Input &amp; Output
                                 </a>
-                                <ul class="nav-subdropdown">
-                                    <li>
-                                        <a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>">
-                                            <i class="fas fa-chart-bar"></i> Summary
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>">
-                                            <i class="fas fa-users"></i> Client Data
-                                        </a>
-                                    </li>
-                                </ul>
+                            </li>
+                            <li>
+                                <a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-chart-bar"></i> Summary
+                                </a>
+                            </li>
+                            <li>
+                                <a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-users"></i> Client Data
+                                </a>
                             </li>
                             <li>
                                 <a href="tm_queries.php" class="<?= $currentPage === 'tm_queries.php' ? 'active' : '' ?>">
