@@ -173,6 +173,17 @@ $filter_month  = trim($_GET['month'] ?? '');
 $from_date     = trim($_GET['from_date'] ?? '');
 $to_date       = trim($_GET['to_date'] ?? '');
 
+// Fetch all team_client_name values from client_master for Client filter
+$clients_list = [];
+$cl_res = $mysqli->query("SELECT DISTINCT TRIM(team_client_name) AS team_client_name FROM client_master WHERE team_client_name IS NOT NULL AND TRIM(team_client_name) != '' ORDER BY team_client_name ASC");
+if ($cl_res) {
+    while ($cl_row = $cl_res->fetch_assoc()) {
+        $clients_list[] = $cl_row['team_client_name'];
+    }
+}
+
+$rec_date_expr = "CASE WHEN cjt.rec_date IS NOT NULL AND CAST(cjt.rec_date AS CHAR) NOT IN ('', '0000-00-00', '0000-00-00 00:00:00') THEN cjt.rec_date ELSE j.job_date END";
+
 $where = [];
 $params = [];
 $types = '';
@@ -186,29 +197,29 @@ $where[] = "(
 )";
 
 if ($search !== '') {
-    $where[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ? OR j.journal_issue LIKE ? OR cjt.journal_name_client LIKE ? OR j.article LIKE ? OR cjt.articles LIKE ? OR cjt.remarks LIKE ?)";
+    $where[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ? OR j.journal_issue LIKE ? OR cjt.journal_name_client LIKE ? OR cjt.issue LIKE ? OR j.article LIKE ? OR cjt.articles LIKE ? OR cjt.remarks LIKE ?)";
     $like = "%$search%";
-    $params = array_merge($params, [$like, $like, $like, $like, $like, $like, $like]);
-    $types .= "sssssss";
+    $params = array_merge($params, [$like, $like, $like, $like, $like, $like, $like, $like]);
+    $types .= "ssssssss";
 }
 if ($filter_client !== '') {
-    $where[] = "(c.client_name = ? OR c.team_client_name = ?)";
+    $where[] = "(TRIM(c.client_name) = ? OR TRIM(c.team_client_name) = ?)";
     $params[] = $filter_client;
     $params[] = $filter_client;
     $types .= "ss";
 }
 if ($filter_month !== '') {
-    $where[] = "DATE_FORMAT(COALESCE(cjt.rec_date, j.job_date), '%Y-%m') = ?";
+    $where[] = "DATE_FORMAT($rec_date_expr, '%Y-%m') = ?";
     $params[] = $filter_month;
     $types .= "s";
 }
 if ($from_date !== '') {
-    $where[] = "DATE(COALESCE(cjt.rec_date, j.job_date)) >= ?";
+    $where[] = "DATE($rec_date_expr) >= ?";
     $params[] = $from_date;
     $types .= "s";
 }
 if ($to_date !== '') {
-    $where[] = "DATE(COALESCE(cjt.rec_date, j.job_date)) <= ?";
+    $where[] = "DATE($rec_date_expr) <= ?";
     $params[] = $to_date;
     $types .= "s";
 }
@@ -227,7 +238,7 @@ $sql = "SELECT
         JOIN job_master jm ON j.process_id = jm.job_id
         LEFT JOIN unique_xml_jobs cjt ON cjt.job_id = j.job_id
         $where_sql
-        ORDER BY COALESCE(cjt.rec_date, j.job_date) DESC, j.job_id DESC";
+        ORDER BY $rec_date_expr DESC, j.job_id DESC";
 
 $stmt = $mysqli->prepare($sql);
 if (!empty($params)) {
@@ -237,14 +248,11 @@ $stmt->execute();
 $res = $stmt->get_result();
 
 $rows = [];
-$clients_list = [];
 $stat_total = 0;
 $stat_my_pending = 0;
 $stat_my_done = 0;
 
 while ($r = $res->fetch_assoc()) {
-    $cname = trim((string)($r['team_client_name'] ?: $r['client_name']));
-    if ($cname !== '') $clients_list[$cname] = $cname;
 
     $inst = trim((string)($r['instruction_to_image'] ?? ''));
     $img_na = ($inst === '' || $inst === '-' || strtolower($inst) === 'no images');
@@ -271,8 +279,24 @@ while ($r = $res->fetch_assoc()) {
         $my_done = $all_mine_done;
     }
 
-    if ($filter_status === 'my_pending' && (!$is_mine || $my_done)) continue;
-    if ($filter_status === 'my_done' && (!$is_mine || !$my_done)) continue;
+    $classes = [$clsImg, $clsTbl, $clsWp];
+    $has_unassigned = in_array('bg-cell-unassigned', $classes, true);
+    $has_assigned   = in_array('bg-cell-assigned', $classes, true);
+    $has_completed  = in_array('bg-cell-completed', $classes, true);
+
+    if ($has_assigned) {
+        $row_state = 'inprogress';
+    } elseif ($has_unassigned && !$has_completed) {
+        $row_state = 'unassigned';
+    } elseif (!$has_unassigned && !$has_assigned && $has_completed) {
+        $row_state = 'completed';
+    } elseif ($has_unassigned) {
+        $row_state = 'unassigned';
+    } else {
+        $row_state = 'completed';
+    }
+
+    if ($filter_status !== '' && $filter_status !== $row_state) continue;
 
     $stat_total++;
     if ($is_mine && !$my_done) $stat_my_pending++;
@@ -290,7 +314,6 @@ while ($r = $res->fetch_assoc()) {
     $rows[] = $r;
 }
 $stmt->close();
-ksort($clients_list);
 
 require 'header.php';
 ?>
@@ -356,8 +379,9 @@ require 'header.php';
                     <label class="uq-filter-label">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Jobs</option>
-                        <option value="my_pending" <?= $filter_status === 'my_pending' ? 'selected' : '' ?>>My Pending</option>
-                        <option value="my_done" <?= $filter_status === 'my_done' ? 'selected' : '' ?>>My Completed</option>
+                        <option value="unassigned" <?= $filter_status === 'unassigned' ? 'selected' : '' ?>>Need to Assign</option>
+                        <option value="inprogress" <?= $filter_status === 'inprogress' ? 'selected' : '' ?>>In Progress</option>
+                        <option value="completed" <?= $filter_status === 'completed' ? 'selected' : '' ?>>Completed</option>
                     </select>
                 </div>
                 <div class="uq-filter-field uq-filter-month">

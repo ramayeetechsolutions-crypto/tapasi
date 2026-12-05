@@ -188,41 +188,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect_to(['msg' => 'Please select a valid process', 'type' => 'danger']);
         }
         
-        // Get articles and word counts from separate textareas
+        // Get articles from textarea or individual fields
         $articles_data = [];
         
         if (isset($_POST['articles_textarea']) && !empty(trim($_POST['articles_textarea']))) {
             $raw_articles = trim($_POST['articles_textarea']);
             $articles = array_filter(array_map('trim', explode("\n", $raw_articles)), 'strlen');
             
-            // Get word counts if provided
-            $word_counts = [];
-            if (isset($_POST['wordcount_textarea']) && !empty(trim($_POST['wordcount_textarea']))) {
-                $raw_wordcounts = trim($_POST['wordcount_textarea']);
-                $word_counts = array_filter(array_map('trim', explode("\n", $raw_wordcounts)), 'strlen');
-            }
-            if (empty($word_counts)) {
-                redirect_to(['msg' => 'Word count is required for each article', 'type' => 'danger']);
-            }
-            
-            // Combine articles with their word counts
-            foreach ($articles as $index => $article) {
-                $word_count = isset($word_counts[$index]) ? (int)$word_counts[$index] : 0;
+            foreach ($articles as $article) {
                 $articles_data[] = [
                     'article' => $article,
-                    'word_count' => $word_count
+                    'word_count' => 0
                 ];
             }
         } elseif (isset($_POST['article_individual']) && is_array($_POST['article_individual'])) {
-            // Method 2: From individual fields with per-article word counts
             $article_individuals = array_map('trim', $_POST['article_individual']);
-            $article_word_counts = isset($_POST['article_word_count']) ? $_POST['article_word_count'] : [];
             
-            foreach ($article_individuals as $index => $article) {
+            foreach ($article_individuals as $article) {
                 if (!empty($article)) {
                     $articles_data[] = [
                         'article' => $article,
-                        'word_count' => isset($article_word_counts[$index]) ? (int)$article_word_counts[$index] : 0
+                        'word_count' => 0
                     ];
                 }
             }
@@ -479,13 +465,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
         // Edit logic for single article
         $article = isset($_POST['article']) ? trim($_POST['article']) : '';
         $process_id = (int)($_POST['process_id'] ?? 0);
-        $word_count = (int)($_POST['word_count'] ?? 0);
         
         if (!$article || !$process_id) {
             redirect_to(['msg' => 'Article and Process are required', 'type' => 'danger']);
-        }
-        if ($word_count <= 0) {
-            redirect_to(['msg' => 'Word count is required and must be greater than 0', 'type' => 'danger']);
         }
 
         // Check for duplicates excluding current job
@@ -503,9 +485,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
         }
 
         // Update the job record
-        $stmt = $mysqli->prepare("UPDATE jobs SET job_date=?, client_id=?, journal=?, issue=?, journal_issue=?, mail_subject=?, article=?, process_id=?, due_date=?, notes=?, queries=?, word_count=? WHERE job_id=?");
+        $stmt = $mysqli->prepare("UPDATE jobs SET job_date=?, client_id=?, journal=?, issue=?, journal_issue=?, mail_subject=?, article=?, process_id=?, due_date=?, notes=?, queries=? WHERE job_id=?");
         if (!$stmt) die('Error preparing update: ' . $mysqli->error);
-        $stmt->bind_param('sisssssisssii', $job_date, $client_id, $journal_name, $issue_name, $journal, $mail_subject, $article, $process_id, $due_date, $notes, $queries, $word_count, $job_id);
+        $stmt->bind_param('sisssssisssi', $job_date, $client_id, $journal_name, $issue_name, $journal, $mail_subject, $article, $process_id, $due_date, $notes, $queries, $job_id);
         if (!$stmt->execute()) {
             die('Update failed: ' . $stmt->error);
         }
@@ -1312,7 +1294,7 @@ require 'header.php';
                         <div class="form-section">
                             <div class="form-section-title">
                                 <i class="fas fa-file-alt"></i>
-                                <span>Articles & Word Counts</span>
+                                <span>Articles</span>
                                 <?php if ($mode !== 'edit'): ?>
                                     <span class="badge-soft ms-2">Multiple</span>
                                 <?php endif; ?>
@@ -1321,19 +1303,11 @@ require 'header.php';
                             <?php if ($mode === 'edit'): ?>
                                 <!-- Edit Mode - Single Article -->
                                 <div class="row g-2">
-                                    <div class="col-md-8">
+                                    <div class="col-12">
                                         <label class="form-label">Article Title <span class="required-asterisk">*</span></label>
                                         <input type="text" name="article" class="form-control" required 
                                                value="<?= h($edit_job['article'] ?? '') ?>" 
                                                placeholder="Article title">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label">Word Count <span class="required-asterisk">*</span></label>
-                                        <div class="input-group">
-                                            <span class="input-group-text"><i class="fas fa-calculator"></i></span>
-                                            <input type="number" name="word_count" class="form-control" required 
-                                                   value="<?= h($edit_job['word_count'] ?? '') ?>" min="1">
-                                        </div>
                                     </div>
                                 </div>
                                 
@@ -1360,52 +1334,29 @@ require 'header.php';
                                 
                                 <!-- Textarea Method (Default) -->
                                 <div id="textareaMethod">
-                                    <div class="dual-textarea-container">
-                                        <div class="textarea-wrapper">
-                                            <h6>
-                                                <i class="fas fa-file-lines"></i>
-                                                Articles <span class="required-asterisk">*</span>
-                                            </h6>
-                                            <textarea name="articles_textarea" class="form-control" 
-                                                      rows="3"><?= h($_POST['articles_textarea'] ?? '') ?></textarea>
-                                        </div>
-                                        
-                                        <div class="textarea-wrapper">
-                                            <h6>
-                                                <i class="fas fa-calculator"></i>
-                                                Word Counts <span class="required-asterisk">*</span>
-                                            </h6>
-                                            <textarea name="wordcount_textarea" class="form-control" 
-                                                      rows="3"><?= h($_POST['wordcount_textarea'] ?? '') ?></textarea>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="info-box">
-                                        <i class="fas fa-info-circle"></i>
-                                        Line 1 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Article 1, Line 2 ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Article 2, etc. Word count is required.
+                                    <div class="textarea-wrapper">
+                                        <h6>
+                                            <i class="fas fa-file-lines"></i>
+                                            Articles <span class="required-asterisk">*</span>
+                                        </h6>
+                                        <textarea name="articles_textarea" class="form-control" 
+                                                  rows="3"><?= h($_POST['articles_textarea'] ?? '') ?></textarea>
                                     </div>
                                 </div>
                                 
                                 <!-- Individual Fields Method (Hidden by Default) -->
                                 <div id="individualMethod" style="display:none;">
                                     <div class="row g-2 mb-2 fw-semibold px-2" style="font-size:0.8rem; color:#334155;">
-                                        <div class="col-md-7">
+                                        <div class="col-md-11">
                                             <i class="fas fa-file-lines me-1" style="color: #667eea;"></i> Articles <span class="required-asterisk">*</span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <i class="fas fa-calculator me-1" style="color: #667eea;"></i> Word Counts <span class="required-asterisk">*</span>
                                         </div>
                                         <div class="col-md-1"></div>
                                     </div>
                                     <div id="articleFields">
                                         <div class="article-card">
                                             <div class="row g-2 align-items-center">
-                                                <div class="col-md-7">
+                                                <div class="col-md-11">
                                                     <input type="text" name="article_individual[]" class="form-control form-control-sm">
-                                                </div>
-                                                <div class="col-md-4">
-                                                    <input type="number" name="article_word_count[]" class="form-control form-control-sm" 
-                                                           min="1">
                                                 </div>
                                                 <div class="col-md-1">
                                                     <button type="button" class="btn btn-outline-danger btn-sm w-100" 
@@ -1531,7 +1482,6 @@ require 'header.php';
                                 <th>Status</th>
                                 <th>Notes</th>
                                 <th>Queries</th>
-                                <th>Word Count</th>
                                 <th>Due Date</th>
                                 <th>Actions</th>
                             </tr>
@@ -1626,17 +1576,6 @@ require 'header.php';
                                         <?php endif; ?>
                                     </td>
                                     
-                                    <!-- Word Count Column -->
-                                    <td>
-                                        <?php if (!empty($job['word_count']) && $job['word_count'] > 0): ?>
-                                            <span class="badge bg-primary">
-                                                <?= number_format($job['word_count']) ?>
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    
                                     <td><?= formatDate($job['due_date']) ?></td>
                                     
                                     <td>
@@ -1711,12 +1650,8 @@ require 'header.php';
             newField.className = 'article-card';
             newField.innerHTML = `
                 <div class="row g-2 align-items-center">
-                    <div class="col-md-7">
+                    <div class="col-md-11">
                         <input type="text" name="article_individual[]" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-md-4">
-                        <input type="number" name="article_word_count[]" class="form-control form-control-sm" 
-                               min="1">
                     </div>
                     <div class="col-md-1">
                         <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="removeArticleField(this)">
@@ -1787,17 +1722,11 @@ require 'header.php';
             const actionInput = document.querySelector('input[name="action"]');
             const action = actionInput ? actionInput.value : '';
 
-            // In Edit Mode, validate single article and word count
+            // In Edit Mode, validate single article
             if (action === 'edit') {
                 const articleInput = document.querySelector('input[name="article"]');
                 if (!articleInput || !articleInput.value.trim()) {
                     alert('Please enter an article title.');
-                    e.preventDefault();
-                    return false;
-                }
-                const wordCountInput = document.querySelector('input[name="word_count"]');
-                if (!wordCountInput || !wordCountInput.value.trim() || parseInt(wordCountInput.value) <= 0) {
-                    alert('Please enter a valid word count greater than 0.');
                     e.preventDefault();
                     return false;
                 }
@@ -1808,19 +1737,12 @@ require 'header.php';
             const methodIndividual = document.getElementById('methodIndividual');
             if (methodIndividual && methodIndividual.checked) {
                 const articleInputs = document.querySelectorAll('input[name="article_individual[]"]');
-                const wcInputs = document.querySelectorAll('input[name="article_word_count[]"]');
                 let hasArticles = false;
                 
                 for (let i = 0; i < articleInputs.length; i++) {
-                    const artVal = articleInputs[i].value.trim();
-                    const wcVal = wcInputs[i] ? wcInputs[i].value.trim() : '';
-                    if (artVal !== '') {
+                    if (articleInputs[i].value.trim() !== '') {
                         hasArticles = true;
-                        if (!wcVal || isNaN(parseInt(wcVal)) || parseInt(wcVal) <= 0) {
-                            alert(`Please enter a valid word count greater than 0 for article: "${artVal}".`);
-                            e.preventDefault();
-                            return false;
-                        }
+                        break;
                     }
                 }
                 
@@ -1842,28 +1764,6 @@ require 'header.php';
                     alert('Please enter at least one valid article.');
                     e.preventDefault();
                     return false;
-                }
-                
-                const wordcountTextarea = document.querySelector('textarea[name="wordcount_textarea"]');
-                if (!wordcountTextarea || wordcountTextarea.value.trim() === '') {
-                    alert('Please enter word count.');
-                    e.preventDefault();
-                    return false;
-                }
-                
-                const wordcountLines = wordcountTextarea.value.trim().split('\n').filter(line => line.trim() !== '');
-                if (wordcountLines.length === 0) {
-                    alert('Please enter valid word count.');
-                    e.preventDefault();
-                    return false;
-                }
-                
-                for (let i = 0; i < wordcountLines.length; i++) {
-                    if (isNaN(parseInt(wordcountLines[i])) || parseInt(wordcountLines[i]) <= 0) {
-                        alert(`Word count on line ${i+1} is not a valid number greater than 0.`);
-                        e.preventDefault();
-                        return false;
-                    }
                 }
             }
             

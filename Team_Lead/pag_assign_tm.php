@@ -748,6 +748,24 @@ require 'header.php';
             border-left: 3px solid #7e22ce !important;
         }
 
+        /* Single-cell Overdue Indicator: Only TS after 2 PM (REC. DATE) & CE+TS after 4 PM (LE MOVED DT) */
+        .table-sticky-assign tbody td.cell-light-purple,
+        .table tbody td.cell-light-purple {
+            background-color: #f3e8ff !important;
+        }
+        .table-sticky-assign tbody tr:hover td.cell-light-purple,
+        .table tbody tr:hover td.cell-light-purple {
+            background-color: #ede9fe !important;
+        }
+        .table-sticky-assign tbody td.cell-dark-purple,
+        .table tbody td.cell-dark-purple {
+            background-color: #d8b4fe !important;
+        }
+        .table-sticky-assign tbody tr:hover td.cell-dark-purple,
+        .table tbody tr:hover td.cell-dark-purple {
+            background-color: #c49bfb !important;
+        }
+
         .status-badge { display: inline-block; padding: 0.2rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 500; }
         .status-pending { background: #fef3c7; color: #92400e; }
         .status-progress { background: #dbeafe; color: #1e40af; }
@@ -1000,8 +1018,6 @@ require 'header.php';
                             <th style="width: 140px; min-width: 140px;">Word process</th>
                             <th style="width: 140px; min-width: 140px;">TS</th>
                             <th style="width: 140px; min-width: 140px;">TS_FQA</th>
-                            <th>R-TAT</th>
-                            <th>A-TAT</th>
                             <th>NOTE</th>
                             <th>Path</th>
                             <th>Priority</th>
@@ -1028,11 +1044,13 @@ require 'header.php';
                                 $current_date = date('Y-m-d');
                                 $current_time = date('H:i:s');
 
-                                // Process at 2 PM -> Light Purple, at 4 PM -> Dark Purple
-                                if ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '16:00:00')) {
-                                    $row_class .= ' row-dark-purple';
-                                } elseif ($job_entry_date == $current_date && $current_time >= '14:00:00') {
-                                    $row_class .= ' row-light-purple';
+                                // Only TS: after 2 PM -> REC. DATE cell purple; CE+TS: after 4 PM -> LE MOVED DT cell purple
+                                $rec_date_cell_class = '';
+                                $le_moved_cell_class = '';
+                                if ($is_ts && ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '14:00:00'))) {
+                                    $rec_date_cell_class = 'cell-light-purple';
+                                } elseif ($is_ce_ts && ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '16:00:00'))) {
+                                    $le_moved_cell_class = 'cell-dark-purple';
                                 }
 
                                 // Due date color coding
@@ -1048,11 +1066,11 @@ require 'header.php';
                             ?>
                                 <tr class="<?= trim($row_class) ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- LE Moved Date -->
-                                    <td><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10)) : '—' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10)) : '—' ?></td>
                                     <!-- CE Moved Date -->
                                     <td><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10)) : '—' ?></td>
                                     <!-- Received Date (Using PAG Creation Date) -->
-                                    <td><?= formatDate(substr($row['created_at'], 0, 10)) ?></td>
+                                    <td class="col-rec-date <?= $rec_date_cell_class ?>"><?= formatDate(substr($row['created_at'], 0, 10)) ?></td>
                                     <!-- Client -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
                                     <!-- Journals -->
@@ -1442,10 +1460,6 @@ require 'header.php';
                                         </div>
                                     </td>
                                     
-                                    <!-- TAT -->
-                                    <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
-                                    <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
-                                    
                                     <!-- NOTE (Editable Text Field) -->
                                     <td>
                                         <input type="text" class="form-control form-control-sm p-1" style="min-width: 150px; font-size: 11px;" placeholder="Enter Note" value="<?= h($row['note'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'note', this.value)">
@@ -1770,25 +1784,27 @@ require 'header.php';
         
         document.querySelectorAll('tbody tr[data-date]').forEach(function(row) {
             const jobDate = row.getAttribute('data-date') || curDate;
-            
-            row.classList.remove('row-light-purple', 'row-dark-purple', 'row-purple');
-            
-            let pClass = '';
-            let pBg = '';
-            if (jobDate < curDate || (jobDate === curDate && curTime >= '16:00')) {
-                pClass = 'row-dark-purple';
-                pBg = '#d8b4fe';
-            } else if (jobDate === curDate && curTime >= '14:00') {
-                pClass = 'row-light-purple';
-                pBg = '#f3e8ff';
-            }
+            const procClean = (row.getAttribute('data-process') || '').toUpperCase().replace(/\s+/g, '');
+            const isCeTs = procClean.includes('CE+TS') || procClean.includes('CE+PAG');
+            const isTs = !isCeTs && (procClean.includes('TS') || procClean.includes('PAG'));
 
-            if (pClass) {
-                row.classList.add(pClass);
-                var stickyCells = row.querySelectorAll('.sticky-assign-col, .sticky-assign-cell');
-                stickyCells.forEach(function(sc) {
-                    sc.style.setProperty('background-color', pBg, 'important');
-                });
+            row.classList.remove('row-light-purple', 'row-dark-purple', 'row-purple');
+            const recCell = row.querySelector('td.col-rec-date');
+            const leCell = row.querySelector('td.col-le-moved');
+
+            if (recCell) {
+                recCell.classList.remove('cell-light-purple', 'cell-dark-purple');
+                if (isTs && (jobDate < curDate || (jobDate === curDate && curTime >= '14:00'))) {
+                    recCell.classList.add('cell-light-purple');
+                    recCell.style.setProperty('background-color', '#f3e8ff', 'important');
+                }
+            }
+            if (leCell) {
+                leCell.classList.remove('cell-light-purple', 'cell-dark-purple');
+                if (isCeTs && (jobDate < curDate || (jobDate === curDate && curTime >= '16:00'))) {
+                    leCell.classList.add('cell-dark-purple');
+                    leCell.style.setProperty('background-color', '#d8b4fe', 'important');
+                }
             }
         });
     }

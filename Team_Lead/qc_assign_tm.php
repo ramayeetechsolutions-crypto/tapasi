@@ -723,6 +723,24 @@ require 'header.php';
         .loading-spinner { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
         .notification { position: fixed; top: 20px; right: 20px; z-index: 999999; min-width: 300px; animation: slideIn 0.3s ease; }
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* Single-cell Overdue Indicator: Only TS after 2 PM (REC. DATE) & CE+TS after 4 PM (LE MOVED DT) */
+        .table-sticky-assign tbody td.cell-light-purple,
+        .table tbody td.cell-light-purple {
+            background-color: #f3e8ff !important;
+        }
+        .table-sticky-assign tbody tr:hover td.cell-light-purple,
+        .table tbody tr:hover td.cell-light-purple {
+            background-color: #ede9fe !important;
+        }
+        .table-sticky-assign tbody td.cell-dark-purple,
+        .table tbody td.cell-dark-purple {
+            background-color: #d8b4fe !important;
+        }
+        .table-sticky-assign tbody tr:hover td.cell-dark-purple,
+        .table tbody tr:hover td.cell-dark-purple {
+            background-color: #c49bfb !important;
+        }
     </style>
 </head>
 <body>
@@ -911,10 +929,10 @@ require 'header.php';
                             <th>Due Date</th>
                             <th>R-TAT</th>
                             <th>A-TAT</th>
-                            <th>Dispatch Date</th>
-                            <th>Upload By</th>
                             <th>Path</th>
                             <th>Priority</th>
+                            <th>Dispatch Date</th>
+                            <th>Upload By</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
@@ -925,6 +943,21 @@ require 'header.php';
                                 $has_qc = !empty($row['assigned_to_qc']);
                                 $row_class = $has_qc ? 'assigned' : '';
                                 $qc_stat = $row['status'] ?? 'Need to Assign';
+
+                                // Only TS: after 2 PM -> REC. DATE cell purple; CE+TS: after 4 PM -> LE MOVED DT cell purple
+                                $proc_clean = strtoupper(str_replace(' ', '', $row['process_name'] ?? ''));
+                                $is_ce_ts = (strpos($proc_clean, 'CE+TS') !== false || strpos($proc_clean, 'CE+PAG') !== false);
+                                $is_ts = (!$is_ce_ts && (strpos($proc_clean, 'TS') !== false || strpos($proc_clean, 'PAG') !== false));
+                                $job_entry_date = !empty($row['pag_received_date']) ? substr($row['pag_received_date'], 0, 10) : date('Y-m-d');
+                                $current_date = date('Y-m-d');
+                                $current_time = date('H:i:s');
+                                $rec_date_cell_class = '';
+                                $le_moved_cell_class = '';
+                                if ($is_ts && ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '14:00:00'))) {
+                                    $rec_date_cell_class = 'cell-light-purple';
+                                } elseif ($is_ce_ts && ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '16:00:00'))) {
+                                    $le_moved_cell_class = 'cell-dark-purple';
+                                }
 
                                 // Due date color coding
                                 $days_remaining = $row['days_remaining'] ?? 0;
@@ -937,11 +970,11 @@ require 'header.php';
                                     $due_class = 'normal';
                                 }
                             ?>
-                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>">
+                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- Date Fields -->
-                                    <td><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10)) : '—' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10)) : '—' ?></td>
                                     <td><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10)) : '—' ?></td>
-                                    <td><?= formatDate(substr($row['pag_received_date'] ?? '', 0, 10)) ?></td>
+                                    <td class="col-rec-date <?= $rec_date_cell_class ?>"><?= formatDate(substr($row['pag_received_date'] ?? '', 0, 10)) ?></td>
                                     
                                     <!-- Job Info -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
@@ -1150,23 +1183,6 @@ require 'header.php';
                                     <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
                                     <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
                                     
-                                    <!-- Dispatch Date -->
-                                    <td>
-                                        <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
-                                    </td>
-                                    
-                                    <!-- Upload By Dropdown -->
-                                    <td>
-                                        <select class="form-select form-select-sm p-1" style="min-width: 100px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'upload_by', this.value)">
-                                            <option value="">Select TM</option>
-                                            <?php foreach ($ts_filter_tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= (($row['upload_by'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </td>
-                                    
                                     <!-- Path (Dynamic Colors Logic) -->
                                     <?php 
                                         $path_val = $row['path'] ?? '';
@@ -1187,6 +1203,23 @@ require 'header.php';
                                             <option value="">Select</option>
                                             <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
                                             <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
+                                        </select>
+                                    </td>
+
+                                    <!-- Dispatch Date -->
+                                    <td>
+                                        <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
+                                    </td>
+                                    
+                                    <!-- Upload By Dropdown -->
+                                    <td>
+                                        <select class="form-select form-select-sm p-1" style="min-width: 100px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'upload_by', this.value)">
+                                            <option value="">Select TM</option>
+                                            <?php foreach ($ts_filter_tms as $tm): ?>
+                                                <option value="<?= h($tm['employee_username']) ?>" <?= (($row['upload_by'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
+                                                    <?= h($tm['employee_name']) ?>
+                                                </option>
+                                            <?php endforeach; ?>
                                         </select>
                                     </td>
 
@@ -1474,6 +1507,42 @@ require 'header.php';
         }
     </script>
 
+    <script>
+    function updatePurpleCells() {
+        const now = new Date();
+        const curHours = now.getHours();
+        const curMinutes = now.getMinutes();
+        const curTime = (curHours < 10 ? '0' : '') + curHours + ':' + (curMinutes < 10 ? '0' : '') + curMinutes;
+        const curDate = now.toISOString().slice(0, 10);
+
+        document.querySelectorAll('tbody tr[data-date]').forEach(function(row) {
+            const jobDate = row.getAttribute('data-date') || curDate;
+            const procClean = (row.getAttribute('data-process') || '').toUpperCase().replace(/\s+/g, '');
+            const isCeTs = procClean.includes('CE+TS') || procClean.includes('CE+PAG');
+            const isTs = !isCeTs && (procClean.includes('TS') || procClean.includes('PAG'));
+
+            const recCell = row.querySelector('td.col-rec-date');
+            const leCell = row.querySelector('td.col-le-moved');
+
+            if (recCell) {
+                recCell.classList.remove('cell-light-purple', 'cell-dark-purple');
+                if (isTs && (jobDate < curDate || (jobDate === curDate && curTime >= '14:00'))) {
+                    recCell.classList.add('cell-light-purple');
+                    recCell.style.setProperty('background-color', '#f3e8ff', 'important');
+                }
+            }
+            if (leCell) {
+                leCell.classList.remove('cell-light-purple', 'cell-dark-purple');
+                if (isCeTs && (jobDate < curDate || (jobDate === curDate && curTime >= '16:00'))) {
+                    leCell.classList.add('cell-dark-purple');
+                    leCell.style.setProperty('background-color', '#d8b4fe', 'important');
+                }
+            }
+        });
+    }
+    updatePurpleCells();
+    setInterval(updatePurpleCells, 30000);
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
