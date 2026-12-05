@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_start();
 // NOTE: Ensure 'db.php' contains your database connection logic ($mysqli variable)
 require 'db.php'; 
@@ -276,7 +276,7 @@ require 'header.php';
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
     <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
     <!-- Global Tapasi Stylesheet -->
-    <link rel="stylesheet" href="../custom_style.css">
+    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <style>
         .badge { font-size: 0.75rem; }
         .update-btn:disabled { opacity: 0.5; cursor: not-allowed; }

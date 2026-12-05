@@ -456,6 +456,7 @@ if ($result && $row = $result->fetch_assoc()) {
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
+    <script>document.documentElement.classList.add('erp-unified-font-portal', 'tl-portal');</script>
 </head>
 <body>
     <header>
@@ -921,5 +922,6 @@ if ($result && $row = $result->fetch_assoc()) {
         setTimeout(applyStickyAssignColumns, 200);
         setTimeout(applyStickyAssignColumns, 600);
     </script>
+    <?php include __DIR__ . '/../portal_popconfirm_toast.php'; ?>
 </body>
 </html>
