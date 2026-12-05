@@ -247,16 +247,59 @@ include 'header.php';
     /* Checkbox column */
     .select-checkbox { width: 30px; }
     
-    /* Action buttons */
-    .btn-approve { background-color: #28a745; color: white; }
-    .btn-reject { background-color: #dc3545; color: white; }
+    /* Action buttons (transparent with semantic color at rest, filled on hover) */
+    .btn-approve,
+    .btn-reject {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: 1px solid transparent !important;
+        font-weight: 600 !important;
+        font-size: 0.8rem !important;
+        padding: 4px 10px !important;
+        border-radius: 6px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        box-shadow: none !important;
+        transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+    }
+    .btn-approve,
+    .btn-approve i {
+        color: #198754 !important;
+    }
+    .btn-approve:hover {
+        background-color: #198754 !important;
+        border-color: #198754 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(25, 135, 84, 0.28) !important;
+    }
+    .btn-approve:hover i {
+        color: #ffffff !important;
+    }
+    .btn-reject,
+    .btn-reject i {
+        color: #dc3545 !important;
+    }
+    .btn-reject:hover {
+        background-color: #dc3545 !important;
+        border-color: #dc3545 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(220, 53, 69, 0.28) !important;
+    }
+    .btn-reject:hover i {
+        color: #ffffff !important;
+    }
     
     /* Disabled action buttons */
     .btn-disabled { 
-        background-color: #6c757d; 
-        color: white;
+        background: transparent !important;
+        background-color: transparent !important; 
+        color: #6c757d !important;
+        border: 1px solid transparent !important;
         cursor: not-allowed;
-        opacity: 0.6;
+        opacity: 0.75;
+        font-size: 0.8rem !important;
+        padding: 4px 10px !important;
     }
     
     /* Bulk action panel */
@@ -484,28 +527,44 @@ include 'header.php';
         $stats = $stats_result->fetch_assoc();
         ?>
         
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['pending_count'] ?? 0 ?></div>
-                <div class="stat-label">Pending Claims</div>
+        <div class="col-md-3 col-sm-6 mb-3">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Pending Claims</div>
+                    <div class="sys-kpi-value"><?= $stats['pending_count'] ?? 0 ?></div>
+                    <div class="sys-kpi-sub">Awaiting review</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['approved_count'] ?? 0 ?></div>
-                <div class="stat-label">Approved Claims</div>
+        <div class="col-md-3 col-sm-6 mb-3">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Approved Claims</div>
+                    <div class="sys-kpi-value"><?= $stats['approved_count'] ?? 0 ?></div>
+                    <div class="sys-kpi-sub">Confirmed OT</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= $stats['rejected_count'] ?? 0 ?></div>
-                <div class="stat-label">Rejected Claims</div>
+        <div class="col-md-3 col-sm-6 mb-3">
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-times-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Rejected Claims</div>
+                    <div class="sys-kpi-value"><?= $stats['rejected_count'] ?? 0 ?></div>
+                    <div class="sys-kpi-sub">Declined requests</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-number"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
-                <div class="stat-label">Total Approved Hours</div>
+        <div class="col-md-3 col-sm-6 mb-3">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Approved Hours</div>
+                    <div class="sys-kpi-value"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
+                    <div class="sys-kpi-sub">Logged OT hours</div>
+                </div>
             </div>
         </div>
     </div>

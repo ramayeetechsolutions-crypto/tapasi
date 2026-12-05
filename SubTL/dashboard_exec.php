@@ -671,26 +671,35 @@ $current_ip_count = $ce_ip;
  /* --- Dashboard Layout Styling --- */
 .main-content { padding: 20px; background-color: #f8f9fa; }
 
-/* Grid Card Styling */
+/* Grid Card Styling (Matched to Super Admin Card UI & Bounce Animation) */
 .stat-card {
     background: white;
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 15px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.04);
-    border-left: 5px solid #007bff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    border-left: 4px solid #007bff;
     display: flex;
     align-items: center;
-    height: 85px; /* Fixed height for perfect alignment */
-    transition: transform 0.2s ease-in-out;
+    height: 85px;
 }
 
-.stat-card:hover { transform: translateY(-3px); }
+.card.h-100 {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+    transition: transform 0.25s ease, box-shadow 0.25s ease !important;
+}
 
-/* Icon Circle Styling */
+.card.h-100:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Icon Badge Styling */
 .stat-icon {
     width: 45px;
     height: 45px;
-    border-radius: 50%;
+    border-radius: 10px;
     margin-right: 15px;
     font-size: 18px;
     display: flex;
@@ -698,6 +707,7 @@ $current_ip_count = $ce_ip;
     justify-content: center;
     color: white;
     flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 /* Label & Number Text Styling */
@@ -725,15 +735,23 @@ $current_ip_count = $ce_ip;
 
 /* Custom Header Banner */
 .page-title-container {
-    background: var(--ash, #6c757d); /* Matching Grey Header */
+    background: var(--ash, #6c757d);
     color: white;
-    padding: 15px 20px;
+    padding: 12px 20px;
     border-radius: 12px;
-    margin-bottom: 10px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
-.page-title-container h1 { margin: 0; font-size: 2.2rem; font-weight: 700; }
-.page-description { color: #7f8c8d; font-size: 1rem; margin-bottom: 25px; }
+.page-title-container h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.page-description { color: #64748b; font-size: 0.95rem; font-weight: 500; margin-bottom: 20px; }
 
 /* Responsive adjustments */
 @media (max-width: 768px) {
