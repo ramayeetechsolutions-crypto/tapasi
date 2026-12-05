@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -308,7 +308,7 @@ require 'header.php';
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
     <!-- Global Tapasi Stylesheet -->
-    <link rel="stylesheet" href="../custom_style.css">
+    <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <style>
         .btn-brown { background-color: brown !important; color: white !important; }
         .compact-form { max-height: 80vh; overflow-y: auto; }

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || 
@@ -722,10 +722,10 @@ table td:nth-child(26) {
             <div class="team-summary-box">
                 <div class="team-summary-title text-primary"><i class="fas fa-file-signature"></i> CE Team</div>
                 <div class="row g-1">
-                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $ce_counts['received'] ?></div><div class="label">Received</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $ce_counts['assigned'] ?></div><div class="label">Assigned</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $ce_counts['completed'] ?></div><div class="label">Completed</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $ce_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $ce_counts['received'] ?></div><div class="label">Received</div><div class="kpi-icon"><i class="fas fa-inbox"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $ce_counts['assigned'] ?></div><div class="label">Assigned</div><div class="kpi-icon"><i class="fas fa-user-check"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $ce_counts['completed'] ?></div><div class="label">Completed</div><div class="kpi-icon"><i class="fas fa-check-circle"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $ce_counts['pending'] ?></div><div class="label">Pending</div><div class="kpi-icon"><i class="fas fa-hourglass-half"></i></div></div></div>
                 </div>
             </div>
         </div>
@@ -733,10 +733,10 @@ table td:nth-child(26) {
             <div class="team-summary-box">
                 <div class="team-summary-title text-info"><i class="fas fa-chart-line"></i> LE Team</div>
                 <div class="row g-1">
-                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $le_counts['received'] ?></div><div class="label">Received</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $le_counts['assigned'] ?></div><div class="label">Assigned</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $le_counts['completed'] ?></div><div class="label">Completed</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $le_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $le_counts['received'] ?></div><div class="label">Received</div><div class="kpi-icon"><i class="fas fa-inbox"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $le_counts['assigned'] ?></div><div class="label">Assigned</div><div class="kpi-icon"><i class="fas fa-user-check"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $le_counts['completed'] ?></div><div class="label">Completed</div><div class="kpi-icon"><i class="fas fa-check-circle"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $le_counts['pending'] ?></div><div class="label">Pending</div><div class="kpi-icon"><i class="fas fa-hourglass-half"></i></div></div></div>
                 </div>
             </div>
         </div>
@@ -744,10 +744,10 @@ table td:nth-child(26) {
             <div class="team-summary-box">
                 <div class="team-summary-title text-success"><i class="fas fa-file-invoice"></i> PAG (TS) Team</div>
                 <div class="row g-1">
-                    <div class="col-3"><div class="mini-kpi card-ts-received"><div class="count"><?= $pag_counts['received'] ?></div><div class="label">Received</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ts-completed"><div class="count"><?= $pag_counts['completed'] ?></div><div class="label">Completed</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ts-pages"><div class="count"><?= number_format($pag_counts['pages']) ?></div><div class="label">TS Pages</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ts-pending"><div class="count"><?= $pag_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-received"><div class="count"><?= $pag_counts['received'] ?></div><div class="label">Received</div><div class="kpi-icon"><i class="fas fa-inbox"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-completed"><div class="count"><?= $pag_counts['completed'] ?></div><div class="label">Completed</div><div class="kpi-icon"><i class="fas fa-check-circle"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-pages"><div class="count"><?= number_format($pag_counts['pages']) ?></div><div class="label">TS Pages</div><div class="kpi-icon"><i class="fas fa-file-lines"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ts-pending"><div class="count"><?= $pag_counts['pending'] ?></div><div class="label">Pending</div><div class="kpi-icon"><i class="fas fa-hourglass-half"></i></div></div></div>
                 </div>
             </div>
         </div>
@@ -755,10 +755,10 @@ table td:nth-child(26) {
             <div class="team-summary-box">
                 <div class="team-summary-title text-warning"><i class="fas fa-layer-group"></i> AP Team</div>
                 <div class="row g-1">
-                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $ap_counts['received'] ?></div><div class="label">Received</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $ap_counts['assigned'] ?></div><div class="label">Assigned</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $ap_counts['completed'] ?></div><div class="label">Completed</div></div></div>
-                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $ap_counts['pending'] ?></div><div class="label">Pending</div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-received"><div class="count"><?= $ap_counts['received'] ?></div><div class="label">Received</div><div class="kpi-icon"><i class="fas fa-inbox"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-assigned"><div class="count"><?= $ap_counts['assigned'] ?></div><div class="label">Assigned</div><div class="kpi-icon"><i class="fas fa-user-check"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-completed"><div class="count"><?= $ap_counts['completed'] ?></div><div class="label">Completed</div><div class="kpi-icon"><i class="fas fa-check-circle"></i></div></div></div>
+                    <div class="col-3"><div class="mini-kpi card-ce-pending"><div class="count"><?= $ap_counts['pending'] ?></div><div class="label">Pending</div><div class="kpi-icon"><i class="fas fa-hourglass-half"></i></div></div></div>
                 </div>
             </div>
         </div>
@@ -999,7 +999,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <!-- Path -->
                             <td>
                                 <?php if (!empty($row['display_path'])): ?>
-                                    <span class="badge <?= (strtoupper($row['display_path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">
+                                    <span class="badge <?= (strtoupper($row['display_path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;">
                                         <?= h($row['display_path']) ?>
                                     </span>
                                 <?php else: ?>

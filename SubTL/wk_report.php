@@ -300,7 +300,6 @@ require 'header.php';
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Total WK Articles Output</div>
                     <div class="sys-kpi-value"><?= number_format($grand_total_articles) ?></div>
-                    <div class="sys-kpi-sub">Total articles</div>
                 </div>
             </div>
         </div>
@@ -310,7 +309,6 @@ require 'header.php';
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">WK (CE) Total Word Count</div>
                     <div class="sys-kpi-value"><?= number_format($gt_ce_wc) ?></div>
-                    <div class="sys-kpi-sub">Copyediting volume</div>
                 </div>
             </div>
         </div>
@@ -320,7 +318,6 @@ require 'header.php';
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">WK (LE) Total Word Count</div>
                     <div class="sys-kpi-value"><?= number_format($gt_le_wc) ?></div>
-                    <div class="sys-kpi-sub">Language editing volume</div>
                 </div>
             </div>
         </div>
@@ -330,7 +327,6 @@ require 'header.php';
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">WK (TS) Total Pages</div>
                     <div class="sys-kpi-value"><?= number_format($gt_pag_pages) ?></div>
-                    <div class="sys-kpi-sub">Typesetting pages</div>
                 </div>
             </div>
         </div>

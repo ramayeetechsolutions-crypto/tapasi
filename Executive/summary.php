@@ -537,37 +537,106 @@ for ($w = 1; $w <= 53; $w++) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { background-color: #f8fafc; font-size: 13px; }
+        body { background-color: #f5f7fa; }
         .page-title-container {
-            background-color: #6c757d; color: #fff; padding: 12px 20px; border-radius: 10px;
-            margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
+            background-color: #6c757d; color: #fff; padding: 14px 22px; border-radius: 12px;
+            margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
         }
-        .kpi-card { border-radius: 10px; color: #fff; padding: 12px 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-        .kpi-ce { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
-        .kpi-le { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
-        .kpi-pag { background: linear-gradient(135deg, #0d9488, #0f766e); }
-        .kpi-ap { background: linear-gradient(135deg, #d97706, #b45309); }
-        .kpi-tat { background: linear-gradient(135deg, #16a34a, #15803d); }
-        .summary-table th, .summary-table td { font-size: 11px; padding: 5px 5px; vertical-align: middle; text-align: center; white-space: nowrap; }
-        .th-ce { background-color: #1d4ed8 !important; color: #fff !important; }
-        .th-le { background-color: #6d28d9 !important; color: #fff !important; }
-        .th-pag { background-color: #0f766e !important; color: #fff !important; }
-        .th-ap { background-color: #b45309 !important; color: #fff !important; }
+        .tat-panel-card {
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 12px !important;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+            background: #ffffff;
+        }
+        .tat-panel-card > .card-header {
+            background: #ffffff !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+            padding: 10px 16px !important;
+            color: #1e293b !important;
+            font-size: 0.86rem !important;
+            font-weight: 700 !important;
+        }
+        .summary-kpi-card { padding: 14px 16px !important; gap: 12px !important; }
+        .summary-kpi-card .sys-kpi-icon { width: 42px !important; height: 42px !important; font-size: 1.05rem !important; }
+        .summary-kpi-card .sys-kpi-value { font-size: 1.15rem !important; white-space: nowrap; }
+        #prodTabs.nav-pills {
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 8px;
+            gap: 4px;
+        }
+        #prodTabs .nav-link {
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #475569;
+            padding: 5px 12px !important;
+        }
+        #prodTabs .nav-link.active {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+        }
+        .indiv-tat-tabs {
+            border-bottom: none !important;
+            gap: 4px;
+            margin-top: 6px;
+        }
+        .indiv-tat-tabs .nav-link {
+            border: 1px solid transparent !important;
+            border-radius: 6px !important;
+            font-size: 0.74rem !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
+            padding: 4px 10px !important;
+        }
+        .indiv-tat-tabs .nav-link:hover {
+            background: #f1f5f9 !important;
+            color: #0f172a !important;
+        }
+        .indiv-tat-tabs .nav-link.active {
+            background: #eff6ff !important;
+            color: #1d4ed8 !important;
+            border-color: #bfdbfe !important;
+            font-weight: 700 !important;
+        }
+        .summary-table th, .summary-table td {
+            padding: 7px 6px !important;
+            vertical-align: middle;
+            text-align: center;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            border-color: #e2e8f0 !important;
+        }
+        .summary-table tbody tr:not(.row-week):not(.row-gt):nth-child(even) td {
+            background-color: #f8fafc !important;
+        }
+        .summary-table tbody tr:not(.row-week):not(.row-gt):hover td {
+            background-color: #eff6ff !important;
+        }
+        html.erp-unified-font-portal body table.summary-table thead th.th-ce { border-bottom: 3px solid #3b82f6 !important; }
+        html.erp-unified-font-portal body table.summary-table thead th.th-le { border-bottom: 3px solid #8b5cf6 !important; }
+        html.erp-unified-font-portal body table.summary-table thead th.th-pag { border-bottom: 3px solid #06b6d4 !important; }
+        html.erp-unified-font-portal body table.summary-table thead th.th-ap { border-bottom: 3px solid #f59e0b !important; }
         .row-week, .row-week > td { background-color: #eef2ff !important; color: #1e293b !important; font-weight: 700; }
         .row-gt, .row-gt > td { background-color: #000000 !important; color: #ffffff !important; font-weight: 700; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: none !important; border-color: #334155 !important; }
-        .tat-badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+        .tat-badge { padding: 3px 8px !important; border-radius: 6px !important; font-weight: 600 !important; }
         .row-tat-green, .row-tat-green > td, table.summary-table tbody tr.row-tat-green > td { background-color: #16a34a !important; color: #ffffff !important; font-weight: 700 !important; --bs-table-bg: #16a34a !important; --bs-table-striped-bg: #16a34a !important; --bs-table-hover-bg: #16a34a !important; --bs-table-accent-bg: #16a34a !important; box-shadow: none !important; border-color: #15803d !important; }
-        .opening-input { width: 52px; font-size: 11px; padding: 1px 4px; text-align: center; display: inline-block; }
-        .res-input { width: 64px; font-size: 12px; padding: 2px 6px; text-align: center; margin: 0 auto; }
+        .opening-input { width: 52px; font-size: 0.76rem !important; padding: 2px 4px !important; text-align: center; display: inline-block; border-radius: 6px !important; }
+        .res-input { width: 64px; font-size: 0.78rem !important; padding: 3px 6px !important; text-align: center; margin: 0 auto; border-radius: 6px !important; }
         .sticky-col-table thead th:first-child,
         .sticky-col-table tbody td:first-child {
             position: sticky;
             left: 0;
             z-index: 2;
-            box-shadow: 2px 0 4px rgba(0,0,0,0.06);
+            box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
         }
         .sticky-col-table thead th:first-child { z-index: 5; }
-        .sticky-col-table tbody tr:not(.row-week):not(.row-gt) td:first-child { background-color: #ffffff !important; }
+        .sticky-col-table tbody tr:not(.row-week):not(.row-gt):nth-child(odd) td:first-child { background-color: #ffffff !important; }
+        .sticky-col-table tbody tr:not(.row-week):not(.row-gt):nth-child(even) td:first-child { background-color: #f8fafc !important; }
+        .sticky-col-table tbody tr:not(.row-week):not(.row-gt):hover td:first-child { background-color: #eff6ff !important; }
         .sticky-col-table tbody tr.row-week td:first-child { background-color: #eef2ff !important; }
         .sticky-col-table tbody tr.row-gt td,
         .sticky-col-table tbody tr.row-gt:hover td,
@@ -587,7 +656,7 @@ for ($w = 1; $w <= 53; $w++) {
     </div>
 
     <!-- CE Meeting-Style Filter Bar -->
-    <div class="card mb-3 shadow-sm">
+    <div class="card tat-panel-card mb-3">
         <div class="card-body py-3">
             <form method="get" class="row g-2 align-items-end">
                 <div class="col-md-2">
@@ -634,40 +703,55 @@ for ($w = 1; $w <= 53; $w++) {
     </div>
 
     <!-- 5 KPI Cards (CE, LE, Pagination, AP, Client TAT) -->
-    <div class="row g-2 mb-3">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
         <div class="col">
-            <div class="kpi-card kpi-ce">
-                <div class="small opacity-75">CE-Team</div>
-                <div class="fs-6 fw-bold"><?= number_format($gt['ce_rcd']) ?> Rcd | <?= number_format($gt['ce_upld']) ?> Upld</div>
-                <div class="small">Pending: <strong><?= number_format($gt['ce_pending']) ?></strong> &bull; WC: <?= number_format($gt['ce_wco']) ?></div>
+            <div class="sys-kpi-card summary-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-edit"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">CE-Team</div>
+                    <div class="sys-kpi-value"><?= number_format($gt['ce_rcd']) ?> Rcd | <?= number_format($gt['ce_upld']) ?> Upld</div>
+                    <div class="sys-kpi-sub">Pending: <strong><?= number_format($gt['ce_pending']) ?></strong> &bull; WC: <?= number_format($gt['ce_wco']) ?></div>
+                </div>
             </div>
         </div>
         <div class="col">
-            <div class="kpi-card kpi-le">
-                <div class="small opacity-75">LE-Team</div>
-                <div class="fs-6 fw-bold"><?= number_format($gt['le_rcd']) ?> Rcd | <?= number_format($gt['le_upld']) ?> Upld</div>
-                <div class="small">Pending: <strong><?= number_format($gt['le_pending']) ?></strong></div>
+            <div class="sys-kpi-card summary-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon"><i class="fas fa-spell-check"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">LE-Team</div>
+                    <div class="sys-kpi-value"><?= number_format($gt['le_rcd']) ?> Rcd | <?= number_format($gt['le_upld']) ?> Upld</div>
+                    <div class="sys-kpi-sub">Pending: <strong><?= number_format($gt['le_pending']) ?></strong></div>
+                </div>
             </div>
         </div>
         <div class="col">
-            <div class="kpi-card kpi-pag">
-                <div class="small opacity-75">Pagination (TS)</div>
-                <div class="fs-6 fw-bold"><?= number_format($gt['pag_rcd']) ?> Rcd | <?= number_format($gt['pag_upld']) ?> Upld</div>
-                <div class="small">Pages: <strong><?= number_format($gt['pag_pages']) ?></strong> &bull; Pending: <?= number_format($gt['pag_pending']) ?></div>
+            <div class="sys-kpi-card summary-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-file-alt"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Pagination (TS)</div>
+                    <div class="sys-kpi-value"><?= number_format($gt['pag_rcd']) ?> Rcd | <?= number_format($gt['pag_upld']) ?> Upld</div>
+                    <div class="sys-kpi-sub">Pages: <strong><?= number_format($gt['pag_pages']) ?></strong> &bull; Pending: <?= number_format($gt['pag_pending']) ?></div>
+                </div>
             </div>
         </div>
         <div class="col">
-            <div class="kpi-card kpi-ap">
-                <div class="small opacity-75">AP-Team</div>
-                <div class="fs-6 fw-bold"><?= number_format($gt['ap_rcd']) ?> Rcd | <?= number_format($gt['ap_upld']) ?> Upld</div>
-                <div class="small">Pending: <strong><?= number_format($gt['ap_pending']) ?></strong></div>
+            <div class="sys-kpi-card summary-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-layer-group"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">AP-Team</div>
+                    <div class="sys-kpi-value"><?= number_format($gt['ap_rcd']) ?> Rcd | <?= number_format($gt['ap_upld']) ?> Upld</div>
+                    <div class="sys-kpi-sub">Pending: <strong><?= number_format($gt['ap_pending']) ?></strong></div>
+                </div>
             </div>
         </div>
         <div class="col">
-            <div class="kpi-card kpi-tat">
-                <div class="small opacity-75">Overall Client TAT</div>
-                <div class="fs-6 fw-bold"><?= $overall_tat_pct ?>%</div>
-                <div class="small">On TAT: <strong><?= number_format($client_on_all) ?></strong> / <?= number_format($client_tot_all) ?></div>
+            <div class="sys-kpi-card summary-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Overall Client TAT</div>
+                    <div class="sys-kpi-value"><?= $overall_tat_pct ?>%</div>
+                    <div class="sys-kpi-sub">On TAT: <strong><?= number_format($client_on_all) ?></strong> / <?= number_format($client_tot_all) ?></div>
+                </div>
             </div>
         </div>
     </div>
@@ -676,8 +760,8 @@ for ($w = 1; $w <= 53; $w++) {
     <div class="row g-3">
         <!-- Left: Daily & Weekly Production Table -->
         <div class="col-lg-8">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+            <div class="card tat-panel-card">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#dailyPane" type="button">Daily View</button>
@@ -862,8 +946,8 @@ for ($w = 1; $w <= 53; $w++) {
         <!-- Right: Client TAT, Individual TAT, Resources Required -->
         <div class="col-lg-4 d-flex flex-column gap-3">
             <!-- Client TAT Report -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-white fw-bold py-2">
+            <div class="card tat-panel-card">
+                <div class="card-header bg-white fw-bold">
                     <i class="fas fa-clock me-1 text-primary"></i> Client TAT Report
                 </div>
                 <div class="card-body p-0">
@@ -904,10 +988,10 @@ for ($w = 1; $w <= 53; $w++) {
             </div>
 
             <!-- Individual Stage TAT Report -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-white py-2">
+            <div class="card tat-panel-card">
+                <div class="card-header bg-white">
                     <div class="fw-bold mb-1"><i class="fas fa-layer-group me-1 text-info"></i> Individual TAT Report</div>
-                    <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                    <ul class="nav nav-tabs indiv-tat-tabs" role="tablist">
                         <?php $first = true; foreach (array_keys($stage_tats) as $st_name): ?>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link py-1 px-2 <?= $first ? 'active' : '' ?>" data-bs-toggle="tab" data-bs-target="#tat-<?= $st_name ?>" type="button"><?= $st_name ?></button>
@@ -959,8 +1043,8 @@ for ($w = 1; $w <= 53; $w++) {
             </div>
 
             <!-- Resources Required -->
-            <div class="card shadow-sm">
-                <div class="card-header bg-white fw-bold py-2">
+            <div class="card tat-panel-card">
+                <div class="card-header bg-white fw-bold">
                     <i class="fas fa-users me-1 text-warning"></i> Resources Required
                 </div>
                 <div class="card-body p-0">

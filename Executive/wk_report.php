@@ -293,29 +293,41 @@ require 'header.php';
     </div>
 
     <!-- 4 Dashboard Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-purple">
-                <div class="count"><?= number_format($grand_total_articles) ?></div>
-                <div class="label">Total WK Articles Output</div>
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon"><i class="fas fa-newspaper"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total WK Articles Output</div>
+                    <div class="sys-kpi-value"><?= number_format($grand_total_articles) ?></div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-green">
-                <div class="count"><?= number_format($gt_ce_wc) ?></div>
-                <div class="label">WK (CE) Total Word Count</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-file-word"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">WK (CE) Total Word Count</div>
+                    <div class="sys-kpi-value"><?= number_format($gt_ce_wc) ?></div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-orange">
-                <div class="count"><?= number_format($gt_le_wc) ?></div>
-                <div class="label">WK (LE) Total Word Count</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-spell-check"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">WK (LE) Total Word Count</div>
+                    <div class="sys-kpi-value"><?= number_format($gt_le_wc) ?></div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-red">
-                <div class="count"><?= number_format($gt_pag_pages) ?></div>
-                <div class="label">WK (TS) Total Pages</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-file-alt"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">WK (TS) Total Pages</div>
+                    <div class="sys-kpi-value"><?= number_format($gt_pag_pages) ?></div>
+                </div>
             </div>
         </div>
     </div>

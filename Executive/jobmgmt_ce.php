@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || 
@@ -387,7 +387,7 @@ require 'header.php';
             border-right: 1px solid #dee2e6 !important;
             border-left: none !important;
             font-weight: 600;
-            font-size: 11px !important;
+            font-size: 0.74rem !important;
             text-transform: uppercase;
             letter-spacing: 0.025em;
             padding: 6px 8px !important;
@@ -410,7 +410,7 @@ require 'header.php';
         #jobTable tbody td {
             vertical-align: middle !important;
             padding: 4px 6px !important;
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
             color: #334155 !important;
             border-top: none !important;
             border-bottom: 1px solid #dee2e6 !important;
@@ -428,11 +428,11 @@ require 'header.php';
         }
 
         #jobTable tbody td * {
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
         }
 
         #jobTable tbody td small {
-            font-size: 9px !important;
+            font-size: 0.72rem !important;
             line-height: 1.1 !important;
         }
 
@@ -604,7 +604,7 @@ require 'header.php';
 }
 
 .badge {
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
 }
 
 /* Badge Styles matching CE Assign page - Compact vibrant solid colors */
@@ -616,7 +616,7 @@ require 'header.php';
     color: #ffffff !important;
     padding: 2px 6px !important;
     border-radius: 4px !important;
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
     font-weight: 600 !important;
     display: inline-block !important;
 }
@@ -629,7 +629,7 @@ require 'header.php';
     color: #ffffff !important;
     padding: 2px 6px !important;
     border-radius: 4px !important;
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
     font-weight: 600 !important;
     display: inline-block !important;
 }
@@ -642,7 +642,7 @@ require 'header.php';
     color: #ffffff !important;
     padding: 2px 6px !important;
     border-radius: 4px !important;
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
     font-weight: 600 !important;
     display: inline-block !important;
 }
@@ -655,7 +655,7 @@ require 'header.php';
     color: #212529 !important;
     padding: 2px 6px !important;
     border-radius: 4px !important;
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
     font-weight: 600 !important;
     display: inline-block !important;
 }
@@ -668,14 +668,14 @@ require 'header.php';
     color: #000000 !important;
     padding: 2px 6px !important;
     border-radius: 4px !important;
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
     font-weight: 600 !important;
     display: inline-block !important;
 }
 
 #jobTable .badge {
     padding: 2px 6px !important;
-    font-size: 10px !important;
+    font-size: 0.72rem !important;
     border-radius: 4px !important;
 }
 
@@ -725,22 +725,22 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     if (empty($st)) $st = 'Need to Assign';
     
     if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
-        $badge = '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Completed</span>';
+        $badge = '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
-        $badge = '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Need to Assign</span>';
+        $badge = '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
     } elseif (strcasecmp($st, 'Pending') === 0) {
-        $badge = '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">Pending</span>';
+        $badge = '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     } else {
         // In Progress / WIP -> Orange
         $label = (strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0) ? 'In Progress' : h($st);
-        $badge = '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">' . $label . '</span>';
+        $badge = '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
     }
     
     // Add user name below the badge if assigned
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
         $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
-        return $badge . '<br><small style="color: #6c757d; font-size: 9px !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
+        return $badge . '<br><small style="color: #6c757d; font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     
     return $badge;
@@ -755,29 +755,45 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     </div>
 
     <!-- Dashboard Cards -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="dashboard-card card-total">
-                <div class="count"><?= $status_counts['Total'] ?></div>
-                <div class="label">Total Jobs</div>
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-clipboard-list"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Jobs</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Total'] ?></div>
+                    <div class="sys-kpi-sub">All CE jobs</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-completed">
-                <div class="count"><?= $status_counts['Completed'] ?></div>
-                <div class="label">CE Completed</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">CE Completed</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Completed'] ?></div>
+                    <div class="sys-kpi-sub">Finished jobs</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-progress">
-                <div class="count"><?= $status_counts['In Progress'] ?></div>
-                <div class="label">CE In Progress</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">CE In Progress</div>
+                    <div class="sys-kpi-value"><?= $status_counts['In Progress'] ?></div>
+                    <div class="sys-kpi-sub">Currently active</div>
+                </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="dashboard-card card-pending">
-                <div class="count"><?= $status_counts['Need to Assign'] ?></div>
-                <div class="label">CE Need to Assign</div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">CE Need to Assign</div>
+                    <div class="sys-kpi-value"><?= $status_counts['Need to Assign'] ?></div>
+                    <div class="sys-kpi-sub">Awaiting assignment</div>
+                </div>
             </div>
         </div>
     </div>
@@ -952,9 +968,9 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                     $diff_days = $today_obj->diff($job_date_obj)->days;
                                     
                                     if ($diff_days <= 2) {
-                                        $tat_display = '<span class="badge bg-success" style="background-color: #28a745 !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">' . $diff_days . ' Days</span>';
+                                        $tat_display = '<span class="badge bg-success" style="background-color: #28a745 !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $diff_days . ' Days</span>';
                                     } else {
-                                        $tat_display = '<span class="badge bg-danger" style="background-color: #dc3545 !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;">' . $diff_days . ' Days</span>';
+                                        $tat_display = '<span class="badge bg-danger" style="background-color: #dc3545 !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $diff_days . ' Days</span>';
                                     }
                                 }
                         ?>
@@ -1002,7 +1018,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?=h($row['ce_tables'] ?? '0')?></td>
 
                             <!-- 7. Process -->
-                            <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;"><?=h($row['process'])?></span></td>
+                            <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?=h($row['process'])?></span></td>
 
                             <!-- 8. Due Date -->
                             <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
@@ -1010,7 +1026,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <!-- Remarks -->
                             <td>
                                 <?php if (!empty($row['ce_remarks']) && trim((string)$row['ce_remarks']) !== 'Moved'): ?>
-                                    <span class="badge bg-light text-dark border" style="font-size: 10px !important; padding: 2px 6px !important;"><?= h($row['ce_remarks']) ?></span>
+                                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem !important; padding: 2px 6px !important;"><?= h($row['ce_remarks']) ?></span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
@@ -1049,7 +1065,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <!-- Priority -->
                             <td>
                                 <?php if (!empty($row['priority'])): ?>
-                                    <span class="badge <?= $row['priority'] === 'Urgent' ? 'bg-danger' : 'bg-warning text-dark' ?>" style="<?= $row['priority'] === 'Urgent' ? 'background-color: #dc3545 !important; color: #ffffff !important;' : 'background-color: #ffc107 !important; color: #212529 !important;' ?> padding: 2px 6px !important; border-radius: 4px !important; font-size: 10px !important; font-weight: 600 !important;"><?= h($row['priority']) ?></span>
+                                    <span class="badge <?= $row['priority'] === 'Urgent' ? 'bg-danger' : 'bg-warning text-dark' ?>" style="<?= $row['priority'] === 'Urgent' ? 'background-color: #dc3545 !important; color: #ffffff !important;' : 'background-color: #ffc107 !important; color: #212529 !important;' ?> padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['priority']) ?></span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>
@@ -1058,7 +1074,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <!-- Status (Moved) -->
                             <td>
                                 <?php if (!empty($row['is_moved']) && (int)$row['is_moved'] === 1 || trim((string)($row['ce_remarks'] ?? '')) === 'Moved'): ?>
-                                    <span class="badge bg-light text-dark border" style="font-size: 10px !important; padding: 2px 6px !important;">Moved</span>
+                                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem !important; padding: 2px 6px !important;">Moved</span>
                                 <?php else: ?>
                                     —
                                 <?php endif; ?>

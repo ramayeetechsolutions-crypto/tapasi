@@ -322,64 +322,44 @@ require 'header.php';
         </div>
 
         <!-- Summary Statistics -->
-        <div class="row mb-4">
-            <div class="col-md-3 mb-3">
-                <div class="card card-stat summary-card">
-                    <div class="card-body">
-                        <div class="page-title-container">
-                            <div>
-                                <h6 class="text-muted mb-2">Total Sessions</h6>
-                                <h3 class="mb-0 mb-0 text-white"><?= number_format($summary['total_sessions'] ?? 0) ?></h3>
-                            </div>
-                            <div class="icon-circle bg-primary text-white rounded-circle">
-                                <i class="fas fa-clock fa-2x"></i>
-                            </div>
-                        </div>
+        <div class="row mb-4 g-3">
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-blue">
+                    <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Sessions</div>
+                        <div class="sys-kpi-value"><?= number_format($summary['total_sessions'] ?? 0) ?></div>
+                        <div class="sys-kpi-sub">Tracked sessions</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3 mb-3">
-                <div class="card card-stat in-progress">
-                    <div class="card-body">
-                        <div class="page-title-container">
-                            <div>
-                                <h6 class="text-muted mb-2">Total Jobs</h6>
-                                <h3 class="mb-0 mb-0 text-white"><?= number_format($summary['total_jobs'] ?? 0) ?></h3>
-                            </div>
-                            <div class="icon-circle bg-warning text-white rounded-circle">
-                                <i class="fas fa-tasks fa-2x"></i>
-                            </div>
-                        </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-amber">
+                    <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Jobs</div>
+                        <div class="sys-kpi-value"><?= number_format($summary['total_jobs'] ?? 0) ?></div>
+                        <div class="sys-kpi-sub">Active & completed</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3 mb-3">
-                <div class="card card-stat completed">
-                    <div class="card-body">
-                        <div class="page-title-container">
-                            <div>
-                                <h6 class="text-muted mb-2">Total Time</h6>
-                                <h3 class="mb-0 mb-0 text-white"><?= formatDuration($summary['total_minutes'] ?? 0) ?></h3>
-                            </div>
-                            <div class="icon-circle bg-success text-white rounded-circle">
-                                <i class="fas fa-hourglass-half fa-2x"></i>
-                            </div>
-                        </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-emerald">
+                    <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Time</div>
+                        <div class="sys-kpi-value"><?= formatDuration($summary['total_minutes'] ?? 0) ?></div>
+                        <div class="sys-kpi-sub">Logged duration</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-3 mb-3">
-                <div class="card card-stat not-started">
-                    <div class="card-body">
-                        <div class="page-title-container">
-                            <div>
-                                <h6 class="text-muted mb-2">Avg Time/Session</h6>
-                                <h3 class="mb-0 mb-0 text-white"><?= formatDuration($summary['avg_minutes_per_session'] ?? 0) ?></h3>
-                            </div>
-                            <div class="icon-circle bg-info text-white rounded-circle">
-                                <i class="fas fa-chart-pie fa-2x"></i>
-                            </div>
-                        </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="sys-kpi-card kpi-cyan">
+                    <div class="sys-kpi-icon"><i class="fas fa-chart-pie"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Avg Time/Session</div>
+                        <div class="sys-kpi-value"><?= formatDuration($summary['avg_minutes_per_session'] ?? 0) ?></div>
+                        <div class="sys-kpi-sub">Session average</div>
                     </div>
                 </div>
             </div>

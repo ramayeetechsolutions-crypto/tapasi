@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -696,7 +696,7 @@ require 'header.php';
             border-right: 1px solid #dee2e6 !important;
             border-left: none !important;
             font-weight: 600;
-            font-size: 11px !important;
+            font-size: 0.74rem !important;
             text-transform: uppercase;
             letter-spacing: 0.025em;
             padding: 6px 8px !important;
@@ -716,7 +716,7 @@ require 'header.php';
         .table-sticky-assign tbody td {
             vertical-align: middle !important;
             padding: 4px 6px !important;
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
             color: #334155 !important;
             border-top: none !important;
             border-bottom: 1px solid #dee2e6 !important;
@@ -734,18 +734,18 @@ require 'header.php';
 
         .table tbody td *,
         .table-sticky-assign tbody td * {
-            font-size: 10px !important;
+            font-size: 0.78rem !important;
         }
 
         .table tbody td small,
         .table-sticky-assign tbody td small {
-            font-size: 9px !important;
+            font-size: 0.72rem !important;
             line-height: 1.1 !important;
         }
 
         .table .badge,
         .table-sticky-assign .badge {
-            font-size: 10px !important;
+            font-size: 0.72rem !important;
             padding: 2px 6px !important;
             font-weight: 600 !important;
             border-radius: 4px !important;
