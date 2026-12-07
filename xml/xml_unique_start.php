@@ -1336,9 +1336,24 @@ if ($results && $results->num_rows > 0) {
         .text-truncate-custom { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; cursor: pointer; vertical-align: bottom; }
         .text-truncate-custom:hover { overflow: visible; white-space: normal; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); z-index: 1000; position: absolute; border-radius: 4px; padding: 5px; text-align: left; }
 
-        .stat-card { border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); transition: 0.2s ease; }
-        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
-        .report-icon { font-size: 18px; opacity: 0.8; }
+        .stat-card { border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important; border: none !important; border-left: 4px solid var(--card-accent, #4361ee) !important; cursor: pointer; position: relative; will-change: transform, box-shadow; }
+        .stat-card::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: -10px; pointer-events: none; z-index: -1; }
+        .stat-card:hover { animation: salesCardBounce 0.45s ease-in-out forwards !important; box-shadow: 0 10px 24px rgba(0,0,0,0.16) !important; z-index: 2; }
+        .stat-card:hover::after { pointer-events: auto; }
+        .stat-card .report-icon { font-size: 15px; width: 34px; height: 34px; min-width: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #ffffff !important; background: linear-gradient(135deg, var(--card-accent, #4361ee), var(--card-accent-end, #3f37c9)); flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.12); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important; opacity: 1 !important; }
+        .stat-card:hover .report-icon { transform: scale(1.14) !important; box-shadow: 0 6px 14px rgba(0,0,0,0.16) !important; }
+        .stat-card.ps-purple { --card-accent: #8b5cf6; --card-accent-end: #7c3aed; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important; }
+        .stat-card.ps-pink { --card-accent: #ec4899; --card-accent-end: #db2777; background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important; }
+        .stat-card.ps-slate { --card-accent: #64748b; --card-accent-end: #475569; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%) !important; }
+        .stat-card.ps-emerald { --card-accent: #10b981; --card-accent-end: #059669; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; }
+        .stat-card.ps-blue { --card-accent: #3b82f6; --card-accent-end: #2563eb; background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important; }
+        .stat-card.ps-amber { --card-accent: #f59e0b; --card-accent-end: #d97706; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; }
+        .stat-card.ps-rose { --card-accent: #ef4444; --card-accent-end: #dc2626; background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; }
+        .stat-card.ps-orange { --card-accent: #ea580c; --card-accent-end: #c2410c; background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%) !important; }
+        .stat-card.ps-indigo { --card-accent: #4f46e5; --card-accent-end: #4338ca; background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; }
+        .stat-card.ps-cyan { --card-accent: #06b6d4; --card-accent-end: #0891b2; background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; }
+        .stat-card h6 { color: #64748b !important; font-weight: 600 !important; font-size: 0.68rem !important; letter-spacing: 0.3px; }
+        .stat-card h4 { color: #0f172a !important; font-size: 1.25rem !important; line-height: 1.15; }
     </style>
 </head>
 <body>
@@ -1373,103 +1388,103 @@ if ($results && $results->num_rows > 0) {
             </div>
         </div>
 
-        <div class="row mb-3 g-2 flex-nowrap overflow-auto pb-1">
+        <div class="row mb-3 g-2 flex-nowrap pt-2 pb-2" style="overflow: visible;">
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#2C3E50;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-purple h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-tasks report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Total Records</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['total_jobs'] ?></h4>
                         </div>
-                        <i class="fas fa-tasks report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#27AE60;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-emerald h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-layer-group report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">CE+TS+XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['cepagxml'] ?></h4>
                         </div>
-                        <i class="fas fa-layer-group report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#3498DB;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-blue h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-code report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">TS+XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['pagxml'] ?></h4>
                         </div>
-                        <i class="fas fa-code report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#F39C12;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-amber h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-file-alt report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">CE+XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['cexml'] ?></h4>
                         </div>
-                        <i class="fas fa-file-alt report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#7F8C8D;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-cyan h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-file-code report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Standalone XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['xml'] ?></h4>
                         </div>
-                        <i class="fas fa-file-code report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:<?= $stats['missed_tat'] > 0 ? '#E74C3C' : '#27AE60' ?>;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card <?= $stats['missed_tat'] > 0 ? 'ps-rose' : 'ps-emerald' ?> h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-clock report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Missed TAT</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['missed_tat'] ?></h4>
                         </div>
-                        <i class="fas fa-clock report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#D35400;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-orange h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-laptop-code report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Pending XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['xml_pending'] ?></h4>
                         </div>
-                        <i class="fas fa-laptop-code report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#1B2631;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-indigo h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-file-invoice-dollar report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Billed Jobs</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['billed'] ?></h4>
                         </div>
-                        <i class="fas fa-file-invoice-dollar report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card h-100 border" style="background:#F8F9FA;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-pink h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-globe report-icon"></i>
                         <div>
-                            <h6 class="mb-0 text-uppercase small text-muted">Pending HTML</h6>
-                            <h4 class="mb-0 fw-bold text-dark"><?= $stats['html_pending'] ?></h4>
+                            <h6 class="mb-0 text-uppercase small">Pending HTML</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['html_pending'] ?></h4>
                         </div>
-                        <i class="fas fa-globe report-icon text-muted"></i>
                     </div>
                 </div>
             </div>

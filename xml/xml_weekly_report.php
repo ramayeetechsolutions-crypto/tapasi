@@ -810,6 +810,10 @@ if (!empty($employee_id)) {
         .chart-container { height: 400px; }
         .download-btn { font-size: 1.1em; }
         .metric-badge { font-size: 0.85em; }
+        html body .sys-kpi-card.kpi-indigo { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+        html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
+        html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
     </style>
 </head>
 <body>
@@ -825,33 +829,45 @@ if (!empty($employee_id)) {
         </div>
 
         <!-- Team Statistics Cards -->
-        <div class="row mb-4">
+        <div class="row g-3 mb-4">
             <div class="col-md-3">
-                <div class="stat-card employees">
-                    <i class="fas fa-users fa-2x"></i>
-                    <h3><?= $team_stats['total_employees'] ?></h3>
-                    <p>Team Members</p>
+                <div class="sys-kpi-card kpi-indigo">
+                    <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Team Members</div>
+                        <div class="sys-kpi-value"><?= $team_stats['total_employees'] ?></div>
+                        <div class="sys-kpi-sub">Active members</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="stat-card target">
-                    <i class="fas fa-bullseye fa-2x"></i>
-                    <h3><?= number_format($team_stats['total_target']) ?></h3>
-                    <p>Total Target</p>
+                <div class="sys-kpi-card kpi-rose">
+                    <div class="sys-kpi-icon"><i class="fas fa-bullseye"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Target</div>
+                        <div class="sys-kpi-value"><?= number_format($team_stats['total_target']) ?></div>
+                        <div class="sys-kpi-sub">Weekly target</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="stat-card achieved">
-                    <i class="fas fa-check-circle fa-2x"></i>
-                    <h3><?= number_format($team_stats['total_achieved']) ?></h3>
-                    <p>Total Achieved</p>
+                <div class="sys-kpi-card kpi-cyan">
+                    <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Achieved</div>
+                        <div class="sys-kpi-value"><?= number_format($team_stats['total_achieved']) ?></div>
+                        <div class="sys-kpi-sub">Completed output</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="stat-card errors">
-                    <i class="fas fa-exclamation-triangle fa-2x"></i>
-                    <h3><?= $team_stats['total_errors'] ?></h3>
-                    <p>Total Errors</p>
+                <div class="sys-kpi-card kpi-amber">
+                    <div class="sys-kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Errors</div>
+                        <div class="sys-kpi-value"><?= $team_stats['total_errors'] ?></div>
+                        <div class="sys-kpi-sub">Quality issues</div>
+                    </div>
                 </div>
             </div>
         </div>

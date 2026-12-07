@@ -737,6 +737,10 @@ $monthly_achievement = $total_output_month;
             color: #ffffff;
             box-shadow: 0 2px 8px rgba(94, 107, 119, 0.35);
         }
+        html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+        html body .sys-kpi-card.kpi-indigo { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important; background-color: #eff6ff !important; }
+        html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
     </style>
 </head>
 <body>
@@ -797,45 +801,49 @@ $monthly_achievement = $total_output_month;
         <div class="row g-3 mb-4">
             <!-- 1. Monthly Achievement -->
             <div class="col-lg-3 col-sm-6">
-                <div class="prod-card card-achievement">
-                    <div class="card-lbl">
-                        <span><i class="fas fa-trophy me-2"></i> Monthly Achievement</span>
-                        <span class="card-pill-tag">Completed</span>
+                <div class="sys-kpi-card kpi-emerald">
+                    <div class="sys-kpi-icon"><i class="fas fa-trophy"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Monthly Achievement</div>
+                        <div class="sys-kpi-value"><?= number_format($monthly_achievement) ?></div>
+                        <div class="sys-kpi-sub">Completed</div>
                     </div>
-                    <div class="card-val"><?= number_format($monthly_achievement) ?></div>
                 </div>
             </div>
 
             <!-- 2. Opening Backlog -->
             <div class="col-lg-3 col-sm-6">
-                <div class="prod-card card-opening">
-                    <div class="card-lbl">
-                        <span><i class="fas fa-hourglass-start me-2"></i> Opening Backlog</span>
-                        <span class="card-pill-tag">Prior Month</span>
+                <div class="sys-kpi-card kpi-indigo">
+                    <div class="sys-kpi-icon"><i class="fas fa-hourglass-start"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Opening Backlog</div>
+                        <div class="sys-kpi-value"><?= number_format($opening_backlog) ?></div>
+                        <div class="sys-kpi-sub">Prior Month</div>
                     </div>
-                    <div class="card-val"><?= number_format($opening_backlog) ?></div>
                 </div>
             </div>
 
             <!-- 3. Total Input -->
             <div class="col-lg-3 col-sm-6">
-                <div class="prod-card card-input">
-                    <div class="card-lbl">
-                        <span><i class="fas fa-inbox me-2"></i> Total Input</span>
-                        <span class="card-pill-tag"><?= date('M Y', strtotime($month_start_date)) ?></span>
+                <div class="sys-kpi-card kpi-blue">
+                    <div class="sys-kpi-icon"><i class="fas fa-inbox"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Input</div>
+                        <div class="sys-kpi-value"><?= number_format($total_input_month) ?></div>
+                        <div class="sys-kpi-sub"><?= date('M Y', strtotime($month_start_date)) ?></div>
                     </div>
-                    <div class="card-val"><?= number_format($total_input_month) ?></div>
                 </div>
             </div>
 
-            <!-- 4. Closing Backlog - Changed to Warm Amber / Bronze -->
+            <!-- 4. Closing Backlog -->
             <div class="col-lg-3 col-sm-6">
-                <div class="prod-card card-closing">
-                    <div class="card-lbl">
-                        <span><i class="fas fa-flag-checkered me-2"></i> Closing Backlog</span>
-                        <span class="card-pill-tag">Current Balance</span>
+                <div class="sys-kpi-card kpi-amber">
+                    <div class="sys-kpi-icon"><i class="fas fa-flag-checkered"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Closing Backlog</div>
+                        <div class="sys-kpi-value"><?= number_format($closing_backlog) ?></div>
+                        <div class="sys-kpi-sub">Current Balance</div>
                     </div>
-                    <div class="card-val"><?= number_format($closing_backlog) ?></div>
                 </div>
             </div>
         </div>
