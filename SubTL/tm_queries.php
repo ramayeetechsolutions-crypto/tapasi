@@ -268,7 +268,7 @@ if (!$queries) {
             margin-bottom: 18px;
         }
         .info-box {
-            background: #f8fafc;
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
             border: 1px solid #e2e8f0;
             border-left: 4px solid #4361ee;
             color: #1e293b;
@@ -279,6 +279,7 @@ if (!$queries) {
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
         .info-box.info-box-name {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
             border-left-color: #06b6d4;
         }
         .info-box:hover {

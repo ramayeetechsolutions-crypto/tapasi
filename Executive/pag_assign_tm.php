@@ -812,6 +812,31 @@ require 'header.php';
         .loading-spinner { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
         .notification { position: fixed; top: 20px; right: 20px; z-index: 999999; min-width: 300px; animation: slideIn 0.3s ease; }
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        html.tl-portal body .stats-card.card-total,
+        html body .stats-card.card-total {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html.tl-portal body .stats-card.card-need,
+        html body .stats-card.card-need {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html.tl-portal body .stats-card.card-progress,
+        html body .stats-card.card-progress {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html.tl-portal body .stats-card.card-pag,
+        html body .stats-card.card-pag {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html.tl-portal body .stats-card.card-images,
+        html body .stats-card.card-images {
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
+            background-color: #fdf2f8 !important;
+        }
     </style>
 </head>
 <body>

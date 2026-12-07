@@ -340,6 +340,22 @@ $processes_result = $mysqli->query($processes_sql);
             color: #6c757d;
             margin-left: 5px;
         }
+        html body .sys-kpi-card.kpi-indigo {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-rose {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+            background-color: #fef2f2 !important;
+        }
+        html body .sys-kpi-card.kpi-cyan {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html body .sys-kpi-card.kpi-emerald {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
     </style>
 </head>
 <body>

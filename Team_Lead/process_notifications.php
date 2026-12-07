@@ -301,6 +301,18 @@ require 'header.php';
     .cat-ClientRule { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
     .cat-MeetingNote { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
     .pn-row-important { background-color: #fffbeb; }
+    html body .sys-kpi-card.kpi-blue {
+        background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+        background-color: #eef2ff !important;
+    }
+    html body .sys-kpi-card.kpi-rose {
+        background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+        background-color: #fef2f2 !important;
+    }
+    html body .sys-kpi-card.kpi-emerald {
+        background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+        background-color: #ecfdf5 !important;
+    }
 </style>
 
 <div class="container-fluid px-4 py-3 pn-page">

@@ -1409,6 +1409,36 @@ require 'header.php';
             background-color: #f1f5f9;
             color: #64748b;
         }
+        html.tl-portal body .stats-card.card-total,
+        html body .stats-card.card-total {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html.tl-portal body .stats-card.card-need,
+        html body .stats-card.card-need {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html.tl-portal body .stats-card.card-progress,
+        html body .stats-card.card-progress {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html.tl-portal body .stats-card.card-completed,
+        html body .stats-card.card-completed {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html.tl-portal body .stats-card.card-content,
+        html body .stats-card.card-content {
+            background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important;
+            background-color: #f5f3ff !important;
+        }
+        html.tl-portal body .stats-card.card-images,
+        html body .stats-card.card-images {
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
+            background-color: #fdf2f8 !important;
+        }
     </style>
 </head>
 <body>
