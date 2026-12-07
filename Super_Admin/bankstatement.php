@@ -210,6 +210,9 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
 .totals-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
 .remarks-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .remarks-cell:hover { overflow: visible; white-space: normal; background: #f8f9fa; }
+html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
 </style>
 
 <div class="container-fluid mt-3">

@@ -951,6 +951,21 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 .toast-info {
     border-left: 4px solid #4895ef;
 }
+
+html.super-admin-portal body .stat-card.stat-completed h6,
+html body .stat-card.stat-completed h6 {
+    color: #6c757d !important;
+}
+html.super-admin-portal body .stat-card.stat-completed h2,
+html body .stat-card.stat-completed h2 {
+    color: #212529 !important;
+}
+html.super-admin-portal body .stat-card.stat-completed .stat-trend,
+html.super-admin-portal body .stat-card.stat-completed .stat-trend span,
+html body .stat-card.stat-completed .stat-trend,
+html body .stat-card.stat-completed .stat-trend span {
+    color: #6c757d !important;
+}
 </style>
 
 <script>
