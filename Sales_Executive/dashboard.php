@@ -275,6 +275,81 @@ ob_end_flush();
                 font-size: 1.8rem;
             }
         }
+
+        /* Dashboard Cards: White background + colored left border + rounded-square icon (matching Team Lead dashboard) */
+        html body.sales-module .stat-card.total,
+        html body.sales-module .stat-card.active,
+        html body.sales-module .stat-card.passive,
+        html body.sales-module .stat-card.inactive {
+            background: #ffffff !important;
+            background-color: #ffffff !important;
+            border: none !important;
+            border-radius: 12px !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+        }
+        html body.sales-module .stat-card.total { border-left: 4px solid #4361ee !important; }
+        html body.sales-module .stat-card.active { border-left: 4px solid #10b981 !important; }
+        html body.sales-module .stat-card.passive { border-left: 4px solid #f59e0b !important; }
+        html body.sales-module .stat-card.inactive { border-left: 4px solid #ef4444 !important; }
+
+        html body.sales-module .stat-card.total .stat-number,
+        html body.sales-module .stat-card.active .stat-number,
+        html body.sales-module .stat-card.passive .stat-number,
+        html body.sales-module .stat-card.inactive .stat-number {
+            color: #212529 !important;
+        }
+        html body.sales-module .stat-card.total .stat-label,
+        html body.sales-module .stat-card.active .stat-label,
+        html body.sales-module .stat-card.passive .stat-label,
+        html body.sales-module .stat-card.inactive .stat-label {
+            color: #6c757d !important;
+            font-weight: 700 !important;
+        }
+        html body.sales-module .stat-card.total .stat-percentage,
+        html body.sales-module .stat-card.active .stat-percentage,
+        html body.sales-module .stat-card.passive .stat-percentage,
+        html body.sales-module .stat-card.inactive .stat-percentage {
+            font-weight: 700 !important;
+        }
+        html body.sales-module .stat-card.total .stat-percentage.total { color: #4361ee !important; }
+        html body.sales-module .stat-card.active .stat-percentage.active { color: #059669 !important; }
+        html body.sales-module .stat-card.passive .stat-percentage.passive { color: #d97706 !important; }
+        html body.sales-module .stat-card.inactive .stat-percentage.inactive { color: #dc2626 !important; }
+
+        html body.sales-module .stat-card.total .stat-icon,
+        html body.sales-module .stat-card.active .stat-icon,
+        html body.sales-module .stat-card.passive .stat-icon,
+        html body.sales-module .stat-card.inactive .stat-icon {
+            width: 48px !important;
+            min-width: 48px !important;
+            max-width: 48px !important;
+            height: 48px !important;
+            min-height: 48px !important;
+            max-height: 48px !important;
+            flex: 0 0 48px !important;
+            align-self: center !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border-radius: 12px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            font-size: 1.2rem !important;
+            opacity: 1 !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
+        }
+        html body.sales-module .stat-card.total .stat-icon { background: linear-gradient(135deg, #4361ee, #3f37c9) !important; }
+        html body.sales-module .stat-card.active .stat-icon { background: linear-gradient(135deg, #10b981, #059669) !important; }
+        html body.sales-module .stat-card.passive .stat-icon { background: linear-gradient(135deg, #f59e0b, #d97706) !important; }
+        html body.sales-module .stat-card.inactive .stat-icon { background: linear-gradient(135deg, #ef4444, #dc2626) !important; }
+
+        html body.sales-module .stat-card.total .stat-icon i,
+        html body.sales-module .stat-card.active .stat-icon i,
+        html body.sales-module .stat-card.passive .stat-icon i,
+        html body.sales-module .stat-card.inactive .stat-icon i {
+            color: #ffffff !important;
+            font-size: 1.2rem !important;
+        }
     </style>
 </head>
 <body>

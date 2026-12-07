@@ -609,6 +609,9 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
             margin-bottom: 20px;
             border-radius: 5px;
         }
+        html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+        html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
     </style>
 </head>
 <body>
@@ -765,18 +768,33 @@ $inactivePublishers = $mysqli->query("SELECT COUNT(*) as cnt FROM publisher_mast
         </div>
 
         <!-- Statistics -->
-        <div class="stats-container">
-            <div class="stat-card stat-total">
-                <h3><?= $totalPublishers ?></h3>
-                <p><i class="fas fa-building me-1"></i> Total Publishers</p>
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <div class="sys-kpi-card kpi-blue">
+                    <div class="sys-kpi-icon"><i class="fas fa-building"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Publishers</div>
+                        <div class="sys-kpi-value"><?= $totalPublishers ?></div>
+                    </div>
+                </div>
             </div>
-            <div class="stat-card stat-active">
-                <h3><?= $activePublishers ?></h3>
-                <p><i class="fas fa-check-circle me-1"></i> Active</p>
+            <div class="col-md-4">
+                <div class="sys-kpi-card kpi-emerald">
+                    <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Active</div>
+                        <div class="sys-kpi-value"><?= $activePublishers ?></div>
+                    </div>
+                </div>
             </div>
-            <div class="stat-card stat-inactive">
-                <h3><?= $inactivePublishers ?></h3>
-                <p><i class="fas fa-times-circle me-1"></i> Inactive</p>
+            <div class="col-md-4">
+                <div class="sys-kpi-card kpi-rose">
+                    <div class="sys-kpi-icon"><i class="fas fa-times-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Inactive</div>
+                        <div class="sys-kpi-value"><?= $inactivePublishers ?></div>
+                    </div>
+                </div>
             </div>
         </div>
 

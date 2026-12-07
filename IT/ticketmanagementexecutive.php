@@ -421,6 +421,9 @@ if (empty($currentUserSystemData['team'])) {
             padding: 2px 6px;
             border-radius: 10px;
         }
+        html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+        html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
     </style>
 </head>
 <body>
@@ -623,26 +626,35 @@ if (empty($currentUserSystemData['team'])) {
             </div>
         </div>
         
-        <div class="row mb-3">
+        <div class="row g-3 mb-3">
             <div class="col-md-4">
-                <div class="card stat-card stats-card total p-3 text-white shadow-sm rounded-3 border-0" style="background: #0d6efd !important; color: #ffffff !important;">
-                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $totalTickets ?></h3>
-                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Total Tickets</p>
-                    <small style="color: #ffffff !important; opacity: 0.95;">Your tickets + team members</small>
+                <div class="sys-kpi-card kpi-blue">
+                    <div class="sys-kpi-icon"><i class="fas fa-ticket-alt"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Tickets</div>
+                        <div class="sys-kpi-value"><?= $totalTickets ?></div>
+                        <div class="sys-kpi-sub">Your tickets + team members</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="card stat-card stats-card pending p-3 text-white shadow-sm rounded-3 border-0" style="background: #fd7e14 !important; color: #ffffff !important;">
-                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $pendingTickets ?></h3>
-                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Pending Tickets</p>
-                    <small style="color: #ffffff !important; opacity: 0.95;">Awaiting resolution</small>
+                <div class="sys-kpi-card kpi-amber">
+                    <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Pending Tickets</div>
+                        <div class="sys-kpi-value"><?= $pendingTickets ?></div>
+                        <div class="sys-kpi-sub">Awaiting resolution</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-4">
-                <div class="card stat-card stats-card closed p-3 text-white shadow-sm rounded-3 border-0" style="background: #198754 !important; color: #ffffff !important;">
-                    <h3 class="fw-bold mb-1" style="color: #ffffff !important; font-size: 1.8rem;"><?= $closedTickets ?></h3>
-                    <p class="mb-0 fw-semibold" style="color: #ffffff !important;">Closed Tickets</p>
-                    <small style="color: #ffffff !important; opacity: 0.95;">Resolved tickets</small>
+                <div class="sys-kpi-card kpi-emerald">
+                    <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Closed Tickets</div>
+                        <div class="sys-kpi-value"><?= $closedTickets ?></div>
+                        <div class="sys-kpi-sub">Resolved tickets</div>
+                    </div>
                 </div>
             </div>
         </div>

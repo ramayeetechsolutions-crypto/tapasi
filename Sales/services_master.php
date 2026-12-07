@@ -197,7 +197,11 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
     <style>
         body { background:#f4f6f9; font-size: 0.85rem; }
         .stats-card { padding: 15px; color: white; border-radius: 8px; margin-bottom: 15px; }
-        .table thead th { background-color: #6c757d !important; color: white !important; border-bottom: none !important; } 
+        .table thead th { background-color: #6c757d !important; color: white !important; border-bottom: none !important; }
+        html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+        html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+        html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
     </style>
 </head>
 <body>
@@ -220,16 +224,19 @@ while($r = $res->fetch_assoc()) $categories[] = $r['category'];
         <div class="row g-2 mb-3">
             <?php
             $counts = [
-                ['Total', (int)($stats_row['total_cnt'] ?? 0), 'bg-primary'],
-                ['Active', (int)($stats_row['active_cnt'] ?? 0), 'bg-success'],
-                ['Inactive', (int)($stats_row['inactive_cnt'] ?? 0), 'bg-danger text-white'],
-                ['Categories', (int)($stats_row['cat_cnt'] ?? 0), 'bg-warning text-white']
+                ['Total', (int)($stats_row['total_cnt'] ?? 0), 'kpi-blue', 'fas fa-layer-group'],
+                ['Active', (int)($stats_row['active_cnt'] ?? 0), 'kpi-emerald', 'fas fa-check-circle'],
+                ['Inactive', (int)($stats_row['inactive_cnt'] ?? 0), 'kpi-rose', 'fas fa-times-circle'],
+                ['Categories', (int)($stats_row['cat_cnt'] ?? 0), 'kpi-amber', 'fas fa-tags']
             ];
             foreach($counts as $c): ?>
             <div class="col-md-3">
-                <div class="stats-card <?= $c[2] ?> text-white">
-                    <h4 class="mb-0"><?= $c[1] ?></h4>
-                    <small><?= $c[0] ?></small>
+                <div class="sys-kpi-card <?= $c[2] ?>">
+                    <div class="sys-kpi-icon"><i class="<?= $c[3] ?>"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label"><?= $c[0] ?></div>
+                        <div class="sys-kpi-value"><?= $c[1] ?></div>
+                    </div>
                 </div>
             </div>
             <?php endforeach; ?>

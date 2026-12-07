@@ -871,6 +871,14 @@ require 'header.php';
     .nda-table tbody tr:hover td.sticky-actions-col {
         background-color: #f8fafc !important;
     }
+    .nda-kpi-card { padding: 14px 12px !important; gap: 10px !important; }
+    .nda-kpi-card .sys-kpi-icon { width: 40px !important; height: 40px !important; font-size: 1rem !important; }
+    .nda-kpi-card .sys-kpi-value { font-size: 1.35rem !important; }
+    html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
+    html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+    html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+    html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
 </style>
 
 <!-- UI STARTS HERE -->
@@ -914,44 +922,60 @@ require 'header.php';
                 <div class="card-body py-3" style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);">
                     <div class="row g-3">
                         <div class="col-md-2 col-sm-4 col-6">
-                            <div class="stat-card nda-stat-card p-3 rounded text-white shadow-sm h-100" style="background: #0d6efd !important; color: #ffffff !important;">
-                                <span class="small mb-1 d-block" style="color: #ffffff !important; font-weight: 600;"><i class="fas fa-users fa-fw me-1" style="color: #ffffff !important;"></i>Total Clients</span>
-                                <div class="fw-bold mb-0" style="color: #ffffff !important; font-size: 1.5rem; line-height: 1.2;"><?= $summary['total_clients'] ?></div>
-                            </div>
-                        </div>
-                        <div class="col-md-2 col-sm-4 col-6">
-                            <div class="stat-card nda-stat-card p-3 rounded text-white shadow-sm h-100" style="background: #00b4d8 !important; color: #ffffff !important;">
-                                <span class="small mb-1 d-block" style="color: #ffffff !important; font-weight: 600;"><i class="fas fa-file-contract fa-fw me-1" style="color: #ffffff !important;"></i>Total NDA Records</span>
-                                <div class="fw-bold mb-0" style="color: #ffffff !important; font-size: 1.5rem; line-height: 1.2;"><?= $summary['total_nda_records'] ?></div>
-                            </div>
-                        </div>
-                        <div class="col-md-2 col-sm-4 col-6">
-                            <div class="stat-card nda-stat-card p-3 rounded text-white shadow-sm h-100" style="background: #198754 !important; color: #ffffff !important;">
-                                <span class="small mb-1 d-block" style="color: #ffffff !important; font-weight: 600;"><i class="fas fa-check-circle fa-fw me-1" style="color: #ffffff !important;"></i>NDA Signed</span>
-                                <div class="d-flex align-items-center mb-1">
-                                    <div class="fw-bold mb-0 me-2" style="color: #ffffff !important; font-size: 1.5rem; line-height: 1.2;"><?= $summary['nda_signed'] ?></div>
-                                </div>
-                                <div class="progress" style="height: 6px; background-color: rgba(255,255,255,0.35);">
-                                    <div class="progress-bar" style="background-color: #ffffff !important; width: <?= $summary['signed_percentage'] ?>%;"></div>
+                            <div class="sys-kpi-card nda-kpi-card kpi-blue h-100">
+                                <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
+                                <div class="sys-kpi-body">
+                                    <div class="sys-kpi-label">Total Clients</div>
+                                    <div class="sys-kpi-value"><?= $summary['total_clients'] ?></div>
                                 </div>
                             </div>
                         </div>
                         <div class="col-md-2 col-sm-4 col-6">
-                            <div class="stat-card nda-stat-card p-3 rounded text-white shadow-sm h-100" style="background: #dc3545 !important; color: #ffffff !important;">
-                                <span class="small mb-1 d-block" style="color: #ffffff !important; font-weight: 600;"><i class="fas fa-times-circle fa-fw me-1" style="color: #ffffff !important;"></i>Unsigned</span>
-                                <div class="fw-bold mb-0" style="color: #ffffff !important; font-size: 1.5rem; line-height: 1.2;"><?= $summary['nda_not_signed'] ?></div>
+                            <div class="sys-kpi-card nda-kpi-card kpi-cyan h-100">
+                                <div class="sys-kpi-icon"><i class="fas fa-file-contract"></i></div>
+                                <div class="sys-kpi-body">
+                                    <div class="sys-kpi-label">Total NDA Records</div>
+                                    <div class="sys-kpi-value"><?= $summary['total_nda_records'] ?></div>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-2 col-sm-4 col-6">
-                            <div class="stat-card nda-stat-card p-3 rounded text-white shadow-sm h-100" style="background: #fd7e14 !important; color: #ffffff !important;">
-                                <span class="small mb-1 d-block" style="color: #ffffff !important; font-weight: 600;"><i class="fas fa-file-signature fa-fw me-1" style="color: #ffffff !important;"></i>Revision Accepted</span>
-                                <div class="fw-bold mb-0" style="color: #ffffff !important; font-size: 1.5rem; line-height: 1.2;"><?= $summary['revision_applicable'] ?></div>
+                            <div class="sys-kpi-card nda-kpi-card kpi-emerald h-100">
+                                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                                <div class="sys-kpi-body">
+                                    <div class="sys-kpi-label">NDA Signed</div>
+                                    <div class="sys-kpi-value"><?= $summary['nda_signed'] ?></div>
+                                    <div class="progress mt-1" style="height: 5px; background-color: rgba(16,185,129,0.2);">
+                                        <div class="progress-bar bg-success" style="width: <?= $summary['signed_percentage'] ?>%;"></div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="col-md-2 col-sm-4 col-6">
-                            <div class="stat-card nda-stat-card p-3 rounded text-white shadow-sm h-100" style="background: #20c997 !important; color: #ffffff !important;">
-                                <span class="small mb-1 d-block" style="color: #ffffff !important; font-weight: 600;"><i class="fas fa-calendar-check fa-fw me-1" style="color: #ffffff !important;"></i>Current Year Signed</span>
-                                <div class="fw-bold mb-0" style="color: #ffffff !important; font-size: 1.5rem; line-height: 1.2;"><?= $summary['signed_this_year'] ?></div>
+                            <div class="sys-kpi-card nda-kpi-card kpi-rose h-100">
+                                <div class="sys-kpi-icon"><i class="fas fa-times-circle"></i></div>
+                                <div class="sys-kpi-body">
+                                    <div class="sys-kpi-label">Unsigned</div>
+                                    <div class="sys-kpi-value"><?= $summary['nda_not_signed'] ?></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-2 col-sm-4 col-6">
+                            <div class="sys-kpi-card nda-kpi-card kpi-amber h-100">
+                                <div class="sys-kpi-icon"><i class="fas fa-file-signature"></i></div>
+                                <div class="sys-kpi-body">
+                                    <div class="sys-kpi-label">Revision Accepted</div>
+                                    <div class="sys-kpi-value"><?= $summary['revision_applicable'] ?></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-2 col-sm-4 col-6">
+                            <div class="sys-kpi-card nda-kpi-card kpi-emerald h-100">
+                                <div class="sys-kpi-icon"><i class="fas fa-calendar-check"></i></div>
+                                <div class="sys-kpi-body">
+                                    <div class="sys-kpi-label">Current Year Signed</div>
+                                    <div class="sys-kpi-value"><?= $summary['signed_this_year'] ?></div>
+                                </div>
                             </div>
                         </div>
                     </div>
