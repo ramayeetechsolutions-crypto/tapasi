@@ -317,6 +317,12 @@ $stmt->close();
 
 require 'header.php';
 ?>
+<style>
+    html body .sys-kpi-card.kpi-slate { background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%) !important; background-color: #f8fafc !important; }
+    html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+    html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+</style>
 <div class="container-fluid px-4 py-3 uq-image-page">
     <div class="page-title-container">
         <h4><i class="fas fa-clipboard-check"></i> UQ XML Process</h4>
