@@ -592,23 +592,45 @@ if ($uq_jobs_query) {
 }
 
 /* Palaya Compact Box Styling with Hover Animation */
+@keyframes xmlCardBounce {
+    0% { transform: translateY(0); }
+    30% { transform: translateY(-8px); }
+    55% { transform: translateY(-2px); }
+    80% { transform: translateY(-5px); }
+    100% { transform: translateY(-4px); }
+}
 .stat-card {
     background: white; border-radius: 8px; padding: 10px 15px;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05); border-left: 5px solid #007bff;
     display: flex; align-items: center; height: 75px; margin-bottom: 5px;
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    will-change: transform, box-shadow;
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    cursor: pointer;
+}
+.stat-card::after {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: -10px;
+    pointer-events: none;
+    z-index: -1;
 }
 .stat-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+    animation: xmlCardBounce 0.45s ease-in-out forwards !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16) !important;
+    z-index: 2 !important;
+}
+.stat-card:hover::after {
+    pointer-events: auto;
 }
 .stat-icon {
     width: 40px; height: 40px; border-radius: 50%; margin-right: 12px;
     font-size: 15px; display: flex; align-items: center; justify-content: center; color: white;
-    transition: transform 0.25s ease;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
 }
 .stat-card:hover .stat-icon {
-    transform: scale(1.08);
+    transform: scale(1.14) !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16) !important;
 }
 
 .stat-info h3 { font-size: 1.25rem; margin: 0; font-weight: 700; color: #2d3436; line-height: 1.1; }

@@ -334,6 +334,14 @@ require 'header.php';
     .col-remarks { min-width: 110px !important; text-align: center; white-space: nowrap; }
     .col-status { min-width: 100px !important; text-align: center; white-space: nowrap; }
     .col-action { width: 105px !important; min-width: 105px !important; }
+    .compact-kpi-card { padding: 14px 12px !important; gap: 10px !important; }
+    .compact-kpi-card .sys-kpi-icon { width: 40px !important; height: 40px !important; font-size: 1rem !important; }
+    .compact-kpi-card .sys-kpi-value { font-size: 1.35rem !important; }
+    html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+    html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+    html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+    html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
 </style>
 <?php
 
@@ -449,13 +457,61 @@ $publishers = $mysqli->query($sql);
     </div>
 
     <!-- DASHBOARD STATS -->
-    <div class="row mb-4">
-        <div class="col-md-2"><div class="card bg-primary text-white p-3"><h5><?= $total_publishers ?></h5>Total Publishers</div></div>
-        <div class="col-md-2"><div class="card bg-success text-white p-3"><h5><?= $active_publishers ?></h5>Active</div></div>
-        <div class="col-md-2"><div class="card bg-danger text-white p-3"><h5><?= $inactive_publishers ?></h5>Inactive</div></div>
-        <div class="col-md-2"><div class="card text-white p-3" style="background-color:#fd7e14;"><h5><?= $passive_publishers ?></h5>Passive</div></div>
-        <div class="col-md-2"><div class="card bg-info text-white p-3"><h5><?= $followup_today ?></h5>Today's Tasks</div></div>
-        <div class="col-md-2"><div class="card bg-danger text-white p-3"><h5><?= $overdue_followups ?></h5>Overdue</div></div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="sys-kpi-card compact-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-building"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Publishers</div>
+                    <div class="sys-kpi-value"><?= $total_publishers ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="sys-kpi-card compact-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active</div>
+                    <div class="sys-kpi-value"><?= $active_publishers ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="sys-kpi-card compact-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-times-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Inactive</div>
+                    <div class="sys-kpi-value"><?= $inactive_publishers ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="sys-kpi-card compact-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-user-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Passive</div>
+                    <div class="sys-kpi-value"><?= $passive_publishers ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="sys-kpi-card compact-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Tasks</div>
+                    <div class="sys-kpi-value"><?= $followup_today ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="sys-kpi-card compact-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Overdue</div>
+                    <div class="sys-kpi-value"><?= $overdue_followups ?></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <?php if (!empty($_GET['msg'])): ?>
