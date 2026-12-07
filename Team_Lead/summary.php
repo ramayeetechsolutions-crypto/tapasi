@@ -610,10 +610,10 @@ for ($w = 1; $w <= 53; $w++) {
             font-variant-numeric: tabular-nums;
             border-color: #e2e8f0 !important;
         }
-        .summary-table tbody tr:not(.row-week):not(.row-gt):nth-child(even) td {
+        .summary-table tbody tr:not(.row-week):not(.row-gt):not(.row-tat-green):nth-child(even) td {
             background-color: #f8fafc !important;
         }
-        .summary-table tbody tr:not(.row-week):not(.row-gt):hover td {
+        .summary-table tbody tr:not(.row-week):not(.row-gt):not(.row-tat-green):hover td {
             background-color: #eff6ff !important;
         }
         html.erp-unified-font-portal body table.summary-table thead th.th-ce { border-bottom: 3px solid #3b82f6 !important; }
@@ -641,6 +641,42 @@ for ($w = 1; $w <= 53; $w++) {
         .sticky-col-table tbody tr.row-gt td,
         .sticky-col-table tbody tr.row-gt:hover td,
         .sticky-col-table tbody tr.row-gt td:first-child { background-color: #000000 !important; color: #ffffff !important; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: none !important; }
+        html body .sys-kpi-card.kpi-blue {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-indigo {
+            background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%) !important;
+            background-color: #f3e8ff !important;
+        }
+        html body .sys-kpi-card.kpi-cyan {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html body .sys-kpi-card.kpi-amber {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html body .sys-kpi-card.kpi-emerald {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html body .summary-kpi-card .sys-kpi-label {
+            text-transform: none !important;
+        }
+        html.tl-portal body .tat-panel-card table.summary-table tbody tr.row-tat-green,
+        html.tl-portal body .tat-panel-card table.summary-table tbody tr.row-tat-green > td,
+        html body .tat-panel-card table.summary-table tbody tr.row-tat-green,
+        html body .tat-panel-card table.summary-table tbody tr.row-tat-green > td {
+            background: #16a34a !important;
+            background-color: #16a34a !important;
+            color: #ffffff !important;
+            --bs-table-bg: #16a34a !important;
+            --bs-table-striped-bg: #16a34a !important;
+            --bs-table-hover-bg: #16a34a !important;
+            --bs-table-accent-bg: #16a34a !important;
+            box-shadow: none !important;
+        }
     </style>
 </head>
 <body>

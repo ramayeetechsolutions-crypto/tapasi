@@ -416,6 +416,22 @@ foreach ($performance_data as &$emp) {
         .chart-container { height: 400px; }
         .download-btn { font-size: 1.1em; }
         .metric-badge { font-size: 0.85em; }
+        html body .sys-kpi-card.kpi-indigo {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-rose {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+            background-color: #fef2f2 !important;
+        }
+        html body .sys-kpi-card.kpi-cyan {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html body .sys-kpi-card.kpi-amber {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
     </style>
 </head>
 <body>
