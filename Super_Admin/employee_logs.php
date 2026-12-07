@@ -240,6 +240,9 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
         .export-btn {
             margin-left: 10px;
         }
+        html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-indigo { background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%) !important; background-color: #f3e8ff !important; }
+        html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
     </style>
 </head>
 <body>
