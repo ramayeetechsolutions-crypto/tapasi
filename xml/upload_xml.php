@@ -689,22 +689,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     echo json_encode($response);
     exit;
 }
-// 5. Fetch ALL Original Clients for Dropdown
+// 5. Fetch ALL Original Clients for Dropdown (only clients present in UQ Upload table)
 if (isset($_GET['action']) && $_GET['action'] === 'get_all_clients') {
     header('Content-Type: application/json');
     try {
         $clients = [];
-        
-        // Ensure client_team column exists on client_master
-        $chk_ct = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
-        if ($chk_ct && $chk_ct->num_rows === 0) {
-            $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
-        }
 
-        // 1. From client_master (XML & Common only)
-        $res1 = $mysqli->query("SELECT DISTINCT COALESCE(NULLIF(team_client_name, ''), NULLIF(client_name, '')) as c_name FROM client_master WHERE status IN ('Active', 'Passive') AND client_name IS NOT NULL AND client_name != '' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common')");
-        if ($res1) {
-            while ($row = $res1->fetch_assoc()) {
+        $sql = "SELECT DISTINCT COALESCE(NULLIF(c.team_client_name, ''), NULLIF(c.client_name, ''), NULLIF(j.journal_name_client, '')) as c_name
+                FROM unique_xml_jobs j
+                LEFT JOIN jobs jb ON j.job_id = jb.job_id
+                LEFT JOIN client_master c ON jb.client_id = c.client_id
+                WHERE j.job_status = 'Despatched'
+                  AND (j.job_status != 'Rework/Correction' AND j.job_status != 'Sample')";
+        $res = $mysqli->query($sql);
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
                 $name = trim($row['c_name'] ?? '');
                 if (!empty($name) && $name !== '-') {
                     $clients[$name] = true;
@@ -712,22 +711,11 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_all_clients') {
             }
         }
 
-        // 2. From unique_xml_jobs journal_name_client
-        $res2 = $mysqli->query("SELECT DISTINCT journal_name_client FROM unique_xml_jobs WHERE journal_name_client IS NOT NULL AND journal_name_client != '' AND journal_name_client != '-'");
-        if ($res2) {
-            while ($row = $res2->fetch_assoc()) {
-                $name = trim($row['journal_name_client'] ?? '');
-                if (!empty($name) && $name !== '-') {
-                    $clients[$name] = true;
-                }
-            }
-        }
-        
         $client_list = array_keys($clients);
         sort($client_list, SORT_NATURAL | SORT_FLAG_CASE);
-        echo json_encode(['success' => true, 'clients' => $client_list]);
+        echo json_encode(['success' => true, 'clients' => $client_list], JSON_INVALID_UTF8_SUBSTITUTE);
     } catch (Exception $e) {
-        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_INVALID_UTF8_SUBSTITUTE);
     }
     exit;
 }
@@ -1472,7 +1460,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             
                             clientSelect.empty().append('<option value="">All Clients</option>');
                             res.clients.forEach(function(clientName) {
-                                clientSelect.append('<option value="' + clientName + '">' + clientName + '</option>');
+                                clientSelect.append($('<option>').val(clientName).text(clientName));
                             });
                             
                             if (currentVal) clientSelect.val(currentVal);

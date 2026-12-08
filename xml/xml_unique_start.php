@@ -31,6 +31,39 @@ if($emp_res) {
     }
 }
 // -------------------------------------------------------------------
+// SAMPLE EXCEL DOWNLOAD FOR UQ PROCESS IMPORT
+// -------------------------------------------------------------------
+if (isset($_GET['action']) && $_GET['action'] === 'download_sample') {
+    header("Content-Type: application/vnd.ms-excel; charset=utf-8");
+    header("Content-Disposition: attachment; filename=\"Sample_UQ_Process_Import.xls\"");
+    header("Pragma: no-cache");
+    header("Expires: 0");
+
+    echo '<html xmlns:x="urn:schemas-microsoft-com:office:excel">';
+    echo '<head><meta http-equiv="content-type" content="text/plain; charset=UTF-8"/></head>';
+    echo '<body>';
+    echo '<table border="1" style="font-family: Calibri, sans-serif; font-size: 11pt;">';
+    echo '<tr style="background-color: #bcbcbc; font-weight: bold; text-align: center;">';
+
+    $headers = [
+        'Rec Date (YYYY-MM-DD HH:MM)', 'Client Name', 'Mail Subject', 'Journal / Issue', 'Path',
+        'No. of Articles', 'NLM', 'JATS', 'Clockss', 'Scielo', 'EBSCO', 'PubMed', 'Biblat', 'DOAJ',
+        'HTML', 'New HTML', 'Direct HTML', 'TAT to Client (YYYY-MM-DD)', 'Job Status', 'Remarks'
+    ];
+    foreach ($headers as $colHeader) {
+        echo '<th>' . htmlspecialchars($colHeader, ENT_QUOTES, 'UTF-8') . '</th>';
+    }
+    echo '</tr>';
+
+    echo '<tr style="text-align: center;">';
+    echo '<td>' . date('Y-m-d H:i') . '</td><td>BJBMS_Bosnia</td><td>Sample Mail Subject</td><td>Issue 01</td><td>/path/to/files</td>';
+    echo '<td>10</td><td>10</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    echo '<td></td><td></td><td></td><td>' . date('Y-m-d', strtotime('+2 days')) . '</td><td>In-Process</td><td>Sample remarks</td>';
+    echo '</tr>';
+
+    echo '</table></body></html>';
+    exit;
+}
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES); }
 
@@ -378,6 +411,164 @@ function checkDuplicateXmlJob($mysqli, $exclude_job_id, $journal_str, $procs) {
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'import_excel') {
+        if (!isset($_FILES['excel_file']) || $_FILES['excel_file']['error'] !== 0) {
+            $_SESSION['uq_flash_msg'] = "File upload error. Please select a valid file.";
+            $_SESSION['uq_flash_type'] = "danger";
+            header("Location: xml_unique_start.php");
+            exit;
+        }
+
+        $file_tmp = $_FILES['excel_file']['tmp_name'];
+        $file_name = $_FILES['excel_file']['name'];
+        $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+        $dataRows = [];
+
+        if ($file_ext === 'csv') {
+            if (($handle = fopen($file_tmp, "r")) !== false) {
+                while (($row = fgetcsv($handle, 10000, ",")) !== false) {
+                    $dataRows[] = $row;
+                }
+                fclose($handle);
+            }
+        } elseif ($file_ext === 'xlsx') {
+            $libPath = dirname(__DIR__) . '/simplexlsx-master/src/SimpleXLSX.php';
+            if (file_exists($libPath)) {
+                require_once $libPath;
+                if ($xlsx = \Shuchkin\SimpleXLSX::parse($file_tmp)) {
+                    $dataRows = $xlsx->rows();
+                }
+            }
+        } elseif ($file_ext === 'xls') {
+            $htmlContent = file_get_contents($file_tmp);
+            libxml_use_internal_errors(true);
+            $dom = new DOMDocument();
+            if (@$dom->loadHTML($htmlContent)) {
+                $trs = $dom->getElementsByTagName('tr');
+                foreach ($trs as $tr) {
+                    $rowData = [];
+                    $cells = $tr->getElementsByTagName('td');
+                    if ($cells->length === 0) $cells = $tr->getElementsByTagName('th');
+                    foreach ($cells as $cell) {
+                        $rowData[] = trim($cell->nodeValue);
+                    }
+                    if (!empty($rowData)) $dataRows[] = $rowData;
+                }
+            }
+            libxml_clear_errors();
+        } else {
+            $_SESSION['uq_flash_msg'] = "Invalid file format. Please upload .xls, .xlsx, or .csv files only.";
+            $_SESSION['uq_flash_type'] = "warning";
+            header("Location: xml_unique_start.php");
+            exit;
+        }
+
+        if (count($dataRows) <= 1) {
+            $_SESSION['uq_flash_msg'] = "No data rows found in the uploaded file.";
+            $_SESSION['uq_flash_type'] = "warning";
+            header("Location: xml_unique_start.php");
+            exit;
+        }
+
+        // Lookup XML process_id once
+        $process_id = 0;
+        $proc_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name = 'XML' LIMIT 1");
+        if ($proc_res && $proc_res->num_rows > 0) {
+            $process_id = (int)$proc_res->fetch_assoc()['job_id'];
+        } else {
+            $mysqli->query("INSERT INTO job_master (job_name) VALUES ('XML')");
+            $process_id = (int)$mysqli->insert_id;
+        }
+
+        // Lookup clients once
+        $clientLookup = [];
+        $clRes = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master");
+        if ($clRes) {
+            while ($clRow = $clRes->fetch_assoc()) {
+                if (!empty($clRow['team_client_name'])) {
+                    $clientLookup[strtolower(trim($clRow['team_client_name']))] = (int)$clRow['client_id'];
+                }
+                if (!empty($clRow['client_name'])) {
+                    $clientLookup[strtolower(trim($clRow['client_name']))] = (int)$clRow['client_id'];
+                }
+            }
+        }
+
+        $imported = 0;
+        $skipped = 0;
+        $current_user_imp = $_SESSION['username'] ?? 'System';
+
+        $mysqli->begin_transaction();
+        try {
+            $stmt_job = $mysqli->prepare("INSERT INTO jobs (client_id, process_id, job_date, journal_issue, mail_subject, article, dispatch_date) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt_track = $mysqli->prepare("INSERT INTO unique_xml_jobs (
+                job_id, rec_date, journal_name_client, path, issue, articles,
+                nlm, jats, clockss, scielo, ebsco, pubmed, biblat, doaj,
+                html, new_html, direct_html,
+                tat_to_client, remarks, job_status, despatched_date, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+            foreach ($dataRows as $idx => $r) {
+                if ($idx === 0) continue; // skip header
+                $client_name_val = trim($r[1] ?? '');
+                $issue_val       = trim($r[3] ?? '');
+                if ($client_name_val === '' && $issue_val === '') {
+                    $skipped++;
+                    continue;
+                }
+
+                $rec_raw    = trim($r[0] ?? '');
+                $rec_date   = !empty($rec_raw) ? date('Y-m-d H:i:s', strtotime($rec_raw)) : date('Y-m-d H:i:s');
+                $job_date   = date('Y-m-d', strtotime($rec_date));
+                $mail_subj  = trim($r[2] ?? '');
+                $path_val   = trim($r[4] ?? '');
+                $articles   = trim($r[5] ?? '');
+                $nlm        = trim($r[6] ?? '');
+                $jats       = trim($r[7] ?? '');
+                $clockss    = trim($r[8] ?? '');
+                $scielo     = trim($r[9] ?? '');
+                $ebsco      = trim($r[10] ?? '');
+                $pubmed     = trim($r[11] ?? '');
+                $biblat     = trim($r[12] ?? '');
+                $doaj       = trim($r[13] ?? '');
+                $html       = trim($r[14] ?? '');
+                $new_html   = trim($r[15] ?? '');
+                $direct_html= trim($r[16] ?? '');
+                $tat_raw    = trim($r[17] ?? '');
+                $tat_date   = !empty($tat_raw) ? date('Y-m-d', strtotime($tat_raw)) : null;
+                $job_status = trim($r[18] ?? '');
+                if ($job_status === '') $job_status = 'In-Process';
+                $remarks    = trim($r[19] ?? '');
+                $desp_date  = ($job_status === 'Despatched') ? date('Y-m-d H:i:s') : null;
+
+                $client_id_val = $clientLookup[strtolower($client_name_val)] ?? 0;
+                $journal_issue_combined = trim($client_name_val . ' ' . $issue_val);
+
+                $stmt_job->bind_param("iisssss", $client_id_val, $process_id, $job_date, $journal_issue_combined, $mail_subj, $articles, $desp_date);
+                $stmt_job->execute();
+                $new_job_id = (int)$stmt_job->insert_id;
+
+                $stmt_track->bind_param("isssssssssssssssssssss", $new_job_id, $rec_date, $client_name_val, $path_val, $issue_val, $articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_date, $remarks, $job_status, $desp_date, $current_user_imp);
+                $stmt_track->execute();
+                $imported++;
+            }
+
+            $stmt_job->close();
+            $stmt_track->close();
+            $mysqli->commit();
+
+            $_SESSION['uq_flash_msg'] = "Import complete: $imported job(s) imported" . ($skipped > 0 ? ", $skipped row(s) skipped." : ".");
+            $_SESSION['uq_flash_type'] = $imported > 0 ? "success" : "warning";
+        } catch (Exception $e) {
+            $mysqli->rollback();
+            $_SESSION['uq_flash_msg'] = "Import failed: " . $e->getMessage();
+            $_SESSION['uq_flash_type'] = "danger";
+        }
+
+        header("Location: xml_unique_start.php");
+        exit;
+    }
 
     if ($action === 'check_duplicate') {
         header('Content-Type: application/json');
@@ -1378,6 +1569,9 @@ if ($results && $results->num_rows > 0) {
                             </h5>
                         </div>
                         <div>
+                            <button type="button" class="btn btn-success btn-sm fw-bold shadow-sm me-2" data-bs-toggle="modal" data-bs-target="#importExcelModal">
+                                <i class="fas fa-file-excel me-1"></i> Import Excel
+                            </button>
                             <button type="button" class="btn btn-light btn-sm fw-bold shadow-sm me-2" onclick="openJobModal()">
                                 <i class="fas fa-plus-circle me-1"></i> Add New Job
                             </button>
@@ -2497,6 +2691,40 @@ if ($results && $results->num_rows > 0) {
     </div>
 
     <!-- EXCEL ALIGNED ADD/EDIT MODAL -->
+    <!-- IMPORT EXCEL MODAL -->
+    <div class="modal fade" id="importExcelModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="POST" action="" enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="import_excel">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title"><i class="fas fa-file-excel me-2"></i>Import UQ Process Jobs</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3 p-2 bg-light rounded border">
+                            <span class="small text-muted">Download the sample Excel format before importing:</span>
+                            <a href="?action=download_sample" class="btn btn-outline-success btn-sm fw-bold">
+                                <i class="fas fa-download me-1"></i> Sample Download
+                            </a>
+                        </div>
+                        <div class="mb-3">
+                            <label for="uq_excel_file" class="form-label fw-bold">Select Excel / CSV File <span class="text-danger">*</span></label>
+                            <input type="file" class="form-control" id="uq_excel_file" name="excel_file" accept=".xls,.xlsx,.csv" required>
+                            <small class="text-muted">Supported formats: .xls, .xlsx, .csv</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">
+                            <i class="fas fa-upload me-1"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="jobModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">

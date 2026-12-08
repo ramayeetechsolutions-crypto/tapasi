@@ -658,43 +658,6 @@ if ($row = $result->fetch_assoc()) {
                             <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
                         </ul>
                     </li>
-                    <li>
-                        <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Reports</a>
-                        <ul class="nav-dropdown">
-                            <li><a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
-                            <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Production Report</a></li>
-                            <?php if ($is_tl): ?>
-                            <li><a href="xml_weekly_report.php"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
-                            <?php endif; ?>
-                            <!-- <li>
-                                <a class="nav-link" href="xml_report.php">
-                                    <i class="fa fa-line-chart"></i> Graphical Reports
-                                </a>
-                            </li> -->
-                            <li>
-    <a class="dropdown-item <?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>" href="error_entry_wk.php">
-        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (WK)
-    </a>
-</li>
-
-<li>
-    <a class="dropdown-item <?= $currentPage === 'error_entry_uq.php' ? 'active' : '' ?>" href="error_entry_uq.php">
-        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (UQ)
-    </a>
-</li>
-                            <!-- <li>
-                                <a class="nav-link" href="error_entry.php">
-                                    <i class="fa fa-calculator"></i> Error Log
-                                </a>
-                            </li> -->
-                            <!--li>
-                                <a class="nav-link" href="error_view_sales.php">
-                                    <i class="fa fa-calculator"></i> Error Log (Sales)
-                                </a>
-                            </li-->
-                        </ul>
-                    </li>
-
                     <!-- UPDATED XML JOBS SECTION -->
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $xmlPages) ? 'active' : '' ?>"><i class="fas fa-cogs"></i> XML Jobs</a>
@@ -770,6 +733,43 @@ if ($row = $result->fetch_assoc()) {
                                 </a>
                             </li-->
 
+                        </ul>
+                    </li>
+
+                    <li>
+                        <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Reports</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
+                            <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Production Report</a></li>
+                            <?php if ($is_tl): ?>
+                            <li><a href="xml_weekly_report.php"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
+                            <?php endif; ?>
+                            <!-- <li>
+                                <a class="nav-link" href="xml_report.php">
+                                    <i class="fa fa-line-chart"></i> Graphical Reports
+                                </a>
+                            </li> -->
+                            <li>
+    <a class="dropdown-item <?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>" href="error_entry_wk.php">
+        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (WK)
+    </a>
+</li>
+
+<li>
+    <a class="dropdown-item <?= $currentPage === 'error_entry_uq.php' ? 'active' : '' ?>" href="error_entry_uq.php">
+        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (UQ)
+    </a>
+</li>
+                            <!-- <li>
+                                <a class="nav-link" href="error_entry.php">
+                                    <i class="fa fa-calculator"></i> Error Log
+                                </a>
+                            </li> -->
+                            <!--li>
+                                <a class="nav-link" href="error_view_sales.php">
+                                    <i class="fa fa-calculator"></i> Error Log (Sales)
+                                </a>
+                            </li-->
                         </ul>
                     </li>
 
