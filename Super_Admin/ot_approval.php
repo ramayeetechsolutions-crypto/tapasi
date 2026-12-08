@@ -202,13 +202,22 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
         $excel_result->data_seek(0);
         
         // Data rows
+        $excel_total_minutes = 0;
         while ($row = $excel_result->fetch_assoc()) {
+            $th_parts = explode('.', number_format((float)($row['Total Hours'] ?? 0), 2, '.', ''));
+            $excel_total_minutes += ((int)$th_parts[0] * 60) + (int)$th_parts[1];
             echo '<tr>';
             foreach ($row as $cell) {
                 echo '<td>' . htmlspecialchars($cell ?? '') . '</td>';
             }
             echo '</tr>';
         }
+        $excel_total_formatted = sprintf('%d.%02d', intdiv($excel_total_minutes, 60), $excel_total_minutes % 60);
+        echo '<tr style="background-color:#f2f2f2;font-weight:bold;">';
+        echo '<td colspan="9" style="text-align:right;">Total</td>';
+        echo '<td>' . $excel_total_formatted . '</td>';
+        echo '<td colspan="5"></td>';
+        echo '</tr>';
     } else {
         echo '<tr><td colspan="15" style="text-align:center;">No data available</td></tr>';
     }
@@ -428,6 +437,15 @@ include 'header.php';
     html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
     html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
     html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    .table tfoot,
+    .table tfoot td,
+    .table-responsive table tfoot td {
+        position: sticky !important;
+        bottom: 0 !important;
+        z-index: 90 !important;
+        background-color: #f8f9fa !important;
+        box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1) !important;
+    }
 </style>
 
 <div class="container-fluid main-content py-4" style="margin-top: 70px;">
@@ -436,13 +454,13 @@ include 'header.php';
     <div class="page-title-container">
         <div>
             <h1 class="mb-0">
-                <i class="fas fa-check-circle"></i> Permission / OT Approvals
+                <i class="fas fa-check-circle"></i> Permission & OT Approval
             </h1>
             <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
         </div>
         <div class="d-flex gap-2">
             <!-- Excel Download Button -->
-            <a href="?download=excel" class="btn btn-success shadow-sm">
+            <a href="?download=excel&status=<?= urlencode($status_filter) . $type_param . $emp_param . $month_param ?>" class="btn btn-success shadow-sm">
                 <i class="fa fa-file-excel-o"></i> Download Excel
             </a>
         </div>
@@ -519,7 +537,7 @@ include 'header.php';
     <!-- Status Filter Tabs & Filter Controls -->
     <div class="card mb-4 border-0 shadow-sm">
         <div class="card-body py-2">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap flex-xl-nowrap justify-content-between align-items-center gap-2">
                 <div class="status-filter">
                     <ul class="nav nav-tabs border-0 mb-0">
                         <li class="nav-item">
@@ -546,11 +564,11 @@ include 'header.php';
                 </div>
 
                 <!-- Filter Controls Form -->
-                <form method="GET" action="" class="d-flex flex-wrap align-items-center gap-2 m-0" id="filterForm">
+                <form method="GET" action="" class="d-flex flex-wrap flex-xl-nowrap align-items-center gap-2 m-0" id="filterForm">
                     <!-- Type Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
-                        <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                        <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                             <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
                             <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                             <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
@@ -560,7 +578,7 @@ include 'header.php';
                     <!-- Status Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap">Status:</label>
-                        <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                        <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                             <option value="all" <?= $status_filter == 'all' ? 'selected' : '' ?>>All Status</option>
                             <option value="pending" <?= $status_filter == 'pending' ? 'selected' : '' ?>>Pending</option>
                             <option value="approved" <?= $status_filter == 'approved' ? 'selected' : '' ?>>Approved</option>
@@ -571,7 +589,7 @@ include 'header.php';
                     <!-- Employee Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap">Employee:</label>
-                        <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 135px;" onchange="this.form.submit()">
+                        <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 120px; max-width: 160px;" onchange="this.form.submit()">
                             <option value="all">All Employees</option>
                             <?php foreach ($employee_list as $emp): ?>
                                 <option value="<?= htmlspecialchars($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
@@ -583,7 +601,7 @@ include 'header.php';
                     <!-- Month Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap">Month:</label>
-                        <select name="month" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                        <select name="month" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                             <option value="all" <?= $month_filter == 'all' ? 'selected' : '' ?>>All Months</option>
                             <?php
                             $months_list = ['1'=>'January','2'=>'February','3'=>'March','4'=>'April','5'=>'May','6'=>'June','7'=>'July','8'=>'August','9'=>'September','10'=>'October','11'=>'November','12'=>'December'];
@@ -704,9 +722,12 @@ include 'header.php';
                                ORDER BY la.from_date DESC, la.id DESC";
                         
                         $result = $mysqli->query($query);
+                        $table_total_minutes = 0;
 
                         if ($result && $result->num_rows > 0) {
                             while ($row = $result->fetch_assoc()) {
+                                $th_parts = explode('.', number_format((float)($row['total_hours'] ?? 0), 2, '.', ''));
+                                $table_total_minutes += ((int)$th_parts[0] * 60) + (int)$th_parts[1];
                                 $type_label = str_replace('_', ' ', $row['request_type']);
                                 $ot_date = date('d-M-Y', strtotime($row['from_date']));
                                 $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
@@ -820,6 +841,15 @@ include 'header.php';
                         }
                         ?>
                     </tbody>
+                    <?php if ($result && $result->num_rows > 0): ?>
+                    <tfoot>
+                        <tr class="table-light fw-bold">
+                            <td colspan="6" class="text-end">Total</td>
+                            <td><span class="badge bg-primary"><?= sprintf('%d.%02d', intdiv($table_total_minutes, 60), $table_total_minutes % 60) ?> hrs</span></td>
+                            <td colspan="5"></td>
+                        </tr>
+                    </tfoot>
+                    <?php endif; ?>
                 </table>
             </div>
         </div>

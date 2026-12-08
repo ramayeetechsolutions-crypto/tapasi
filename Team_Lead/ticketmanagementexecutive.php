@@ -40,6 +40,22 @@ if ($manager_result->num_rows > 0) {
 }
 $manager_stmt->close();
 
+// Fetch team members for TL dropdown in Name field
+$tlTeamMembers = [];
+$is_tl_user = in_array($_SESSION['role_name'] ?? '', ['TL', 'Sub TL', 'Team Leader']);
+if ($current_user_name !== '') {
+    $tm_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE reporting_manager = ? AND status = 'Active' ORDER BY employee_name ASC");
+    if ($tm_stmt) {
+        $tm_stmt->bind_param("s", $current_user_name);
+        $tm_stmt->execute();
+        $tm_res = $tm_stmt->get_result();
+        while ($tm_row = $tm_res->fetch_assoc()) {
+            $tlTeamMembers[] = $tm_row['employee_name'];
+        }
+        $tm_stmt->close();
+    }
+}
+
 // Helper functions
 function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
@@ -201,7 +217,7 @@ if ($sortOrder !== 'ASC' && $sortOrder !== 'DESC') {
 // Build query to get:
 // 1. Tickets created by current user
 // 2. Tickets created by employees where current user is their reporting manager
-$sql = "SELECT c.* FROM tbl_complaints c 
+$sql = "SELECT c.*, (SELECT em.employee_username FROM employee_master em WHERE em.employee_name = c.created_by LIMIT 1) AS employee_id FROM tbl_complaints c 
         WHERE (c.created_by = ? 
         OR c.created_by IN (
             SELECT employee_name 
@@ -516,9 +532,33 @@ if ($current_user_name) {
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label class="form-label">Employee Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="created_by" name="created_by" 
-                                       value="<?= h($current_user_name) ?>" readonly>
+                                <?php if ($is_tl_user || !empty($tlTeamMembers)): ?>
+                                <?php
+                                $selectedCreator = $editTicket['created_by'] ?? $current_user_name;
+                                $nameOptions = [];
+                                if ($current_user_name !== '') {
+                                    $nameOptions[] = $current_user_name;
+                                }
+                                foreach ($tlTeamMembers as $tmName) {
+                                    if (!in_array($tmName, $nameOptions, true)) {
+                                        $nameOptions[] = $tmName;
+                                    }
+                                }
+                                if ($selectedCreator !== '' && !in_array($selectedCreator, $nameOptions, true)) {
+                                    $nameOptions[] = $selectedCreator;
+                                }
+                                ?>
+                                <select class="form-select" id="created_by" name="created_by" required>
+                                    <?php foreach ($nameOptions as $optName): ?>
+                                        <option value="<?= h($optName) ?>" <?= ($selectedCreator === $optName) ? 'selected' : '' ?>><?= h($optName) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="text-muted">Select your name or a team member</small>
+                                <?php else: ?>
+                                <input type="text" class="form-control" id="created_by" name="created_by"
+                                       value="<?= h($editTicket['created_by'] ?? $current_user_name) ?>" readonly>
                                 <small class="text-muted">Your name is auto-filled from your account</small>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -610,9 +650,12 @@ if ($current_user_name) {
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="assigned_to" class="form-label">Assigned To</label>
-                                <input type="text" class="form-control" id="assigned_to" name="assigned_to"
-                                       value="<?= h($editTicket['assigned_to'] ?? 'IT Support') ?>">
-                                <small class="text-muted">Default: IT Support</small>
+                                <?php $assignedToVal = $editTicket['assigned_to'] ?? 'System Support'; ?>
+                                <select class="form-select" id="assigned_to" name="assigned_to">
+                                    <option value="System Support" <?= ($assignedToVal === 'System Support') ? 'selected' : '' ?>>System Support</option>
+                                    <option value="IT Support" <?= ($assignedToVal === 'IT Support') ? 'selected' : '' ?>>IT Support</option>
+                                </select>
+                                <small class="text-muted">Default: System Support</small>
                             </div>
                         </div>
                     </div>
@@ -772,6 +815,7 @@ if ($current_user_name) {
                                 <tr>
                                     <td><?= $row['id'] ?></td>
                                     <td><?= formatDate($row['complaint_date']) ?></td>
+                                    <td><?= h($row['employee_id'] ?? '') ?></td>
                                     <td>
                                         <?= h($row['created_by']) ?>
                                         <?php if(!$isOwnTicket): ?>
@@ -828,7 +872,7 @@ if ($current_user_name) {
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="12" class="text-center py-5">
+                                    <td colspan="13" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-ticket-alt fa-3x mb-3"></i>
                                             <h5>No tickets found</h5>

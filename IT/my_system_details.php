@@ -322,6 +322,16 @@ body{
 </tr>
 
 <tr>
+<td class="field-name">System IP</td>
+<td class="field-value"><?=h($system['system_ip'] ?? '')?></td>
+</tr>
+
+<tr>
+<td class="field-name">MAC</td>
+<td class="field-value"><?=h($system['mac'] ?? '')?></td>
+</tr>
+
+<tr>
 <td class="field-name">Remarks</td>
 <td class="field-value">
 

@@ -45,6 +45,22 @@ $viewing_label = ($current_user_name && $current_user_name !== $current_user)
     ? ($current_user_name . "'s Team") 
     : "IT Team";
 
+// Fetch team members for TL dropdown in Name field
+$tlTeamMembers = [];
+$is_tl_user = in_array($_SESSION['role_name'] ?? '', ['TL', 'Sub TL', 'Team Leader']);
+if ($current_user_name !== '') {
+    $tm_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE reporting_manager = ? AND status = 'Active' ORDER BY employee_name ASC");
+    if ($tm_stmt) {
+        $tm_stmt->bind_param("s", $current_user_name);
+        $tm_stmt->execute();
+        $tm_res = $tm_stmt->get_result();
+        while ($tm_row = $tm_res->fetch_assoc()) {
+            $tlTeamMembers[] = $tm_row['employee_name'];
+        }
+        $tm_stmt->close();
+    }
+}
+
 // Helper functions
 if (!function_exists('h')) {
     function h($s) {
@@ -218,7 +234,7 @@ $it_where = "(
 $params = [$current_user_name, $current_user];
 $types = 'ss';
 
-$sql = "SELECT c.* FROM tbl_complaints c WHERE $it_where";
+$sql = "SELECT c.*, (SELECT em.employee_username FROM employee_master em WHERE em.employee_name = c.created_by LIMIT 1) AS employee_id FROM tbl_complaints c WHERE $it_where";
 
 if ($q !== '') {
     $sql .= " AND (c.created_by LIKE ? OR c.issues LIKE ? OR c.cabin LIKE ? OR c.system_no LIKE ?)";
@@ -468,9 +484,33 @@ if (empty($currentUserSystemData['team'])) {
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label class="form-label">Employee Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="created_by" name="created_by" 
-                                       value="<?= h($current_user_name) ?>" readonly>
+                                <?php if ($is_tl_user || !empty($tlTeamMembers)): ?>
+                                <?php
+                                $selectedCreator = $editTicket['created_by'] ?? $current_user_name;
+                                $nameOptions = [];
+                                if ($current_user_name !== '') {
+                                    $nameOptions[] = $current_user_name;
+                                }
+                                foreach ($tlTeamMembers as $tmName) {
+                                    if (!in_array($tmName, $nameOptions, true)) {
+                                        $nameOptions[] = $tmName;
+                                    }
+                                }
+                                if ($selectedCreator !== '' && !in_array($selectedCreator, $nameOptions, true)) {
+                                    $nameOptions[] = $selectedCreator;
+                                }
+                                ?>
+                                <select class="form-select" id="created_by" name="created_by" required>
+                                    <?php foreach ($nameOptions as $optName): ?>
+                                        <option value="<?= h($optName) ?>" <?= ($selectedCreator === $optName) ? 'selected' : '' ?>><?= h($optName) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="text-muted">Select your name or a team member</small>
+                                <?php else: ?>
+                                <input type="text" class="form-control" id="created_by" name="created_by"
+                                       value="<?= h($editTicket['created_by'] ?? $current_user_name) ?>" readonly>
                                 <small class="text-muted">Your name is auto-filled from your account</small>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -562,9 +602,12 @@ if (empty($currentUserSystemData['team'])) {
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="assigned_to" class="form-label">Assigned To</label>
-                                <input type="text" class="form-control" id="assigned_to" name="assigned_to"
-                                       value="<?= h($editTicket['assigned_to'] ?? 'IT Support') ?>">
-                                <small class="text-muted">Default: IT Support</small>
+                                <?php $assignedToVal = $editTicket['assigned_to'] ?? 'System Support'; ?>
+                                <select class="form-select" id="assigned_to" name="assigned_to">
+                                    <option value="System Support" <?= ($assignedToVal === 'System Support') ? 'selected' : '' ?>>System Support</option>
+                                    <option value="IT Support" <?= ($assignedToVal === 'IT Support') ? 'selected' : '' ?>>IT Support</option>
+                                </select>
+                                <small class="text-muted">Default: System Support</small>
                             </div>
                         </div>
                     </div>
@@ -702,6 +745,7 @@ if (empty($currentUserSystemData['team'])) {
                             <tr>
                                 <th>TICKET ID</th>
                                 <th>DATE</th>
+                                <th>EMPLOYEE ID</th>
                                 <th>EMPLOYEE NAME</th>
                                 <th>TEAM</th>
                                 <th>SYSTEM</th>
@@ -722,6 +766,7 @@ if (empty($currentUserSystemData['team'])) {
                                 <tr>
                                     <td><?= $row['id'] ?></td>
                                     <td><?= formatDate($row['complaint_date']) ?></td>
+                                    <td><?= h($row['employee_id'] ?? '') ?></td>
                                     <td>
                                         <?= h($row['created_by']) ?>
                                         <?php if(!$isOwnTicket): ?>
@@ -778,7 +823,7 @@ if (empty($currentUserSystemData['team'])) {
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="12" class="text-center py-5">
+                                    <td colspan="13" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-ticket-alt fa-3x mb-3"></i>
                                             <h5>No tickets found</h5>
