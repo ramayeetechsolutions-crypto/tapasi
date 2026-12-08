@@ -528,7 +528,7 @@ foreach($chart_employees as $c_emp) {
 }
 
 $emp_proc_final_datasets = [];
-$color_palette = ['#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545', '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'];
+$color_palette = ['#0d6efd', '#7c3aed', '#059669', '#db2777', '#dc2626', '#ea580c', '#eab308', '#84cc16', '#06b6d4', '#1e3a8a', '#a16207', '#be123c', '#14b8a6', '#0f766e', '#9333ea', '#f43f5e'];
 $c_idx = 0;
 
 foreach($emp_proc_datasets_raw as $p_name => $ds) {
@@ -1278,7 +1278,7 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                             if (val !== undefined) {
                                 ctx.save();
                                 ctx.font = 'bold 11px sans-serif';
-                                ctx.fillStyle = 'rgb(13, 110, 253)';
+                                ctx.fillStyle = '#000000';
                                 ctx.textAlign = 'center';
                                 ctx.fillText(val + '%', point.x, point.y - 8);
                                 ctx.restore();

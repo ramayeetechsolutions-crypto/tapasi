@@ -748,27 +748,35 @@ if (!empty($employee_id)) {
         }
 
         .table th,
-        .table thead th {
+        .table thead th,
+        .table-responsive .table thead th {
             background-color: var(--ash, #5e6b77) !important;
-            font-weight: bold;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
+            font-weight: bold !important;
+            font-size: 0.68rem !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.01em !important;
             color: white !important;
-            padding: 0.8rem 0.5rem;
+            padding: 0.4rem 0.2rem !important;
             border-bottom: 1px solid #dee2e6 !important;
             border-top: 1px solid #dee2e6 !important;
-            white-space: nowrap;
+            white-space: normal !important;
+            line-height: 1.15 !important;
+            text-align: center !important;
+            vertical-align: middle !important;
             /* ADDED: Sticky properties to freeze the header */
-            position: sticky;
-            top: 0;
-            z-index: 10;
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 10 !important;
         }
 
         .table td,
         .table tbody td {
             vertical-align: middle !important;
             border-bottom: 1px solid #dee2e6 !important;
+            font-size: 0.74rem !important;
+            padding: 0.35rem 0.25rem !important;
+            white-space: normal !important;
+            word-break: normal !important;
         }
 
         /* Alternating mild ash and white rows matching UQ Process */
@@ -1032,29 +1040,41 @@ if (!empty($employee_id)) {
                                 <?php $counter = 1; ?>
                                 <?php foreach($performance_data as $emp): ?>
                                 <tr class="text-center align-middle">
-                                    <td class="fw-bold sticky-col-1"><?= $counter++ ?></td>
-                                    <td><?= h($emp['employee_username']) ?></td>
-                                    <td class="text-start text-nowrap"><?= h($emp['employee_name']) ?></td>
-                                    <td><?= h($emp['experience']) ?></td>
-                                    <td><?= h($emp['process_display_name'] ?? 'Unassigned') ?></td>
+                                    <td class="fw-bold sticky-col-1 text-nowrap"><?= $counter++ ?></td>
+                                    <td class="text-nowrap"><?= h($emp['employee_username']) ?></td>
+                                    <td class="text-start" style="min-width: 95px;"><?= h($emp['employee_name']) ?></td>
+                                    <td class="text-nowrap"><?= h($emp['experience']) ?></td>
+                                    <td style="max-width: 120px; font-size: 0.68rem; line-height: 1.2;"><?= h($emp['process_display_name'] ?? 'Unassigned') ?></td>
                                     <td><?= number_format($emp['target_pages']) ?></td>
                                     <td><?= number_format($emp['achieved_pages']) ?></td>
                                     <td><?= number_format($emp['production_percentage'], 1) ?>%</td>
                                     
-                                    <!-- Colors matching ce_meeting: yellow (#ffc000) for int error, red (#ff0000) for ext error -->
-                                    <td class="fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= $emp['internal_errors'] ?></td>
+                                    <!-- Badge highlight on number only: orange for int error, red for ext error -->
+                                    <td class="fw-bold">
+                                        <?php if ($emp['internal_errors'] > 0): ?>
+                                            <span class="badge" style="background-color: #fd7e14; color: #ffffff; font-size: 0.76rem; padding: 0.3em 0.55em;"><?= $emp['internal_errors'] ?></span>
+                                        <?php else: ?>
+                                            <?= $emp['internal_errors'] ?>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="fw-bold text-danger"><?= $emp['internal_error_points'] ?></td>
                                     
-                                    <td class="fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= $emp['external_errors'] ?></td>
+                                    <td class="fw-bold">
+                                        <?php if ($emp['external_errors'] > 0): ?>
+                                            <span class="badge" style="background-color: #dc3545; color: #ffffff; font-size: 0.76rem; padding: 0.3em 0.55em;"><?= $emp['external_errors'] ?></span>
+                                        <?php else: ?>
+                                            <?= $emp['external_errors'] ?>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="fw-bold text-danger"><?= $emp['external_error_points'] ?></td>
                                     
                                     <td class="fw-bold"><?= number_format($emp['net_prod_percentage'], 1) ?></td>
                                     <td class="fw-bold"><?= number_format($emp['accuracy_percentage'], 2) ?>%</td>
                                     <td class="p-1">
-                                        <input type="text" class="form-control form-control-sm text-center" name="leave[<?= h($emp['employee_username']) ?>]" value="0" style="min-width: 60px;">
+                                        <input type="text" class="form-control form-control-sm text-center" name="leave[<?= h($emp['employee_username']) ?>]" value="0" style="width: 44px; min-width: 44px; padding: 0.15rem 0.25rem; font-size: 0.75rem; margin: 0 auto;">
                                     </td>
                                     <td class="p-1">
-                                        <input type="text" class="form-control form-control-sm" name="remarks[<?= h($emp['employee_username']) ?>]" placeholder="Enter remarks..." style="min-width: 150px;">
+                                        <input type="text" class="form-control form-control-sm" name="remarks[<?= h($emp['employee_username']) ?>]" placeholder="Enter remarks..." style="width: 100%; min-width: 85px; padding: 0.15rem 0.35rem; font-size: 0.75rem;">
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
