@@ -38,6 +38,32 @@ $chk_ie = $mysqli->query("SHOW COLUMNS FROM article_errors LIKE 'internal_extern
 if ($chk_ie && $chk_ie->num_rows == 0) {
     @$mysqli->query("ALTER TABLE article_errors ADD COLUMN internal_external VARCHAR(50) DEFAULT 'Internal'");
 }
+
+// --- AUTO ENSURE QC MEETING TABLES EXIST ---
+@$mysqli->query("CREATE TABLE IF NOT EXISTS qc_meeting_extra_points (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tm_id VARCHAR(100) NOT NULL,
+    process_name VARCHAR(100) NOT NULL,
+    period_from DATE NOT NULL,
+    period_to DATE NOT NULL,
+    extra_points DECIMAL(10,4) NOT NULL DEFAULT 1.0000,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_tm_proc_period (tm_id, process_name, period_from, period_to)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+@$mysqli->query("CREATE TABLE IF NOT EXISTS qc_meeting_small_box (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tm_id VARCHAR(100) NOT NULL,
+    period_from DATE NOT NULL,
+    period_to DATE NOT NULL,
+    target_val DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    daily_points DECIMAL(10,2) NOT NULL DEFAULT 100.00,
+    working_days DECIMAL(10,2) NOT NULL DEFAULT 6.00,
+    leave_count INT NOT NULL DEFAULT 0,
+    total_points DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_tm_period (tm_id, period_from, period_to)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $chk_qc_fqa = $mysqli->query("SHOW COLUMNS FROM qc LIKE 'assigned_to_qc_fqa'");
 if ($chk_qc_fqa && $chk_qc_fqa->num_rows == 0) {
     @$mysqli->query("ALTER TABLE qc ADD COLUMN assigned_to_qc_fqa VARCHAR(100) NULL DEFAULT NULL");
@@ -113,6 +139,100 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'save_weekly_data') {
             $ins->bind_param("ssssss", $emp_id, $from_date, $to_date, $week_num, $year, $reason);
             $ins->execute();
         }
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) {
+        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+// --- AJAX INLINE SAVE FOR EXTRA POINTS (MAIN BOX) ---
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'save_extra_points') {
+    header('Content-Type: application/json');
+    try {
+        $emp_id = trim($_POST['emp_id'] ?? '');
+        $process_name = trim($_POST['process_name'] ?? '');
+        $period_from = trim($_POST['period_from'] ?? '');
+        $period_to = trim($_POST['period_to'] ?? '');
+        $extra_points = (float)($_POST['extra_points'] ?? 1);
+        if ($extra_points < 0) $extra_points = 0;
+
+        if ($emp_id === '' || $process_name === '' || $period_from === '' || $period_to === '') {
+            echo json_encode(['success' => false, 'error' => 'Missing parameters']);
+            exit;
+        }
+
+        $stmt_ep = $mysqli->prepare("INSERT INTO qc_meeting_extra_points (tm_id, process_name, period_from, period_to, extra_points)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE extra_points = VALUES(extra_points)");
+        $stmt_ep->bind_param("ssssd", $emp_id, $process_name, $period_from, $period_to, $extra_points);
+        $stmt_ep->execute();
+        $stmt_ep->close();
+
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) {
+        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    }
+    exit;
+}
+
+// --- AJAX INLINE SAVE FOR 2ND SMALL BOX ---
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'save_small_box') {
+    header('Content-Type: application/json');
+    try {
+        $emp_id = trim($_POST['emp_id'] ?? '');
+        $period_from = trim($_POST['period_from'] ?? '');
+        $period_to = trim($_POST['period_to'] ?? '');
+        $week_num = (int)($_POST['week_num'] ?? 0);
+        $year = !empty($_POST['year']) ? (int)$_POST['year'] : (int)date('Y');
+        $target_val = (float)($_POST['target_val'] ?? 0);
+        $daily_points = (float)($_POST['daily_points'] ?? 0);
+        $working_days = (float)($_POST['working_days'] ?? 0);
+        $leave_count = max(0, (int)($_POST['leave_count'] ?? 0));
+        $total_points = (float)($_POST['total_points'] ?? 0);
+
+        if ($emp_id === '' || $period_from === '' || $period_to === '') {
+            echo json_encode(['success' => false, 'error' => 'Missing parameters']);
+            exit;
+        }
+
+        $stmt_sb = $mysqli->prepare("INSERT INTO qc_meeting_small_box (tm_id, period_from, period_to, target_val, daily_points, working_days, leave_count, total_points)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                daily_points = VALUES(daily_points),
+                working_days = VALUES(working_days),
+                leave_count = VALUES(leave_count),
+                total_points = VALUES(total_points)");
+        $stmt_sb->bind_param("sssdddid", $emp_id, $period_from, $period_to, $target_val, $daily_points, $working_days, $leave_count, $total_points);
+        $stmt_sb->execute();
+        $stmt_sb->close();
+
+        // Sync leave_count to weekly_targets when within a single week window
+        $days_span = (strtotime($period_to) - strtotime($period_from)) / 86400;
+        if ($week_num > 0 && $days_span <= 7) {
+            $stmt_chk = $mysqli->prepare("SELECT id FROM weekly_targets WHERE tm_id = ? AND week_number = ? AND year = ? LIMIT 1");
+            $stmt_chk->bind_param("sii", $emp_id, $week_num, $year);
+            $stmt_chk->execute();
+            $res_chk = $stmt_chk->get_result();
+            if ($res_chk->num_rows > 0) {
+                $upd = $mysqli->prepare("UPDATE weekly_targets SET leave_count = ? WHERE tm_id = ? AND week_number = ? AND year = ?");
+                $upd->bind_param("isii", $leave_count, $emp_id, $week_num, $year);
+                $upd->execute();
+                $upd->close();
+            } else {
+                $dates = getOpWeekDates($week_num, $year);
+                $f_d = $dates['from_date'] ?? $period_from;
+                $t_d = $dates['to_date'] ?? $period_to;
+                $ins = $mysqli->prepare("INSERT INTO weekly_targets
+                    (tl_id, tm_id, target_limit, from_date, to_date, assigned_by, assigned_date, achieved_target, status, week_number, year, reason, leave_count)
+                    VALUES (0, ?, 0, ?, ?, 0, NOW(), 0, 'Active', ?, ?, '', ?)");
+                $ins->bind_param("sssiii", $emp_id, $f_d, $t_d, $week_num, $year, $leave_count);
+                $ins->execute();
+                $ins->close();
+            }
+            $stmt_chk->close();
+        }
+
         echo json_encode(['success' => true]);
     } catch (Throwable $e) {
         echo json_encode(['success' => false, 'error' => $e->getMessage()]);
@@ -279,6 +399,47 @@ $w2 = $w1 + 1 <= 53 ? $w1 + 1 : ($w1 + 1) - 53;
 $w3 = $w2 + 1 <= 53 ? $w2 + 1 : ($w2 + 1) - 53;
 $w4 = $w3 + 1 <= 53 ? $w3 + 1 : ($w3 + 1) - 53;
 
+// Default Working Days (Mon-Sat, excluding Sundays) for selected period
+$default_working_days = 0;
+try {
+    $d_cur = new DateTime($w1_from);
+    $d_end = new DateTime($w1_to);
+    while ($d_cur <= $d_end) {
+        if ((int)$d_cur->format('N') !== 7) {
+            $default_working_days++;
+        }
+        $d_cur->modify('+1 day');
+    }
+} catch (Exception $e) {
+    $default_working_days = 6;
+}
+if ($default_working_days <= 0) $default_working_days = 6;
+
+// Preload saved Extra Points & 2nd Small Box data for this period
+$saved_extra_points = [];
+$stmt_ep_load = $mysqli->prepare("SELECT tm_id, process_name, extra_points FROM qc_meeting_extra_points WHERE period_from = ? AND period_to = ?");
+if ($stmt_ep_load) {
+    $stmt_ep_load->bind_param("ss", $w1_from, $w1_to);
+    $stmt_ep_load->execute();
+    $res_ep = $stmt_ep_load->get_result();
+    while ($ep_r = $res_ep->fetch_assoc()) {
+        $saved_extra_points[$ep_r['tm_id']][$ep_r['process_name']] = (float)$ep_r['extra_points'];
+    }
+    $stmt_ep_load->close();
+}
+
+$saved_small_box = [];
+$stmt_sb_load = $mysqli->prepare("SELECT tm_id, target_val, daily_points, working_days, leave_count, total_points FROM qc_meeting_small_box WHERE period_from = ? AND period_to = ?");
+if ($stmt_sb_load) {
+    $stmt_sb_load->bind_param("ss", $w1_from, $w1_to);
+    $stmt_sb_load->execute();
+    $res_sb = $stmt_sb_load->get_result();
+    while ($sb_r = $res_sb->fetch_assoc()) {
+        $saved_small_box[$sb_r['tm_id']] = $sb_r;
+    }
+    $stmt_sb_load->close();
+}
+
 // 1. Get the logged-in user's employee_name / Reporting Manager (Login-wise dynamic)
 $user_employee_name = '';
 $logged_in_name = '';
@@ -309,7 +470,7 @@ $stmt_target = $mysqli->prepare($target_sql);
 $target_proc_sql = "SELECT SUM(target_limit) as total_target, SUM(leave_count) as total_leave FROM weekly_targets WHERE tm_id = ? AND UPPER(TRIM(process_name)) = UPPER(TRIM(?)) AND week_number = ? AND year = ?";
 $stmt_target_proc = $mysqli->prepare($target_proc_sql);
 
-$target_proc_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? AND UPPER(TRIM(process_name)) = UPPER(TRIM(?)) ORDER BY id DESC LIMIT 1";
+$target_proc_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? AND UPPER(TRIM(process_name)) = UPPER(TRIM(?)) AND target_limit > 0 ORDER BY id DESC LIMIT 1";
 $stmt_target_proc_fallback = $mysqli->prepare($target_proc_fallback_sql);
 
 // QC Production Calculation:
@@ -367,11 +528,13 @@ $external_error_sql = "SELECT COUNT(*) as error_count FROM article_errors WHERE 
 $stmt_external_error = $mysqli->prepare($external_error_sql);
 
 // Fallback query to get the latest target if current week has no target assigned
-$target_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? AND (process_name IS NULL OR process_name = '') ORDER BY id DESC LIMIT 1";
+$target_fallback_sql = "SELECT target_limit FROM weekly_targets WHERE tm_id = ? AND (process_name IS NULL OR process_name = '') AND target_limit > 0 ORDER BY id DESC LIMIT 1";
 $stmt_target_fallback = $mysqli->prepare($target_fallback_sql);
 
 // 2. Fetch all team members under this TL with Filters & Ascending Order
 $team_data = [];
+$employees_grouped = [];
+$small_box_rows = [];
 if (!empty($user_employee_name)) {
     $tm_sql = "SELECT em.employee_id, em.employee_username, em.employee_name, em.process, em.joining_date 
                FROM employee_master em 
@@ -539,12 +702,17 @@ if (!empty($user_employee_name)) {
             $total_error_points = $internal_err_points + $external_err_points;
 
             $proc_count = count($process_names_array);
+            $emp_processes = [];
+            $emp_first_target = 0;
+            $emp_legacy_leave = 0;
+            $sum_main_total_points = 0;
+
             foreach ($process_names_array as $proc_name) {
                 // Get Target & Leave for this specific Process
                 $target = 0;
                 $leave_count = 0;
                 if ($stmt_target_proc) {
-                    $stmt_target_proc->bind_param("siis", $emp_username, $w1, $filter_year, $proc_name);
+                    $stmt_target_proc->bind_param("ssii", $emp_username, $proc_name, $w1, $filter_year);
                     $stmt_target_proc->execute();
                     $res_tp = $stmt_target_proc->get_result()->fetch_assoc();
                     $target = (float)($res_tp['total_target'] ?? 0);
@@ -572,55 +740,109 @@ if (!empty($user_employee_name)) {
                         $target = (float)($res_fallback['target_limit'] ?? 0);
                     }
                 }
+                if ($emp_first_target == 0 && $target > 0) {
+                    $emp_first_target = $target;
+                }
+                if ($emp_legacy_leave == 0 && $leave_count > 0) {
+                    $emp_legacy_leave = $leave_count;
+                }
 
-                // Calculations based on formulas:
-                // Production points = Production / (Target / 100)
+                // Prod Points = Production / (Target / 100)
                 if ($target > 0) {
                     $production_points = round($production / ($target / 100), 2);
-                    $prod_pct = round(($production / $target) * 100, 2);
                 } else {
-                    $production_points = $production;
-                    $prod_pct = 0;
+                    $production_points = round($production, 2);
                 }
 
-                // Accuracy % = (Production points - Errors points) / Production points * 100
-                $accuracy = 0;
-                if ($production_points > 0) {
-                    $accuracy = round((($production_points - $total_error_points) / $production_points) * 100, 2);
-                    if ($accuracy < 0) $accuracy = 0;
-                    if ($accuracy > 100) $accuracy = 100;
-                } elseif ($production > 0) {
-                    $accuracy = round((($production - $total_error_points) / $production) * 100, 2);
-                    if ($accuracy < 0) $accuracy = 0;
-                    if ($accuracy > 100) $accuracy = 100;
-                }
+                // Extra Points (editable multiplier in Main Box, default 1) & Total Points = Points * Extra Points
+                $extra_points = isset($saved_extra_points[$emp_username][$proc_name])
+                    ? (float)$saved_extra_points[$emp_username][$proc_name]
+                    : 1.0;
+                $row_total_points = round($production_points * $extra_points, 2);
+                $sum_main_total_points += $row_total_points;
 
-                // Net Production % = Production % - Total Error Points
-                $net_prod_pct = ($target > 0) ? round($prod_pct - $total_error_points, 2) : 0;
-                if ($net_prod_pct < 0) $net_prod_pct = 0;
-                $net_prod_decimal = $net_prod_pct / 100;
-                
-                $team_data[] = [
-                    'id' => $emp_username,
-                    'name' => $emp_name,
+                $emp_processes[] = [
                     'process' => $proc_name,
-                    'exp' => $exp_str,
                     'target' => $target,
                     'production' => $production,
                     'prod_points' => $production_points,
-                    'internal_errors' => $internal_errors,
-                    'internal_err_points' => $internal_err_points,
-                    'external_errors' => $external_errors,
-                    'external_err_points' => $external_err_points,
-                    'errors' => ($internal_errors + $external_errors),
-                    'err_points' => $total_error_points,
-                    'prod_pct' => $prod_pct,
-                    'accuracy' => $accuracy,
-                    'net_prod_pct' => $net_prod_pct,
-                    'net_prod_decimal' => $net_prod_decimal,
-                    'leave' => $leave_count
+                    'extra_points' => $extra_points,
+                    'total_points' => $row_total_points
                 ];
             }
+
+            if ($emp_legacy_leave == 0 && $stmt_target) {
+                $stmt_target->bind_param("sii", $emp_username, $w1, $filter_year);
+                $stmt_target->execute();
+                $res_tl_chk = $stmt_target->get_result()->fetch_assoc();
+                $emp_legacy_leave = (int)($res_tl_chk['total_leave'] ?? 0);
+            }
+
+            // 2nd Small Box values (Target read-only from weekly_targets; Daily Points, Days, Leave, Total Points editable)
+            $sb_target = $emp_first_target;
+            $sb_saved = $saved_small_box[$emp_username] ?? null;
+            if ($sb_saved !== null) {
+                $sb_daily_points = (float)$sb_saved['daily_points'];
+                $sb_days = (float)$sb_saved['working_days'];
+                $sb_leave = (int)$sb_saved['leave_count'];
+                $sb_total_points = (float)$sb_saved['total_points'];
+            } else {
+                $sb_daily_points = ($sb_target > 0) ? 100.0 : 0.0;
+                $sb_days = (float)$default_working_days;
+                $sb_leave = $emp_legacy_leave;
+                $sb_total_points = round($sb_daily_points * $sb_days, 2);
+            }
+
+            // Summary Metrics using Main Total Points, 2nd Box Total Points & 2-type Error Points
+            $prod_pct = ($sb_total_points > 0) ? round(($sum_main_total_points / $sb_total_points) * 100, 2) : 0;
+
+            $accuracy = 0;
+            if ($sum_main_total_points > 0) {
+                $accuracy = round((($sum_main_total_points - $total_error_points) / $sum_main_total_points) * 100, 2);
+                if ($accuracy < 0) $accuracy = 0;
+                if ($accuracy > 100) $accuracy = 100;
+            }
+
+            $net_prod_pct = ($sb_total_points > 0) ? round($prod_pct - $total_error_points, 2) : 0;
+            if ($net_prod_pct < 0) $net_prod_pct = 0;
+
+            $employees_grouped[] = [
+                'id' => $emp_username,
+                'name' => $emp_name,
+                'exp' => $exp_str,
+                'internal_errors' => $internal_errors,
+                'internal_err_points' => $internal_err_points,
+                'external_errors' => $external_errors,
+                'external_err_points' => $external_err_points,
+                'err_points' => $total_error_points,
+                'sum_main_total_points' => round($sum_main_total_points, 2),
+                'small_box_total_points' => $sb_total_points,
+                'prod_pct' => $prod_pct,
+                'accuracy' => $accuracy,
+                'net_prod_pct' => $net_prod_pct,
+                'leave' => $sb_leave,
+                'processes' => $emp_processes
+            ];
+
+            $small_box_rows[] = [
+                'id' => $emp_username,
+                'name' => $emp_name,
+                'target' => $sb_target,
+                'daily_points' => $sb_daily_points,
+                'days' => $sb_days,
+                'leave' => $sb_leave,
+                'total_points' => $sb_total_points
+            ];
+
+            $team_data[] = [
+                'id' => $emp_username,
+                'name' => $emp_name,
+                'err_points' => $total_error_points,
+                'small_box_total_points' => $sb_total_points,
+                'prod_pct' => $prod_pct,
+                'accuracy' => $accuracy,
+                'net_prod_pct' => $net_prod_pct
+            ];
         }
         $stmt_tm->close();
     }
@@ -829,17 +1051,60 @@ if (!empty($team_data)) {
             box-shadow: none !important;
         }
 
-        /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
-        .table tbody tr:nth-child(even) td {
-            background-color: #f2f4f6 !important;
-        }
-        .table tbody tr:nth-child(odd) td {
+        /* Clean Original Grey Zebra Striping per employee group */
+        #qcMainTable tbody tr.emp-row-odd td,
+        #smallBoxTable tbody tr.emp-row-odd td {
             background-color: #ffffff !important;
         }
-        .table tbody tr:hover td {
+        #qcMainTable tbody tr.emp-row-even td,
+        #smallBoxTable tbody tr.emp-row-even td {
+            background-color: #f2f4f6 !important;
+        }
+        #qcMainTable tbody tr:hover td,
+        #smallBoxTable tbody tr:hover td {
             background-color: #c4cbd3 !important;
-            cursor: pointer;
             transition: background-color 0.1s ease;
+        }
+        #qcMainTable tbody tr.emp-block-end td,
+        #qcMainTable tbody td.emp-span-cell {
+            border-bottom: 1px solid #dee2e6 !important;
+        }
+        .ce-report-banner {
+            background-color: #475569;
+            color: #ffffff;
+            padding: 8px 14px;
+            font-size: 1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            text-align: center;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .inline-edit-input {
+            width: 72px;
+            text-align: center;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 3px 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #334155;
+            background-color: #ffffff;
+            transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+        }
+        .inline-edit-input:focus {
+            outline: none;
+            border-color: #64748b;
+            box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2);
+            background-color: #ffffff;
+            color: #0f172a;
+        }
+        .inline-edit-input.saved-flash {
+            border-color: #64748b !important;
+            background-color: #e2e8f0 !important;
+            color: #0f172a !important;
+        }
+        .small-box-wrapper {
+            max-width: 920px;
         }
         .text-start { text-align: left !important; }
         
@@ -1216,14 +1481,12 @@ if (!empty($team_data)) {
     <!-- REPORT TABLE -->
     <h5 class="section-title"><i class="fas fa-table text-primary"></i> Weekly Report Data</h5>
     <div class="table-container">
+        <div class="ce-report-banner">
+            WEEKLY REPORT (<?= date('d-m-Y', strtotime($w1_from)) ?> to <?= date('d-m-Y', strtotime($w1_to)) ?>)
+        </div>
         <div class="table-responsive">
-            <table class="table table-hover table-striped table-bordered align-middle">
+            <table class="table table-hover table-bordered align-middle" id="qcMainTable">
                 <thead>
-                    <tr>
-                        <th colspan="19" style="background-color: #475569 !important; font-size:1rem;">
-                            WEEKLY REPORT (<?= date('d-m-Y', strtotime($w1_from)) ?> to <?= date('d-m-Y', strtotime($w1_to)) ?>)
-                        </th>
-                    </tr>
                     <tr>
                         <th>ID</th>
                         <th>Name</th>
@@ -1231,7 +1494,9 @@ if (!empty($team_data)) {
                         <th>Process</th>
                         <th>Target</th>
                         <th>Production</th>
-                        <th>Prod Points</th>
+                        <th>Points</th>
+                        <th>Extra Points</th>
+                        <th>Total Points</th>
                         <th>Internal Error</th>
                         <th>Error Points</th>
                         <th>External Error</th>
@@ -1247,67 +1512,175 @@ if (!empty($team_data)) {
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (!empty($team_data)): ?>
-                        <?php foreach ($team_data as $emp): ?>
-                            <tr>
-                                <td class="fw-500"><?= h($emp['id']) ?></td>
-                                <td class="text-start fw-500"><?= h($emp['name']) ?></td>
-                                <td style="white-space: nowrap;"><?= h($emp['exp']) ?></td>
-                                <td><span class="badge bg-light text-dark border"><?= h($emp['process']) ?></span></td>
-                                <td class="text-danger-fw"><?= h($emp['target']) ?></td>
-                                <td><?= h($emp['production']) ?></td>
-                                <td class="fw-bold text-success"><?= h($emp['prod_points']) ?></td>
-                                <td class="fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= (int)$emp['internal_errors'] ?></td>
-                                <td class="fw-bold text-danger"><?= (int)$emp['internal_err_points'] ?></td>
-                                <td class="fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= (int)$emp['external_errors'] ?></td>
-                                <td class="fw-bold text-danger"><?= (int)$emp['external_err_points'] ?></td>
-                                <td class="text-primary-fw"><?= h($emp['prod_pct']) ?>%</td>
-                                <td class="text-primary-fw"><?= h($emp['accuracy']) ?>%</td>
-                                <td class="text-primary-fw fw-bold"><?= h($emp['net_prod_pct']) ?>%</td>
-                                <!-- EDITABLE LEAVE ROW -->
-                                <td>
-                                    <div class="d-flex align-items-center justify-content-center gap-1">
-                                        <input type="number" min="0" max="31" 
-                                               id="leave_<?= h($emp['id']) ?>" 
-                                               value="<?= (int)$emp['leave'] ?>" 
-                                               style="width: 48px; text-align: center; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 4px; font-weight: 600; color: #dc2626;"
-                                               onchange="saveLeaveInline('<?= h($emp['id']) ?>', <?= $w1 ?>, this.value)">
-                                    </div>
-                                </td>
-                                <?php foreach ([$w1, $w2, $w3, $w4] as $wn): 
-                                    $r_txt = trim($weekly_reasons[$emp['id']][$wn] ?? '');
-                                ?>
+                    <?php if (!empty($employees_grouped)): ?>
+                        <?php foreach ($employees_grouped as $emp_idx => $emp):
+                            $row_cls = ($emp_idx % 2 === 0) ? 'emp-row-odd' : 'emp-row-even';
+                            $proc_rows = $emp['processes'];
+                            $row_span = count($proc_rows);
+                            $emp_id_safe = h($emp['id']);
+                        ?>
+                            <?php foreach ($proc_rows as $p_idx => $proc):
+                                $end_cls = ($p_idx === $row_span - 1) ? ' emp-block-end' : '';
+                            ?>
+                                <tr class="<?= $row_cls . $end_cls ?>" data-emp-row="<?= $emp_id_safe ?>">
+                                    <?php if ($p_idx === 0): ?>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-500"><?= $emp_id_safe ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell text-start fw-500" style="white-space: nowrap;"><?= h($emp['name']) ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell" style="white-space: nowrap;"><?= h($emp['exp']) ?></td>
+                                    <?php endif; ?>
+
+                                    <td><span class="badge bg-light text-dark border"><?= h($proc['process']) ?></span></td>
+                                    <td class="text-danger-fw"><?= h($proc['target']) ?></td>
+                                    <td><?= h($proc['production']) ?></td>
+                                    <td class="fw-bold text-success"><?= number_format((float)$proc['prod_points'], 2, '.', '') ?></td>
                                     <td>
-                                        <?php if ($r_txt !== ''): ?>
-                                            <a href="javascript:void(0);" 
-                                               class="reason-cell-btn" 
-                                               data-emp-id="<?= h($emp['id']) ?>" 
-                                               data-emp-name="<?= h($emp['name']) ?>" 
-                                               data-week-num="<?= $wn ?>" 
-                                               data-reason="<?= h($r_txt) ?>" 
-                                               onclick="openEditModalFromEl(this)" 
-                                               title="<?= h($r_txt) ?> (Click to edit)">
-                                                <span class="reason-text"><?= h($r_txt) ?></span>
-                                                <i class="fas fa-edit text-primary"></i>
-                                            </a>
-                                        <?php else: ?>
-                                            <a href="javascript:void(0);" 
-                                               class="btn-edit" 
-                                               data-emp-id="<?= h($emp['id']) ?>" 
-                                               data-emp-name="<?= h($emp['name']) ?>" 
-                                               data-week-num="<?= $wn ?>" 
-                                               data-reason="" 
-                                               onclick="openEditModalFromEl(this)">
-                                                <i class="fas fa-edit"></i> Edit
-                                            </a>
-                                        <?php endif; ?>
+                                        <input type="number" step="0.01" min="0"
+                                               class="inline-edit-input main-extra-points-input"
+                                               data-emp-id="<?= $emp_id_safe ?>"
+                                               data-process="<?= h($proc['process']) ?>"
+                                               data-prod-points="<?= (float)$proc['prod_points'] ?>"
+                                               value="<?= h($proc['extra_points']) ?>"
+                                               onchange="onExtraPointsChange(this)"
+                                               oninput="onExtraPointsInput(this)">
                                     </td>
-                                <?php endforeach; ?>
+                                    <td class="fw-bold text-dark main-row-total-points"
+                                        data-emp-id="<?= $emp_id_safe ?>"
+                                        data-process="<?= h($proc['process']) ?>">
+                                        <?= number_format((float)$proc['total_points'], 2, '.', '') ?>
+                                    </td>
+
+                                    <?php if ($p_idx === 0): ?>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= (int)$emp['internal_errors'] ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-danger"><?= (int)$emp['internal_err_points'] ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= (int)$emp['external_errors'] ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-danger"><?= (int)$emp['external_err_points'] ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell text-primary-fw" id="main_prod_pct_<?= $emp_id_safe ?>"><?= number_format((float)$emp['prod_pct'], 2, '.', '') ?>%</td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell text-primary-fw" id="main_accuracy_<?= $emp_id_safe ?>"><?= number_format((float)$emp['accuracy'], 2, '.', '') ?>%</td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell text-primary-fw fw-bold" id="main_net_prod_<?= $emp_id_safe ?>"><?= number_format((float)$emp['net_prod_pct'], 2, '.', '') ?>%</td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell">
+                                            <span id="main_leave_<?= $emp_id_safe ?>"
+                                                  class="fw-bold <?= ((int)$emp['leave'] > 0) ? 'text-danger' : 'text-primary' ?>">
+                                                <?= (int)$emp['leave'] ?>
+                                            </span>
+                                        </td>
+                                        <?php foreach ([$w1, $w2, $w3, $w4] as $wn): 
+                                            $r_txt = trim($weekly_reasons[$emp['id']][$wn] ?? '');
+                                        ?>
+                                            <td rowspan="<?= $row_span ?>" class="emp-span-cell">
+                                                <?php if ($r_txt !== ''): ?>
+                                                    <a href="javascript:void(0);" 
+                                                       class="reason-cell-btn" 
+                                                       data-emp-id="<?= $emp_id_safe ?>" 
+                                                       data-emp-name="<?= h($emp['name']) ?>" 
+                                                       data-week-num="<?= $wn ?>" 
+                                                       data-reason="<?= h($r_txt) ?>" 
+                                                       onclick="openEditModalFromEl(this)" 
+                                                       title="<?= h($r_txt) ?> (Click to edit)">
+                                                        <span class="reason-text"><?= h($r_txt) ?></span>
+                                                        <i class="fas fa-edit text-primary"></i>
+                                                    </a>
+                                                <?php else: ?>
+                                                    <a href="javascript:void(0);" 
+                                                       class="btn-edit" 
+                                                       data-emp-id="<?= $emp_id_safe ?>" 
+                                                       data-emp-name="<?= h($emp['name']) ?>" 
+                                                       data-week-num="<?= $wn ?>" 
+                                                       data-reason="" 
+                                                       onclick="openEditModalFromEl(this)">
+                                                        <i class="fas fa-edit"></i> Edit
+                                                    </a>
+                                                <?php endif; ?>
+                                            </td>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="21" class="text-center py-4">No team members found under your profile.</td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 2ND SMALL BOX: TARGET, DAILY POINTS, DAYS, LEAVE, TOTAL POINTS -->
+    <h5 class="section-title"><i class="fas fa-calculator text-primary"></i> Points Target Summary (Week <?= $w1 ?>)</h5>
+    <div class="table-container small-box-wrapper">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle" id="smallBoxTable">
+                <thead>
+                    <tr>
+                        <th colspan="2" style="background-color: #475569 !important;">Week <?= $w1 ?></th>
+                        <th colspan="3" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_from)) ?></th>
+                        <th colspan="2" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_to)) ?></th>
+                    </tr>
+                    <tr>
+                        <th>ID</th>
+                        <th>Members</th>
+                        <th>Target</th>
+                        <th>Daily Points</th>
+                        <th>Days</th>
+                        <th>Leave</th>
+                        <th>Total Points</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (!empty($small_box_rows)): ?>
+                        <?php foreach ($small_box_rows as $sb_idx => $sb):
+                            $sb_cls = ($sb_idx % 2 === 0) ? 'emp-row-odd' : 'emp-row-even';
+                            $sb_id = h($sb['id']);
+                        ?>
+                            <tr class="<?= $sb_cls ?>" data-sb-emp="<?= $sb_id ?>">
+                                <td class="fw-500"><?= $sb_id ?></td>
+                                <td class="text-start fw-500"><?= h($sb['name']) ?></td>
+                                <td class="text-danger-fw" id="sb_target_<?= $sb_id ?>"><?= h($sb['target']) ?></td>
+                                <td>
+                                    <input type="number" step="0.01" min="0"
+                                           class="inline-edit-input sb-input sb-daily"
+                                           id="sb_daily_<?= $sb_id ?>"
+                                           data-emp-id="<?= $sb_id ?>"
+                                           value="<?= h($sb['daily_points']) ?>"
+                                           oninput="onSmallBoxFieldInput('<?= $sb_id ?>', 'daily')"
+                                           onchange="onSmallBoxFieldChange('<?= $sb_id ?>', 'daily')">
+                                </td>
+                                <td>
+                                    <input type="number" step="0.5" min="0"
+                                           class="inline-edit-input sb-input sb-days"
+                                           id="sb_days_<?= $sb_id ?>"
+                                           data-emp-id="<?= $sb_id ?>"
+                                           value="<?= h($sb['days']) ?>"
+                                           oninput="onSmallBoxFieldInput('<?= $sb_id ?>', 'days')"
+                                           onchange="onSmallBoxFieldChange('<?= $sb_id ?>', 'days')"
+                                           style="width: 60px;">
+                                </td>
+                                <td>
+                                    <input type="number" step="1" min="0" max="31"
+                                           class="inline-edit-input sb-input sb-leave text-danger"
+                                           id="sb_leave_<?= $sb_id ?>"
+                                           data-emp-id="<?= $sb_id ?>"
+                                           value="<?= (int)$sb['leave'] ?>"
+                                           oninput="onSmallBoxFieldInput('<?= $sb_id ?>', 'leave')"
+                                           onchange="onSmallBoxFieldChange('<?= $sb_id ?>', 'leave')"
+                                           style="width: 58px;">
+                                </td>
+                                <td>
+                                    <input type="number" step="0.01" min="0"
+                                           class="inline-edit-input sb-input sb-total fw-bold"
+                                           id="sb_total_<?= $sb_id ?>"
+                                           data-emp-id="<?= $sb_id ?>"
+                                           value="<?= h($sb['total_points']) ?>"
+                                           oninput="onSmallBoxFieldInput('<?= $sb_id ?>', 'total')"
+                                           onchange="onSmallBoxFieldChange('<?= $sb_id ?>', 'total')"
+                                           style="width: 82px;">
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="19" class="text-center py-4">No team members found under your profile.</td>
+                            <td colspan="7" class="text-center py-3">No team members found.</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>
@@ -1447,26 +1820,193 @@ if (!empty($team_data)) {
         });
     }
 
-    // --- SAVE LEAVE INLINE VIA AJAX ---
-    function saveLeaveInline(empId, weekNum, leaveVal) {
+    const PERIOD_FROM = <?= json_encode($w1_from) ?>;
+    const PERIOD_TO = <?= json_encode($w1_to) ?>;
+    const FILTER_WEEK = <?= (int)$w1 ?>;
+    const FILTER_YEAR = <?= (int)$filter_year ?>;
+
+    function flashSaved(el) {
+        if (!el) return;
+        el.classList.add('saved-flash');
+        setTimeout(() => el.classList.remove('saved-flash'), 900);
+    }
+
+    function round2(n) {
+        return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
+    function recalculateEmployeeMetrics(empId) {
+        const empObj = teamData.find(e => e.id === empId);
+        if (!empObj) return;
+
+        let sumMainTotalPoints = 0;
+        document.querySelectorAll('.main-extra-points-input[data-emp-id="' + CSS.escape(empId) + '"]').forEach(inp => {
+            const prodPts = parseFloat(inp.getAttribute('data-prod-points')) || 0;
+            const extraPts = parseFloat(inp.value);
+            const mult = isNaN(extraPts) ? 0 : extraPts;
+            const rowTotal = round2(prodPts * mult);
+            sumMainTotalPoints += rowTotal;
+
+            const proc = inp.getAttribute('data-process');
+            const totalCell = document.querySelector('.main-row-total-points[data-emp-id="' + CSS.escape(empId) + '"][data-process="' + CSS.escape(proc) + '"]');
+            if (totalCell) totalCell.textContent = rowTotal.toFixed(2);
+        });
+        sumMainTotalPoints = round2(sumMainTotalPoints);
+
+        const sbTotalInput = document.getElementById('sb_total_' + empId);
+        const sbTotalPoints = sbTotalInput ? (parseFloat(sbTotalInput.value) || 0) : (parseFloat(empObj.small_box_total_points) || 0);
+
+        const errPts = parseFloat(empObj.err_points) || 0;
+        const prodPct = (sbTotalPoints > 0) ? round2((sumMainTotalPoints / sbTotalPoints) * 100) : 0;
+
+        let accuracy = 0;
+        if (sumMainTotalPoints > 0) {
+            accuracy = round2(((sumMainTotalPoints - errPts) / sumMainTotalPoints) * 100);
+            if (accuracy < 0) accuracy = 0;
+            if (accuracy > 100) accuracy = 100;
+        }
+
+        let netProdPct = (sbTotalPoints > 0) ? round2(prodPct - errPts) : 0;
+        if (netProdPct < 0) netProdPct = 0;
+
+        const prodPctEl = document.getElementById('main_prod_pct_' + empId);
+        const accEl = document.getElementById('main_accuracy_' + empId);
+        const netEl = document.getElementById('main_net_prod_' + empId);
+        if (prodPctEl) prodPctEl.textContent = prodPct.toFixed(2) + '%';
+        if (accEl) accEl.textContent = accuracy.toFixed(2) + '%';
+        if (netEl) netEl.textContent = netProdPct.toFixed(2) + '%';
+
+        empObj.prod_pct = prodPct;
+        empObj.accuracy = accuracy;
+        empObj.net_prod_pct = netProdPct;
+        empObj.small_box_total_points = sbTotalPoints;
+
+        if (typeof productionChartInstance !== 'undefined' && productionChartInstance) {
+            const idx = teamData.findIndex(e => e.id === empId);
+            if (idx !== -1) {
+                productionChartInstance.data.datasets[0].data[idx] = netProdPct;
+                productionChartInstance.data.datasets[1].data[idx] = accuracy;
+                const allVals = [...productionChartInstance.data.datasets[0].data, ...productionChartInstance.data.datasets[1].data];
+                const newMax = Math.max(100, ...allVals);
+                productionChartInstance.options.scales.y.max = Math.ceil((newMax + 15) / 50) * 50;
+                productionChartInstance.update();
+            }
+        }
+    }
+
+    function onExtraPointsInput(inputEl) {
+        const empId = inputEl.getAttribute('data-emp-id');
+        recalculateEmployeeMetrics(empId);
+    }
+
+    function onExtraPointsChange(inputEl) {
+        const empId = inputEl.getAttribute('data-emp-id');
+        const processName = inputEl.getAttribute('data-process');
+        let val = parseFloat(inputEl.value);
+        if (isNaN(val) || val < 0) {
+            val = 0;
+            inputEl.value = 0;
+        }
+        recalculateEmployeeMetrics(empId);
+
         let formData = new URLSearchParams();
-        formData.append('ajax', 'save_leave_count');
+        formData.append('ajax', 'save_extra_points');
         formData.append('emp_id', empId);
-        formData.append('week_num', weekNum);
-        formData.append('leave_val', leaveVal);
+        formData.append('process_name', processName);
+        formData.append('period_from', PERIOD_FROM);
+        formData.append('period_to', PERIOD_TO);
+        formData.append('extra_points', val);
 
         fetch('qc_meeting.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: formData.toString()
         })
-        .then(response => response.json())
+        .then(r => r.json())
         .then(data => {
-            if(!data.success) {
-                alert("Failed to update leave count.");
+            if (data.success) {
+                flashSaved(inputEl);
+            } else {
+                alert('Failed to save Extra Points: ' + (data.error || 'Unknown error'));
             }
         })
-        .catch(err => console.error('Leave save error:', err));
+        .catch(err => console.error('Extra points save error:', err));
+    }
+
+    function syncSmallBoxLeaveToMain(empId, leaveVal) {
+        const mainLeaveEl = document.getElementById('main_leave_' + empId);
+        if (mainLeaveEl) {
+            const intLeave = Math.max(0, parseInt(leaveVal, 10) || 0);
+            mainLeaveEl.textContent = intLeave;
+            mainLeaveEl.classList.remove('text-danger', 'text-primary');
+            mainLeaveEl.classList.add(intLeave > 0 ? 'text-danger' : 'text-primary');
+        }
+    }
+
+    function onSmallBoxFieldInput(empId, field) {
+        const dailyEl = document.getElementById('sb_daily_' + empId);
+        const daysEl = document.getElementById('sb_days_' + empId);
+        const totalEl = document.getElementById('sb_total_' + empId);
+        const leaveEl = document.getElementById('sb_leave_' + empId);
+
+        if (field === 'daily' || field === 'days') {
+            const dPts = parseFloat(dailyEl ? dailyEl.value : 0) || 0;
+            const days = parseFloat(daysEl ? daysEl.value : 0) || 0;
+            if (totalEl) totalEl.value = round2(dPts * days);
+        }
+        if (field === 'leave' && leaveEl) {
+            syncSmallBoxLeaveToMain(empId, leaveEl.value);
+        }
+        recalculateEmployeeMetrics(empId);
+    }
+
+    function onSmallBoxFieldChange(empId, field) {
+        onSmallBoxFieldInput(empId, field);
+
+        const targetEl = document.getElementById('sb_target_' + empId);
+        const dailyEl = document.getElementById('sb_daily_' + empId);
+        const daysEl = document.getElementById('sb_days_' + empId);
+        const leaveEl = document.getElementById('sb_leave_' + empId);
+        const totalEl = document.getElementById('sb_total_' + empId);
+
+        const targetVal = parseFloat(targetEl ? targetEl.textContent : 0) || 0;
+        const dailyVal = parseFloat(dailyEl ? dailyEl.value : 0) || 0;
+        const daysVal = parseFloat(daysEl ? daysEl.value : 0) || 0;
+        const leaveVal = Math.max(0, parseInt(leaveEl ? leaveEl.value : 0, 10) || 0);
+        const totalVal = parseFloat(totalEl ? totalEl.value : 0) || 0;
+
+        syncSmallBoxLeaveToMain(empId, leaveVal);
+
+        let formData = new URLSearchParams();
+        formData.append('ajax', 'save_small_box');
+        formData.append('emp_id', empId);
+        formData.append('period_from', PERIOD_FROM);
+        formData.append('period_to', PERIOD_TO);
+        formData.append('week_num', FILTER_WEEK);
+        formData.append('year', FILTER_YEAR);
+        formData.append('target_val', targetVal);
+        formData.append('daily_points', dailyVal);
+        formData.append('working_days', daysVal);
+        formData.append('leave_count', leaveVal);
+        formData.append('total_points', totalVal);
+
+        fetch('qc_meeting.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: formData.toString()
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                if (field === 'daily') { flashSaved(dailyEl); flashSaved(totalEl); }
+                if (field === 'days') { flashSaved(daysEl); flashSaved(totalEl); }
+                if (field === 'leave') flashSaved(leaveEl);
+                if (field === 'total') flashSaved(totalEl);
+            } else {
+                alert('Failed to save small box data: ' + (data.error || 'Unknown error'));
+            }
+        })
+        .catch(err => console.error('Small box save error:', err));
     }
 
     // --- CHART JAVASCRIPT LOGIC ---
@@ -1475,9 +2015,9 @@ if (!empty($team_data)) {
     // Get Dynamic PHP Data to JS
     const teamData = <?= json_encode($team_data) ?>;
     
-    // Extract data for chart
-    const chartLabels = teamData.map(emp => emp.name.split(' ')); // Splits name into multiple lines if needed
-    const netProdValues = teamData.map(emp => (parseFloat(emp.net_prod_decimal) || 0) * 100);
+    // Extract data for chart (1 bar group per employee)
+    const chartLabels = teamData.map(emp => emp.name.split(' '));
+    const netProdValues = teamData.map(emp => parseFloat(emp.net_prod_pct) || 0);
     const accuracyValues = teamData.map(emp => parseFloat(emp.accuracy) || 0);
 
     const ctx = document.getElementById('productionChart').getContext('2d');
@@ -1568,7 +2108,7 @@ if (!empty($team_data)) {
         }
     };
 
-    new Chart(ctx, config);
+    const productionChartInstance = new Chart(ctx, config);
 </script>
 
 </body>
