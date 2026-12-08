@@ -261,6 +261,23 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
         }
         
         if ($stmt->execute()) {
+            if ($field === 'status_button' && $val === 'Moved') {
+                $le_carry = $mysqli->prepare("SELECT le.job_id, le.priority, ce.remarks AS ce_remarks, ce.priority AS ce_priority FROM le LEFT JOIN ce ON ce.job_id = le.job_id WHERE le.id = ?");
+                if ($le_carry) {
+                    $le_carry->bind_param("i", $le_id);
+                    $le_carry->execute();
+                    $lc = $le_carry->get_result()->fetch_assoc();
+                    $le_carry->close();
+                    $jid = (int)($lc['job_id'] ?? 0);
+                    $c_pri = trim((string)($lc['priority'] ?: ($lc['ce_priority'] ?? '')));
+                    $c_rem = trim((string)($lc['ce_remarks'] ?? ''));
+                    if ($c_rem === 'Moved') $c_rem = '';
+                    if ($jid > 0 && ($c_pri !== '' || $c_rem !== '')) {
+                        $u_pag = $mysqli->prepare("UPDATE pag SET remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+                        if ($u_pag) { $u_pag->bind_param("ssi", $c_rem, $c_pri, $jid); $u_pag->execute(); $u_pag->close(); }
+                    }
+                }
+            }
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -429,7 +446,7 @@ $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC'
 $where_conditions = [
     "(le.status_button IS NULL OR le.status_button != 'Moved')", 
     "(ce.status LIKE '%Completed%' OR ce.status LIKE '%Done%')", 
-    "ce.remarks = 'Moved'", 
+    "(ce.is_moved = 1 OR ce.remarks = 'Moved')", 
     "REPLACE(jm.job_name, ' ', '') = 'CE'" // Shows only CE process jobs
 ];
 
@@ -520,7 +537,7 @@ $stats_query = "SELECT
                 LEFT JOIN ce ON ce.job_id = j.job_id
                 WHERE (le.status_button IS NULL OR le.status_button != 'Moved')
                 AND (ce.status LIKE '%Completed%' OR ce.status LIKE '%Done%')
-                AND ce.remarks = 'Moved'
+                AND (ce.is_moved = 1 OR ce.remarks = 'Moved')
                 AND REPLACE(jm.job_name, ' ', '') = 'CE'";
 $stats_result = $mysqli->query($stats_query);
 $stats = $stats_result->fetch_assoc();

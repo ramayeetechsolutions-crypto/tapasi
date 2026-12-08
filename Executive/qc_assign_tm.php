@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -118,16 +118,17 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_to_qc_crx') {
     if ($q_row = $q_res->fetch_assoc()) {
         $jid = (int)($job_id > 0 ? $job_id : $q_row['job_id']);
         
-        // Sync / insert into qc_crx
+        // Sync / insert into qc_crx (carry forward priority from qc)
         $chk_crx = $mysqli->query("SELECT id FROM qc_crx WHERE job_id = $jid");
+        $qc_pri = $q_row['priority'] ?? null;
         if ($chk_crx && $chk_crx->num_rows > 0) {
-            $stmt_crx = $mysqli->prepare("UPDATE qc_crx SET status = 'Completed', assigned_to_qc = ?, qc_start_time = ?, qc_end_time = ?, qc_date = NOW(), last_updated = NOW() WHERE job_id = ?");
-            $stmt_crx->bind_param("sssi", $q_row['assigned_to_qc'], $q_row['qc_start_time'], $q_row['qc_end_time'], $jid);
+            $stmt_crx = $mysqli->prepare("UPDATE qc_crx SET status = 'Completed', assigned_to_qc = ?, qc_start_time = ?, qc_end_time = ?, priority = COALESCE(NULLIF(?, ''), priority), qc_date = NOW(), last_updated = NOW() WHERE job_id = ?");
+            $stmt_crx->bind_param("ssssi", $q_row['assigned_to_qc'], $q_row['qc_start_time'], $q_row['qc_end_time'], $qc_pri, $jid);
             $stmt_crx->execute();
             $stmt_crx->close();
         } else {
-            $stmt_crx = $mysqli->prepare("INSERT INTO qc_crx (job_id, status, assigned_to_qc, qc_start_time, qc_end_time, qc_date, created_at, last_updated) VALUES (?, 'Completed', ?, ?, ?, NOW(), NOW(), NOW())");
-            $stmt_crx->bind_param("isss", $jid, $q_row['assigned_to_qc'], $q_row['qc_start_time'], $q_row['qc_end_time']);
+            $stmt_crx = $mysqli->prepare("INSERT INTO qc_crx (job_id, status, assigned_to_qc, qc_start_time, qc_end_time, priority, qc_date, created_at, last_updated) VALUES (?, 'Completed', ?, ?, ?, ?, NOW(), NOW(), NOW())");
+            $stmt_crx->bind_param("issss", $jid, $q_row['assigned_to_qc'], $q_row['qc_start_time'], $q_row['qc_end_time'], $qc_pri);
             $stmt_crx->execute();
             $stmt_crx->close();
         }
