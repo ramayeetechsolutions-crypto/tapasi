@@ -848,13 +848,13 @@ function getAwardColor($award_name) {
                 <div class="card-body p-3">
                     <div class="row g-2">
                         <div class="col-md-4">
-                            <div class="text-center p-2 bg-light rounded">
+                            <div class="text-center p-2 rounded" style="background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border-left: 4px solid #4361ee;">
                                 <h6 class="text-muted mb-1 small">Total Awards</h6>
                                 <h4 class="mb-0"><?= count($groupedAwards) ?></h4>
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="text-center p-2 bg-light rounded">
+                            <div class="text-center p-2 rounded" style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-left: 4px solid #10b981;">
                                 <h6 class="text-muted mb-1 small">Total Recipients</h6>
                                 <?php 
                                 $totalRecipients = 0;
@@ -866,7 +866,7 @@ function getAwardColor($award_name) {
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="text-center p-2 bg-light rounded">
+                            <div class="text-center p-2 rounded" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-left: 4px solid #f59e0b;">
                                 <h6 class="text-muted mb-1 small">Unique Awards</h6>
                                 <?php 
                                 $uniqueAwards = array_unique(array_column($groupedAwards, 'award_name'));

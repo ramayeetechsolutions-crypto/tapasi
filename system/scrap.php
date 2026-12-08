@@ -404,6 +404,18 @@ $soldPersons = $mysqli->query("SELECT DISTINCT sold_person FROM tbl_scrap WHERE 
         .btn-group-sm > .btn {
             padding: 0.25rem 0.5rem;
         }
+        html body .sys-kpi-card.kpi-emerald {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html body .sys-kpi-card.kpi-cyan {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html body .sys-kpi-card.kpi-amber {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
     </style>
 </head>
 <body>

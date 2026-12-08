@@ -436,6 +436,22 @@ $todayTotal = $startCount + $inprogressCount + $endCount;
         .summary-start { background-color: #d4edda; color: #155724; border: 2px solid #c3e6cb; }
         .summary-inprogress { background-color: #fff3cd; color: #856404; border: 2px solid #ffeaa7; }
         .summary-end { background-color: #f8d7da; color: #721c24; border: 2px solid #f5c6cb; }
+        html body .sys-kpi-card.kpi-blue {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-indigo {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-amber {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html body .sys-kpi-card.kpi-emerald {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
     </style>
 </head>
 <body>

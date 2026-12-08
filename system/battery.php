@@ -220,11 +220,11 @@ $totalAmount = $mysqli->query("SELECT SUM(amount) as total FROM tbl_battery")->f
         .stats-card {border-left: 4px solid;padding: 15px;margin-bottom: 15px;border-radius: 8px;background: white;}
         .stats-card h3 {margin: 0;font-size: 2rem;font-weight: bold;}
         .stats-card p {margin: 5px 0 0 0;color: #6c757d;}
-        .stats-card.total { border-left-color: #3498db;}
-        .stats-card.active { border-left-color: #27ae60;}
-        .stats-card.warranty { border-left-color: #f39c12;}
-        .stats-card.expired { border-left-color: #e74c3c;}
-        .stats-card.amount { border-left-color: #9b59b6;}
+        .stats-card.total { border-left-color: #3498db; background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        .stats-card.active { border-left-color: #27ae60; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+        .stats-card.warranty { border-left-color: #f39c12; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+        .stats-card.expired { border-left-color: #e74c3c; background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+        .stats-card.amount { border-left-color: #9b59b6; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important; background-color: #f5f3ff !important; }
         .amount-positive {color: #27ae60;font-weight: 600;}
     </style>
 </head>
@@ -334,7 +334,7 @@ $totalAmount = $mysqli->query("SELECT SUM(amount) as total FROM tbl_battery")->f
 
         <!-- Statistics -->
         <div class="row mb-3">
-            <div class="col-md-2"><div class="card stats-card total"><h3><?= $totalBatteries ?></h3><p class="mb-0 mb-0 text-white-50 small">Total</p></div></div>
+            <div class="col-md-2"><div class="card stats-card total"><h3><?= $totalBatteries ?></h3><p class="mb-0">Total</p></div></div>
             <div class="col-md-2"><div class="card stats-card active"><h3><?= $activeBatteries ?></h3><p class="mb-0">Active</p></div></div>
             <div class="col-md-2"><div class="card stats-card warranty"><h3><?= $underWarranty ?></h3><p class="mb-0">Warranty</p></div></div>
             <div class="col-md-2"><div class="card stats-card expired"><h3><?= $expiredBatteries ?></h3><p class="mb-0">Expired</p></div></div>

@@ -434,6 +434,22 @@ include 'header.php';
         background-color: #f8f9fa !important;
         box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1) !important;
     }
+    html body .sys-kpi-card.kpi-amber {
+        background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+        background-color: #fffbeb !important;
+    }
+    html body .sys-kpi-card.kpi-emerald {
+        background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+        background-color: #ecfdf5 !important;
+    }
+    html body .sys-kpi-card.kpi-rose {
+        background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+        background-color: #fef2f2 !important;
+    }
+    html body .sys-kpi-card.kpi-blue {
+        background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+        background-color: #eef2ff !important;
+    }
 </style>
 
 <div class="container-fluid main-content py-4" style="margin-top: 70px;">

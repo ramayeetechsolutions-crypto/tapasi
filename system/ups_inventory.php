@@ -281,7 +281,9 @@ $manufacturers = $mysqli->query("SELECT DISTINCT manufacturer FROM tbl_ups WHERE
             min-width: 150px;
             padding: 15px;
             border-radius: 8px;
-            color: white;
+            border-left: 4px solid;
+            color: #212529;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
             transition: transform 0.2s;
         }
         .stat-card:hover {
@@ -295,11 +297,12 @@ $manufacturers = $mysqli->query("SELECT DISTINCT manufacturer FROM tbl_ups WHERE
         .stat-card p {
             margin: 5px 0 0 0;
             font-size: 14px;
+            color: #6c757d;
         }
-        .stat-total { background: linear-gradient(135deg, #3498db, #2980b9); }
-        .stat-active { background: linear-gradient(135deg, #27ae60, #229954); }
-        .stat-maintenance { background: linear-gradient(135deg, #f39c12, #e67e22); }
-        .stat-inactive { background: linear-gradient(135deg, #95a5a6, #7f8c8d); }
+        .stat-total { border-left-color: #4361ee; background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        .stat-active { border-left-color: #10b981; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+        .stat-maintenance { border-left-color: #f59e0b; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+        .stat-inactive { border-left-color: #8b5cf6; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important; background-color: #f5f3ff !important; }
         .btn-group-sm > .btn {
             padding: 0.25rem 0.5rem;
         }

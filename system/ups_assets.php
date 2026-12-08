@@ -322,10 +322,10 @@ if ($result) {
             box-shadow: 0 2px 4px rgba(0,0,0,.1);
             margin-bottom: 20px;
         }
-        .stats-card.critical { border-left-color: #dc3545; }
-        .stats-card.warning { border-left-color: #ffc107; }
-        .stats-card.info { border-left-color: #17a2b8; }
-        .stats-card.total { border-left-color: #0d6efd; }
+        .stats-card.critical { border-left-color: #dc3545; background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+        .stats-card.warning { border-left-color: #ffc107; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+        .stats-card.info { border-left-color: #17a2b8; background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
+        .stats-card.total { border-left-color: #0d6efd; background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
         .stats-card h3 { margin: 0; font-size: 2rem; font-weight: bold; }
         
         .table th {

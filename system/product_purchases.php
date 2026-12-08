@@ -457,6 +457,22 @@ $allProducts = getAllProducts($mysqli);
             font-size: 11px;
             display: inline-block;
         }
+        html body .sys-kpi-card.kpi-blue {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-indigo {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html body .sys-kpi-card.kpi-emerald {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html body .sys-kpi-card.kpi-slate {
+            background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important;
+            background-color: #f5f3ff !important;
+        }
     </style>
 </head>
 <body>
