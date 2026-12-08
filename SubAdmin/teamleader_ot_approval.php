@@ -433,7 +433,7 @@ include 'header.php';
     <div class="page-title-container">
         <div>
             <h1 class="mb-0">
-                <i class="fas fa-check-circle"></i> OT Approvals
+                <i class="fas fa-check-circle"></i> Permission / OT Approvals
             </h1>
             <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
         </div>
