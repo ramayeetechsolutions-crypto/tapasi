@@ -802,15 +802,6 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                             <li><a href="expenses_master.php" class="<?= $currentPage === 'expenses_master.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> Expenses</a></li>
                         </ul>
                     </li>
-                    <!-- My Account -->
-                    <li>
-                    <a href="#" class="<?= in_array($currentPage, $myAccountPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> My Account</a>
-                        <ul class="nav-dropdown">
-                            <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Update</a></li>
-                            <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Verify</a></li>
-                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Permission/OT</a></li>
-                            </ul>
-                    </li>
                     <!-- Employee Management -->
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee</a>
@@ -818,7 +809,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                             <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Profile</a></li>
                             <li><a href="employee_logs.php" class="<?= $currentPage === 'employee_logs.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-list"></i> Employee Logs</a></li>
                             <li><a href="employee_performance.php" class="<?= $currentPage === 'employee_performance.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Employee Performance</a></li>
-                             <li><a href="ot_approval.php" class="<?= $currentPage === 'ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> OT Approvals</a></li>
+                             <li><a href="ot_approval.php" class="<?= $currentPage === 'ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> Permission / OT Approvals</a></li>
                         </ul>
                     </li>
                     <!-- System Dropdown -->
