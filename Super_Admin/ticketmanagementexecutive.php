@@ -198,6 +198,7 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $statusFilter = $_GET['status'] ?? '';
+$teamFilter = trim($_GET['team'] ?? '');
 $sortBy = $_GET['sort_by'] ?? 'complaint_date';
 $sortOrder = $_GET['sort_order'] ?? 'DESC';
 
@@ -244,6 +245,12 @@ if ($statusFilter !== '') {
         $params[] = $statusFilter;
         $types .= 's';
     }
+}
+
+if ($teamFilter !== '') {
+    $sql .= " AND c.department = ?";
+    $params[] = $teamFilter;
+    $types .= 's';
 }
 
 $sql .= " ORDER BY c.$sortBy $sortOrder";
@@ -747,7 +754,7 @@ if ($current_user_name) {
         <div class="card mb-3">
             <div class="card-body">
                 <form method="get" class="row g-3">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" name="q" class="form-control" placeholder="Search by issue, system, or cabin..." value="<?= h($q) ?>">
                     </div>
                     <div class="col-md-2">
@@ -763,6 +770,20 @@ if ($current_user_name) {
                             <option value="severity" <?= $sortBy === 'severity' ? 'selected' : '' ?>>Sort by Severity</option>
                             <option value="status" <?= $sortBy === 'status' ? 'selected' : '' ?>>Sort by Status</option>
                             <option value="created_by" <?= $sortBy === 'created_by' ? 'selected' : '' ?>>Sort by Name</option>
+                            <option value="department" <?= $sortBy === 'department' ? 'selected' : '' ?>>Sort by Team</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select name="team" class="form-select">
+                            <option value="">Sort by Team</option>
+                            <?php if ($teams): ?>
+                                <?php $teams->data_seek(0); ?>
+                                <?php while ($team = $teams->fetch_assoc()): ?>
+                                    <option value="<?= h($team['team_name']) ?>" <?= $teamFilter === $team['team_name'] ? 'selected' : '' ?>>
+                                        <?= h($team['team_name']) ?>
+                                    </option>
+                                <?php endwhile; ?>
+                            <?php endif; ?>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -771,7 +792,7 @@ if ($current_user_name) {
                             <option value="ASC" <?= $sortOrder === 'ASC' ? 'selected' : '' ?>>Oldest First</option>
                         </select>
                     </div>
-                    <div class="col-md-3 d-flex align-items-center gap-2">
+                    <div class="col-md-2 d-flex align-items-center gap-2">
                         <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
                         <a href="ticketmanagementexecutive.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
                     </div>
