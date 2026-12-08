@@ -31,6 +31,39 @@ if($emp_res) {
     }
 }
 // -------------------------------------------------------------------
+// SAMPLE EXCEL DOWNLOAD FOR UQ PROCESS IMPORT
+// -------------------------------------------------------------------
+if (isset($_GET['action']) && $_GET['action'] === 'download_sample') {
+    header("Content-Type: application/vnd.ms-excel; charset=utf-8");
+    header("Content-Disposition: attachment; filename=\"Sample_UQ_Process_Import.xls\"");
+    header("Pragma: no-cache");
+    header("Expires: 0");
+
+    echo '<html xmlns:x="urn:schemas-microsoft-com:office:excel">';
+    echo '<head><meta http-equiv="content-type" content="text/plain; charset=UTF-8"/></head>';
+    echo '<body>';
+    echo '<table border="1" style="font-family: Calibri, sans-serif; font-size: 11pt;">';
+    echo '<tr style="background-color: #bcbcbc; font-weight: bold; text-align: center;">';
+
+    $headers = [
+        'Rec Date (YYYY-MM-DD HH:MM)', 'Client Name', 'Mail Subject', 'Journal / Issue', 'Path',
+        'No. of Articles', 'NLM', 'JATS', 'Clockss', 'Scielo', 'EBSCO', 'PubMed', 'Biblat', 'DOAJ',
+        'HTML', 'New HTML', 'Direct HTML', 'TAT to Client (YYYY-MM-DD)', 'Job Status', 'Remarks'
+    ];
+    foreach ($headers as $colHeader) {
+        echo '<th>' . htmlspecialchars($colHeader, ENT_QUOTES, 'UTF-8') . '</th>';
+    }
+    echo '</tr>';
+
+    echo '<tr style="text-align: center;">';
+    echo '<td>' . date('Y-m-d H:i') . '</td><td>BJBMS_Bosnia</td><td>Sample Mail Subject</td><td>Issue 01</td><td>/path/to/files</td>';
+    echo '<td>10</td><td>10</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+    echo '<td></td><td></td><td></td><td>' . date('Y-m-d', strtotime('+2 days')) . '</td><td>In-Process</td><td>Sample remarks</td>';
+    echo '</tr>';
+
+    echo '</table></body></html>';
+    exit;
+}
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES); }
 
@@ -378,6 +411,164 @@ function checkDuplicateXmlJob($mysqli, $exclude_job_id, $journal_str, $procs) {
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'import_excel') {
+        if (!isset($_FILES['excel_file']) || $_FILES['excel_file']['error'] !== 0) {
+            $_SESSION['uq_flash_msg'] = "File upload error. Please select a valid file.";
+            $_SESSION['uq_flash_type'] = "danger";
+            header("Location: xml_unique_start.php");
+            exit;
+        }
+
+        $file_tmp = $_FILES['excel_file']['tmp_name'];
+        $file_name = $_FILES['excel_file']['name'];
+        $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+        $dataRows = [];
+
+        if ($file_ext === 'csv') {
+            if (($handle = fopen($file_tmp, "r")) !== false) {
+                while (($row = fgetcsv($handle, 10000, ",")) !== false) {
+                    $dataRows[] = $row;
+                }
+                fclose($handle);
+            }
+        } elseif ($file_ext === 'xlsx') {
+            $libPath = dirname(__DIR__) . '/simplexlsx-master/src/SimpleXLSX.php';
+            if (file_exists($libPath)) {
+                require_once $libPath;
+                if ($xlsx = \Shuchkin\SimpleXLSX::parse($file_tmp)) {
+                    $dataRows = $xlsx->rows();
+                }
+            }
+        } elseif ($file_ext === 'xls') {
+            $htmlContent = file_get_contents($file_tmp);
+            libxml_use_internal_errors(true);
+            $dom = new DOMDocument();
+            if (@$dom->loadHTML($htmlContent)) {
+                $trs = $dom->getElementsByTagName('tr');
+                foreach ($trs as $tr) {
+                    $rowData = [];
+                    $cells = $tr->getElementsByTagName('td');
+                    if ($cells->length === 0) $cells = $tr->getElementsByTagName('th');
+                    foreach ($cells as $cell) {
+                        $rowData[] = trim($cell->nodeValue);
+                    }
+                    if (!empty($rowData)) $dataRows[] = $rowData;
+                }
+            }
+            libxml_clear_errors();
+        } else {
+            $_SESSION['uq_flash_msg'] = "Invalid file format. Please upload .xls, .xlsx, or .csv files only.";
+            $_SESSION['uq_flash_type'] = "warning";
+            header("Location: xml_unique_start.php");
+            exit;
+        }
+
+        if (count($dataRows) <= 1) {
+            $_SESSION['uq_flash_msg'] = "No data rows found in the uploaded file.";
+            $_SESSION['uq_flash_type'] = "warning";
+            header("Location: xml_unique_start.php");
+            exit;
+        }
+
+        // Lookup XML process_id once
+        $process_id = 0;
+        $proc_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name = 'XML' LIMIT 1");
+        if ($proc_res && $proc_res->num_rows > 0) {
+            $process_id = (int)$proc_res->fetch_assoc()['job_id'];
+        } else {
+            $mysqli->query("INSERT INTO job_master (job_name) VALUES ('XML')");
+            $process_id = (int)$mysqli->insert_id;
+        }
+
+        // Lookup clients once
+        $clientLookup = [];
+        $clRes = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master");
+        if ($clRes) {
+            while ($clRow = $clRes->fetch_assoc()) {
+                if (!empty($clRow['team_client_name'])) {
+                    $clientLookup[strtolower(trim($clRow['team_client_name']))] = (int)$clRow['client_id'];
+                }
+                if (!empty($clRow['client_name'])) {
+                    $clientLookup[strtolower(trim($clRow['client_name']))] = (int)$clRow['client_id'];
+                }
+            }
+        }
+
+        $imported = 0;
+        $skipped = 0;
+        $current_user_imp = $_SESSION['username'] ?? 'System';
+
+        $mysqli->begin_transaction();
+        try {
+            $stmt_job = $mysqli->prepare("INSERT INTO jobs (client_id, process_id, job_date, journal_issue, mail_subject, article, dispatch_date) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt_track = $mysqli->prepare("INSERT INTO unique_xml_jobs (
+                job_id, rec_date, journal_name_client, path, issue, articles,
+                nlm, jats, clockss, scielo, ebsco, pubmed, biblat, doaj,
+                html, new_html, direct_html,
+                tat_to_client, remarks, job_status, despatched_date, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+
+            foreach ($dataRows as $idx => $r) {
+                if ($idx === 0) continue; // skip header
+                $client_name_val = trim($r[1] ?? '');
+                $issue_val       = trim($r[3] ?? '');
+                if ($client_name_val === '' && $issue_val === '') {
+                    $skipped++;
+                    continue;
+                }
+
+                $rec_raw    = trim($r[0] ?? '');
+                $rec_date   = !empty($rec_raw) ? date('Y-m-d H:i:s', strtotime($rec_raw)) : date('Y-m-d H:i:s');
+                $job_date   = date('Y-m-d', strtotime($rec_date));
+                $mail_subj  = trim($r[2] ?? '');
+                $path_val   = trim($r[4] ?? '');
+                $articles   = trim($r[5] ?? '');
+                $nlm        = trim($r[6] ?? '');
+                $jats       = trim($r[7] ?? '');
+                $clockss    = trim($r[8] ?? '');
+                $scielo     = trim($r[9] ?? '');
+                $ebsco      = trim($r[10] ?? '');
+                $pubmed     = trim($r[11] ?? '');
+                $biblat     = trim($r[12] ?? '');
+                $doaj       = trim($r[13] ?? '');
+                $html       = trim($r[14] ?? '');
+                $new_html   = trim($r[15] ?? '');
+                $direct_html= trim($r[16] ?? '');
+                $tat_raw    = trim($r[17] ?? '');
+                $tat_date   = !empty($tat_raw) ? date('Y-m-d', strtotime($tat_raw)) : null;
+                $job_status = trim($r[18] ?? '');
+                if ($job_status === '') $job_status = 'In-Process';
+                $remarks    = trim($r[19] ?? '');
+                $desp_date  = ($job_status === 'Despatched') ? date('Y-m-d H:i:s') : null;
+
+                $client_id_val = $clientLookup[strtolower($client_name_val)] ?? 0;
+                $journal_issue_combined = trim($client_name_val . ' ' . $issue_val);
+
+                $stmt_job->bind_param("iisssss", $client_id_val, $process_id, $job_date, $journal_issue_combined, $mail_subj, $articles, $desp_date);
+                $stmt_job->execute();
+                $new_job_id = (int)$stmt_job->insert_id;
+
+                $stmt_track->bind_param("isssssssssssssssssssss", $new_job_id, $rec_date, $client_name_val, $path_val, $issue_val, $articles, $nlm, $jats, $clockss, $scielo, $ebsco, $pubmed, $biblat, $doaj, $html, $new_html, $direct_html, $tat_date, $remarks, $job_status, $desp_date, $current_user_imp);
+                $stmt_track->execute();
+                $imported++;
+            }
+
+            $stmt_job->close();
+            $stmt_track->close();
+            $mysqli->commit();
+
+            $_SESSION['uq_flash_msg'] = "Import complete: $imported job(s) imported" . ($skipped > 0 ? ", $skipped row(s) skipped." : ".");
+            $_SESSION['uq_flash_type'] = $imported > 0 ? "success" : "warning";
+        } catch (Exception $e) {
+            $mysqli->rollback();
+            $_SESSION['uq_flash_msg'] = "Import failed: " . $e->getMessage();
+            $_SESSION['uq_flash_type'] = "danger";
+        }
+
+        header("Location: xml_unique_start.php");
+        exit;
+    }
 
     if ($action === 'check_duplicate') {
         header('Content-Type: application/json');
@@ -1336,9 +1527,24 @@ if ($results && $results->num_rows > 0) {
         .text-truncate-custom { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; cursor: pointer; vertical-align: bottom; }
         .text-truncate-custom:hover { overflow: visible; white-space: normal; background: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); z-index: 1000; position: absolute; border-radius: 4px; padding: 5px; text-align: left; }
 
-        .stat-card { border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); transition: 0.2s ease; }
-        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
-        .report-icon { font-size: 18px; opacity: 0.8; }
+        .stat-card { border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important; border: none !important; border-left: 4px solid var(--card-accent, #4361ee) !important; cursor: pointer; position: relative; will-change: transform, box-shadow; }
+        .stat-card::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: -10px; pointer-events: none; z-index: -1; }
+        .stat-card:hover { animation: salesCardBounce 0.45s ease-in-out forwards !important; box-shadow: 0 10px 24px rgba(0,0,0,0.16) !important; z-index: 2; }
+        .stat-card:hover::after { pointer-events: auto; }
+        .stat-card .report-icon { font-size: 15px; width: 34px; height: 34px; min-width: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #ffffff !important; background: linear-gradient(135deg, var(--card-accent, #4361ee), var(--card-accent-end, #3f37c9)); flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.12); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important; opacity: 1 !important; }
+        .stat-card:hover .report-icon { transform: scale(1.14) !important; box-shadow: 0 6px 14px rgba(0,0,0,0.16) !important; }
+        .stat-card.ps-purple { --card-accent: #8b5cf6; --card-accent-end: #7c3aed; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important; }
+        .stat-card.ps-pink { --card-accent: #ec4899; --card-accent-end: #db2777; background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important; }
+        .stat-card.ps-slate { --card-accent: #64748b; --card-accent-end: #475569; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%) !important; }
+        .stat-card.ps-emerald { --card-accent: #10b981; --card-accent-end: #059669; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; }
+        .stat-card.ps-blue { --card-accent: #3b82f6; --card-accent-end: #2563eb; background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important; }
+        .stat-card.ps-amber { --card-accent: #f59e0b; --card-accent-end: #d97706; background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; }
+        .stat-card.ps-rose { --card-accent: #ef4444; --card-accent-end: #dc2626; background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; }
+        .stat-card.ps-orange { --card-accent: #ea580c; --card-accent-end: #c2410c; background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%) !important; }
+        .stat-card.ps-indigo { --card-accent: #4f46e5; --card-accent-end: #4338ca; background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; }
+        .stat-card.ps-cyan { --card-accent: #06b6d4; --card-accent-end: #0891b2; background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; }
+        .stat-card h6 { color: #64748b !important; font-weight: 600 !important; font-size: 0.68rem !important; letter-spacing: 0.3px; }
+        .stat-card h4 { color: #0f172a !important; font-size: 1.25rem !important; line-height: 1.15; }
     </style>
 </head>
 <body>
@@ -1363,6 +1569,9 @@ if ($results && $results->num_rows > 0) {
                             </h5>
                         </div>
                         <div>
+                            <button type="button" class="btn btn-success btn-sm fw-bold shadow-sm me-2" data-bs-toggle="modal" data-bs-target="#importExcelModal">
+                                <i class="fas fa-file-excel me-1"></i> Import Excel
+                            </button>
                             <button type="button" class="btn btn-light btn-sm fw-bold shadow-sm me-2" onclick="openJobModal()">
                                 <i class="fas fa-plus-circle me-1"></i> Add New Job
                             </button>
@@ -1373,103 +1582,103 @@ if ($results && $results->num_rows > 0) {
             </div>
         </div>
 
-        <div class="row mb-3 g-2 flex-nowrap overflow-auto pb-1">
+        <div class="row mb-3 g-2 flex-nowrap pt-2 pb-2" style="overflow: visible;">
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#2C3E50;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-purple h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-tasks report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Total Records</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['total_jobs'] ?></h4>
                         </div>
-                        <i class="fas fa-tasks report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#27AE60;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-emerald h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-layer-group report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">CE+TS+XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['cepagxml'] ?></h4>
                         </div>
-                        <i class="fas fa-layer-group report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#3498DB;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-blue h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-code report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">TS+XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['pagxml'] ?></h4>
                         </div>
-                        <i class="fas fa-code report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#F39C12;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-amber h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-file-alt report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">CE+XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['cexml'] ?></h4>
                         </div>
-                        <i class="fas fa-file-alt report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#7F8C8D;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-cyan h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-file-code report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Standalone XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['xml'] ?></h4>
                         </div>
-                        <i class="fas fa-file-code report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:<?= $stats['missed_tat'] > 0 ? '#E74C3C' : '#27AE60' ?>;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card <?= $stats['missed_tat'] > 0 ? 'ps-rose' : 'ps-emerald' ?> h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-clock report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Missed TAT</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['missed_tat'] ?></h4>
                         </div>
-                        <i class="fas fa-clock report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#D35400;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-orange h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-laptop-code report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Pending XML</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['xml_pending'] ?></h4>
                         </div>
-                        <i class="fas fa-laptop-code report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card text-white h-100" style="background:#1B2631;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-indigo h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-file-invoice-dollar report-icon"></i>
                         <div>
                             <h6 class="mb-0 text-uppercase small">Billed Jobs</h6>
                             <h4 class="mb-0 fw-bold"><?= $stats['billed'] ?></h4>
                         </div>
-                        <i class="fas fa-file-invoice-dollar report-icon"></i>
                     </div>
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card h-100 border" style="background:#F8F9FA;">
-                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div class="card stat-card ps-pink h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-globe report-icon"></i>
                         <div>
-                            <h6 class="mb-0 text-uppercase small text-muted">Pending HTML</h6>
-                            <h4 class="mb-0 fw-bold text-dark"><?= $stats['html_pending'] ?></h4>
+                            <h6 class="mb-0 text-uppercase small">Pending HTML</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['html_pending'] ?></h4>
                         </div>
-                        <i class="fas fa-globe report-icon text-muted"></i>
                     </div>
                 </div>
             </div>
@@ -2482,6 +2691,40 @@ if ($results && $results->num_rows > 0) {
     </div>
 
     <!-- EXCEL ALIGNED ADD/EDIT MODAL -->
+    <!-- IMPORT EXCEL MODAL -->
+    <div class="modal fade" id="importExcelModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="POST" action="" enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="import_excel">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title"><i class="fas fa-file-excel me-2"></i>Import UQ Process Jobs</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3 p-2 bg-light rounded border">
+                            <span class="small text-muted">Download the sample Excel format before importing:</span>
+                            <a href="?action=download_sample" class="btn btn-outline-success btn-sm fw-bold">
+                                <i class="fas fa-download me-1"></i> Sample Download
+                            </a>
+                        </div>
+                        <div class="mb-3">
+                            <label for="uq_excel_file" class="form-label fw-bold">Select Excel / CSV File <span class="text-danger">*</span></label>
+                            <input type="file" class="form-control" id="uq_excel_file" name="excel_file" accept=".xls,.xlsx,.csv" required>
+                            <small class="text-muted">Supported formats: .xls, .xlsx, .csv</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success btn-sm fw-bold">
+                            <i class="fas fa-upload me-1"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="jobModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">

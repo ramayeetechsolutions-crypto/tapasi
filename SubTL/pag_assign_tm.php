@@ -240,6 +240,21 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $stmt->bind_param("ssi", $new_status, $main_status, $pag_id);
     
     if ($stmt->execute()) {
+        if ($main_status === 'Completed') {
+            $pag_carry = $mysqli->prepare("SELECT job_id, priority FROM pag WHERE id = ?");
+            if ($pag_carry) {
+                $pag_carry->bind_param("i", $pag_id);
+                $pag_carry->execute();
+                $pc = $pag_carry->get_result()->fetch_assoc();
+                $pag_carry->close();
+                $p_jid = (int)($pc['job_id'] ?? 0);
+                $p_pri = trim((string)($pc['priority'] ?? ''));
+                if ($p_jid > 0 && $p_pri !== '') {
+                    $u_qc = $mysqli->prepare("UPDATE qc SET priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+                    if ($u_qc) { $u_qc->bind_param("si", $p_pri, $p_jid); $u_qc->execute(); $u_qc->close(); }
+                }
+            }
+        }
         echo json_encode(['success' => true, 'status' => $new_status]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -386,7 +401,7 @@ $where_conditions = [
     "pag.status != 'Completed'", 
     "pag.status != 'Done'",
     "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML')",
-    "(p.job_name NOT LIKE '%CE%' OR TRIM(COALESCE(ce.remarks, '')) = 'Moved' OR ce.status IN ('Completed', 'Done') OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
+    "(p.job_name NOT LIKE '%CE%' OR ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved' OR ce.status IN ('Completed', 'Done') OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
 ];
 $params = [];
 $types = '';
@@ -812,6 +827,31 @@ require 'header.php';
         .loading-spinner { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
         .notification { position: fixed; top: 20px; right: 20px; z-index: 999999; min-width: 300px; animation: slideIn 0.3s ease; }
         @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        html.tl-portal body .stats-card.card-total,
+        html body .stats-card.card-total {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html.tl-portal body .stats-card.card-need,
+        html body .stats-card.card-need {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html.tl-portal body .stats-card.card-progress,
+        html body .stats-card.card-progress {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html.tl-portal body .stats-card.card-pag,
+        html body .stats-card.card-pag {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html.tl-portal body .stats-card.card-images,
+        html body .stats-card.card-images {
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
+            background-color: #fdf2f8 !important;
+        }
     </style>
 </head>
 <body>

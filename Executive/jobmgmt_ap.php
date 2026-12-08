@@ -201,6 +201,22 @@ table td { vertical-align: middle; padding: 6px 8px; font-size: 0.85rem; }
 .card-pending { background: linear-gradient(45deg, #0d6efd, #0b5ed7); }
 .dashboard-card .count { font-size: 2rem; font-weight: bold; margin-bottom: 5px; }
 .dashboard-card .label { font-size: 0.9rem; opacity: 0.9; }
+html body .sys-kpi-card.kpi-blue {
+    background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+    background-color: #eef2ff !important;
+}
+html body .sys-kpi-card.kpi-emerald {
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    background-color: #ecfdf5 !important;
+}
+html body .sys-kpi-card.kpi-cyan {
+    background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+    background-color: #ecfeff !important;
+}
+html body .sys-kpi-card.kpi-amber {
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+    background-color: #fffbeb !important;
+}
 </style>
 
 <?php

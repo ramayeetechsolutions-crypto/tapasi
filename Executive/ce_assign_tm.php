@@ -483,9 +483,37 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
         exit;
     }
 
-    $stmt = $mysqli->prepare("UPDATE ce SET is_moved = 1, remarks = 'Moved', last_updated = NOW() WHERE id = ?");
+    $stmt = $mysqli->prepare("UPDATE ce SET is_moved = 1, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("i", $ce_id);
     if ($stmt->execute()) {
+        // Carry forward CE remarks & priority to the next stage in this job's workflow
+        $ce_info_stmt = $mysqli->prepare("SELECT job_id, remarks, priority FROM ce WHERE id = ?");
+        if ($ce_info_stmt) {
+            $ce_info_stmt->bind_param("i", $ce_id);
+            $ce_info_stmt->execute();
+            $ce_info = $ce_info_stmt->get_result()->fetch_assoc();
+            $ce_info_stmt->close();
+            $jid = (int)($ce_info['job_id'] ?? 0);
+            $ce_rem = trim((string)($ce_info['remarks'] ?? ''));
+            if ($ce_rem === 'Moved') $ce_rem = '';
+            $ce_pri = trim((string)($ce_info['priority'] ?? ''));
+            if ($jid > 0 && ($ce_rem !== '' || $ce_pri !== '')) {
+                $le_chk = $mysqli->query("SELECT id FROM le WHERE job_id = $jid LIMIT 1");
+                if ($le_chk && $le_chk->num_rows > 0) {
+                    $u_le = $mysqli->prepare("UPDATE le SET status_button = COALESCE(NULLIF(?, ''), status_button), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+                    if ($u_le) { $u_le->bind_param("ssi", $ce_rem, $ce_pri, $jid); $u_le->execute(); $u_le->close(); }
+                } else {
+                    $pag_chk = $mysqli->query("SELECT id FROM pag WHERE job_id = $jid LIMIT 1");
+                    if ($pag_chk && $pag_chk->num_rows > 0) {
+                        $u_pag = $mysqli->prepare("UPDATE pag SET remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+                        if ($u_pag) { $u_pag->bind_param("ssi", $ce_rem, $ce_pri, $jid); $u_pag->execute(); $u_pag->close(); }
+                    } elseif ($ce_pri !== '') {
+                        $u_qc = $mysqli->prepare("UPDATE qc SET priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+                        if ($u_qc) { $u_qc->bind_param("si", $ce_pri, $jid); $u_qc->execute(); $u_qc->close(); }
+                    }
+                }
+            }
+        }
         echo json_encode(['success' => true, 'stats' => getCeStats($mysqli)]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -1408,6 +1436,36 @@ require 'header.php';
         .tm-badge.pending {
             background-color: #f1f5f9;
             color: #64748b;
+        }
+        html.tl-portal body .stats-card.card-total,
+        html body .stats-card.card-total {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html.tl-portal body .stats-card.card-need,
+        html body .stats-card.card-need {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html.tl-portal body .stats-card.card-progress,
+        html body .stats-card.card-progress {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html.tl-portal body .stats-card.card-completed,
+        html body .stats-card.card-completed {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
+        html.tl-portal body .stats-card.card-content,
+        html body .stats-card.card-content {
+            background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important;
+            background-color: #f5f3ff !important;
+        }
+        html.tl-portal body .stats-card.card-images,
+        html body .stats-card.card-images {
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
+            background-color: #fdf2f8 !important;
         }
     </style>
 </head>

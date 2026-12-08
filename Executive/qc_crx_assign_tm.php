@@ -854,6 +854,26 @@ require 'header.php';
         .table tbody tr:hover td.cell-dark-purple {
             background-color: #c49bfb !important;
         }
+        html.tl-portal body .stats-card.card-total,
+        html body .stats-card.card-total {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html.tl-portal body .stats-card.card-need,
+        html body .stats-card.card-need {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html.tl-portal body .stats-card.card-progress,
+        html body .stats-card.card-progress {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html.tl-portal body .stats-card.card-qc,
+        html body .stats-card.card-qc {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
+        }
     </style>
 </head>
 <body>

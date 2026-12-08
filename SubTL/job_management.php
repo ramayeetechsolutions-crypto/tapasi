@@ -703,6 +703,37 @@ table td:nth-child(26) {
 .tl-column {
     min-width: 150px;
 }
+html.tl-portal body .mini-kpi.card-ce-received,
+html.tl-portal body .mini-kpi.card-ts-received,
+html body .mini-kpi.card-ce-received,
+html body .mini-kpi.card-ts-received {
+    background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+    background-color: #eef2ff !important;
+}
+html.tl-portal body .mini-kpi.card-ce-assigned,
+html body .mini-kpi.card-ce-assigned {
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+    background-color: #fffbeb !important;
+}
+html.tl-portal body .mini-kpi.card-ce-completed,
+html.tl-portal body .mini-kpi.card-ts-completed,
+html body .mini-kpi.card-ce-completed,
+html body .mini-kpi.card-ts-completed {
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    background-color: #ecfdf5 !important;
+}
+html.tl-portal body .mini-kpi.card-ce-pending,
+html.tl-portal body .mini-kpi.card-ts-pending,
+html body .mini-kpi.card-ce-pending,
+html body .mini-kpi.card-ts-pending {
+    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+    background-color: #fef2f2 !important;
+}
+html.tl-portal body .mini-kpi.card-ts-pages,
+html body .mini-kpi.card-ts-pages {
+    background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important;
+    background-color: #f5f3ff !important;
+}
 </style>
 <?php require 'header.php';?>
 

@@ -251,6 +251,23 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
         }
         
         if ($stmt->execute()) {
+            if ($field === 'status_button' && $val === 'Moved') {
+                $le_carry = $mysqli->prepare("SELECT le.job_id, le.priority, ce.remarks AS ce_remarks, ce.priority AS ce_priority FROM le LEFT JOIN ce ON ce.job_id = le.job_id WHERE le.id = ?");
+                if ($le_carry) {
+                    $le_carry->bind_param("i", $le_id);
+                    $le_carry->execute();
+                    $lc = $le_carry->get_result()->fetch_assoc();
+                    $le_carry->close();
+                    $jid = (int)($lc['job_id'] ?? 0);
+                    $c_pri = trim((string)($lc['priority'] ?: ($lc['ce_priority'] ?? '')));
+                    $c_rem = trim((string)($lc['ce_remarks'] ?? ''));
+                    if ($c_rem === 'Moved') $c_rem = '';
+                    if ($jid > 0 && ($c_pri !== '' || $c_rem !== '')) {
+                        $u_pag = $mysqli->prepare("UPDATE pag SET remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+                        if ($u_pag) { $u_pag->bind_param("ssi", $c_rem, $c_pri, $jid); $u_pag->execute(); $u_pag->close(); }
+                    }
+                }
+            }
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -974,6 +991,26 @@ require 'header.php';
         .dropdown-scroll {
             max-height: 300px;
             overflow-y: auto;
+        }
+        html.tl-portal body .stats-card.card-total,
+        html body .stats-card.card-total {
+            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
+            background-color: #eef2ff !important;
+        }
+        html.tl-portal body .stats-card.card-need,
+        html body .stats-card.card-need {
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+            background-color: #fffbeb !important;
+        }
+        html.tl-portal body .stats-card.card-progress,
+        html body .stats-card.card-progress {
+            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
+            background-color: #ecfeff !important;
+        }
+        html.tl-portal body .stats-card.card-assigned,
+        html body .stats-card.card-assigned {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important;
+            background-color: #ecfdf5 !important;
         }
     </style>
 </head>

@@ -351,6 +351,19 @@ include 'header.php';
         background-color: var(--ash, #6c757d) !important;
         color: white !important;
     }
+    html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+    html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+    html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+    html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    .table tfoot,
+    .table tfoot td,
+    .table-responsive table tfoot td {
+        position: sticky !important;
+        bottom: 0 !important;
+        z-index: 90 !important;
+        background-color: #f8f9fa !important;
+        box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.1) !important;
+    }
 </style>
 
 <main class="main-content">
@@ -360,7 +373,7 @@ include 'header.php';
         <div class="page-title-container">
             <div>
                 <h1 class="mb-0">
-                    <i class="fas fa-check-circle"></i> OT Approvals
+                    <i class="fas fa-check-circle"></i> Permission & OT Approval
                 </h1>
                 <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
             </div>
@@ -394,27 +407,43 @@ include 'header.php';
             ?>
             
             <div class="col-md-3">
-                <div class="stat-card">
-                    <div class="stat-number"><?= $stats['pending_count'] ?? 0 ?></div>
-                    <div class="stat-label">Pending Claims</div>
+                <div class="sys-kpi-card kpi-amber">
+                    <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Pending Claims</div>
+                        <div class="sys-kpi-value"><?= $stats['pending_count'] ?? 0 ?></div>
+                        <div class="sys-kpi-sub">Awaiting review</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="stat-card">
-                    <div class="stat-number"><?= $stats['approved_count'] ?? 0 ?></div>
-                    <div class="stat-label">Approved Claims</div>
+                <div class="sys-kpi-card kpi-emerald">
+                    <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Approved Claims</div>
+                        <div class="sys-kpi-value"><?= $stats['approved_count'] ?? 0 ?></div>
+                        <div class="sys-kpi-sub">Confirmed OT</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="stat-card">
-                    <div class="stat-number"><?= $stats['rejected_count'] ?? 0 ?></div>
-                    <div class="stat-label">Rejected Claims</div>
+                <div class="sys-kpi-card kpi-rose">
+                    <div class="sys-kpi-icon"><i class="fas fa-times-circle"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Rejected Claims</div>
+                        <div class="sys-kpi-value"><?= $stats['rejected_count'] ?? 0 ?></div>
+                        <div class="sys-kpi-sub">Declined requests</div>
+                    </div>
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="stat-card">
-                    <div class="stat-number"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
-                    <div class="stat-label">Total Approved Hours</div>
+                <div class="sys-kpi-card kpi-blue">
+                    <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                    <div class="sys-kpi-body">
+                        <div class="sys-kpi-label">Total Approved Hours</div>
+                        <div class="sys-kpi-value"><?= round($stats['total_approved_hours'] ?? 0, 1) ?></div>
+                        <div class="sys-kpi-sub">Logged OT hours</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -422,7 +451,7 @@ include 'header.php';
         <!-- Status Filter Tabs & Filter Controls -->
         <div class="card mb-4 border-0 shadow-sm">
             <div class="card-body py-2">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex flex-wrap flex-xl-nowrap justify-content-between align-items-center gap-2">
                     <div class="status-filter">
                         <ul class="nav nav-tabs border-0 mb-0">
                             <li class="nav-item">
@@ -449,11 +478,11 @@ include 'header.php';
                     </div>
 
                     <!-- Filter Controls Form -->
-                    <form method="GET" action="" class="d-flex flex-wrap align-items-center gap-2 m-0" id="filterForm">
+                    <form method="GET" action="" class="d-flex flex-wrap flex-xl-nowrap align-items-center gap-2 m-0" id="filterForm">
                         <!-- Type Filter -->
                         <div class="d-flex align-items-center gap-1">
                             <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
-                            <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                            <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                                 <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
                                 <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                                 <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
@@ -463,7 +492,7 @@ include 'header.php';
                         <!-- Status Filter -->
                         <div class="d-flex align-items-center gap-1">
                             <label class="small text-muted fw-bold mb-0 text-nowrap">Status:</label>
-                            <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                            <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                                 <option value="all" <?= $status_filter == 'all' ? 'selected' : '' ?>>All Status</option>
                                 <option value="pending" <?= $status_filter == 'pending' ? 'selected' : '' ?>>Pending</option>
                                 <option value="approved" <?= $status_filter == 'approved' ? 'selected' : '' ?>>Approved</option>
@@ -474,7 +503,7 @@ include 'header.php';
                         <!-- Employee Filter -->
                         <div class="d-flex align-items-center gap-1">
                             <label class="small text-muted fw-bold mb-0 text-nowrap">Employee:</label>
-                            <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 135px;" onchange="this.form.submit()">
+                            <select name="employee" class="form-select form-select-sm" style="width: auto; min-width: 120px; max-width: 160px;" onchange="this.form.submit()">
                                 <option value="all">All Employees</option>
                                 <?php foreach ($employee_list as $emp): ?>
                                     <option value="<?= htmlspecialchars($emp['employee_username']) ?>" <?= $employee_filter == $emp['employee_username'] ? 'selected' : '' ?>>
@@ -486,7 +515,7 @@ include 'header.php';
                     <!-- Month Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap">Month:</label>
-                        <select name="month" class="form-select form-select-sm" style="width: auto; min-width: 100px;" onchange="this.form.submit()">
+                        <select name="month" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                             <option value="all" <?= $month_filter == 'all' ? 'selected' : '' ?>>All Months</option>
                             <?php
                             $months_list = ['1'=>'January','2'=>'February','3'=>'March','4'=>'April','5'=>'May','6'=>'June','7'=>'July','8'=>'August','9'=>'September','10'=>'October','11'=>'November','12'=>'December'];
@@ -607,9 +636,12 @@ include 'header.php';
                                    ORDER BY la.from_date DESC, la.id DESC";
                             
                             $result = $mysqli->query($query);
-                            
-                            if ($result && $result->num_rows > 0) {
-                                while ($row = $result->fetch_assoc()) {
+                        $table_total_minutes = 0;
+
+                        if ($result && $result->num_rows > 0) {
+                            while ($row = $result->fetch_assoc()) {
+                                $th_parts = explode('.', number_format((float)($row['total_hours'] ?? 0), 2, '.', ''));
+                                $table_total_minutes += ((int)$th_parts[0] * 60) + (int)$th_parts[1];
                                     $type_label = str_replace('_', ' ', $row['request_type']);
                                     $ot_date = date('d-M-Y', strtotime($row['from_date']));
                                     $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
@@ -715,8 +747,17 @@ include 'header.php';
                                 echo '<tr><td colspan="' . $colspan . '" class="text-center py-4 text-muted">No OT claims found.</td></tr>';
                             }
                             ?>
-                        </tbody>
-                    </table>
+                                            </tbody>
+                    <?php if ($result && $result->num_rows > 0): ?>
+                    <tfoot>
+                        <tr class="table-light fw-bold">
+                            <td colspan="6" class="text-end">Total</td>
+                            <td><span class="badge bg-primary"><?= sprintf('%d.%02d', intdiv($table_total_minutes, 60), $table_total_minutes % 60) ?> hrs</span></td>
+                            <td colspan="5"></td>
+                        </tr>
+                    </tfoot>
+                    <?php endif; ?>
+                </table>
                 </div>
             </div>
         </div>

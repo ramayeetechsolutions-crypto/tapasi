@@ -8,6 +8,11 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start(); 
 }
 
+$chkMiscCol = $mysqli->query("SHOW COLUMNS FROM `journal_master` LIKE 'misc'");
+if ($chkMiscCol && $chkMiscCol->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `journal_master` ADD COLUMN `misc` VARCHAR(500) NULL AFTER `month`");
+}
+
 // Helper functions
 if (!function_exists('h')) {
     function h($s) { 
@@ -169,7 +174,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 foreach ($rows as $k => $r) {
                     if ($k === 0) continue; // Skip Header Row
 
-                    // Columns: Client, Team, WK_NEW Journals, Year_Volume_Issue, Pubcode, ISSN, Month
+                    // Columns: Client, Team, WK_NEW Journals, Year_Volume_Issue, Pubcode, ISSN, Month, Misc
                     $client_raw = trim($r[0] ?? '');
                     $team_raw = trim($r[1] ?? '');
                     $wk_new_journals = trim($r[2] ?? '');
@@ -177,6 +182,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                     $pubcode = trim($r[4] ?? '');
                     $issn = trim($r[5] ?? '');
                     $month = trim($r[6] ?? '');
+                    $misc = trim($r[7] ?? '');
 
                     // Skip if essential data is missing
                     if (empty($client_raw) || empty($wk_new_journals)) {
@@ -221,8 +227,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
                     if (!$exists) {
                         // Insert new record
-                        $insertStmt = $mysqli->prepare("INSERT INTO journal_master (client_id, team_id, wk_new_journals, year_volume_issue, pubcode, issn, month, status, created_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-                        $insertStmt->bind_param("iissssss", $client_id, $team_id, $wk_new_journals, $year_volume_issue, $pubcode, $issn, $month, $status);
+                        $insertStmt = $mysqli->prepare("INSERT INTO journal_master (client_id, team_id, wk_new_journals, year_volume_issue, pubcode, issn, month, misc, status, created_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                        $insertStmt->bind_param("iisssssss", $client_id, $team_id, $wk_new_journals, $year_volume_issue, $pubcode, $issn, $month, $misc, $status);
                         
                         if ($insertStmt->execute()) {
                             $imported_count++;
@@ -233,8 +239,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                         $insertStmt->close();
                     } else {
                         // Update existing record
-                        $updateStmt = $mysqli->prepare("UPDATE journal_master SET team_id = ?, year_volume_issue = ?, issn = ?, month = ?, updated_date = NOW() WHERE id = ?");
-                        $updateStmt->bind_param("isssi", $team_id, $year_volume_issue, $issn, $month, $row_id);
+                        $updateStmt = $mysqli->prepare("UPDATE journal_master SET team_id = ?, year_volume_issue = ?, issn = ?, month = ?, misc = ?, updated_date = NOW() WHERE id = ?");
+                        $updateStmt->bind_param("issssi", $team_id, $year_volume_issue, $issn, $month, $misc, $row_id);
                         
                         if ($updateStmt->execute()) {
                             $updated_count++;
@@ -276,6 +282,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $issn = trim($_POST['issn'] ?? '');
         $month = trim($_POST['month'] ?? '');
         $status = trim($_POST['status'] ?? 'Active');
+        $misc = trim($_POST['existing_misc'] ?? '');
+
+        if (isset($_FILES['misc_file']) && $_FILES['misc_file']['error'] === UPLOAD_ERR_OK && !empty($_FILES['misc_file']['name'])) {
+            $uploadDir = __DIR__ . '/uploads/journal_misc/';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0775, true);
+            }
+            $origName = basename($_FILES['misc_file']['name']);
+            $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $origName);
+            $destPath = $uploadDir . $safeName;
+            if (move_uploaded_file($_FILES['misc_file']['tmp_name'], $destPath)) {
+                $misc = 'uploads/journal_misc/' . $safeName;
+            }
+        }
         
         if (empty($client_name_input)) {
             redirect_with(['msg' => 'Client Name is required.', 'type' => 'danger']);
@@ -320,8 +340,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             }
             $check_stmt->close();
             
-            $stmt = $mysqli->prepare("INSERT INTO journal_master (client_id, team_id, wk_new_journals, year_volume_issue, pubcode, issn, month, status, created_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-            $stmt->bind_param("iissssss", $client_id, $team_id, $wk_new_journals, $year_volume_issue, $pubcode, $issn, $month, $status);
+            $stmt = $mysqli->prepare("INSERT INTO journal_master (client_id, team_id, wk_new_journals, year_volume_issue, pubcode, issn, month, misc, status, created_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+            $stmt->bind_param("iisssssss", $client_id, $team_id, $wk_new_journals, $year_volume_issue, $pubcode, $issn, $month, $misc, $status);
             
             if ($stmt->execute()) {
                 redirect_with(['msg' => "Journal entry for '$client_name_input' added successfully", 'type' => 'success']);
@@ -346,8 +366,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 }
                 $check_stmt->close();
                 
-                $stmt = $mysqli->prepare("UPDATE journal_master SET client_id = ?, team_id = ?, wk_new_journals = ?, year_volume_issue = ?, pubcode = ?, issn = ?, month = ?, status = ?, updated_date = NOW() WHERE id = ?");
-                $stmt->bind_param("iissssssi", $client_id, $team_id, $wk_new_journals, $year_volume_issue, $pubcode, $issn, $month, $status, $id);
+                $stmt = $mysqli->prepare("UPDATE journal_master SET client_id = ?, team_id = ?, wk_new_journals = ?, year_volume_issue = ?, pubcode = ?, issn = ?, month = ?, misc = ?, status = ?, updated_date = NOW() WHERE id = ?");
+                $stmt->bind_param("iisssssssi", $client_id, $team_id, $wk_new_journals, $year_volume_issue, $pubcode, $issn, $month, $misc, $status, $id);
                 
                 if ($stmt->execute()) {
                     redirect_with(['msg' => "Journal entry updated successfully", 'type' => 'success']);
@@ -415,7 +435,7 @@ $editEntry = null;
 if ($mode === 'edit') {
     $id = (int)($_GET['id'] ?? 0);
     if ($id > 0) {
-        $stmt = $mysqli->prepare("SELECT jm.id, jm.client_id, jm.team_id, jm.wk_new_journals, jm.year_volume_issue, jm.pubcode, jm.issn, jm.month, jm.status, jm.created_date, jm.updated_date, cm.client_name, cm.team_client_name, cm.company_name, tm.team_name FROM journal_master jm JOIN client_master cm ON jm.client_id = cm.client_id LEFT JOIN team_master tm ON jm.team_id = tm.team_id WHERE jm.id = ?");
+        $stmt = $mysqli->prepare("SELECT jm.id, jm.client_id, jm.team_id, jm.wk_new_journals, jm.year_volume_issue, jm.pubcode, jm.issn, jm.month, jm.misc, jm.status, jm.created_date, jm.updated_date, cm.client_name, cm.team_client_name, cm.company_name, tm.team_name FROM journal_master jm JOIN client_master cm ON jm.client_id = cm.client_id LEFT JOIN team_master tm ON jm.team_id = tm.team_id WHERE jm.id = ?");
         $stmt->bind_param("i", $id);
         $stmt->execute();
         $editEntry = $stmt->get_result()->fetch_assoc();
@@ -437,7 +457,7 @@ if (!in_array($sort, $allowed_sorts)) {
 }
 
 // Build query
-$sql = "SELECT jm.id, jm.client_id, jm.team_id, jm.wk_new_journals, jm.year_volume_issue, jm.pubcode, jm.issn, jm.month, jm.status, jm.created_date, jm.updated_date, 
+$sql = "SELECT jm.id, jm.client_id, jm.team_id, jm.wk_new_journals, jm.year_volume_issue, jm.pubcode, jm.issn, jm.month, jm.misc, jm.status, jm.created_date, jm.updated_date, 
                cm.client_name, cm.team_client_name, cm.company_name, tm.team_name 
         FROM journal_master jm 
         JOIN client_master cm ON jm.client_id = cm.client_id
@@ -640,10 +660,11 @@ $months = getMonths();
 
         <div class="card">
             <div class="card-body">
-                <form method="post" autocomplete="off">
+                <form method="post" autocomplete="off" enctype="multipart/form-data">
                     <input type="hidden" name="action" value="<?= $mode ?>">
                     <?php if($mode === 'edit'): ?>
                     <input type="hidden" name="id" value="<?= (int)($editEntry['id'] ?? 0) ?>">
+                    <input type="hidden" name="existing_misc" value="<?= h($editEntry['misc'] ?? '') ?>">
                     <?php endif; ?>
 
                     <div class="row">
@@ -693,6 +714,19 @@ $months = getMonths();
                                 <label for="month" class="form-label">Date / Month</label>
                                 <input type="date" class="form-control" id="month" name="month" 
                                        value="<?= isset($editEntry['month']) ? h($editEntry['month']) : '' ?>">
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="misc_file" class="form-label">Misc (Outlook, PDF, etc.)</label>
+                                <input type="file" class="form-control" id="misc_file" name="misc_file"
+                                       accept=".msg,.eml,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.zip">
+                                <?php if(!empty($editEntry['misc'])): ?>
+                                    <small class="text-muted d-block mt-1">
+                                        Current: <a href="<?= h($editEntry['misc']) ?>" target="_blank"><?= h(basename($editEntry['misc'])) ?></a>
+                                    </small>
+                                <?php endif; ?>
                             </div>
                         </div>
                         
@@ -799,6 +833,7 @@ $months = getMonths();
                                 <!-- <th>Pubcode</th>
                                 <th>ISSN</th> -->
                                 <th>Month & Year</th>
+                                <th>Misc</th>
                                 <th width="100">Status</th>
                                 <th width="120" class="text-center">Actions</th>
                             </tr>
@@ -832,6 +867,20 @@ $months = getMonths();
             <td>
                 <?= !empty($row['month']) ? h($row['month']) : '<span class="text-muted">—</span>' ?>
             </td>
+            <!-- Misc Column -->
+            <td>
+                <?php if(!empty($row['misc'])): ?>
+                    <?php if(strpos($row['misc'], 'uploads/journal_misc/') === 0): ?>
+                        <a href="<?= h($row['misc']) ?>" target="_blank" class="btn btn-sm btn-outline-primary" title="<?= h(basename($row['misc'])) ?>">
+                            <i class="fas fa-paperclip me-1"></i> <?= h(basename($row['misc'])) ?>
+                        </a>
+                    <?php else: ?>
+                        <?= h($row['misc']) ?>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <span class="text-muted">—</span>
+                <?php endif; ?>
+            </td>
             <!-- Status Column -->
             <td>
                 <form method="post" style="display:inline;">
@@ -859,7 +908,7 @@ $months = getMonths();
         </tr>
         <?php endwhile; ?>
     <?php else: ?>
-        <tr><td colspan="7" class="text-center py-5">No entries found</td></tr>
+        <tr><td colspan="9" class="text-center py-5">No entries found</td></tr>
     <?php endif; ?>
 </tbody>
                         <!-- <tbody>
@@ -1003,6 +1052,7 @@ $months = getMonths();
                                 <li><strong>Pubcode</strong> - Optional</li>
                                 <li><strong>ISSN</strong> - Optional</li>
                                 <li><strong>Month</strong> - Optional</li>
+                                <li><strong>Misc</strong> - Optional</li>
                             </ol>
                             
                             <div class="border-top pt-2 mt-2">
@@ -1117,10 +1167,10 @@ $months = getMonths();
 
         // Download sample CSV formatted for Journals
         function downloadSample() {
-            const sampleContent = "Client,Team,WK_NEW Journals,Year_Volume_Issue,Pubcode,ISSN,Month\n" +
-                                 "WK,XML,Journal of Nursing Science and Professional Practice,2024_01_01,NSPP,6666-9999,January\n" +
-                                 "WK,XML,Current Trends in Dentistry,2024_01_01,CTID,7777-3333,February\n" +
-                                 "WK,XML,Journal of Orthopaedic Trauma and Reconstruction,2024_01_01,ORTR,6666-5555,March";
+            const sampleContent = "Client,Team,WK_NEW Journals,Year_Volume_Issue,Pubcode,ISSN,Month,Misc\n" +
+                                 "WK,XML,Journal of Nursing Science and Professional Practice,2024_01_01,NSPP,6666-9999,January,sample.pdf\n" +
+                                 "WK,XML,Current Trends in Dentistry,2024_01_01,CTID,7777-3333,February,mail.msg\n" +
+                                 "WK,XML,Journal of Orthopaedic Trauma and Reconstruction,2024_01_01,ORTR,6666-5555,March,notes.docx";
             
             const blob = new Blob([sampleContent], { type: 'text/csv' });
             const url = window.URL.createObjectURL(blob);

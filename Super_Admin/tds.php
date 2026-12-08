@@ -438,6 +438,10 @@ $years = range($current_year - 2, $current_year + 1);
         .commission-card { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
         .client-card { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
         .total-card { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        html body .sys-kpi-card.kpi-indigo { background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%) !important; background-color: #f3e8ff !important; }
+        html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+        html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
+        html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
     </style>
 </head>
 <body>

@@ -572,21 +572,29 @@ if ($row = $result->fetch_assoc()) {
             <!-- Left Side Navigation -->
             <nav class="main-nav" id="mainNav">
                 <?php
-                $masterPages = ['job_master.php', 'process_master.php', 'team_view.php', 'add_team_member.php'];
+                $masterPages = ['job_master.php', 'process_master.php', 'pubcode.php', 'team_view.php', 'add_team_member.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'target_executive.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['client_report.php', 'team_count_report.php', 'xml_weekly_report.php', 'error_entry_wk.php', 'error_entry_uq.php'];
-                $xmlPages = ['uq_summary.php', 'xml_clients.php', 'xml_unique_start.php', 'upload_xml.php', 'pubcode.php'];
+                $xmlPages = ['uq_summary.php', 'xml_clients.php', 'xml_unique_start.php', 'upload_xml.php'];
                 ?>
                 <ul class="nav-menu">
-                    <li><a href="dashboard_tl.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li>
+                        <a href="#" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="dashboard_tl.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> UQ Dashboard</a></li>
+                            <li><a href="#"><i class="fas fa-tachometer-alt"></i> WK Dashboard</a></li>
+                        </ul>
+                    </li>
 
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $masterPages) ? 'active' : '' ?>"><i class="fas fa-sitemap"></i> Master</a>
                         <ul class="nav-dropdown">
                             <li><a href="job_master.php" class="<?= $currentPage === 'job_master.php' ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Job</a></li>
                             <li><a href="process_master.php" class="<?= $currentPage === 'process_master.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Process</a></li>
+                            <li><a href="#"><i class="fas fa-layer-group"></i> Placement</a></li>
+                            <li><a href="pubcode.php" class="<?= $currentPage === 'pubcode.php' ? 'active' : '' ?>"><i class="fas fa-code"></i> WK Pubcode</a></li>
                             <!-- <li>
                                 <a class="nav-link <?= $currentPage === 'template_master.php' ? 'active' : '' ?>" href="template_master.php">
                                     <i class="fa fa-line-chart"></i> Template Master
@@ -633,7 +641,7 @@ if ($row = $result->fetch_assoc()) {
                             <?php if ($is_tl): ?>
                                 <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
                                 <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
-                                <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> OT Approvals</a></li>
+                                <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approval</a></li>
                             <?php else: ?>
                                 <li><a href="target_executive.php" class="<?= $currentPage === 'target_executive.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Production Entry</a></li>
                             <?php endif; ?>
@@ -650,43 +658,6 @@ if ($row = $result->fetch_assoc()) {
                             <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
                         </ul>
                     </li>
-                    <li>
-                        <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Reports</a>
-                        <ul class="nav-dropdown">
-                            <li><a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
-                            <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Production Report</a></li>
-                            <?php if ($is_tl): ?>
-                            <li><a href="xml_weekly_report.php"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
-                            <?php endif; ?>
-                            <!-- <li>
-                                <a class="nav-link" href="xml_report.php">
-                                    <i class="fa fa-line-chart"></i> Graphical Reports
-                                </a>
-                            </li> -->
-                            <li>
-    <a class="dropdown-item <?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>" href="error_entry_wk.php">
-        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (WK)
-    </a>
-</li>
-
-<li>
-    <a class="dropdown-item <?= $currentPage === 'error_entry_uq.php' ? 'active' : '' ?>" href="error_entry_uq.php">
-        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (UQ)
-    </a>
-</li>
-                            <!-- <li>
-                                <a class="nav-link" href="error_entry.php">
-                                    <i class="fa fa-calculator"></i> Error Log
-                                </a>
-                            </li> -->
-                            <!--li>
-                                <a class="nav-link" href="error_view_sales.php">
-                                    <i class="fa fa-calculator"></i> Error Log (Sales)
-                                </a>
-                            </li-->
-                        </ul>
-                    </li>
-
                     <!-- UPDATED XML JOBS SECTION -->
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $xmlPages) ? 'active' : '' ?>"><i class="fas fa-cogs"></i> XML Jobs</a>
@@ -729,12 +700,6 @@ if ($row = $result->fetch_assoc()) {
                                 </a>
                                 <ul class="nav-sub-dropdown">
                                     <li>
-                                        <a href="pubcode.php" class="<?= $currentPage === 'pubcode.php' ? 'active' : '' ?>">
-                                            <i class="fas fa-code"></i> WK Pubcode
-                                        </a>
-                                    </li>
-                                  
-                                    <li>
                                         <a href="#">
                                             <i class="fas fa-sitemap"></i> WK Process
                                         </a>
@@ -768,6 +733,43 @@ if ($row = $result->fetch_assoc()) {
                                 </a>
                             </li-->
 
+                        </ul>
+                    </li>
+
+                    <li>
+                        <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Reports</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
+                            <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Production Report</a></li>
+                            <?php if ($is_tl): ?>
+                            <li><a href="xml_weekly_report.php"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
+                            <?php endif; ?>
+                            <!-- <li>
+                                <a class="nav-link" href="xml_report.php">
+                                    <i class="fa fa-line-chart"></i> Graphical Reports
+                                </a>
+                            </li> -->
+                            <li>
+    <a class="dropdown-item <?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>" href="error_entry_wk.php">
+        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (WK)
+    </a>
+</li>
+
+<li>
+    <a class="dropdown-item <?= $currentPage === 'error_entry_uq.php' ? 'active' : '' ?>" href="error_entry_uq.php">
+        <i class="fas fa-calculator me-2 text-muted"></i> Error Log (UQ)
+    </a>
+</li>
+                            <!-- <li>
+                                <a class="nav-link" href="error_entry.php">
+                                    <i class="fa fa-calculator"></i> Error Log
+                                </a>
+                            </li> -->
+                            <!--li>
+                                <a class="nav-link" href="error_view_sales.php">
+                                    <i class="fa fa-calculator"></i> Error Log (Sales)
+                                </a>
+                            </li-->
                         </ul>
                     </li>
 

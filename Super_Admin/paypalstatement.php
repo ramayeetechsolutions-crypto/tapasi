@@ -195,6 +195,9 @@ foreach($paypal_transactions as $transaction) {
     .remarks-cell:hover { overflow: visible; white-space: normal; background: #f8f9fa; }
     .table-responsive { max-height: 70vh; }
     .card-header { background-color: #f8f9fa; font-weight: 600; }
+    html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+    html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
     </style>
 </head>
 <body>

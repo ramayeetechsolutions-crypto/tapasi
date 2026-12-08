@@ -376,6 +376,107 @@ $stmt->close();
 
 require 'header.php';
 ?>
+<style>
+    html body .sys-kpi-card.kpi-slate { --kpi-accent: #8b5cf6; --kpi-accent-end: #7c3aed; --kpi-sub-color: #7c3aed; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%) !important; background-color: #f5f3ff !important; }
+    html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+    html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+    html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
+    .uq-image-page .uq-table {
+        border-collapse: separate !important;
+        border-spacing: 0 !important;
+        table-layout: fixed !important;
+        width: max-content !important;
+        min-width: 100% !important;
+    }
+    .uq-image-page .uq-table thead {
+        position: static !important;
+    }
+    .uq-image-page .uq-table thead th {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 100 !important;
+        background: #6c757d !important;
+        background-color: #6c757d !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.2) !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+        border-bottom: 1px solid #5a6268 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        box-sizing: border-box !important;
+    }
+    .uq-image-page .uq-table thead th:first-child {
+        border-left: 1px solid rgba(255, 255, 255, 0.2) !important;
+    }
+    .uq-image-page .uq-table tbody td {
+        border-right: 1px solid #e2e8f0 !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+        box-sizing: border-box !important;
+    }
+    .uq-image-page .uq-table tbody td:first-child {
+        border-left: 1px solid #e2e8f0 !important;
+    }
+    .uq-image-page .uq-table thead th:nth-child(1),
+    .uq-image-page .uq-table tbody td:nth-child(1) {
+        width: 60px !important; min-width: 60px !important; max-width: 60px !important;
+        position: sticky !important; left: 0 !important;
+    }
+    .uq-image-page .uq-table thead th:nth-child(2),
+    .uq-image-page .uq-table tbody td:nth-child(2) {
+        width: 155px !important; min-width: 155px !important; max-width: 155px !important;
+        position: sticky !important; left: 60px !important;
+        white-space: nowrap !important;
+    }
+    .uq-image-page .uq-table thead th:nth-child(3),
+    .uq-image-page .uq-table tbody td:nth-child(3) {
+        width: 165px !important; min-width: 165px !important; max-width: 165px !important;
+        position: sticky !important; left: 215px !important;
+        white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; overflow: hidden !important;
+    }
+    .uq-image-page .uq-table thead th:nth-child(4),
+    .uq-image-page .uq-table tbody td:nth-child(4) {
+        width: 175px !important; min-width: 175px !important; max-width: 175px !important;
+        position: sticky !important; left: 380px !important;
+        white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; overflow: hidden !important;
+        box-shadow: 2px 0 6px rgba(15, 23, 42, 0.08) !important;
+    }
+    .uq-image-page .uq-table thead th:nth-child(5),
+    .uq-image-page .uq-table tbody td:nth-child(5) { width: 120px !important; min-width: 120px !important; }
+    .uq-image-page .uq-table thead th:nth-child(6),
+    .uq-image-page .uq-table tbody td:nth-child(6) { width: 140px !important; min-width: 140px !important; }
+    .uq-image-page .uq-table thead th:nth-child(7),
+    .uq-image-page .uq-table tbody td:nth-child(7),
+    .uq-image-page .uq-table td.col-path {
+        width: 210px !important; min-width: 210px !important; max-width: 210px !important;
+        white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; overflow: hidden !important;
+    }
+    .uq-image-page .uq-table thead th:nth-child(8),
+    .uq-image-page .uq-table tbody td:nth-child(8) { width: 150px !important; min-width: 150px !important; }
+    .uq-image-page .uq-table thead th:nth-child(9),
+    .uq-image-page .uq-table tbody td:nth-child(9) { width: 150px !important; min-width: 150px !important; }
+    .uq-image-page .uq-table thead th:nth-child(10),
+    .uq-image-page .uq-table tbody td:nth-child(10) { width: 150px !important; min-width: 150px !important; }
+    .uq-image-page .uq-table thead th:nth-child(11),
+    .uq-image-page .uq-table tbody td:nth-child(11) { width: 165px !important; min-width: 165px !important; }
+    .uq-image-page .uq-table thead th:nth-child(12),
+    .uq-image-page .uq-table tbody td:nth-child(12) { width: 160px !important; min-width: 160px !important; }
+    .uq-image-page .uq-table thead th:nth-child(13),
+    .uq-image-page .uq-table tbody td:nth-child(13) { width: 130px !important; min-width: 130px !important; }
+    .uq-image-page .uq-table thead th:nth-child(-n+4) {
+        z-index: 120 !important;
+        top: 0 !important;
+        overflow: hidden !important;
+        white-space: nowrap !important;
+        background: #6c757d !important;
+        background-color: #6c757d !important;
+    }
+    .uq-image-page .uq-table tbody td:nth-child(-n+4) {
+        z-index: 3 !important;
+        background-color: #ffffff !important;
+    }
+    .uq-image-page .uq-table tbody tr:hover td:nth-child(-n+4) {
+        background-color: #f8fafc !important;
+    }
+</style>
 <div class="container-fluid px-4 py-3 uq-image-page">
     <div class="page-title-container">
         <h4><i class="fas fa-clipboard-check"></i> UQ XML Process</h4>
