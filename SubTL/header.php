@@ -497,6 +497,10 @@ if ($result && $row = $result->fetch_assoc()) {
                         <ul class="nav-dropdown">
                             <li><a href="job_master.php" class="<?= $currentPage === 'job_master.php' ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Job</a></li>
                             <li><a href="process_master.php" class="<?= $currentPage === 'process_master.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Process</a></li>
+                            <li><a href="#"><i class="fas fa-layer-group"></i> Placement</a></li>
+                            <?php if (in_array(strtoupper(trim($_SESSION['username'] ?? '')), ['TPS006', 'TPS021', 'TPS001', 'TPS003'])): ?>
+                            <li><a href="pubcode.php" class="<?= $currentPage === 'pubcode.php' ? 'active' : '' ?>"><i class="fas fa-code"></i> WK Pubcode</a></li>
+                            <?php endif; ?>
                             <li><a href="team_view.php" class="<?= in_array($currentPage, ['team_view.php', 'add_team_member.php']) ? 'active' : '' ?>"><i class="fas fa-users"></i> Team</a></li>
                         </ul>
                     </li>
@@ -527,7 +531,7 @@ if ($result && $row = $result->fetch_assoc()) {
                         <ul class="nav-dropdown">
                             <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
                             <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
-                            <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approval</a></li>
+                            <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approvals</a></li>
                         </ul>
                     </li>
                     <!-- System Dropdown -->

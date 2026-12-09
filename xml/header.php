@@ -641,7 +641,7 @@ if ($row = $result->fetch_assoc()) {
                             <?php if ($is_tl): ?>
                                 <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
                                 <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
-                                <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approval</a></li>
+                                <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approvals</a></li>
                             <?php else: ?>
                                 <li><a href="target_executive.php" class="<?= $currentPage === 'target_executive.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Production Entry</a></li>
                             <?php endif; ?>
