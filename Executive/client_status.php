@@ -342,9 +342,9 @@ foreach ($all_rows as $row) {
     <div class="card mb-3 shadow-sm">
         <div class="card-body py-3">
             <form method="get" id="clientStatusForm" class="row g-2 align-items-end">
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label small mb-1 fw-semibold text-danger">Filter: Client</label>
-                    <select name="client" id="clientSelect" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="client" id="clientSelect" class="form-select form-select-sm">
                         <option value="">All Clients</option>
                         <?php foreach ($client_options as $cname): ?>
                             <option value="<?= h($cname) ?>" <?= strcasecmp($selected_client, $cname) === 0 ? 'selected' : '' ?>><?= h($cname) ?></option>
@@ -353,7 +353,7 @@ foreach ($all_rows as $row) {
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">Department</label>
-                    <select name="dept" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="dept" class="form-select form-select-sm">
                         <option value="">All Departments</option>
                         <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP', 'Jobs'] as $d): ?>
                             <option value="<?= $d ?>" <?= $filter_dept === $d ? 'selected' : '' ?>><?= $d ?></option>
@@ -362,7 +362,7 @@ foreach ($all_rows as $row) {
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">Status</label>
-                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
                         <?php foreach (['Need Assign', 'In progress', 'Completed'] as $st): ?>
                             <option value="<?= $st ?>" <?= $filter_status === $st ? 'selected' : '' ?>><?= $st ?></option>
@@ -373,8 +373,9 @@ foreach ($all_rows as $row) {
                     <label class="form-label small mb-1 fw-semibold">Quick Search (Client / Issue / Article)</label>
                     <input type="text" id="quickSearch" class="form-control form-control-sm" placeholder="Type to filter rows..." oninput="filterRowsLive()">
                 </div>
-                <div class="col-md-1 d-flex">
-                    <a href="client_status.php" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-undo me-1"></i> Reset</a>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="client_status.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>

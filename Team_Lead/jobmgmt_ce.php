@@ -734,6 +734,23 @@ html body .sys-kpi-card.kpi-amber {
     background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
     background-color: #fffbeb !important;
 }
+/* Full-cell status fill matching XML Process Status */
+.table tbody tr td:has(.cell-st-completed),
+.table tbody tr:hover td:has(.cell-st-completed) { background-color: #198754 !important; --bs-table-bg: #198754 !important; --bs-table-accent-bg: #198754 !important; box-shadow: inset 0 0 0 9999px #198754 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-need),
+.table tbody tr:hover td:has(.cell-st-need)      { background-color: #0d6efd !important; --bs-table-bg: #0d6efd !important; --bs-table-accent-bg: #0d6efd !important; box-shadow: inset 0 0 0 9999px #0d6efd !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-pending),
+.table tbody tr:hover td:has(.cell-st-pending)   { background-color: #ffc107 !important; --bs-table-bg: #ffc107 !important; --bs-table-accent-bg: #ffc107 !important; box-shadow: inset 0 0 0 9999px #ffc107 !important; color: #212529 !important; }
+.table tbody tr td:has(.cell-st-progress),
+.table tbody tr:hover td:has(.cell-st-progress)  { background-color: #fd7e14 !important; --bs-table-bg: #fd7e14 !important; --bs-table-accent-bg: #fd7e14 !important; box-shadow: inset 0 0 0 9999px #fd7e14 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-completed) .badge,
+.table tbody tr td:has(.cell-st-need) .badge,
+.table tbody tr td:has(.cell-st-pending) .badge,
+.table tbody tr td:has(.cell-st-progress) .badge { background-color: transparent !important; padding: 0 !important; font-size: 0.78rem !important; font-weight: 700 !important; }
+.table tbody tr td:has(.cell-st-completed) .badge, .table tbody tr td:has(.cell-st-completed) small,
+.table tbody tr td:has(.cell-st-need) .badge, .table tbody tr td:has(.cell-st-need) small,
+.table tbody tr td:has(.cell-st-progress) .badge, .table tbody tr td:has(.cell-st-progress) small { color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-pending) .badge, .table tbody tr td:has(.cell-st-pending) small { color: #212529 !important; }
 </style>
 <?php
 function getStatusBadge($status, $username = '', $emp_map = []) {
@@ -741,15 +758,15 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     if (empty($st)) $st = 'Need to Assign';
     
     if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
-        $badge = '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
+        $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
-        $badge = '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+        $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
     } elseif (strcasecmp($st, 'Pending') === 0) {
-        $badge = '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
+        $badge = '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     } else {
         // In Progress / WIP -> Orange
         $label = (strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0) ? 'In Progress' : h($st);
-        $badge = '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
+        $badge = '<span class="badge cell-st-progress" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
     }
     
     // Add user name below the badge if assigned

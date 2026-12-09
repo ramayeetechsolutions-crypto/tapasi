@@ -217,22 +217,43 @@ html body .sys-kpi-card.kpi-amber {
     background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
     background-color: #fffbeb !important;
 }
+/* Full-cell status fill matching XML Process Status */
+.table tbody tr td:has(.cell-st-completed),
+.table tbody tr:hover td:has(.cell-st-completed) { background-color: #198754 !important; --bs-table-bg: #198754 !important; --bs-table-accent-bg: #198754 !important; box-shadow: inset 0 0 0 9999px #198754 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-need),
+.table tbody tr:hover td:has(.cell-st-need)      { background-color: #0d6efd !important; --bs-table-bg: #0d6efd !important; --bs-table-accent-bg: #0d6efd !important; box-shadow: inset 0 0 0 9999px #0d6efd !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-pending),
+.table tbody tr:hover td:has(.cell-st-pending)   { background-color: #ffc107 !important; --bs-table-bg: #ffc107 !important; --bs-table-accent-bg: #ffc107 !important; box-shadow: inset 0 0 0 9999px #ffc107 !important; color: #212529 !important; }
+.table tbody tr td:has(.cell-st-progress),
+.table tbody tr:hover td:has(.cell-st-progress)  { background-color: #fd7e14 !important; --bs-table-bg: #fd7e14 !important; --bs-table-accent-bg: #fd7e14 !important; box-shadow: inset 0 0 0 9999px #fd7e14 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-hold),
+.table tbody tr:hover td:has(.cell-st-hold)      { background-color: #dc3545 !important; --bs-table-bg: #dc3545 !important; --bs-table-accent-bg: #dc3545 !important; box-shadow: inset 0 0 0 9999px #dc3545 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-completed) .badge,
+.table tbody tr td:has(.cell-st-need) .badge,
+.table tbody tr td:has(.cell-st-pending) .badge,
+.table tbody tr td:has(.cell-st-progress) .badge,
+.table tbody tr td:has(.cell-st-hold) .badge { background-color: transparent !important; padding: 0 !important; font-size: 0.78rem !important; font-weight: 700 !important; }
+.table tbody tr td:has(.cell-st-completed) .badge, .table tbody tr td:has(.cell-st-completed) small,
+.table tbody tr td:has(.cell-st-need) .badge, .table tbody tr td:has(.cell-st-need) small,
+.table tbody tr td:has(.cell-st-progress) .badge, .table tbody tr td:has(.cell-st-progress) small,
+.table tbody tr td:has(.cell-st-hold) .badge, .table tbody tr td:has(.cell-st-hold) small { color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-pending) .badge, .table tbody tr td:has(.cell-st-pending) small { color: #212529 !important; }
 </style>
 
 <?php
 function getStatusBadge($status) {
     $st = trim((string)$status);
     if (empty($st) || $st === 'Need to Assign') {
-        return '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+        return '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
     }
     if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
-        return '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
+        return '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     }
     if (strcasecmp($st, 'Pending') === 0) {
-        return '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
+        return '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     }
     $label = (strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0) ? 'In Progress' : h($st);
-    return '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
+    return '<span class="badge cell-st-progress" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
 }
 ?>
 
@@ -408,10 +429,10 @@ function getStatusBadge($status) {
                             
                             <td>
                                 <?php 
-                                    if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
-                                    else if ($row['status'] === 'Hold') echo '<span class="badge bg-danger">Hold</span>';
-                                    else if (empty($row['process_member']) && empty($row['supplements_member'])) echo '<span class="badge bg-primary">Need to Assign</span>';
-                                    else echo '<span class="badge bg-info">In Process</span>';
+                                    if ($row['status'] === 'Completed') echo '<span class="badge cell-st-completed">Completed</span>';
+                                    else if ($row['status'] === 'Hold') echo '<span class="badge cell-st-hold">Hold</span>';
+                                    else if (empty($row['process_member']) && empty($row['supplements_member'])) echo '<span class="badge cell-st-need">Need to Assign</span>';
+                                    else echo '<span class="badge cell-st-progress">In Process</span>';
                                 ?>
                             </td>
 

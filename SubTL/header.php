@@ -484,7 +484,7 @@ if ($result && $row = $result->fetch_assoc()) {
                     $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                     $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                     $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php'];
-                    $jobsPages = ['summary.php', 'client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
+                    $jobsPages = ['summary.php', 'production.php', 'client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                     ?>
                     <li>
                         <a href="<?= $dash_url ?>" class="<?php echo ($currentPage == 'dashboard_exec.php' || $currentPage == 'dashboard_tl.php') ? 'active' : ''; ?>">
@@ -654,6 +654,11 @@ if ($result && $row = $result->fetch_assoc()) {
                             <li>
                                 <a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>">
                                     <i class="fas fa-chart-bar"></i> Summary
+                                </a>
+                            </li>
+                            <li>
+                                <a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-industry"></i> Production
                                 </a>
                             </li>
                             <li>
