@@ -44,6 +44,19 @@ if ($check_ap_job && $check_ap_job->num_rows == 0) {
     $mysqli->query("ALTER TABLE ap_assign ADD COLUMN job_id INT(11) NULL DEFAULT NULL AFTER id");
 }
 
+$suppl2_cols = [
+    'supplements_member_2'     => "VARCHAR(100) DEFAULT NULL AFTER supplements_end_time",
+    'supplements_status_2'     => "VARCHAR(50) DEFAULT 'Need to Assign' AFTER supplements_member_2",
+    'supplements_start_time_2' => "TIME DEFAULT NULL AFTER supplements_status_2",
+    'supplements_end_time_2'   => "TIME DEFAULT NULL AFTER supplements_start_time_2",
+];
+foreach ($suppl2_cols as $col_name => $col_def) {
+    $chk_col = $mysqli->query("SHOW COLUMNS FROM ap_assign LIKE '$col_name'");
+    if ($chk_col && $chk_col->num_rows == 0) {
+        $mysqli->query("ALTER TABLE ap_assign ADD COLUMN `$col_name` $col_def");
+    }
+}
+
 function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES);
 }
@@ -156,6 +169,37 @@ if ($j_res) {
 }
 sort($mail_subjects_list);
 
+// Fetch distinct clients & mail subjects currently present in AP Assign (for filter dropdowns)
+$filter_clients = [];
+$fc_res = $mysqli->query("SELECT DISTINCT client FROM ap_assign WHERE (status != 'Completed' OR status IS NULL) AND client IS NOT NULL AND client != '' ORDER BY client ASC");
+if ($fc_res) {
+    while ($fc = $fc_res->fetch_assoc()) {
+        $db_c = trim($fc['client']);
+        if ($db_c === '') continue;
+        $disp_c = $db_c;
+        $q_cm = $mysqli->query("SELECT team_client_name, client_name FROM client_master WHERE client_name = '" . $mysqli->real_escape_string($db_c) . "' LIMIT 1");
+        if ($q_cm && $q_cm->num_rows > 0) {
+            $cm_row = $q_cm->fetch_assoc();
+            $disp_c = !empty(trim($cm_row['team_client_name'] ?? '')) ? trim($cm_row['team_client_name']) : trim($cm_row['client_name']);
+        }
+        if ($disp_c !== '' && !in_array($disp_c, $filter_clients)) {
+            $filter_clients[] = $disp_c;
+        }
+    }
+    sort($filter_clients);
+}
+
+$filter_mail_subjects = [];
+$fm_res = $mysqli->query("SELECT DISTINCT mail_subject FROM ap_assign WHERE (status != 'Completed' OR status IS NULL) AND mail_subject IS NOT NULL AND mail_subject != '' ORDER BY mail_subject ASC");
+if ($fm_res) {
+    while ($fm = $fm_res->fetch_assoc()) {
+        $val = trim($fm['mail_subject']);
+        if ($val !== '' && !in_array($val, $filter_mail_subjects)) {
+            $filter_mail_subjects[] = $val;
+        }
+    }
+}
+
 // User Info & Team Members
 $current_user_id = $_SESSION['uid'] ?? 0;
 $reporting_manager = '';
@@ -222,12 +266,22 @@ if ($is_uq_team) {
 if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
     header('Content-Type: application/json');
     $id = (int)($_POST['id'] ?? 0);
-    $stage = $_POST['stage'] ?? ''; // 'process' or 'supplements'
+    $stage = $_POST['stage'] ?? ''; // 'process', 'supplements', or 'supplements_2'
     $status = trim($_POST['status'] ?? '');
 
-    $col_status = ($stage === 'process') ? 'process_status' : 'supplements_status';
-    $col_start  = ($stage === 'process') ? 'process_start_time' : 'supplements_start_time';
-    $col_end    = ($stage === 'process') ? 'process_end_time' : 'supplements_end_time';
+    if ($stage === 'process') {
+        $col_status = 'process_status';
+        $col_start  = 'process_start_time';
+        $col_end    = 'process_end_time';
+    } elseif ($stage === 'supplements_2') {
+        $col_status = 'supplements_status_2';
+        $col_start  = 'supplements_start_time_2';
+        $col_end    = 'supplements_end_time_2';
+    } else {
+        $col_status = 'supplements_status';
+        $col_start  = 'supplements_start_time';
+        $col_end    = 'supplements_end_time';
+    }
 
     // Mandatory check for Completed
     if ($status === 'Completed') {
@@ -259,6 +313,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'inline_edit') {
         'date', 'client', 'mail_subject', 'process', 'articles',
         'process_start_time', 'process_end_time',
         'supplements', 'supplements_start_time', 'supplements_end_time',
+        'supplements_start_time_2', 'supplements_end_time_2',
         'note', 'path', 'status', 'remarks',
         'start_time', 'end_time', 'total_hrs', 'dispatch_date', 'tat'
     ];
@@ -310,11 +365,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'inline_edit') {
 if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
     header('Content-Type: application/json');
     $id = (int)($_POST['id'] ?? 0);
-    $type = $_POST['type'] ?? ''; // 'process' or 'supplements'
+    $type = $_POST['type'] ?? ''; // 'process', 'supplements', or 'supplements_2'
     $assigned_to = trim($_POST['assigned_to'] ?? '');
 
-    $col_member = ($type === 'process') ? 'process_member' : 'supplements_member';
-    $col_status = ($type === 'process') ? 'process_status' : 'supplements_status';
+    if ($type === 'process') {
+        $col_member = 'process_member';
+        $col_status = 'process_status';
+    } elseif ($type === 'supplements_2') {
+        $col_member = 'supplements_member_2';
+        $col_status = 'supplements_status_2';
+    } else {
+        $col_member = 'supplements_member';
+        $col_status = 'supplements_status';
+    }
 
     // Auto promote to 'In Progress' if status was 'Need to Assign'
     $query = "UPDATE ap_assign SET 
@@ -359,12 +422,14 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
 }
 
 // Filtering & Searching
-$search          = trim($_GET['search'] ?? '');
-$status_filter   = trim($_GET['status'] ?? '');
-$process_filter  = trim($_GET['process'] ?? '');
-$process_tm      = trim($_GET['process_tm'] ?? '');
-$supplements_tm  = trim($_GET['supplements_tm'] ?? '');
-$sort            = trim($_GET['sort'] ?? 'id');
+$search              = trim($_GET['search'] ?? '');
+$client_filter       = trim($_GET['client_filter'] ?? '');
+$mail_subject_filter = trim($_GET['mail_subject_filter'] ?? '');
+$status_filter       = trim($_GET['status'] ?? '');
+$process_filter      = trim($_GET['process'] ?? '');
+$process_tm          = trim($_GET['process_tm'] ?? '');
+$supplements_tm      = trim($_GET['supplements_tm'] ?? '');
+$sort                = trim($_GET['sort'] ?? 'id');
 
 // Hide completed rows from assign page
 $where = ["(status != 'Completed' OR status IS NULL)"];
@@ -376,6 +441,19 @@ if ($search !== '') {
     $st = "%$search%";
     $params[] = $st; $params[] = $st; $params[] = $st; $params[] = $st; $params[] = $st; $params[] = $st;
     $types .= 'ssssss';
+}
+
+if ($client_filter !== '') {
+    $where[] = "(client = ? OR client IN (SELECT client_name FROM client_master WHERE team_client_name = ?))";
+    $params[] = $client_filter;
+    $params[] = $client_filter;
+    $types .= 'ss';
+}
+
+if ($mail_subject_filter !== '') {
+    $where[] = "mail_subject = ?";
+    $params[] = $mail_subject_filter;
+    $types .= 's';
 }
 
 if (!empty($status_filter)) {
@@ -625,6 +703,28 @@ require 'header.php';
                     <input type="text" name="search" class="form-control form-control-sm" placeholder="Search by Client / Subject..." value="<?= h($search) ?>">
                 </div>
                 <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">Client</label>
+                    <select name="client_filter" class="form-select form-select-sm">
+                        <option value="">All Clients</option>
+                        <?php foreach ($filter_clients as $fc): ?>
+                            <option value="<?= h($fc) ?>" <?= ($client_filter === $fc) ? 'selected' : '' ?>>
+                                <?= h($fc) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">Mail Subject</label>
+                    <select name="mail_subject_filter" class="form-select form-select-sm">
+                        <option value="">All Mail Subjects</option>
+                        <?php foreach ($filter_mail_subjects as $fms): ?>
+                            <option value="<?= h($fms) ?>" <?= ($mail_subject_filter === $fms) ? 'selected' : '' ?>>
+                                <?= h($fms) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
                     <label class="form-label small fw-semibold text-muted mb-1">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
@@ -664,7 +764,7 @@ require 'header.php';
                         <option value="client" <?= ($sort === 'client') ? 'selected' : '' ?>>Client</option>
                     </select>
                 </div>
-                <div class="col-12 mt-2">
+                <div class="col-md-auto d-flex gap-2">
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
@@ -690,7 +790,8 @@ require 'header.php';
                             <th>Article Count</th>
                             <th style="min-width: 170px;">Process Member</th>
                             <th>Supplements</th>
-                            <th style="min-width: 170px;">Suppl. Member</th>
+                            <th style="min-width: 170px;">Suppl. Member 1</th>
+                            <th style="min-width: 170px;">Suppl. Member 2</th>
                             <th>Note</th>
                             <th>Path</th>
                             <th>Status</th>
@@ -863,6 +964,48 @@ require 'header.php';
                                         </div>
                                     </td>
 
+                                    <!-- 8b. Suppl. Member 2 (Assign Cell) -->
+                                    <td>
+                                        <?php 
+                                            $s2_st = $row['supplements_status_2'] ?? 'Need to Assign';
+                                            $s2_badge_cls = ($s2_st === 'Completed') ? 'completed' : (($s2_st === 'In Progress') ? 'in-progress' : '');
+                                        ?>
+                                        <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; height: 22px;"
+                                                onchange="updateStageStatus(<?= $row['id'] ?>, 'supplements_2', this.value)">
+                                            <option value="Need to Assign" <?= ($s2_st === 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
+                                            <option value="In Progress" <?= ($s2_st === 'In Progress') ? 'selected' : '' ?>>In Progress</option>
+                                            <option value="Completed" <?= ($s2_st === 'Completed') ? 'selected' : '' ?>>Completed</option>
+                                        </select>
+
+                                        <?php if (!empty($row['supplements_member_2'])): ?>
+                                            <div class="tm-badge <?= $s2_badge_cls ?> mb-1">
+                                                <i class="fas fa-check-circle"></i> <?= h($row['supplements_member_2']) ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
+                                                onchange="assignTM(<?= $row['id'] ?>, 'supplements_2', this.value)">
+                                            <option value=""><?= !empty($row['supplements_member_2']) ? 'Change Suppl. TM' : 'Assign Suppl. TM' ?></option>
+                                            <?php foreach ($tms as $tm): ?>
+                                                <option value="<?= h($tm['employee_username']) ?>" <?= (($row['supplements_member_2'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
+                                                    <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+
+                                        <!-- One-Click Time Stamp (No dropdown popup) -->
+                                        <div class="d-flex gap-1 mt-1">
+                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
+                                                   value="<?= !empty($row['supplements_start_time_2']) ? date('H:i', strtotime($row['supplements_start_time_2'])) : '' ?>" 
+                                                   placeholder="--:--" readonly 
+                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'supplements_start_time_2', this)">
+                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
+                                                   value="<?= !empty($row['supplements_end_time_2']) ? date('H:i', strtotime($row['supplements_end_time_2'])) : '' ?>" 
+                                                   placeholder="--:--" readonly 
+                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'supplements_end_time_2', this)">
+                                        </div>
+                                    </td>
+
                                     <!-- 9. Note (Editable) -->
                                     <td>
                                         <input type="text" class="form-control form-control-sm editable-input" style="width: 120px;"
@@ -956,7 +1099,7 @@ require 'header.php';
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="19" class="text-center py-4 text-muted">
+                                <td colspan="20" class="text-center py-4 text-muted">
                                     <i class="fas fa-layer-group fa-2x mb-2 d-block"></i>
                                     No AP entries found. Click "Add AP Job" to create your first entry.
                                 </td>
