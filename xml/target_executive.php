@@ -30,6 +30,51 @@ if ($result->num_rows > 0) {
 }
 $stmt->close();
 
+// Ensure daily_production_remarks_xml table exists (stores 1 remark + lock status per employee per date)
+$mysqli->query("CREATE TABLE IF NOT EXISTS `daily_production_remarks_xml` (
+    `id` INT(11) NOT NULL AUTO_INCREMENT,
+    `tm_id` INT(11) NOT NULL,
+    `target_date` DATE NOT NULL,
+    `remarks` TEXT DEFAULT NULL,
+    `is_locked` TINYINT(1) NOT NULL DEFAULT 1,
+    `submitted_by` VARCHAR(50) DEFAULT NULL,
+    `submitted_at` DATETIME DEFAULT NULL,
+    `unlocked_by` VARCHAR(50) DEFAULT NULL,
+    `unlocked_at` DATETIME DEFAULT NULL,
+    `updated_by` VARCHAR(50) DEFAULT NULL,
+    `updated_at` DATETIME DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uniq_tm_date` (`tm_id`, `target_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+$user_role_session = $_SESSION['role_name'] ?? '';
+$is_tl_user = in_array($user_role_session, ['TL', 'Sub TL']);
+
+// Helper to check if a date entry is locked for an employee
+function isProductionLocked($mysqli, $tm_id, $date) {
+    $st = $mysqli->prepare("SELECT is_locked FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
+    if ($st) {
+        $st->bind_param("is", $tm_id, $date);
+        $st->execute();
+        $res = $st->get_result();
+        if ($r = $res->fetch_assoc()) {
+            $st->close();
+            return ((int)$r['is_locked'] === 1);
+        }
+        $st->close();
+    }
+    // Fallback for legacy entries saved before remarks table existed
+    $st2 = $mysqli->prepare("SELECT id FROM daily_achieved_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
+    if ($st2) {
+        $st2->bind_param("is", $tm_id, $date);
+        $st2->execute();
+        $has_rows = $st2->get_result()->num_rows > 0;
+        $st2->close();
+        return $has_rows;
+    }
+    return false;
+}
+
 // Helper functions
 function h($s) { 
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); 
@@ -42,48 +87,64 @@ $target_date = $_GET['target_date'] ?? date('Y-m-d');
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_production') {
     $post_date = $_POST['target_date'];
     $completed_counts = $_POST['completed_counts'] ?? [];
-    
-    $mysqli->begin_transaction();
-    try {
-        foreach ($completed_counts as $proc_id => $achieved) {
-            $proc_id = (int)$proc_id;
-            $achieved = trim($achieved);
-            
-            // If empty, treat as 0
-            $achieved_val = ($achieved === '') ? 0 : (int)$achieved;
-            
-            if ($achieved_val >= 0) {
-                // Check if a daily production record already exists for THIS DATE in the NEW TABLE
-                $check_stmt = $mysqli->prepare("SELECT id FROM daily_achieved_xml WHERE tm_id = ? AND process_id = ? AND target_date = ?");
-                $check_stmt->bind_param("iis", $current_user_id, $proc_id, $post_date);
-                $check_stmt->execute();
-                $res = $check_stmt->get_result();
+    $post_remarks = trim($_POST['remarks'] ?? '');
+
+    if (!$is_tl_user && isProductionLocked($mysqli, $current_user_id, $post_date)) {
+        $error_message = "This production entry is already submitted and locked. Please contact your Team Leader to unlock it for editing.";
+    } else {
+        $mysqli->begin_transaction();
+        try {
+            foreach ($completed_counts as $proc_id => $achieved) {
+                $proc_id = (int)$proc_id;
+                $achieved = trim($achieved);
                 
-                if ($res->num_rows > 0) {
-                    // Update existing daily achieved record
-                    $row = $res->fetch_assoc();
-                    $upd_stmt = $mysqli->prepare("UPDATE daily_achieved_xml SET achieved_target = ? WHERE id = ?");
-                    $upd_stmt->bind_param("ii", $achieved_val, $row['id']);
-                    $upd_stmt->execute();
-                    $upd_stmt->close();
-                } else {
-                    // Insert new daily achieved record into the NEW TABLE
-                    if ($achieved_val > 0) {
-                        $ins_stmt = $mysqli->prepare("INSERT INTO daily_achieved_xml (tm_id, process_id, achieved_target, target_date, entry_date, status) VALUES (?, ?, ?, ?, NOW(), 'Active')");
-                        $ins_stmt->bind_param("iiis", $current_user_id, $proc_id, $achieved_val, $post_date);
-                        $ins_stmt->execute();
-                        $ins_stmt->close();
+                // If empty, treat as 0
+                $achieved_val = ($achieved === '') ? 0 : (int)$achieved;
+                
+                if ($achieved_val >= 0) {
+                    // Check if a daily production record already exists for THIS DATE in the NEW TABLE
+                    $check_stmt = $mysqli->prepare("SELECT id FROM daily_achieved_xml WHERE tm_id = ? AND process_id = ? AND target_date = ?");
+                    $check_stmt->bind_param("iis", $current_user_id, $proc_id, $post_date);
+                    $check_stmt->execute();
+                    $res = $check_stmt->get_result();
+                    
+                    if ($res->num_rows > 0) {
+                        // Update existing daily achieved record
+                        $row = $res->fetch_assoc();
+                        $upd_stmt = $mysqli->prepare("UPDATE daily_achieved_xml SET achieved_target = ? WHERE id = ?");
+                        $upd_stmt->bind_param("ii", $achieved_val, $row['id']);
+                        $upd_stmt->execute();
+                        $upd_stmt->close();
+                    } else {
+                        // Insert new daily achieved record into the NEW TABLE
+                        if ($achieved_val > 0) {
+                            $ins_stmt = $mysqli->prepare("INSERT INTO daily_achieved_xml (tm_id, process_id, achieved_target, target_date, entry_date, status) VALUES (?, ?, ?, ?, NOW(), 'Active')");
+                            $ins_stmt->bind_param("iiis", $current_user_id, $proc_id, $achieved_val, $post_date);
+                            $ins_stmt->execute();
+                            $ins_stmt->close();
+                        }
                     }
+                    $check_stmt->close();
                 }
-                $check_stmt->close();
             }
+
+            // Save single remark for this date and auto-lock entry
+            $rem_stmt = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, remarks, is_locked, submitted_by, submitted_at)
+                                          VALUES (?, ?, ?, 1, ?, NOW())
+                                          ON DUPLICATE KEY UPDATE remarks = VALUES(remarks), is_locked = 1, submitted_by = VALUES(submitted_by), submitted_at = NOW()");
+            if ($rem_stmt) {
+                $rem_stmt->bind_param("isss", $current_user_id, $post_date, $post_remarks, $current_user);
+                $rem_stmt->execute();
+                $rem_stmt->close();
+            }
+
+            $mysqli->commit();
+            $formatted_date = date('d M Y', strtotime($post_date));
+            $success_message = "Your completed job counts for {$formatted_date} have been saved and locked successfully!";
+        } catch (Exception $e) {
+            $mysqli->rollback();
+            $errors[] = "Error saving production: " . $e->getMessage();
         }
-        $mysqli->commit();
-        $formatted_date = date('d M Y', strtotime($post_date));
-        $success_message = "Your completed job counts for {$formatted_date} have been saved successfully!";
-    } catch (Exception $e) {
-        $mysqli->rollback();
-        $errors[] = "Error saving production: " . $e->getMessage();
     }
 }
 
@@ -144,6 +205,23 @@ while ($row = $res_daily->fetch_assoc()) {
     $my_data[$row['process_id']]['achieved'] = $row['achieved_target'];
 }
 $stmt_daily->close();
+
+// 3. Fetch single Remarks & Lock status for Selected Date
+$existing_remarks = '';
+$has_remark_row = false;
+$is_locked = isProductionLocked($mysqli, $current_user_id, $target_date);
+$st_rem = $mysqli->prepare("SELECT remarks FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
+if ($st_rem) {
+    $st_rem->bind_param("is", $current_user_id, $target_date);
+    $st_rem->execute();
+    $res_rem = $st_rem->get_result();
+    if ($r_rem = $res_rem->fetch_assoc()) {
+        $existing_remarks = $r_rem['remarks'] ?? '';
+        $has_remark_row = true;
+    }
+    $st_rem->close();
+}
+$can_edit = $is_tl_user || !$is_locked;
 
 $pageTitle = "Daily Production Entry";
 require 'header.php';
@@ -316,6 +394,12 @@ require 'header.php';
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
+        <?php if (!empty($error_message)): ?>
+            <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i><?= h($error_message) ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <?php endif; ?>
 
         <!-- Top Panel: Date Filter & User Info -->
         <div class="filter-panel">
@@ -324,13 +408,24 @@ require 'header.php';
                 <span class="text-muted small">Enter your completed jobs for the selected date.</span>
             </div>
             
-            <form method="get" class="d-flex align-items-center gap-3">
-                <div>
-                    <label class="text-muted small fw-bold text-uppercase mb-1 d-block">Select Date</label>
-                    <input type="date" name="target_date" class="form-control fw-bold shadow-sm" 
-                           value="<?= h($target_date) ?>" onchange="this.form.submit()">
-                </div>
-            </form>
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <?php if (!$can_edit): ?>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                        <i class="fas fa-lock me-1"></i> Submitted (View Only)
+                    </span>
+                <?php elseif ($has_remark_row && !$is_locked): ?>
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
+                        <i class="fas fa-unlock me-1"></i> Unlocked by TL for Editing
+                    </span>
+                <?php endif; ?>
+                <form method="get" class="d-flex align-items-center gap-3">
+                    <div>
+                        <label class="text-muted small fw-bold text-uppercase mb-1 d-block">Select Date</label>
+                        <input type="date" name="target_date" class="form-control fw-bold shadow-sm" 
+                               value="<?= h($target_date) ?>" onchange="this.form.submit()">
+                    </div>
+                </form>
+            </div>
         </div>
 
         <!-- Main Data Grid -->
@@ -376,9 +471,10 @@ require 'header.php';
                                 <input type="number" 
                                        name="completed_counts[<?= $proc_id ?>]" 
                                        value="<?= $achieved > 0 ? $achieved : '' ?>" 
-                                       class="target-input count-input" 
+                                       class="target-input count-input <?= !$can_edit ? 'bg-light text-muted' : '' ?>" 
                                        min="0"
-                                       placeholder="0">
+                                       placeholder="0"
+                                       <?= !$can_edit ? 'readonly' : '' ?>>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -391,16 +487,35 @@ require 'header.php';
                         </tr>
                     </tbody>
                 </table>
+
+                <!-- Single Remarks Field -->
+                <div class="p-3 border-top bg-white">
+                    <label class="form-label fw-bold text-dark small text-uppercase mb-1">
+                        <i class="fas fa-comment-alt me-1 text-primary"></i> Remarks
+                    </label>
+                    <input type="text" name="remarks" class="form-control <?= !$can_edit ? 'bg-light text-muted' : '' ?>" 
+                           maxlength="500"
+                           value="<?= h($existing_remarks) ?>" 
+                           placeholder="Enter remarks for this date (optional)..."
+                           <?= !$can_edit ? 'readonly' : '' ?>>
+                </div>
                 
                 <!-- Bottom Action Bar -->
                 <div class="action-footer">
-                    <div class="text-muted small">
-                        <i class="fas fa-info-circle me-1 text-primary"></i> 
-                        Update your counts and click save. Leave blank if no jobs were completed.
-                    </div>
-                    <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm">
-                        <i class="fas fa-save me-2"></i> Save Production
-                    </button>
+                    <?php if ($can_edit): ?>
+                        <div class="text-muted small">
+                            <i class="fas fa-info-circle me-1 text-primary"></i> 
+                            Update your counts and remarks, then click save. Once saved, it will be locked.
+                        </div>
+                        <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm">
+                            <i class="fas fa-save me-2"></i> Save Production
+                        </button>
+                    <?php else: ?>
+                        <div class="text-success small fw-semibold">
+                            <i class="fas fa-lock me-1"></i> 
+                            Production entry is submitted and locked (View Only). Contact your Team Leader if any changes are required.
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </form>

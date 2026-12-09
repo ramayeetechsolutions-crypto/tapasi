@@ -474,6 +474,23 @@ while ($row = $achieved_res->fetch_assoc()) {
     $employee_achieved[$row['tm_id']] = $row['total_achieved'];
 }
 
+// 3b. Fetch Employee Production Remarks for the selected week
+$employee_prod_remarks = [];
+$chk_rem_tbl = $mysqli->query("SHOW TABLES LIKE 'daily_production_remarks_xml'");
+if ($chk_rem_tbl && $chk_rem_tbl->num_rows > 0) {
+    $rem_sql = "SELECT tm_id, target_date, remarks, submitted_by, submitted_at
+                FROM daily_production_remarks_xml
+                WHERE target_date BETWEEN '$start_date' AND '$end_date'
+                  AND remarks IS NOT NULL AND TRIM(remarks) != ''
+                ORDER BY target_date DESC, id DESC";
+    $rem_res = $mysqli->query($rem_sql);
+    if ($rem_res) {
+        while ($r = $rem_res->fetch_assoc()) {
+            $employee_prod_remarks[$r['tm_id']][] = $r;
+        }
+    }
+}
+
 // 4. Fetch Errors (Fixed Week Match & mapping by Name)
 $formatted_week = sprintf("%02d", $week); // converts 7 to '07'
 $error_sql = "SELECT error_made_by,
@@ -1074,7 +1091,17 @@ if (!empty($employee_id)) {
                                         <input type="text" class="form-control form-control-sm text-center" name="leave[<?= h($emp['employee_username']) ?>]" value="0" style="width: 44px; min-width: 44px; padding: 0.15rem 0.25rem; font-size: 0.75rem; margin: 0 auto;">
                                     </td>
                                     <td class="p-1">
-                                        <input type="text" class="form-control form-control-sm" name="remarks[<?= h($emp['employee_username']) ?>]" placeholder="Enter remarks..." style="width: 100%; min-width: 85px; padding: 0.15rem 0.35rem; font-size: 0.75rem;">
+                                        <?php if (!empty($employee_prod_remarks[$emp['employee_id']])): ?>
+                                            <?php foreach ($employee_prod_remarks[$emp['employee_id']] as $pr): ?>
+                                                <div class="border rounded bg-light p-1 mb-1 text-start" style="font-size: 0.72rem; line-height: 1.3;">
+                                                    <div class="text-dark fw-semibold"><?= h($pr['remarks']) ?></div>
+                                                    <div class="text-muted">By: <?= h($pr['submitted_by'] ?: $emp['employee_username']) ?></div>
+                                                    <div class="text-muted"><?= !empty($pr['submitted_at']) ? date('d-M-y h:i', strtotime($pr['submitted_at'])) : date('d-M-y', strtotime($pr['target_date'])) ?></div>
+                                                </div>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <span class="text-muted">—</span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
