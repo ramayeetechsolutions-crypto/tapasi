@@ -587,16 +587,159 @@ if ($results->num_rows > 0) {
 }
 .mini-kpi .count { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
 .mini-kpi .label { font-size: 0.66rem; opacity: 0.92; white-space: nowrap; }
-table td { vertical-align: middle; padding: 4px 6px; white-space: nowrap; font-size: 0.82rem; }
-.table thead th {
-    background-color: #707981 !important;
+table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-size: 0.66rem; }
+#jobTable {
+    table-layout: auto;
+    margin-bottom: 0;
+}
+#jobTable thead th {
+    background-color: #5e6b77 !important;
     font-weight: bold;
-    font-size: 0.78rem;
+    font-size: 0.60rem !important;
     text-transform: uppercase;
-    letter-spacing: 0.025em;
+    letter-spacing: 0.01em;
     color: white !important;
-    padding: 0.5rem 0.45rem;
-    border: 1px solid #5a6268 !important;
+    padding: 3px 3px !important;
+    border: 1px solid #495057 !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+    white-space: normal !important;
+    line-height: 1.1 !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+#jobTable tbody td {
+    font-size: 0.66rem !important;
+    padding: 2px 3px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap;
+}
+#jobTable .badge {
+    font-size: 0.60rem !important;
+    padding: 1px 4px !important;
+}
+
+/* Compact column widths */
+#jobTable th:nth-child(1), #jobTable td:nth-child(1),
+#jobTable th:nth-child(2), #jobTable td:nth-child(2),
+#jobTable th:nth-child(3), #jobTable td:nth-child(3),
+#jobTable th:nth-child(16), #jobTable td:nth-child(16) {
+    max-width: 56px;
+    min-width: 48px;
+    text-align: center;
+}
+#jobTable th:nth-child(19), #jobTable td:nth-child(19) {
+    white-space: nowrap !important;
+    text-align: center;
+}
+#jobTable th:nth-child(4), #jobTable td:nth-child(4) {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#jobTable th:nth-child(5), #jobTable td:nth-child(5),
+#jobTable th:nth-child(6), #jobTable td:nth-child(6) {
+    max-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#jobTable th:nth-child(7), #jobTable td:nth-child(7),
+#jobTable th:nth-child(8), #jobTable td:nth-child(8),
+#jobTable th:nth-child(9), #jobTable td:nth-child(9),
+#jobTable th:nth-child(10), #jobTable td:nth-child(10),
+#jobTable th:nth-child(17), #jobTable td:nth-child(17),
+#jobTable th:nth-child(18), #jobTable td:nth-child(18) {
+    max-width: 38px;
+    min-width: 28px;
+    text-align: center;
+}
+#jobTable th:nth-child(11), #jobTable td:nth-child(11) {
+    max-width: 52px;
+    text-align: center;
+}
+
+/* Sticky columns 1..6 (LE Comp. Date through Articles) */
+#jobTable thead th:nth-child(-n+6) {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 30 !important;
+    background-color: #5e6b77 !important;
+}
+#jobTable tbody td:nth-child(-n+6) {
+    position: sticky !important;
+    z-index: 10 !important;
+}
+#jobTable tbody tr:nth-child(odd) td:nth-child(-n+6) {
+    background-color: #ffffff !important;
+}
+#jobTable tbody tr:nth-child(even) td:nth-child(-n+6) {
+    background-color: #f2f4f6 !important;
+}
+#jobTable tbody tr:hover td:nth-child(-n+6) {
+    background-color: #e2e8f0 !important;
+}
+#jobTable thead th:nth-child(6),
+#jobTable tbody td:nth-child(6) {
+    border-right: 2px solid #94a3b8 !important;
+    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Client name in blue text */
+#jobTable tbody td.client-name-cell {
+    color: #0d6efd !important;
+    font-weight: 600;
+}
+
+/* EQN column: compact width + pink fill */
+#jobTable th.eqn-col,
+#jobTable td.eqn-cell {
+    min-width: 34px !important;
+    width: 34px !important;
+    text-align: center !important;
+}
+#jobTable tbody tr td.eqn-cell,
+#jobTable tbody tr:hover td.eqn-cell {
+    background-color: #fbcfe8 !important;
+    --bs-table-bg: #fbcfe8 !important;
+    --bs-table-accent-bg: #fbcfe8 !important;
+    box-shadow: inset 0 0 0 9999px #fbcfe8 !important;
+    color: #831843 !important;
+    font-weight: 700 !important;
+}
+
+/* Path column: green fill */
+#jobTable tbody tr td.path-cell,
+#jobTable tbody tr:hover td.path-cell {
+    background-color: #198754 !important;
+    --bs-table-bg: #198754 !important;
+    --bs-table-accent-bg: #198754 !important;
+    box-shadow: inset 0 0 0 9999px #198754 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    text-align: center !important;
+}
+
+/* Stage columns (CE, LE, TS, QC): full cell fill for Completed (green) and In Progress (orange) */
+#jobTable tbody tr td.stage-cell-completed,
+#jobTable tbody tr:hover td.stage-cell-completed {
+    background-color: #198754 !important;
+    --bs-table-bg: #198754 !important;
+    --bs-table-accent-bg: #198754 !important;
+    box-shadow: inset 0 0 0 9999px #198754 !important;
+    color: #ffffff !important;
+}
+#jobTable tbody tr td.stage-cell-progress,
+#jobTable tbody tr:hover td.stage-cell-progress {
+    background-color: #fd7e14 !important;
+    --bs-table-bg: #fd7e14 !important;
+    --bs-table-accent-bg: #fd7e14 !important;
+    box-shadow: inset 0 0 0 9999px #fd7e14 !important;
+    color: #ffffff !important;
+}
+#jobTable tbody tr td.stage-cell-completed *,
+#jobTable tbody tr td.stage-cell-progress * {
+    color: #ffffff !important;
 }
 
 /* --- Vibrant Color Scheme --- */
@@ -604,9 +747,9 @@ table td { vertical-align: middle; padding: 4px 6px; white-space: nowrap; font-s
     background-color: #FF6347; 
     color: white; 
     font-weight: 600;
-    border-radius: 12px;
-    padding: 0.3em 0.8em;
-    font-size: 0.9em;
+    border-radius: 10px;
+    padding: 2px 6px;
+    font-size: 0.66rem;
     display: inline-block;
 }
 
@@ -614,9 +757,9 @@ table td { vertical-align: middle; padding: 4px 6px; white-space: nowrap; font-s
     background-color: #009688; 
     color: white; 
     font-weight: 600;
-    border-radius: 12px;
-    padding: 0.3em 0.8em;
-    font-size: 0.9em;
+    border-radius: 10px;
+    padding: 2px 6px;
+    font-size: 0.66rem;
     display: inline-block;
 }
 
@@ -624,38 +767,10 @@ table td { vertical-align: middle; padding: 4px 6px; white-space: nowrap; font-s
     background-color: #FFA500; 
     color: white; 
     font-weight: 600;
-    border-radius: 12px;
-    padding: 0.3em 0.8em;
-    font-size: 0.9em;
+    border-radius: 10px;
+    padding: 2px 6px;
+    font-size: 0.66rem;
     display: inline-block;
-}
-
-/* Date and time styling */
-table td {
-    font-size: 0.85rem;
-}
-
-.badge {
-    font-size: 0.75rem;
-}
-
-/* Ensure proper spacing for date columns */
-table th:nth-child(2),
-table td:nth-child(2),
-table th:nth-child(8),
-table td:nth-child(8),
-table th:nth-child(11),
-table td:nth-child(11),
-table th:nth-child(14),
-table td:nth-child(14),
-table th:nth-child(17),
-table td:nth-child(17),
-table th:nth-child(25),
-table td:nth-child(25),
-table th:nth-child(26),
-table td:nth-child(26) {
-    white-space: nowrap;
-    min-width: 120px;
 }
 
 /* Dashboard Cards */
@@ -831,21 +946,27 @@ html body .mini-kpi.card-ts-pages {
                     <label class="form-label small mb-0">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-1">
+                <div class="col-md-2">
                     <label class="form-label small mb-0">Sort</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="j.job_date" <?=$sort==='j.job_date'?'selected':''?>>Date</option>
-                        <option value="client_name" <?=$sort==='client_name'?'selected':''?>>Client</option>
-                        <option value="journal_issue" <?=$sort==='journal_issue'?'selected':''?>>Issue</option>
-                        <option value="process" <?=$sort==='process'?'selected':''?>>Process</option>
-                        <option value="qc.dispatch_date" <?=$sort==='qc.dispatch_date'?'selected':''?>>Dispatch</option>
-                    </select>
+                    <div class="d-flex gap-1">
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="j.job_date" <?=$sort==='j.job_date'?'selected':''?>>Date</option>
+                            <option value="client_name" <?=$sort==='client_name'?'selected':''?>>Client</option>
+                            <option value="journal_issue" <?=$sort==='journal_issue'?'selected':''?>>Issue</option>
+                            <option value="process" <?=$sort==='process'?'selected':''?>>Process</option>
+                            <option value="qc.dispatch_date" <?=$sort==='qc.dispatch_date'?'selected':''?>>Dispatch</option>
+                        </select>
+                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                            <option value="DESC" <?=$dir==='DESC'?'selected':''?>>DESC</option>
+                            <option value="ASC" <?=$dir==='ASC'?'selected':''?>>ASC</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="col-md-2 d-flex gap-1">
-                    <button class="btn btn-primary btn-sm flex-grow-1 text-nowrap" type="submit">
-                        <i class="fas fa-filter me-1"></i> Apply
+                <div class="col-md-1 d-flex gap-1">
+                    <button class="btn btn-primary btn-sm flex-grow-1 text-nowrap px-2" type="submit">
+                        <i class="fas fa-filter"></i> Apply
                     </button>
-                    <a href="job_management.php" class="btn btn-outline-secondary btn-sm text-nowrap">
+                    <a href="job_management.php" class="btn btn-outline-secondary btn-sm text-nowrap px-2">
                         <i class="fas fa-undo"></i>
                     </a>
                 </div>
@@ -867,7 +988,7 @@ html body .mini-kpi.card-ts-pages {
                         <th>Journal</th>
                         <th>Articles</th>
                         <th>Pages</th>
-                        <th>EQN</th>
+                        <th class="eqn-col">EQN</th>
                         <th>Images</th>
                         <th>Tables</th>
                         <th>Process</th>
@@ -916,14 +1037,14 @@ html body .mini-kpi.card-ts-pages {
                             <?php 
 $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' || ($row['le_status_button'] ?? '') === 'Moved'));
 ?>
-<td><?= ($le_is_done_flag && !empty($row['le_moved_date'])) ? formatDateOnly(substr($row['le_moved_date'],0,10),'d-m-Y') : '—' ?></td>
-                            <td><?= !empty($row['ce_date']) ? formatDateOnly(substr($row['ce_date'],0,10),'d-m-Y') : '—' ?></td>
-                            <td><?= formatDateTime($row['job_date'], 'd-m-Y') ?></td>
-                            <td><?=h($row['team_client_name'] ?: $row['client_name'])?></td>
-                            <td><?=h($row['journal_issue'])?></td>
-                            <td><?=h($row['article'])?></td>
+<td><?= ($le_is_done_flag && !empty($row['le_moved_date'])) ? formatDateOnly(substr($row['le_moved_date'],0,10),'d M') : '—' ?></td>
+                            <td><?= !empty($row['ce_date']) ? formatDateOnly(substr($row['ce_date'],0,10),'d M') : '—' ?></td>
+                            <td><?= formatDateTime($row['job_date'], 'd M') ?></td>
+                            <td class="client-name-cell" title="<?=h($row['team_client_name'] ?: $row['client_name'])?>"><?=h($row['team_client_name'] ?: $row['client_name'])?></td>
+                            <td title="<?=h($row['journal_issue'])?>"><?=h($row['journal_issue'])?></td>
+                            <td title="<?=h($row['article'])?>"><?=h($row['article'])?></td>
                             <td><?= h(pickVal($row['pages'])) ?></td>
-                            <td><?= h(pickVal($row['pag_eq'], $row['le_eq'], $row['ce_eq'])) ?></td>
+                            <td class="eqn-cell"><?= h(pickVal($row['pag_eq'], $row['le_eq'], $row['ce_eq'])) ?></td>
                             <td><?= h(pickVal($row['images'], $row['le_images'], $row['ce_images'])) ?></td>
                             <td><?= h(pickVal($row['tables_count'], $row['le_tables'], $row['ce_tables'])) ?></td>
 
@@ -931,53 +1052,75 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <td><span class="badge bg-secondary"><?= h($row['process'] ?? '—') ?></span></td>
 
                             <!-- CE -->
-                            <td>
-                            <?php if (in_array('CE', $required_stages)):
-                                $ce_st = $row['ce_status'] ?? 'Need to Assign'; 
+                            <?php
+                                $ce_required = in_array('CE', $required_stages);
+                                $ce_st = $ce_required ? ($row['ce_status'] ?? 'Need to Assign') : '';
+                                $ce_cell_cls = $ce_required ? (isStageDone($ce_st) ? 'stage-cell-completed' : ($ce_st === 'In Progress' ? 'stage-cell-progress' : '')) : '';
+                            ?>
+                            <td class="<?= $ce_cell_cls ?>">
+                            <?php if ($ce_required):
                                 $ce_emp = !empty($row['assigned_to_content']) ? $row['assigned_to_content'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
                             ?>
                                 <div class="fw-bold"><?= h(nameOf($ce_emp, $emp_map) ?: '—') ?></div>
-                                <span class="badge mt-1 <?= isStageDone($ce_st) ? 'bg-success' : ($ce_st === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>"><?= h($ce_st) ?></span>
+                                <?php if (!isStageDone($ce_st) && $ce_st !== 'In Progress'): ?>
+                                    <span class="badge mt-1 bg-secondary"><?= h($ce_st) ?></span>
+                                <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>
                             </td>
 
                             <!-- LE -->
-                            <td>
-                            <?php if (in_array('LE', $required_stages)):
-                                $le_st = $row['le_status'] ?? 'Need to Assign'; 
-                                $le_completed_now = (isStageDone($le_st) && ($row['process'] !== 'CE' || ($row['le_status_button'] ?? '') === 'Moved'));
+                            <?php
+                                $le_required = in_array('LE', $required_stages);
+                                $le_st = $le_required ? ($row['le_status'] ?? 'Need to Assign') : '';
+                                $le_completed_now = $le_required && (isStageDone($le_st) && ($row['process'] !== 'CE' || ($row['le_status_button'] ?? '') === 'Moved'));
+                                $le_in_progress_now = $le_required && !$le_completed_now && ($le_st === 'In Progress' || isStageDone($le_st));
+                                $le_cell_cls = $le_completed_now ? 'stage-cell-completed' : ($le_in_progress_now ? 'stage-cell-progress' : '');
                             ?>
+                            <td class="<?= $le_cell_cls ?>">
+                            <?php if ($le_required): ?>
                                 <div class="fw-bold"><?= h(nameOf(($row['assigned_to_le'] ?: $row['le_done_by']), $emp_map) ?: '—') ?></div>
                                 <?php if (!empty($row['assigned_to_le_qc'])): ?>
-                                    <div class="small text-muted">LE-QC: <?= h(nameOf($row['assigned_to_le_qc'], $emp_map)) ?></div>
+                                    <div class="small">LE-QC: <?= h(nameOf($row['assigned_to_le_qc'], $emp_map)) ?></div>
                                 <?php endif; ?>
-                                <span class="badge mt-1 <?= $le_completed_now ? 'bg-success' : ($le_st === 'In Progress' || isStageDone($le_st) ? 'bg-warning' : 'bg-secondary') ?>">
-                                    <?= $le_completed_now ? 'Completed' : ($le_st === 'Need to Assign' ? 'Need to Assign' : 'In Progress') ?>
-                                </span>
+                                <?php if (!$le_completed_now && !$le_in_progress_now): ?>
+                                    <span class="badge mt-1 bg-secondary">Need to Assign</span>
+                                <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>
                             </td>
 
                             <!-- PAG -->
-                            <td>
-                            <?php if (in_array('PAG', $required_stages)):
-                                $pag_st = $row['pag_status'] ?? 'Need to Assign'; 
+                            <?php
+                                $pag_required = in_array('PAG', $required_stages);
+                                $pag_st = $pag_required ? ($row['pag_status'] ?? 'Need to Assign') : '';
+                                $pag_cell_cls = $pag_required ? (isStageDone($pag_st) ? 'stage-cell-completed' : ($pag_st === 'In Progress' ? 'stage-cell-progress' : '')) : '';
+                            ?>
+                            <td class="<?= $pag_cell_cls ?>">
+                            <?php if ($pag_required):
                                 $pag_emp = !empty($row['assigned_to_pag']) ? $row['assigned_to_pag'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''));
                             ?>
                                 <div class="fw-bold"><?= h(nameOf($pag_emp, $emp_map) ?: '—') ?></div>
-                                <span class="badge mt-1 <?= isStageDone($pag_st) ? 'bg-success' : ($pag_st === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>"><?= h($pag_st) ?></span>
+                                <?php if (!isStageDone($pag_st) && $pag_st !== 'In Progress'): ?>
+                                    <span class="badge mt-1 bg-secondary"><?= h($pag_st) ?></span>
+                                <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>
                             </td>
 
                             <!-- QC -->
-                            <td>
-                            <?php if (in_array('QC', $required_stages)):
-                                $qc_st = $row['qc_status'] ?? 'Need to Assign'; ?>
+                            <?php
+                                $qc_required = in_array('QC', $required_stages);
+                                $qc_st = $qc_required ? ($row['qc_status'] ?? 'Need to Assign') : '';
+                                $qc_cell_cls = $qc_required ? (isStageDone($qc_st) ? 'stage-cell-completed' : ($qc_st === 'In Progress' ? 'stage-cell-progress' : '')) : '';
+                            ?>
+                            <td class="<?= $qc_cell_cls ?>">
+                            <?php if ($qc_required): ?>
                                 <div class="fw-bold"><?= h(nameOf(($row['assigned_to_qc'] ?: $row['qc_done_by']), $emp_map) ?: '—') ?></div>
-                                <span class="badge mt-1 <?= isStageDone($qc_st) ? 'bg-success' : ($qc_st === 'In Progress' ? 'bg-warning' : 'bg-secondary') ?>"><?= h($qc_st) ?></span>
+                                <?php if (!isStageDone($qc_st) && $qc_st !== 'In Progress'): ?>
+                                    <span class="badge mt-1 bg-secondary"><?= h($qc_st) ?></span>
+                                <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>
                             </td>
 
-                            <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
 
                             <?php 
                                 // 1. R-TAT
@@ -1008,7 +1151,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <td>
                                 <?php if (!empty($row['dispatch_date']) && $row['dispatch_date'] != '0000-00-00 00:00:00' && $row['dispatch_date'] != '30-11--0001 00:00'): ?>
                                     <span class="badge bg-success">
-                                        <?= formatDateOnly(substr($row['dispatch_date'],0,10), 'd-m-Y') ?>
+                                        <?= formatDateOnly(substr($row['dispatch_date'],0,10), 'd M') ?>
                                     </span>
                                 <?php else: ?>
                                     <span class="badge bg-secondary">Not Dispatched</span>
@@ -1028,14 +1171,8 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             </td>
                             
                             <!-- Path -->
-                            <td>
-                                <?php if (!empty($row['display_path'])): ?>
-                                    <span class="badge <?= (strtoupper($row['display_path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;">
-                                        <?= h($row['display_path']) ?>
-                                    </span>
-                                <?php else: ?>
-                                    —
-                                <?php endif; ?>
+                            <td class="path-cell">
+                                <?= !empty($row['display_path']) ? h($row['display_path']) : '—' ?>
                             </td>
 
                                                         <!-- 1. Client TAT (Red if > 5 days, green otherwise) -->
@@ -1073,7 +1210,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <td>
                                 <input type="number" min="0" step="1"
                                        class="form-control form-control-sm p-1 text-center"
-                                       style="width: 65px; font-size: 11px;"
+                                       style="width: 40px; font-size: 0.68rem;"
                                        value="<?= ($h_raw !== null && $h_raw !== '') ? (int)$h_raw : '' ?>"
                                        data-base-tat="<?= (int)$st['raw'] ?>"
                                        oninput="updateStageHoliday(this, <?= (int)$row['job_id'] ?>, '<?= $st['field'] ?>', '<?= $badge_id ?>', false)"
@@ -1088,7 +1225,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
 
                             <!-- 7. Week Dropdown -->
                             <td>
-                                <select class="form-select form-select-sm p-1" style="width: 80px; font-size: 11px;" onchange="updateJobField(<?= $row['job_id'] ?>, 'week', this.value)">
+                                <select class="form-select form-select-sm p-1" style="width: 56px; font-size: 0.68rem;" onchange="updateJobField(<?= $row['job_id'] ?>, 'week', this.value)">
                                     <option value="">Select</option>
                                     <?php for($w=1; $w<=53; $w++): 
                                         $w_val = "W".$w;
@@ -1169,6 +1306,12 @@ function exportTableToExcel(tableID, filename=''){
 
       if (isHeader) {
         style += 'background:#495057;color:#ffffff;font-weight:bold;';
+      } else if (cell.classList.contains('stage-cell-completed') || cell.classList.contains('path-cell')) {
+        style += 'background:#198754;color:#ffffff;font-weight:bold;';
+      } else if (cell.classList.contains('stage-cell-progress')) {
+        style += 'background:#fd7e14;color:#ffffff;font-weight:bold;';
+      } else if (cell.classList.contains('eqn-cell')) {
+        style += 'background:#fbcfe8;color:#831843;font-weight:bold;';
       } else {
         var badge = cell.querySelector('.badge, .status-completed, .status-in-progress, .status-need-to-assign');
         if (badge) {
@@ -1200,4 +1343,32 @@ function exportTableToExcel(tableID, filename=''){
   downloadLink.click();
   document.body.removeChild(downloadLink);
 }
+
+function updateStickyColumns() {
+  var table = document.getElementById('jobTable');
+  if (!table) return;
+  var headerRow = table.querySelector('thead tr');
+  if (!headerRow) return;
+  var ths = headerRow.children;
+  var stickyCount = Math.min(6, ths.length);
+  var leftOffsets = [];
+  var cumLeft = 0;
+  for (var i = 0; i < stickyCount; i++) {
+    leftOffsets.push(cumLeft);
+    cumLeft += ths[i].getBoundingClientRect().width;
+  }
+  for (var i = 0; i < stickyCount; i++) {
+    ths[i].style.left = leftOffsets[i] + 'px';
+  }
+  var bodyRows = table.querySelectorAll('tbody tr');
+  for (var r = 0; r < bodyRows.length; r++) {
+    var tds = bodyRows[r].children;
+    if (tds.length < stickyCount) continue;
+    for (var i = 0; i < stickyCount; i++) {
+      tds[i].style.left = leftOffsets[i] + 'px';
+    }
+  }
+}
+document.addEventListener('DOMContentLoaded', updateStickyColumns);
+window.addEventListener('resize', updateStickyColumns);
 </script>

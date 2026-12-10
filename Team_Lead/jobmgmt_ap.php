@@ -238,6 +238,38 @@ html body .sys-kpi-card.kpi-amber {
 .table tbody tr td:has(.cell-st-progress) .badge, .table tbody tr td:has(.cell-st-progress) small,
 .table tbody tr td:has(.cell-st-hold) .badge, .table tbody tr td:has(.cell-st-hold) small { color: #ffffff !important; }
 .table tbody tr td:has(.cell-st-pending) .badge, .table tbody tr td:has(.cell-st-pending) small { color: #212529 !important; }
+.table tbody tr td.client-name-cell,
+#jobTable tbody tr td.client-name-cell {
+    color: #0d6efd !important;
+    font-weight: 600 !important;
+}
+.table-sticky-assign,
+#jobTable.table-sticky-assign {
+    width: auto !important;
+    min-width: 100% !important;
+}
+.table thead th.date-col,
+.table-sticky-assign thead th.date-col,
+#jobTable thead th.date-col {
+    width: 66px !important;
+    min-width: 62px !important;
+    max-width: 70px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 3px !important;
+}
+.table thead th.time-col,
+.table-sticky-assign thead th.time-col,
+#jobTable thead th.time-col {
+    width: 50px !important;
+    min-width: 46px !important;
+    max-width: 54px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
 </style>
 
 <?php
@@ -349,18 +381,18 @@ function getStatusBadge($status) {
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:650px; overflow:auto;">
-                <table class="table table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1800px; border-collapse: separate; border-spacing: 0;">
+                <table class="table table-striped table-bordered align-middle table-sticky-assign" style="width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>S.No</th>
-                            <th>Date</th>
+                            <th class="num-col">S.No</th>
+                            <th class="date-col">Date</th>
                             <th>Client</th>
                             <th>Mail Subject</th>
                             <th>Process</th>
                             <th>Sub Process</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
-                            <th>Article Count</th>
-                            <th>Supplements</th>
+                            <th class="num-col">Article Count</th>
+                            <th class="num-col">Supplements</th>
                             <th>Process TM</th>
                             <th>Suppl. TM 1</th>
                             <th>Suppl. TM 2</th>
@@ -368,11 +400,11 @@ function getStatusBadge($status) {
                             <th>Path</th>
                             <th>Remarks</th>
                             <th>Job Status</th>
-                            <th>Start Time</th>
-                            <th>End Time</th>
-                            <th>Total Hrs</th>
-                            <th>Dispatch Date</th>
-                            <th>TAT (Days)</th>
+                            <th class="time-col">Start Time</th>
+                            <th class="time-col">End Time</th>
+                            <th class="time-col">Total Hrs</th>
+                            <th class="date-col">Dispatch Date</th>
+                            <th class="num-col">TAT (Days)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -398,8 +430,8 @@ function getStatusBadge($status) {
                        ?>
                         <tr>
                             <td><?=$i++?></td>
-                            <td><?= formatDateOnly($row['date'], 'd-m-Y') ?></td>
-                            <td><?=h($row['client'])?></td>
+                            <td><?= formatDateOnly($row['date'], 'd M') ?></td>
+                            <td class="client-name-cell"><?=h($row['client'])?></td>
                             <td><?=h($row['mail_subject'])?></td>
                             <td><span class="badge bg-secondary">AP</span></td>
                             <td><span class="badge bg-secondary"><?=h($row['process'])?></span></td>
@@ -451,7 +483,7 @@ function getStatusBadge($status) {
                             
                             <td><span class="fw-bold"><?= !empty($row['total_hrs']) ? h($row['total_hrs']) : '—' ?></span></td>
 
-                            <td><?= formatDateOnly($row['dispatch_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['dispatch_date'], 'd M') ?></td>
                             <?php
                                 $live_tat = 0;
                                 if (!empty($row['date']) && $row['date'] !== '0000-00-00') {

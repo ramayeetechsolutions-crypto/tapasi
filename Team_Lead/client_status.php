@@ -416,7 +416,7 @@ foreach ($all_rows as $row) {
                             ?>
                             <tr class="data-row">
                                 <td class="text-center text-muted"><?= $idx + 1 ?></td>
-                                <td class="fw-semibold"><?= h($row['client']) ?></td>
+                                <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($row['client']) ?></td>
                                 <td><?= h($row['issue']) ?></td>
                                 <td><?= h($row['articles']) ?></td>
                                 <td class="text-center">

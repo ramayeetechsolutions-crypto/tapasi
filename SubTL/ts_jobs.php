@@ -1153,6 +1153,15 @@ require 'header.php';
             padding-left: 1rem;
             padding-right: 1rem;
         }
+        .table-container .table tbody td.client-name-cell {
+            color: #0d6efd !important;
+            font-weight: 600;
+            white-space: normal !important;
+            word-break: break-word;
+            overflow-wrap: anywhere;
+            max-width: 150px;
+            line-height: 1.25;
+        }
     </style>
 </head>
 <body>
@@ -1495,7 +1504,7 @@ require 'header.php';
                                 <tr>
                                     <td><?= $i; ?></td>
                                     <td><?= formatDate($job['job_date']) ?></td>
-                                    <td><?= h($job['team_client_name'] ?: $job['client_name']) ?></td>
+                                    <td class="client-name-cell"><?= h($job['team_client_name'] ?: $job['client_name']) ?></td>
                                     <td><?= h(!empty($job['journal_issue']) ? $job['journal_issue'] : trim(($job['journal'] ?? '') . ' ' . ($job['issue'] ?? ''))) ?></td>
                                     <td><?= h($job['article']) ?></td>
                                     <td><?= h($job['job_name']) ?></td>

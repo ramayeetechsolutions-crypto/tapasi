@@ -1202,6 +1202,25 @@ if (!empty($team_data)) {
             align-items: center;
             gap: 0.5rem;
         }
+        #prodTabs.nav-pills {
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 8px;
+            gap: 4px;
+            display: inline-flex;
+        }
+        #prodTabs .nav-link {
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #475569;
+            padding: 5px 12px !important;
+        }
+        #prodTabs .nav-link.active {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+        }
     </style>
 </head>
 <body>
@@ -1478,6 +1497,24 @@ if (!empty($team_data)) {
         });
     </script>
     
+    <!-- View Switcher Tabs -->
+    <div class="mb-3">
+        <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#weeklyReportPane" type="button" role="tab">
+                    Weekly Report Data
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#pointsTargetPane" type="button" role="tab">
+                    Points Target Summary (Week <?= $w1 ?>)
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="weeklyReportPane" role="tabpanel">
     <!-- REPORT TABLE -->
     <h5 class="section-title"><i class="fas fa-table text-primary"></i> Weekly Report Data</h5>
     <div class="table-container">
@@ -1605,7 +1642,9 @@ if (!empty($team_data)) {
             </table>
         </div>
     </div>
+        </div>
 
+        <div class="tab-pane fade" id="pointsTargetPane" role="tabpanel">
     <!-- 2ND SMALL BOX: TARGET, DAILY POINTS, DAYS, LEAVE, TOTAL POINTS -->
     <h5 class="section-title"><i class="fas fa-calculator text-primary"></i> Points Target Summary (Week <?= $w1 ?>)</h5>
     <div class="table-container small-box-wrapper">
@@ -1685,6 +1724,8 @@ if (!empty($team_data)) {
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+    </div>
         </div>
     </div>
 

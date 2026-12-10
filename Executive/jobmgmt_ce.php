@@ -751,6 +751,49 @@ html body .sys-kpi-card.kpi-amber {
 .table tbody tr td:has(.cell-st-need) .badge, .table tbody tr td:has(.cell-st-need) small,
 .table tbody tr td:has(.cell-st-progress) .badge, .table tbody tr td:has(.cell-st-progress) small { color: #ffffff !important; }
 .table tbody tr td:has(.cell-st-pending) .badge, .table tbody tr td:has(.cell-st-pending) small { color: #212529 !important; }
+.table tbody tr td.client-name-cell,
+#jobTable tbody tr td.client-name-cell {
+    color: #0d6efd !important;
+    font-weight: 600 !important;
+}
+.table-sticky-assign,
+#jobTable.table-sticky-assign {
+    width: auto !important;
+    min-width: 100% !important;
+}
+.table thead th.date-col,
+.table-sticky-assign thead th.date-col,
+#jobTable thead th.date-col {
+    width: 66px !important;
+    min-width: 62px !important;
+    max-width: 70px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 3px !important;
+}
+.table thead th.time-col,
+.table-sticky-assign thead th.time-col,
+#jobTable thead th.time-col {
+    width: 50px !important;
+    min-width: 46px !important;
+    max-width: 54px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
+.table thead th.compact-num-col,
+.table-sticky-assign thead th.compact-num-col,
+#jobTable thead th.compact-num-col {
+    width: 46px !important;
+    min-width: 42px !important;
+    max-width: 52px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
 </style>
 <?php
 function getStatusBadge($status, $username = '', $emp_map = []) {
@@ -924,36 +967,36 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:650px; overflow:auto;">
-                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" id="jobTable" style="min-width: 2200px; border-collapse: separate; border-spacing: 0;">
+                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" id="jobTable" style="width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>S.No</th>
-                            <th>Rec. Date</th>
-                            <th>CE Comp. Date</th>
+                            <th class="num-col">S.No</th>
+                            <th class="date-col">Rec. Date</th>
+                            <th class="date-col">CE Comp. Date</th>
                             <th>Client</th>
                             <th>Journal</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
-                            <th>EQ</th>
-                            <th>Images</th>
-                            <th>Tables</th>
+                            <th class="compact-num-col">EQ</th>
+                            <th class="compact-num-col">Images</th>
+                            <th class="compact-num-col">Tables</th>
                             <th>Process</th>
-                            <th>Due Date</th>
+                            <th class="date-col">Due Date</th>
                             <th>Remarks</th>
                             <th>CE Status</th>
-                            <th>Word Count</th>
+                            <th class="num-col">Word Count</th>
                             <th>REF Status</th>
-                            <th>REF Count</th>
+                            <th class="num-col">REF Count</th>
                             <th>FQA Status</th>
-                            <th>FQA Count</th>
-                            <th>CE Start</th>
-                            <th>CE End</th>
-                            <th>REF Start</th>
-                            <th>REF End</th>
-                            <th>FQA Start</th>
-                            <th>FQA End</th>
+                            <th class="num-col">FQA Count</th>
+                            <th class="time-col">CE Start</th>
+                            <th class="time-col">CE End</th>
+                            <th class="time-col">REF Start</th>
+                            <th class="time-col">REF End</th>
+                            <th class="time-col">FQA Start</th>
+                            <th class="time-col">FQA End</th>
                             <th>Priority</th>
                             <th>Status</th>
-                            <th>TAT</th>
+                            <th class="num-col">TAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1012,13 +1055,13 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?=$i++?></td>
 
                             <!-- Received Date -->
-                            <td><?= formatDateOnly($row['job_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['job_date'], 'd M') ?></td>
 
                             <!-- CE Completed Date -->
-                            <td><?= formatDateOnly($row['ce_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['ce_date'], 'd M') ?></td>
 
                             <!-- 1. Client -->
-                            <td><?=h($row['team_client_name'] ?: $row['client_name'])?></td>
+                            <td class="client-name-cell"><?=h($row['team_client_name'] ?: $row['client_name'])?></td>
 
                             <!-- Journal -->
                             <td><?php
@@ -1054,7 +1097,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?=h($row['process'])?></span></td>
 
                             <!-- 8. Due Date -->
-                            <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
 
                             <!-- Remarks -->
                             <td>

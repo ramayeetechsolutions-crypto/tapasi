@@ -282,9 +282,9 @@ natcasesort($client_options);
     <div class="card mb-3 shadow-sm">
         <div class="card-body py-3">
             <form method="get" class="row g-2 align-items-end">
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">Client</label>
-                    <select name="client" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="client" class="form-select form-select-sm">
                         <option value="">All Clients</option>
                         <?php foreach ($client_options as $cname): ?>
                             <option value="<?= h($cname) ?>" <?= $filter_client === $cname ? 'selected' : '' ?>><?= h($cname) ?></option>
@@ -293,7 +293,7 @@ natcasesort($client_options);
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">Department</label>
-                    <select name="dept" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="dept" class="form-select form-select-sm">
                         <option value="">All Departments</option>
                         <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP'] as $d): ?>
                             <option value="<?= $d ?>" <?= $filter_dept === $d ? 'selected' : '' ?>><?= $d ?></option>
@@ -302,7 +302,7 @@ natcasesort($client_options);
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">Priority</label>
-                    <select name="priority" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="priority" class="form-select form-select-sm">
                         <option value="">All Priorities</option>
                         <option value="Urgent" <?= $filter_priority === 'Urgent' ? 'selected' : '' ?>>Urgent</option>
                         <option value="Client Priority" <?= $filter_priority === 'Client Priority' ? 'selected' : '' ?>>Client Priority</option>
@@ -310,7 +310,7 @@ natcasesort($client_options);
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small mb-1 fw-semibold">Status</label>
-                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
                         <?php foreach (['Need Assign', 'In progress', 'Completed'] as $st): ?>
                             <option value="<?= $st ?>" <?= $filter_status === $st ? 'selected' : '' ?>><?= $st ?></option>
@@ -321,8 +321,9 @@ natcasesort($client_options);
                     <label class="form-label small mb-1 fw-semibold">Quick Search</label>
                     <input type="text" id="quickSearch" class="form-control form-control-sm" placeholder="Filter table..." oninput="filterRowsLive()">
                 </div>
-                <div class="col-md-1 d-flex">
-                    <a href="client_priority.php" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-undo me-1"></i> Reset</a>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1 text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="client_priority.php" class="btn btn-outline-secondary btn-sm text-nowrap" title="Reset"><i class="fas fa-undo"></i></a>
                 </div>
             </form>
         </div>
@@ -363,7 +364,7 @@ natcasesort($client_options);
                             ?>
                             <tr class="data-row">
                                 <td class="text-center text-muted"><?= $idx + 1 ?></td>
-                                <td class="fw-semibold"><?= h($row['client']) ?></td>
+                                <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($row['client']) ?></td>
                                 <td><?= h($row['issue']) ?></td>
                                 <td><?= h($row['articles']) ?></td>
                                 <td class="text-center"><span class="badge bg-secondary"><?= h($row['department']) ?></span></td>
