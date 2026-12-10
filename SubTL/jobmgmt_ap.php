@@ -87,10 +87,10 @@ if ($results->num_rows > 0) {
     while($row = $results->fetch_assoc()) {
         $final_status = $row['status'] ?? 'In Process';
         
-        if ($row['process_status'] === 'Need to Assign') {
-            $status_counts['Need to Assign']++;
-        } elseif ($final_status === 'Completed') {
+        if ($final_status === 'Completed') {
             $status_counts['Completed']++;
+        } elseif ($final_status !== 'Hold' && empty($row['process_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) {
+            $status_counts['Need to Assign']++;
         } else {
             $status_counts['In Progress']++;
         }
@@ -362,7 +362,8 @@ function getStatusBadge($status) {
                             <th>Article Count</th>
                             <th>Supplements</th>
                             <th>Process TM</th>
-                            <th>Suppl. TM</th>
+                            <th>Suppl. TM 1</th>
+                            <th>Suppl. TM 2</th>
                             <th>Note</th>
                             <th>Path</th>
                             <th>Remarks</th>
@@ -391,6 +392,9 @@ function getStatusBadge($status) {
                            
                            $s_mem = $row['supplements_member'];
                            $s_display = (!empty($s_mem) && isset($emp_map[$s_mem])) ? $emp_map[$s_mem] . ' (' . $s_mem . ')' : $s_mem;
+
+                           $s2_mem = $row['supplements_member_2'] ?? '';
+                           $s2_display = (!empty($s2_mem) && isset($emp_map[$s2_mem])) ? $emp_map[$s2_mem] . ' (' . $s2_mem . ')' : $s2_mem;
                        ?>
                         <tr>
                             <td><?=$i++?></td>
@@ -409,10 +413,16 @@ function getStatusBadge($status) {
                                 <small class="text-success fw-bold"><?=h($p_display)?></small>
                             </td>
 
-                            <!-- Suppl TM -->
+                            <!-- Suppl TM 1 -->
                             <td>
                                 <?= getStatusBadge($row['supplements_status']) ?><br>
                                 <small class="text-success fw-bold"><?=h($s_display)?></small>
+                            </td>
+
+                            <!-- Suppl TM 2 -->
+                            <td>
+                                <?= getStatusBadge($row['supplements_status_2'] ?? 'Need to Assign') ?><br>
+                                <small class="text-success fw-bold"><?=h($s2_display)?></small>
                             </td>
 
                             <td><?=h($row['note'] ?? '—')?></td>
@@ -429,10 +439,10 @@ function getStatusBadge($status) {
                             
                             <td>
                                 <?php 
-                                    if ($row['status'] === 'Completed') echo '<span class="badge cell-st-completed">Completed</span>';
-                                    else if ($row['status'] === 'Hold') echo '<span class="badge cell-st-hold">Hold</span>';
-                                    else if (empty($row['process_member']) && empty($row['supplements_member'])) echo '<span class="badge cell-st-need">Need to Assign</span>';
-                                    else echo '<span class="badge cell-st-progress">In Process</span>';
+                                    if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
+                                    else if ($row['status'] === 'Hold') echo '<span class="badge bg-danger">Hold</span>';
+                                    else if (empty($row['process_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) echo '<span class="badge bg-primary">Need to Assign</span>';
+                                    else echo '<span class="badge" style="background-color: #fd7e14 !important; color: white !important;">In Process</span>';
                                 ?>
                             </td>
 
@@ -453,7 +463,7 @@ function getStatusBadge($status) {
                             <td><span class="badge bg-dark"><?= $live_tat ?> Days</span></td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="20" class="text-center">No AP jobs found.</td></tr>
+                        <tr><td colspan="21" class="text-center">No AP jobs found.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
