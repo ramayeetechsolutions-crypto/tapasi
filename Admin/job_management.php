@@ -272,15 +272,17 @@ require 'header.php';
     <a href="job_management.php?mode=add" class="btn btn-success" style="margin-left: auto !important;"><i class="fa fa-plus"></i> Add Job</a>
 </div>
 
-<div class="d-flex flex-wrap gap-2 mb-3">
-    <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search journal/title/client" style="width:220px;" value="<?= h($q) ?>">
-    <select id="statusSelect" class="form-select form-select-sm" style="width:140px;">
+<div class="card mb-3">
+<div class="card-body p-3">
+<div class="d-flex flex-wrap gap-2 align-items-center">
+    <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Search journal / title / client" style="min-width:250px; width:260px;" value="<?= h($q) ?>">
+    <select id="statusSelect" class="form-select form-select-sm" style="min-width:140px; width:auto;">
         <option value="">All Statuses</option>
         <?php foreach($statuses as $st): ?>
             <option value="<?= h($st) ?>" <?= ($fstatus===$st)?'selected':'' ?>><?= h($st) ?></option>
         <?php endforeach; ?>
     </select>
-    <select id="sortSelect" class="form-select form-select-sm" style="width:150px;">
+    <select id="sortSelect" class="form-select form-select-sm" style="min-width:155px; width:auto;">
         <option value="job_id" <?= ($sort==='job_id')?'selected':'' ?>>Job ID</option>
         <option value="client_name" <?= ($sort==='client_name')?'selected':'' ?>>Client Name</option>
         <option value="journal_name" <?= ($sort==='journal_name')?'selected':'' ?>>Journal Name</option>
@@ -289,12 +291,14 @@ require 'header.php';
         <option value="status" <?= ($sort==='status')?'selected':'' ?>>Status</option>
         <option value="created_date" <?= ($sort==='created_date')?'selected':'' ?>>Created Date</option>
     </select>
-    <select id="dirSelect" class="form-select form-select-sm" style="width:100px;">
+    <select id="dirSelect" class="form-select form-select-sm" style="min-width:95px; width:auto;">
         <option value="asc" <?= ($dir==='asc')?'selected':'' ?>>Asc</option>
         <option value="desc" <?= ($dir==='desc')?'selected':'' ?>>Desc</option>
     </select>
-    <button id="applyFilter" class="btn btn-sm btn-primary"><i class="fa fa-search"></i> Apply</button>
-    <button id="clearFilter" class="btn btn-sm btn-outline-secondary"><i class="fas fa-undo me-1"></i> Reset</button>
+    <button id="applyFilter" class="btn btn-sm btn-primary px-3"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+    <button id="clearFilter" class="btn btn-sm btn-outline-secondary px-3"><i class="fas fa-undo me-1"></i> Reset</button>
+</div>
+</div>
 </div>
 
 <div class="card">
@@ -376,6 +380,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         window.location.href='job_management.php?'+params.toString();
     };
     document.getElementById('applyFilter').addEventListener('click',applyFilter);
+    document.getElementById('searchInput').addEventListener('keydown',(e)=>{
+        if(e.key==='Enter'){ e.preventDefault(); applyFilter(); }
+    });
     document.getElementById('clearFilter').addEventListener('click',()=>{
         document.getElementById('searchInput').value='';
         document.getElementById('statusSelect').value='';

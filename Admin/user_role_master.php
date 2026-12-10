@@ -214,36 +214,43 @@ require 'header.php';
   <a href="user_role_master.php?mode=add" class="btn btn-sm btn-success" style="margin-left: auto !important;"><i class="fa fa-plus me-1"></i> Add</a>
 </div>
 
-<!-- Filter Form -->
-<form method="get" class="row gy-2 gx-2 mb-3 align-items-center">
-  <div class="col-auto">
-    <input type="text" name="q" value="<?= h($q) ?>" placeholder="Search role name / desc / permissions" autocomplete="off" class="form-control form-control-sm">
+<!-- Filter Card -->
+<div class="card mb-3">
+  <div class="card-body p-3">
+    <form method="get" class="row g-2 align-items-center">
+      <div class="col-md-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-transparent border-end-0 text-muted"><i class="fa fa-search"></i></span>
+          <input type="text" name="q" value="<?= h($q) ?>" placeholder="Search role name / desc / permissions" autocomplete="off" class="form-control border-start-0">
+        </div>
+      </div>
+      <div class="col-auto">
+        <select name="status" class="form-select form-select-sm" style="min-width: 120px;">
+          <option value="">All Status</option>
+          <option value="Active" <?= $fstatus==='Active'?'selected':'' ?>>Active</option>
+          <option value="Inactive" <?= $fstatus==='Inactive'?'selected':'' ?>>Inactive</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <select name="sort" class="form-select form-select-sm" style="min-width: 155px;">
+          <?php foreach($sortable as $s): ?>
+            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= ucfirst(str_replace('_',' ',$s)) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-auto">
+        <select name="dir" class="form-select form-select-sm" style="min-width: 95px;">
+          <option value="asc" <?= $dir==='asc'?'selected':'' ?>>Asc</option>
+          <option value="desc" <?= $dir==='desc'?'selected':'' ?>>Desc</option>
+        </select>
+      </div>
+      <div class="col-auto d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm px-3"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+        <a href="user_role_master.php" class="btn btn-outline-secondary btn-sm px-3"><i class="fas fa-undo me-1"></i> Reset</a>
+      </div>
+    </form>
   </div>
-  <div class="col-auto">
-    <select name="status" class="form-select form-select-sm">
-      <option value="">All</option>
-      <option value="Active" <?= $fstatus==='Active'?'selected':'' ?>>Active</option>
-      <option value="Inactive" <?= $fstatus==='Inactive'?'selected':'' ?>>Inactive</option>
-    </select>
-  </div>
-  <div class="col-auto">
-    <select name="sort" class="form-select form-select-sm">
-      <?php foreach($sortable as $s): ?>
-        <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= ucfirst(str_replace('_',' ',$s)) ?></option>
-      <?php endforeach; ?>
-    </select>
-  </div>
-  <div class="col-auto">
-    <select name="dir" class="form-select form-select-sm">
-      <option value="asc" <?= $dir==='asc'?'selected':'' ?>>Asc</option>
-      <option value="desc" <?= $dir==='desc'?'selected':'' ?>>Desc</option>
-    </select>
-  </div>
-  <div class="col-auto">
-    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-    <a href="user_role_master.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
-  </div>
-</form>
+</div>
 
 <div class="card">
   <div class="card-body p-0">

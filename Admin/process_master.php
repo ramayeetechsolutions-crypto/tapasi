@@ -210,11 +210,11 @@ require 'header.php';
 <td><?=h($row['created_name']?:$row['created_by'])?></td>
 <td><?=formatDate($row['created_date'])?></td>
 <td>
-<a href="process_master.php?mode=edit&id=<?=$row['process_id']?>" class="btn btn-warning btn-sm">Edit</a>
-<form method="post" style="display:inline;" onsubmit="return confirm('Delete process <?=$row['process_name']?>?')">
+<a href="process_master.php?mode=edit&id=<?=$row['process_id']?>" class="btn btn-sm btn-warning" title="Edit"><i class="fa fa-edit"></i></a>
+<form method="post" style="display:inline;" onsubmit="return confirm('Delete process <?=h($row['process_name'])?>?')">
   <input type="hidden" name="action" value="delete">
   <input type="hidden" name="process_id" value="<?=$row['process_id']?>">
-  <button class="btn btn-danger btn-sm">Delete</button>
+  <button class="btn btn-sm btn-danger" title="Delete"><i class="fa fa-trash"></i></button>
 </form>
 </td>
 </tr>

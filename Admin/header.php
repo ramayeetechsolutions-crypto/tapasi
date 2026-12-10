@@ -1,4 +1,19 @@
-<?php $currentPage = $currentPage ?? basename($_SERVER['PHP_SELF'] ?? ''); ?>
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+if (!isset($_SESSION['hrname'])) {
+    if (!headers_sent()) {
+        header("Location: ../index.php");
+    } else {
+        echo '<script>window.location.href="../index.php";</script>';
+    }
+    exit;
+}
+
+$currentPage = $currentPage ?? basename($_SERVER['PHP_SELF'] ?? '');
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -737,6 +752,54 @@
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
+    <style>
+        /* Ensure Bootstrap select text never overlaps the dropdown chevron */
+        .form-select,
+        select.form-select,
+        .form-select-sm,
+        select.form-select-sm {
+            padding-right: 2.25rem !important;
+        }
+        /* Ensure filter bar search inputs and action buttons never feel cramped */
+        form.row input[name="q"].form-control-sm {
+            min-width: 250px;
+        }
+        form.row .col-auto:has(> .btn) {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+        }
+        /* Sticky Actions column for all HR tables */
+        table.sticky-actions-table thead th:last-child {
+            position: sticky !important;
+            right: 0 !important;
+            top: 0 !important;
+            z-index: 105 !important;
+            background-color: #6c757d !important;
+            border-left: 1px solid #5a6268 !important;
+            box-shadow: -2px 0 4px rgba(0, 0, 0, 0.05);
+            text-align: center !important;
+            white-space: nowrap;
+        }
+        table.sticky-actions-table tbody td:last-child:not([colspan]) {
+            position: sticky !important;
+            right: 0 !important;
+            z-index: 20 !important;
+            background-color: #ffffff !important;
+            border-left: 1px solid #dee2e6 !important;
+            box-shadow: -2px 0 4px rgba(0, 0, 0, 0.04);
+            white-space: nowrap;
+            text-align: center !important;
+        }
+        table.sticky-actions-table.table-striped tbody tr:nth-of-type(odd) td:last-child:not([colspan]) {
+            background-color: #f8f9fa !important;
+        }
+        table.sticky-actions-table tbody tr:hover td:last-child:not([colspan]) {
+            background-color: #f1f5f9 !important;
+        }
+    </style>
+    <script>document.documentElement.classList.add('super-admin-portal');</script>
 </head>
 <body>
     <header>
@@ -750,24 +813,15 @@
             <!-- Left Side Navigation -->
             <nav class="main-nav" id="mainNav">
                 <?php
-                $masterPages = ['company_master.php', 'company_details.php', 'user_role_master.php', 'user_role_master', 'client_master.php', 'job_master.php', 'employee_master.php'];
+                $masterPages = ['company_master.php', 'company_details.php', 'user_role_master.php', 'user_role_master', 'client_master.php', 'job_master.php', 'process_master.php', 'employee_master.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                 $jobsPages = ['manage_jobs.php', 'job_management.php', 'jobs.php'];
-                $invoicePages = ['list_invoice.php'];
                 ?>
                 <ul class="nav-menu">
-                    <li><a href="dashboard_md.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_md.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li><a href="dashboard_hr.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_hr.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
                     
                     <!-- Master Main Menu -->
-                     <li>
-                        <a href="#"> Super Admin</a>
-                        <ul class="nav-dropdown">
-                            <li><a href="change_password.php" class="<?= $currentPage === 'change_password.php' ? 'active' : '' ?>"><i class="fas fa-list"></i> Change Password</a></li>
-                            <li><a href="../logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
-                            
-                        </ul>
-                    </li>
 
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $masterPages) ? 'active' : '' ?>"><i class="fas fa-cogs"></i> Master</a>
@@ -776,6 +830,7 @@
                             <li><a href="user_role_master.php" class="<?= in_array($currentPage, ['user_role_master.php', 'user_role_master']) ? 'active' : '' ?>"><i class="fas fa-user-tag"></i> User Role</a></li>
                             <li><a href="client_master.php" class="<?= $currentPage === 'client_master.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Client</a></li>
                             <li><a href="job_master.php" class="<?= $currentPage === 'job_master.php' ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Job</a></li>
+                            <li><a href="process_master.php" class="<?= $currentPage === 'process_master.php' ? 'active' : '' ?>"><i class="fas fa-project-diagram"></i> Process</a></li>
                             <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> Employee</a></li>
                         </ul>
                     </li>
@@ -784,7 +839,7 @@
                         <ul class="nav-dropdown">
                             <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Update</a></li>
                             <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Verify</a></li>
-                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Permission/OT</a></li>
+                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Leave / OT / Permission</a></li>
                         </ul>
                     </li>
                     <!-- System Dropdown -->
@@ -812,34 +867,29 @@
                         </ul>
                     </li>
                     
-                    <!-- Invoice Management -->
-                    <li>
-                        <a href="#" class="<?= in_array($currentPage, $invoicePages) ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Invoice</a>
+                    <!-- Invoice Management (disabled until Admin invoice/report pages exist) -->
+                    <!--li>
+                        <a href="#"><i class="fas fa-file-invoice"></i> Invoice</a>
                         <ul class="nav-dropdown">
-                            <li><a href="list_invoice.php" class="<?= $currentPage === 'list_invoice.php' ? 'active' : '' ?>"><i class="fas fa-receipt"></i> Invoices</a></li>
-                            <!--li><a href="#"><i class="fas fa-file-alt"></i> Invoice Templates</a></li-->
+                            <li><a href="list_invoice.php"><i class="fas fa-receipt"></i> Invoices</a></li>
                         </ul>
                     </li>
-                    
-                    <li><a href="reports.php" class="<?php echo ($currentPage == 'reports' || $currentPage == 'reports.php') ? 'active' : ''; ?>"><i class="fas fa-chart-bar"></i> Reports</a></li>
+                    <li><a href="reports.php"><i class="fas fa-chart-bar"></i> Reports</a></li-->
                 </ul>
             </nav>
             
             <!-- Right Side - User Menu and Logo -->
             <div class="header-right">
-                   <!--ul class="nav-menu">
+                <ul class="nav-menu">
                     <li>
-                        <a href="#"> Super Admin</a>
+                        <a href="#"><i class="fas fa-crown"></i> HR Admin</a>
                         <ul class="nav-dropdown">
-                            <li><a href="change_password.php"><i class="fas fa-list"></i> Change Password</a></li>
+                            <li><a href="change_password.php"><i class="fas fa-key"></i> Change Password</a></li>
                             <li><a href="../logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
-                            
                         </ul>
                     </li>
-                    </ul-->
-                      <img src="tlogo.jpg" alt="Company Logo" class="logo-img" />
-                </div>
-              
+                </ul>
+                <img src="tlogo.jpg" alt="Company Logo" class="logo-img" />
             </div>
         </div>
     </header>
@@ -905,6 +955,18 @@
                 if (window.innerWidth > 992) {
                     menuToggle.classList.remove('active');
                     mainNav.classList.remove('active');
+                }
+            });
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('table').forEach(function(tbl) {
+                var ths = tbl.querySelectorAll('thead th');
+                if (!ths.length) return;
+                var lastText = (ths[ths.length - 1].textContent || '').trim().toLowerCase();
+                if (lastText === 'actions' || lastText === 'action') {
+                    tbl.classList.add('sticky-actions-table');
                 }
             });
         });

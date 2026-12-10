@@ -50,12 +50,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $joining_date      = trim($_POST['joining_date'] ?? '') ?: $today;
    // $process           = isset($_POST['process']) ? (int)$_POST['process'] : null;
      //$process1           = isset($_POST['process1']) ? (int)$_POST['process1'] : null;
-     if (isset($_POST['process'])) {
-    // Convert array of IDs into comma-separated string
-    $selected_processes = implode(",", $_POST['process']);  
-} else {
-    $selected_processes = "";
-}
+    if (isset($_POST['process'])) {
+        $selected_processes = is_array($_POST['process'])
+            ? implode(",", $_POST['process'])
+            : trim((string)$_POST['process']);
+    } else {
+        $selected_processes = "";
+    }
     $reporting_manager = trim($_POST['reporting_manager'] ?? '');
     $user_role_id      = isset($_POST['user_role_id']) ? (int)$_POST['user_role_id'] : 0;
 
@@ -363,7 +364,7 @@ $processes = $mysqli->query("SELECT process_id, process_name
 
 $saved = [];
 if (!empty($editRow['process'])) {
-    $saved = explode(",", $editRow['process']); // previously saved processes
+    $saved = explode(",", (string)($editRow['process'] ?? '')); // previously saved processes
 }
 
 // Buckets
@@ -442,15 +443,19 @@ document.addEventListener('DOMContentLoaded',()=>{const roleSelect=document.getE
 
 <?php else: ?>
 <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-top: 0 !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;"><h5 class="mb-0 text-white" style="color: #ffffff !important;">Employee Master</h5><a href="employee_master.php?mode=add" class="btn btn-success btn-sm" style="margin-left: auto !important;"><i class="fa fa-plus me-1"></i> Add </a></div>
-    <div class="d-flex flex-wrap gap-2 mb-3">
-<input type="text" id="searchInput" class="form-control form-control-sm" style="width:250px" placeholder="Search" value="<?=h($q)?>">
-<select id="statusSelect" class="form-select form-select-sm" style="width:120px;">
-<option value="">All</option><option value="Active" <?=$fstatus=='Active'?'selected':''?>>Active</option><option value="Inactive" <?=$fstatus=='Inactive'?'selected':''?>>Inactive</option>
+<div class="card mb-3">
+<div class="card-body p-3">
+<form method="get" action="employee_master.php" id="employeeFilterForm" class="d-flex flex-wrap gap-2 align-items-center">
+<input type="text" id="searchInput" name="q" class="form-control form-control-sm" style="min-width:250px; width:260px;" placeholder="Search employee / username / email..." value="<?=h($q)?>">
+<select id="statusSelect" name="status" class="form-select form-select-sm" style="min-width:120px; width:auto;">
+<option value="">All Status</option><option value="Active" <?=$fstatus=='Active'?'selected':''?>>Active</option><option value="Inactive" <?=$fstatus=='Inactive'?'selected':''?>>Inactive</option>
 </select>
-<select id="sortSelect" class="form-select form-select-sm" style="width:160px;"><?php foreach($sortable as $col){$sel=$col==$sort?'selected':'';echo"<option value='$col' $sel>".ucwords(str_replace('_',' ',$col))."</option>";}?></select>
-<select id="dirSelect" class="form-select form-select-sm" style="width:100px;"><option value="asc" <?=$dir=='asc'?'selected':''?>>Asc</option><option value="desc" <?=$dir=='desc'?'selected':''?>>Desc</option></select>
-<button class="btn btn-primary btn-sm" onclick="filterTable()"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-<a href="employee_master.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+<select id="sortSelect" name="sort" class="form-select form-select-sm" style="min-width:160px; width:auto;"><?php foreach($sortable as $col){$sel=$col==$sort?'selected':'';echo"<option value='$col' $sel>".ucwords(str_replace('_',' ',$col))."</option>";}?></select>
+<select id="dirSelect" name="dir" class="form-select form-select-sm" style="min-width:95px; width:auto;"><option value="asc" <?=$dir=='asc'?'selected':''?>>Asc</option><option value="desc" <?=$dir=='desc'?'selected':''?>>Desc</option></select>
+<button type="submit" class="btn btn-primary btn-sm px-3"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+<a href="employee_master.php" class="btn btn-outline-secondary btn-sm px-3"><i class="fas fa-undo me-1"></i> Reset</a>
+</form>
+</div>
 </div>
 <div class="table-responsive">
 <table class="table table-bordered align-middle">
@@ -464,7 +469,7 @@ document.addEventListener('DOMContentLoaded',()=>{const roleSelect=document.getE
 <?php if ($rows && $rows->num_rows>0): while($r=$rows->fetch_assoc()): 
     $process_name = ""; // reset for every row
 
-    $process_ids = explode(",", $r['process']);
+    $process_ids = explode(",", (string)($r['process'] ?? ''));
     if (!empty($process_ids)) {
         $names = [];
         foreach ($process_ids as $pid) {
@@ -479,6 +484,7 @@ document.addEventListener('DOMContentLoaded',()=>{const roleSelect=document.getE
 ?>
 
 
+<tr>
     <td><?= h($r['employee_id']) ?></td>
     <td><?= h($r['employee_name']) ?></td>
     <td><?= h($r['employee_username']) ?></td>
@@ -507,6 +513,12 @@ document.addEventListener('DOMContentLoaded',()=>{const roleSelect=document.getE
 </table>
 </div>
 <?php endif; ?>
-</div>?
+</div>
+<script>
+function filterTable() {
+    var form = document.getElementById('employeeFilterForm');
+    if (form) form.submit();
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body></html>

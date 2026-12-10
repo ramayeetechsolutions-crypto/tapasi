@@ -345,7 +345,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         redirect_to(['msg' => 'Job added successfully', 'type' => 'success']);
 
-    } elseif ($action === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true)) {
+    } elseif ($action === 'edit' && in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)) {
         // Initialize stage assignments
         $assigned_to = null;
         $assigned_ce = null;
@@ -412,7 +412,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         redirect_to(['msg' => 'Job updated successfully', 'type' => 'success']);
 
-    } elseif ($action === 'delete' && in_array($role_name, ['Team Lead', 'Admin'], true)) {
+    } elseif ($action === 'delete' && in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)) {
         // Delete main job record
         $stmt = $mysqli->prepare("DELETE FROM jobs WHERE job_id = ?");
         if (!$stmt) die('Error preparing delete: ' . $mysqli->error);
@@ -467,7 +467,7 @@ $mode = $_GET['mode'] ?? '';
 $edit_id = (int)($_GET['id'] ?? 0);
 $edit_job = null;
 
-if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $edit_id > 0) {
+if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin', 'HR'], true) && $edit_id > 0) {
     $stmt = $mysqli->prepare("SELECT * FROM jobs WHERE job_id = ? LIMIT 1");
     if (!$stmt) die('Error preparing edit query: ' . $mysqli->error);
     $stmt->bind_param('i', $edit_id);
@@ -845,28 +845,35 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
                 <a href="jobs.php?mode=add" class="btn btn-sm btn-success" style="margin-left: auto !important;"><i class="fa fa-plus"></i> Add </a>
             </div>
 
-            <form method="get" class="row gy-2 gx-2 mb-3 align-items-end">
-                <div class="col-md-4">
-                    <input type="text" name="search_client" value="<?= h($search_client) ?>" placeholder="Search by client" class="form-control form-control-sm">
+            <div class="card mb-3">
+                <div class="card-body p-3">
+                    <form method="get" class="row g-2 align-items-center">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-transparent border-end-0 text-muted"><i class="fa fa-search"></i></span>
+                                <input type="text" name="search_client" value="<?= h($search_client) ?>" placeholder="Search by client" class="form-control border-start-0">
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <select name="sort" class="form-select form-select-sm" style="min-width: 155px;">
+                                <?php foreach ($allowed_sorts as $s): ?>
+                                    <option value="<?= $s ?>" <?= $sort === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <select name="dir" class="form-select form-select-sm" style="min-width: 95px;">
+                                <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Asc</option>
+                                <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Desc</option>
+                            </select>
+                        </div>
+                        <div class="col-auto d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm px-3"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                            <a href="jobs.php" class="btn btn-outline-secondary btn-sm px-3"><i class="fas fa-undo me-1"></i> Reset</a>
+                        </div>
+                    </form>
                 </div>
-                <div class="col-md-3">
-                    <select name="sort" class="form-select form-select-sm">
-                        <?php foreach ($allowed_sorts as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort === $s ? 'selected' : '' ?>><?= ucwords(str_replace('_', ' ', $s)) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Asc</option>
-                        <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Desc</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="jobs.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
-                </div>
-            </form>
+            </div>
 
             <div class="card">
                 <div class="card-body p-0">
@@ -875,7 +882,7 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
                             <thead class="table-light">
                                 <tr>
                                     <th>ID</th><th>Date</th><th>Client</th><th>Journal/Issue</th><th>Article</th><th>Process</th><th>Assignment</th><th>Due Date</th>
-                                    <?php if (in_array($role_name, ['Team Lead', 'Admin'], true)): ?><th>Actions</th><?php endif; ?>
+                                    <?php if (in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)): ?><th>Actions</th><?php endif; ?>
                                 </tr>
                             </thead>
                             <tbody>
@@ -930,7 +937,7 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
                                             </div>
                                         </td>
                                         <td><?= formatDate($job['due_date']) ?></td>
-                                        <?php if (in_array($role_name, ['Team Lead', 'Admin'], true)): ?>
+                                        <?php if (in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)): ?>
                                             <td>
                                                 <div class="btn-group btn-group-sm">
                                                     <a href="jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" title="Edit"><i class="fa fa-edit"></i></a>
@@ -945,7 +952,7 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin'], true) && $e
                                         <?php endif; ?>
                                     </tr>
                                 <?php endwhile; else: ?>
-                                    <tr><td colspan="<?= in_array($role_name, ['Team Lead', 'Admin'], true) ? '9' : '8' ?>" class="text-center py-3">No jobs found.</td></tr>
+                                    <tr><td colspan="<?= in_array($role_name, ['Team Lead', 'Admin', 'HR'], true) ? '9' : '8' ?>" class="text-center py-3">No jobs found.</td></tr>
                                 <?php endif; ?>
                             </tbody>
                         </table>

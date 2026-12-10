@@ -5,36 +5,48 @@
 // -------------------------------------------------------------
 
 require 'db.php'; // Ensure your DB connection is here
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // [IMPORTANT] Replace with your actual session variable for logged-in employee
 $employee_username = $_SESSION['username'] ?? '';
 $employee_id = $_SESSION['uid'] ?? 0;
 
-// --- 1. HANDLE FORM SUBMISSION (APPLY OT/PERMISSION) ---
+// --- 1. HANDLE FORM SUBMISSION (APPLY LEAVE / OT / PERMISSION) ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_ot_request'])) {
     
-    $request_type = $mysqli->real_escape_string($_POST['request_type']); // New Dropdown Field
-    $ot_date = $_POST['ot_date'];
-    $start_time = $_POST['start_time'];
-    $end_time = $_POST['end_time'];
-    $total_hours = !empty($_POST['total_hours']) ? $_POST['total_hours'] : 0; // Manual entry now
-    $article = $_POST['article'];
-    $count = $_POST['count'];
-    $reason = $mysqli->real_escape_string($_POST['reason']);
+    $request_type = trim($_POST['request_type'] ?? '');
+    $ot_date = trim($_POST['ot_date'] ?? date('Y-m-d'));
+    $to_date = ($request_type === 'Leave' && !empty($_POST['to_date'])) ? trim($_POST['to_date']) : $ot_date;
+    $start_time = !empty($_POST['start_time']) ? trim($_POST['start_time']) : null;
+    $end_time = !empty($_POST['end_time']) ? trim($_POST['end_time']) : null;
+    $total_hours = !empty($_POST['total_hours']) ? (float)$_POST['total_hours'] : 0;
+    $article = trim($_POST['article'] ?? '');
+    $count = !empty($_POST['count']) ? (int)$_POST['count'] : 0;
+    $reason = trim($_POST['reason'] ?? '');
 
     // Get employee process from employee_master
-    $emp_query = "SELECT process, process1 FROM employee_master WHERE employee_username = '$employee_username'";
-    $emp_result = $mysqli->query($emp_query);
-    $employee_data = $emp_result->fetch_assoc();
-    $employee_process = $employee_data['process'] ?? ($employee_data['process1'] ?? 'N/A');
+    $employee_process = 'N/A';
+    if ($emp_stmt = $mysqli->prepare("SELECT process, process1 FROM employee_master WHERE employee_username = ?")) {
+        $emp_stmt->bind_param("s", $employee_username);
+        $emp_stmt->execute();
+        $employee_data = $emp_stmt->get_result()->fetch_assoc();
+        $emp_stmt->close();
+        $employee_process = $employee_data['process'] ?? ($employee_data['process1'] ?? 'N/A');
+    }
 
-    $sql = "INSERT INTO leave_applications (employee_username, request_type, from_date, to_date, start_time, end_time, total_hours, process, article, count, reason, status) 
-            VALUES ('$employee_username', '$request_type', '$ot_date', '$ot_date', '$start_time', '$end_time', '$total_hours', '$employee_process', '$article', '$count', '$reason', 'Pending')";
-
-    if ($mysqli->query($sql)) {
-        $msg = "Request submitted successfully!";
-        $msg_type = "success";
+    $stmt = $mysqli->prepare("INSERT INTO leave_applications (employee_username, request_type, from_date, to_date, start_time, end_time, total_hours, process, article, count, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
+    if ($stmt) {
+        $stmt->bind_param("ssssssdssis", $employee_username, $request_type, $ot_date, $to_date, $start_time, $end_time, $total_hours, $employee_process, $article, $count, $reason);
+        if ($stmt->execute()) {
+            $msg = "Request submitted successfully!";
+            $msg_type = "success";
+        } else {
+            $msg = "Error: " . $stmt->error;
+            $msg_type = "danger";
+        }
+        $stmt->close();
     } else {
         $msg = "Error: " . $mysqli->error;
         $msg_type = "danger";
@@ -110,6 +122,14 @@ include 'header.php';
     .status-Rejected { background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
     
     /* Type Badges */
+    .type-Leave { 
+        background-color: #0d6efd; 
+        color: white;
+        font-weight: bold;
+        padding: 4px 8px;
+        border-radius: 4px;
+    }
+
     .type-OT_Claim { 
         background-color: #6f42c1; 
         color: white;
@@ -179,7 +199,7 @@ include 'header.php';
     <!-- Page Header & Buttons -->
     <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-top: 0 !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
         <div>
-            <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fa fa-clock-o me-2" style="color: #ffffff !important;"></i>My OT & Permissions</h4>
+            <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-clock me-2" style="color: #ffffff !important;"></i>My Leave, OT &amp; Permissions</h4>
             <p class="small mb-0 text-white-50" style="color: rgba(255, 255, 255, 0.85) !important;">Submit and track your requests. Manage your OT credits.</p>
         </div>
         <div class="d-flex gap-2 align-items-center" style="margin-left: auto !important;">
@@ -194,7 +214,7 @@ include 'header.php';
             
             <!-- Button to Open Modal -->
             <button class="btn btn-success text-white shadow-sm" data-bs-toggle="modal" data-bs-target="#applyOTModal">
-                <i class="fa fa-plus-circle text-white"></i> New Request
+                <i class="fas fa-plus-circle text-white me-1"></i> New Request
             </button>
         </div>
     </div>
@@ -211,7 +231,9 @@ include 'header.php';
     // Filter Handling (Type & Status) matching OT Approvals
     $type_filter = $_GET['type'] ?? 'all';
     $type_condition = "";
-    if ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
+    if ($type_filter == 'Leave' || $type_filter == 'leave') {
+        $type_condition = " AND la.request_type = 'Leave'";
+    } elseif ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
         $type_condition = " AND la.request_type = 'OT_Claim'";
     } elseif ($type_filter == 'Permission' || $type_filter == 'permission') {
         $type_condition = " AND la.request_type = 'Permission'";
@@ -236,14 +258,16 @@ include 'header.php';
 
     <!-- Filter Controls Form -->
     <div class="card mb-3 border-0 shadow-sm rounded-3">
-        <div class="card-body py-2">
-            <div class="d-flex flex-wrap justify-content-end align-items-center gap-3">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <span class="small text-muted fw-semibold"><i class="fas fa-sliders-h me-1"></i> Filter Requests</span>
                 <form method="GET" action="" class="d-flex flex-wrap align-items-center gap-2 m-0" id="filterForm">
                     <!-- Type Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
                         <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 125px;" onchange="this.form.submit()">
                             <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
+                            <option value="Leave" <?= ($type_filter == 'Leave' || $type_filter == 'leave') ? 'selected' : '' ?>>Leave</option>
                             <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                             <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
                         </select>
@@ -285,8 +309,8 @@ include 'header.php';
 
     <!-- CLAIMS HISTORY TABLE -->
     <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-header card-header-custom py-3">
-            <h6 class="mb-0 fw-bold text-white">Request History</h6>
+        <div class="card-header bg-white border-bottom py-3">
+            <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-history me-2 text-primary"></i>Request History</h6>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -311,7 +335,7 @@ include 'header.php';
                           FROM leave_applications la
                           LEFT JOIN process_master pm ON la.process = pm.process_id
                           WHERE la.employee_username = '$employee_username' 
-                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission') 
+                          AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission') 
                           $status_condition
                           $type_condition $month_condition
                           ORDER BY la.from_date DESC";
@@ -322,6 +346,9 @@ include 'header.php';
                                 $status = $row['status'];
                                 $type_label = str_replace('_', ' ', $row['request_type']);
                                 $ot_date = date('d-M-Y', strtotime($row['from_date']));
+                                if (!empty($row['to_date']) && $row['to_date'] !== $row['from_date']) {
+                                    $ot_date .= ' to ' . date('d-M-Y', strtotime($row['to_date']));
+                                }
                                 
                                 // Format time display
                                 $time_display = '';
@@ -382,7 +409,7 @@ include 'header.php';
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fw-bold text-white">Submit OT / Permission Request</h5>
+                <h5 class="modal-title fw-bold text-white">Submit Leave / OT / Permission Request</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="">
@@ -392,8 +419,9 @@ include 'header.php';
                         <!-- Request Type Dropdown -->
                         <div class="col-md-12">
                             <label class="form-label fw-bold">Request Type <span class="text-danger">*</span></label>
-                            <select name="request_type" class="form-select" required>
+                            <select name="request_type" id="request_type" class="form-select" required>
                                 <option value="">-- Select Type --</option>
+                                <option value="Leave">Leave</option>
                                 <option value="OT_Claim">OT Claim</option>
                                 <option value="Permission">Permission</option>
                             </select>
@@ -414,35 +442,41 @@ include 'header.php';
                         
                         <!-- Request Date -->
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Date <span class="text-danger">*</span></label>
-                            <input type="date" name="ot_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+                            <label class="form-label fw-bold" id="dateLabel">Date <span class="text-danger">*</span></label>
+                            <input type="date" name="ot_date" id="ot_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+                        </div>
+
+                        <!-- To Date (shown for Leave) -->
+                        <div class="col-md-6 d-none" id="toDateGroup">
+                            <label class="form-label fw-bold">To Date <span class="text-danger">*</span></label>
+                            <input type="date" name="to_date" id="to_date" class="form-control" value="<?= date('Y-m-d') ?>">
                         </div>
                         
                         <!-- Article -->
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="articleGroup">
                             <label class="form-label fw-bold">Article</label>
                             <input type="text" name="article" class="form-control" placeholder="e.g., Article number or name">
                         </div>
                         
                         <!-- Time Section -->
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="startTimeGroup">
                             <label class="form-label fw-bold">Start Time <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <input type="time" name="start_time" id="start_time" class="form-control" required>
-                                <span class="input-group-text"><i class="fa fa-clock-o"></i></span>
+                                <span class="input-group-text"><i class="fas fa-clock"></i></span>
                             </div>
                         </div>
                         
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="endTimeGroup">
                             <label class="form-label fw-bold">End Time <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <input type="time" name="end_time" id="end_time" class="form-control" required>
-                                <span class="input-group-text"><i class="fa fa-clock-o"></i></span>
+                                <span class="input-group-text"><i class="fas fa-clock"></i></span>
                             </div>
                         </div>
                         
                         <!-- Manual Hours Entry -->
-                        <div class="col-md-4">
+                        <div class="col-md-4" id="hoursGroup">
                             <label class="form-label fw-bold">Total Hours</label>
                             <div class="input-group">
                                 <input type="number" name="total_hours" id="total_hours" class="form-control" step="0.01" min="0" placeholder="e.g., 2.5">
@@ -452,7 +486,7 @@ include 'header.php';
                         </div>
                         
                         <!-- Count -->
-                        <div class="col-md-4">
+                        <div class="col-md-4" id="countGroup">
                             <label class="form-label fw-bold">Count</label>
                             <div class="input-group">
                                 <input type="number" name="count" class="form-control" placeholder="e.g., 1000" min="0">
@@ -480,7 +514,7 @@ include 'header.php';
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" name="submit_ot_request" class="btn btn-primary px-4">
-                        <i class="fa fa-paper-plane"></i> Submit Request
+                        <i class="fas fa-paper-plane me-1"></i> Submit Request
                     </button>
                 </div>
             </form>
@@ -491,11 +525,55 @@ include 'header.php';
 <!-- Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    window.onload = function() {
-        // Set max date to today
+    document.addEventListener('DOMContentLoaded', function() {
         const today = new Date().toISOString().split('T')[0];
-        document.querySelector('input[name="ot_date"]').setAttribute('max', today);
-    }
+        const reqType = document.getElementById('request_type');
+        const otDate = document.getElementById('ot_date');
+        const toDate = document.getElementById('to_date');
+        const toDateGroup = document.getElementById('toDateGroup');
+        const dateLabel = document.getElementById('dateLabel');
+        const startTime = document.getElementById('start_time');
+        const endTime = document.getElementById('end_time');
+        const startTimeGroup = document.getElementById('startTimeGroup');
+        const endTimeGroup = document.getElementById('endTimeGroup');
+        const articleGroup = document.getElementById('articleGroup');
+        const hoursGroup = document.getElementById('hoursGroup');
+        const countGroup = document.getElementById('countGroup');
+
+        function toggleRequestFields() {
+            const isLeave = reqType && reqType.value === 'Leave';
+            if (isLeave) {
+                otDate.removeAttribute('max');
+                toDateGroup.classList.remove('d-none');
+                toDate.required = true;
+                dateLabel.innerHTML = 'From Date <span class="text-danger">*</span>';
+                startTime.required = false;
+                endTime.required = false;
+                startTimeGroup.classList.add('d-none');
+                endTimeGroup.classList.add('d-none');
+                articleGroup.classList.add('d-none');
+                hoursGroup.classList.add('d-none');
+                countGroup.classList.add('d-none');
+            } else {
+                otDate.setAttribute('max', today);
+                toDateGroup.classList.add('d-none');
+                toDate.required = false;
+                dateLabel.innerHTML = 'Date <span class="text-danger">*</span>';
+                startTime.required = true;
+                endTime.required = true;
+                startTimeGroup.classList.remove('d-none');
+                endTimeGroup.classList.remove('d-none');
+                articleGroup.classList.remove('d-none');
+                hoursGroup.classList.remove('d-none');
+                countGroup.classList.remove('d-none');
+            }
+        }
+
+        if (reqType) {
+            reqType.addEventListener('change', toggleRequestFields);
+            toggleRequestFields();
+        }
+    });
 </script>
 
 <?php
