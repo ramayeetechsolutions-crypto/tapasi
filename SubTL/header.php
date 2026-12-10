@@ -594,7 +594,7 @@ if ($result && $row = $result->fetch_assoc()) {
                                     <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
                                 </a>
                                 <ul class="nav-subdropdown">
-                                    <li><a href="#"><i class="fas fa-cogs"></i> UQ PAG Process</a></li>
+                                    <li><a href="uq_pag_process.php" class="<?= $currentPage === 'uq_pag_process.php' ? 'active' : '' ?>"><i class="fas fa-cogs"></i> UQ PAG Process</a></li>
                                 </ul>
                             </li>
                             <li>

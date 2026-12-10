@@ -58,6 +58,15 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `daily_production_remarks_xml` (
     UNIQUE KEY `uniq_tm_date` (`tm_id`, `target_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+// Ensure unlock request columns exist on existing table
+$chk_ur = $mysqli->query("SHOW COLUMNS FROM `daily_production_remarks_xml` LIKE 'unlock_requested'");
+if ($chk_ur && $chk_ur->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `daily_production_remarks_xml`
+        ADD COLUMN `unlock_requested` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_locked`,
+        ADD COLUMN `unlock_reason` VARCHAR(500) DEFAULT NULL AFTER `unlock_requested`,
+        ADD COLUMN `unlock_requested_at` DATETIME DEFAULT NULL AFTER `unlock_reason`");
+}
+
 $processes = [
     ['process_id' => 1, 'process_name' => 'MK JATS'],
     ['process_id' => 2, 'process_name' => 'JATS QC'],
@@ -102,9 +111,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($tm_id > 0 && $t_date !== '') {
         if ($action === 'unlock_entry') {
-            $st = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, is_locked, unlocked_by, unlocked_at)
-                                    VALUES (?, ?, 0, ?, NOW())
-                                    ON DUPLICATE KEY UPDATE is_locked = 0, unlocked_by = VALUES(unlocked_by), unlocked_at = NOW()");
+            $st = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, is_locked, unlock_requested, unlocked_by, unlocked_at)
+                                    VALUES (?, ?, 0, 0, ?, NOW())
+                                    ON DUPLICATE KEY UPDATE is_locked = 0, unlock_requested = 0, unlocked_by = VALUES(unlocked_by), unlocked_at = NOW()");
             if ($st) {
                 $st->bind_param("iss", $tm_id, $t_date, $current_user);
                 $st->execute();
@@ -112,9 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $success_message = "Entry unlocked for editing.";
             }
         } elseif ($action === 'lock_entry') {
-            $st = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, is_locked)
-                                    VALUES (?, ?, 1)
-                                    ON DUPLICATE KEY UPDATE is_locked = 1");
+            $st = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, is_locked, unlock_requested)
+                                    VALUES (?, ?, 1, 0)
+                                    ON DUPLICATE KEY UPDATE is_locked = 1, unlock_requested = 0");
             if ($st) {
                 $st->bind_param("is", $tm_id, $t_date);
                 $st->execute();
@@ -197,7 +206,7 @@ if (!empty($tm_ids)) {
 
     // Fetch remarks & lock status
     $remarks_by_day = [];
-    $q_rem = $mysqli->query("SELECT tm_id, target_date, remarks, is_locked, submitted_by, submitted_at, unlocked_by, updated_by FROM daily_production_remarks_xml WHERE tm_id IN ($id_list) AND target_date BETWEEN '$fd_esc' AND '$td_esc'");
+    $q_rem = $mysqli->query("SELECT tm_id, target_date, remarks, is_locked, unlock_requested, unlock_reason, unlock_requested_at, submitted_by, submitted_at, unlocked_by, updated_by FROM daily_production_remarks_xml WHERE tm_id IN ($id_list) AND target_date BETWEEN '$fd_esc' AND '$td_esc'");
     if ($q_rem) {
         while ($r = $q_rem->fetch_assoc()) {
             $k = $r['tm_id'] . '|' . $r['target_date'];
@@ -211,19 +220,24 @@ if (!empty($tm_ids)) {
         $eid = (int)$eid;
         $rem_info = $remarks_by_day[$k] ?? null;
         $is_locked = $rem_info ? ((int)$rem_info['is_locked'] === 1) : true;
+        $unlock_req = $rem_info ? ((int)($rem_info['unlock_requested'] ?? 0) === 1) : false;
 
         if ($filter_status === 'Locked' && !$is_locked) continue;
         if ($filter_status === 'Unlocked' && $is_locked) continue;
+        if ($filter_status === 'Unlock Requested' && !($is_locked && $unlock_req)) continue;
 
         $entries[] = [
-            'tm_id'        => $eid,
-            'target_date'  => $dt,
-            'employee'     => $tm_map[$eid] ?? ['employee_name' => 'Unknown', 'employee_username' => ''],
-            'total'        => $achieved_by_day[$k] ?? 0,
-            'proc_counts'  => $proc_counts_by_day[$k] ?? [],
-            'remarks'      => $rem_info['remarks'] ?? '',
-            'is_locked'    => $is_locked,
-            'updated_by'   => $rem_info['updated_by'] ?? ''
+            'tm_id'               => $eid,
+            'target_date'         => $dt,
+            'employee'            => $tm_map[$eid] ?? ['employee_name' => 'Unknown', 'employee_username' => ''],
+            'total'               => $achieved_by_day[$k] ?? 0,
+            'proc_counts'         => $proc_counts_by_day[$k] ?? [],
+            'remarks'             => $rem_info['remarks'] ?? '',
+            'is_locked'           => $is_locked,
+            'unlock_requested'    => $unlock_req,
+            'unlock_reason'       => $rem_info['unlock_reason'] ?? '',
+            'unlock_requested_at' => $rem_info['unlock_requested_at'] ?? '',
+            'updated_by'          => $rem_info['updated_by'] ?? ''
         ];
     }
 
@@ -234,14 +248,14 @@ if (!empty($tm_ids)) {
     });
 }
 
-$pageTitle = "Production Entries (TL)";
+$pageTitle = "Production Request";
 require 'header.php';
 ?>
 
 <div class="container-fluid px-4 py-4">
     <div class="d-flex align-items-center justify-content-between bg-secondary text-white px-4 py-3 rounded-3 mb-3 shadow-sm">
         <div>
-            <h5 class="mb-0 fw-bold"><i class="fas fa-clipboard-check me-2"></i>Production Entries</h5>
+            <h5 class="mb-0 fw-bold"><i class="fas fa-clipboard-check me-2"></i>Production Request</h5>
             <small class="opacity-75">Review, edit, or unlock daily production entries submitted by your team.</small>
         </div>
     </div>
@@ -285,6 +299,7 @@ require 'header.php';
                 <label class="form-label small fw-semibold text-muted mb-1">Status</label>
                 <select name="status" class="form-select form-select-sm">
                     <option value="">All</option>
+                    <option value="Unlock Requested" <?= ($filter_status === 'Unlock Requested') ? 'selected' : '' ?>>Unlock Requested</option>
                     <option value="Locked" <?= ($filter_status === 'Locked') ? 'selected' : '' ?>>Locked</option>
                     <option value="Unlocked" <?= ($filter_status === 'Unlocked') ? 'selected' : '' ?>>Unlocked</option>
                 </select>
@@ -328,7 +343,12 @@ require 'header.php';
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-center">
-                                    <?php if ($ent['is_locked']): ?>
+                                    <?php if ($ent['is_locked'] && !empty($ent['unlock_requested'])): ?>
+                                        <span class="badge bg-danger"><i class="fas fa-bell me-1"></i>Unlock Requested</span>
+                                        <?php if (!empty($ent['unlock_reason'])): ?>
+                                            <div class="small text-muted mt-1" style="font-size: 11px;">Reason: <?= h($ent['unlock_reason']) ?></div>
+                                        <?php endif; ?>
+                                    <?php elseif ($ent['is_locked']): ?>
                                         <span class="badge bg-success"><i class="fas fa-lock me-1"></i>Locked</span>
                                     <?php else: ?>
                                         <span class="badge bg-warning text-dark"><i class="fas fa-unlock me-1"></i>Unlocked</span>
