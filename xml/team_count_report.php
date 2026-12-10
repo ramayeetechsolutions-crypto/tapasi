@@ -909,14 +909,6 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                                 <td class="sticky-col">
                                     <div class="employee-name"><?= h($emp['employee_name']) ?></div>
                                     <div class="text-muted small">ID: <?= h($emp['employee_username']) ?></div>
-                                    <?php 
-                                    $rev_date = $employee_revised_dates[$emp_id] ?? '';
-                                    if (!empty($rev_date)): 
-                                    ?>
-                                        <div class="text-secondary small mt-1" style="font-size: 0.72rem; white-space: nowrap;">
-                                            <i class="far fa-calendar-alt me-1 text-primary"></i><?= date('d-M-Y', strtotime($rev_date)) ?>
-                                        </div>
-                                    <?php endif; ?>
                                 </td>
                                 
                                 <?php foreach($processes_array as $proc): 

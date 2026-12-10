@@ -58,53 +58,203 @@ if ($current_user_role == 3 && $selected_tl_id == 0) {
 }
 
 // Handle form submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_matrix') {
-    $targets_data = $_POST['targets'] ?? [];
-    
-    $mysqli->begin_transaction();
-    try {
-        foreach ($targets_data as $tm_id => $process_targets) {
-            $tm_id = (int)$tm_id; 
-            foreach ($process_targets as $proc_id => $limit) {
-                $proc_id = (int)$proc_id;
-                $limit = trim($limit);
-                // Empty ah iruntha 0 nu vechikanum, appo thaan history delete aagathu
-                $limit_val = ($limit === '') ? 0 : (int)$limit;
-                
-                if ($limit_val >= 0) {
-                    // Check latest target for this employee and process
-                    $check_stmt = $mysqli->prepare("SELECT id, target_limit FROM daily_targets_xml WHERE tm_id = ? AND process_id = ? ORDER BY id DESC LIMIT 1");
-                    $check_stmt->bind_param("ii", $tm_id, $proc_id);
-                    $check_stmt->execute();
-                    $res = $check_stmt->get_result();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    $post_action = $_POST['action'];
 
-                    if ($res->num_rows > 0) {
-                        $row = $res->fetch_assoc();
-                        // Target number maari iruntha mattum puthu row (R1, R2) insert aagum
-                        if ($row['target_limit'] != $limit_val) {
-                            $ins_stmt = $mysqli->prepare("INSERT INTO daily_targets_xml (tl_id, tm_id, process_id, target_limit, assigned_by, assigned_date, status) VALUES (?, ?, ?, ?, ?, NOW(), 'Active')");
-                            $ins_stmt->bind_param("iiiii", $selected_tl_id, $tm_id, $proc_id, $limit_val, $current_user_id);
+    if ($post_action === 'save_matrix') {
+        $targets_data = $_POST['targets'] ?? [];
+        
+        $mysqli->begin_transaction();
+        try {
+            foreach ($targets_data as $tm_id => $process_targets) {
+                $tm_id = (int)$tm_id; 
+                foreach ($process_targets as $proc_id => $limit) {
+                    $proc_id = (int)$proc_id;
+                    $limit = trim($limit);
+                    // Empty ah iruntha 0 nu vechikanum, appo thaan history delete aagathu
+                    $limit_val = ($limit === '') ? 0 : (int)$limit;
+                    
+                    if ($limit_val >= 0) {
+                        // Check latest target for this employee and process
+                        $check_stmt = $mysqli->prepare("SELECT id, target_limit FROM daily_targets_xml WHERE tm_id = ? AND process_id = ? ORDER BY id DESC LIMIT 1");
+                        $check_stmt->bind_param("ii", $tm_id, $proc_id);
+                        $check_stmt->execute();
+                        $res = $check_stmt->get_result();
+
+                        if ($res->num_rows > 0) {
+                            $row = $res->fetch_assoc();
+                            // Target number maari iruntha mattum puthu row (R1, R2) insert aagum
+                            if ($row['target_limit'] != $limit_val) {
+                                $ins_stmt = $mysqli->prepare("INSERT INTO daily_targets_xml (tl_id, tm_id, process_id, target_limit, assigned_by, assigned_date, status) VALUES (?, ?, ?, ?, ?, NOW(), 'Active')");
+                                $ins_stmt->bind_param("iiiii", $selected_tl_id, $tm_id, $proc_id, $limit_val, $current_user_id);
+                                $ins_stmt->execute();
+                                $ins_stmt->close();
+                            }
+                        } else {
+                            // First time assign pandrappa, 0 va iruntha insert panna theva illa (> 0 mattum)
+                            if ($limit_val > 0) {
+                                $ins_stmt = $mysqli->prepare("INSERT INTO daily_targets_xml (tl_id, tm_id, process_id, target_limit, assigned_by, assigned_date, status) VALUES (?, ?, ?, ?, ?, NOW(), 'Active')");
+                                $ins_stmt->bind_param("iiiii", $selected_tl_id, $tm_id, $proc_id, $limit_val, $current_user_id);
+                                $ins_stmt->execute();
+                                $ins_stmt->close();
+                            }
+                        }
+                        $check_stmt->close();
+                    }
+                }
+            }
+            $mysqli->commit();
+            $success_message = "Fixed targets saved successfully!";
+        } catch (Exception $e) {
+            $mysqli->rollback();
+            $errors[] = "Error saving targets: " . $e->getMessage();
+        }
+    } elseif ($post_action === 'add_revision') {
+        $tm_id = (int)($_POST['rev_tm_id'] ?? 0);
+        $process_targets = $_POST['rev_targets'] ?? [];
+
+        if ($tm_id > 0 && !empty($process_targets)) {
+            $mysqli->begin_transaction();
+            try {
+                // Ensure a unique timestamp for this revision batch
+                $max_stmt = $mysqli->prepare("SELECT MAX(assigned_date) AS max_date FROM daily_targets_xml WHERE tl_id = ? AND tm_id = ?");
+                $max_stmt->bind_param("ii", $selected_tl_id, $tm_id);
+                $max_stmt->execute();
+                $max_res = $max_stmt->get_result()->fetch_assoc();
+                $max_stmt->close();
+
+                $rev_date = date('Y-m-d H:i:s');
+                if (!empty($max_res['max_date']) && strtotime($rev_date) <= strtotime($max_res['max_date'])) {
+                    $rev_date = date('Y-m-d H:i:s', strtotime($max_res['max_date']) + 1);
+                }
+
+                $inserted_count = 0;
+                foreach ($process_targets as $proc_id => $limit) {
+                    $proc_id = (int)$proc_id;
+                    $limit = trim($limit);
+                    $limit_val = ($limit === '') ? 0 : (int)$limit;
+
+                    if ($limit_val >= 0) {
+                        $check_stmt = $mysqli->prepare("SELECT id, target_limit FROM daily_targets_xml WHERE tm_id = ? AND process_id = ? ORDER BY id DESC LIMIT 1");
+                        $check_stmt->bind_param("ii", $tm_id, $proc_id);
+                        $check_stmt->execute();
+                        $res = $check_stmt->get_result();
+
+                        $should_insert = false;
+                        if ($res->num_rows > 0) {
+                            $row = $res->fetch_assoc();
+                            if ($row['target_limit'] != $limit_val) {
+                                $should_insert = true;
+                            }
+                        } else {
+                            if ($limit_val > 0) {
+                                $should_insert = true;
+                            }
+                        }
+                        $check_stmt->close();
+
+                        if ($should_insert) {
+                            $ins_stmt = $mysqli->prepare("INSERT INTO daily_targets_xml (tl_id, tm_id, process_id, target_limit, assigned_by, assigned_date, status) VALUES (?, ?, ?, ?, ?, ?, 'Active')");
+                            $ins_stmt->bind_param("iiiiis", $selected_tl_id, $tm_id, $proc_id, $limit_val, $current_user_id, $rev_date);
                             $ins_stmt->execute();
                             $ins_stmt->close();
+                            $inserted_count++;
+                        }
+                    }
+                }
+                $mysqli->commit();
+                if ($inserted_count > 0) {
+                    $success_message = "Revision added successfully!";
+                } else {
+                    $errors[] = "No target values were changed. Revision was not created.";
+                }
+            } catch (Exception $e) {
+                $mysqli->rollback();
+                $errors[] = "Error adding revision: " . $e->getMessage();
+            }
+        }
+    } elseif ($post_action === 'edit_revision') {
+        $tm_id = (int)($_POST['rev_tm_id'] ?? 0);
+        $rev_date = trim($_POST['rev_date'] ?? '');
+        $process_targets = $_POST['rev_targets'] ?? [];
+
+        if ($tm_id > 0 && $rev_date !== '' && !empty($process_targets)) {
+            $mysqli->begin_transaction();
+            try {
+                // Get values already stored specifically in this revision batch
+                $batch_stmt = $mysqli->prepare("SELECT id, process_id, target_limit FROM daily_targets_xml WHERE tl_id = ? AND tm_id = ? AND assigned_date = ?");
+                $batch_stmt->bind_param("iis", $selected_tl_id, $tm_id, $rev_date);
+                $batch_stmt->execute();
+                $batch_res = $batch_stmt->get_result();
+                $existing_in_batch = [];
+                while ($b_row = $batch_res->fetch_assoc()) {
+                    $existing_in_batch[(int)$b_row['process_id']] = [
+                        'id' => (int)$b_row['id'],
+                        'limit' => (int)$b_row['target_limit']
+                    ];
+                }
+                $batch_stmt->close();
+
+                // Get state prior to this revision so we only insert newly changed processes
+                $prev_stmt = $mysqli->prepare("SELECT process_id, target_limit FROM daily_targets_xml WHERE tl_id = ? AND tm_id = ? AND assigned_date < ? ORDER BY id ASC");
+                $prev_stmt->bind_param("iis", $selected_tl_id, $tm_id, $rev_date);
+                $prev_stmt->execute();
+                $prev_res = $prev_stmt->get_result();
+                $prev_state = [];
+                while ($p_row = $prev_res->fetch_assoc()) {
+                    $prev_state[(int)$p_row['process_id']] = (int)$p_row['target_limit'];
+                }
+                $prev_stmt->close();
+
+                foreach ($process_targets as $proc_id => $limit) {
+                    $proc_id = (int)$proc_id;
+                    $limit = trim($limit);
+                    $limit_val = ($limit === '') ? 0 : (int)$limit;
+
+                    if (isset($existing_in_batch[$proc_id])) {
+                        // Update existing row in this revision without creating a new revision
+                        if ($existing_in_batch[$proc_id]['limit'] != $limit_val) {
+                            $upd_stmt = $mysqli->prepare("UPDATE daily_targets_xml SET target_limit = ?, assigned_by = ? WHERE id = ?");
+                            $upd_stmt->bind_param("iii", $limit_val, $current_user_id, $existing_in_batch[$proc_id]['id']);
+                            $upd_stmt->execute();
+                            $upd_stmt->close();
                         }
                     } else {
-                        // First time assign pandrappa, 0 va iruntha insert panna theva illa (> 0 mattum)
-                        if ($limit_val > 0) {
-                            $ins_stmt = $mysqli->prepare("INSERT INTO daily_targets_xml (tl_id, tm_id, process_id, target_limit, assigned_by, assigned_date, status) VALUES (?, ?, ?, ?, ?, NOW(), 'Active')");
-                            $ins_stmt->bind_param("iiiii", $selected_tl_id, $tm_id, $proc_id, $limit_val, $current_user_id);
+                        // Process was inherited from an earlier revision; insert into this revision only if changed
+                        $prev_val = $prev_state[$proc_id] ?? 0;
+                        if ($limit_val != $prev_val && ($limit_val > 0 || isset($prev_state[$proc_id]))) {
+                            $ins_stmt = $mysqli->prepare("INSERT INTO daily_targets_xml (tl_id, tm_id, process_id, target_limit, assigned_by, assigned_date, status) VALUES (?, ?, ?, ?, ?, ?, 'Active')");
+                            $ins_stmt->bind_param("iiiiis", $selected_tl_id, $tm_id, $proc_id, $limit_val, $current_user_id, $rev_date);
                             $ins_stmt->execute();
                             $ins_stmt->close();
                         }
                     }
-                    $check_stmt->close();
                 }
+                $mysqli->commit();
+                $success_message = "Revision updated successfully!";
+            } catch (Exception $e) {
+                $mysqli->rollback();
+                $errors[] = "Error updating revision: " . $e->getMessage();
             }
         }
-        $mysqli->commit();
-        $success_message = "Fixed targets saved successfully!";
-    } catch (Exception $e) {
-        $mysqli->rollback();
-        $errors[] = "Error saving targets: " . $e->getMessage();
+    } elseif ($post_action === 'delete_revision') {
+        $tm_id = (int)($_POST['rev_tm_id'] ?? 0);
+        $rev_date = trim($_POST['rev_date'] ?? '');
+
+        if ($tm_id > 0 && $rev_date !== '') {
+            $mysqli->begin_transaction();
+            try {
+                $del_stmt = $mysqli->prepare("DELETE FROM daily_targets_xml WHERE tl_id = ? AND tm_id = ? AND assigned_date = ?");
+                $del_stmt->bind_param("iis", $selected_tl_id, $tm_id, $rev_date);
+                $del_stmt->execute();
+                $del_stmt->close();
+                $mysqli->commit();
+                $success_message = "Revision deleted successfully!";
+            } catch (Exception $e) {
+                $mysqli->rollback();
+                $errors[] = "Error deleting revision: " . $e->getMessage();
+            }
+        }
     }
 }
 
@@ -156,8 +306,8 @@ $temp_history = [];
 $selected_tm_id = isset($_GET['tm_id']) ? (int)$_GET['tm_id'] : 0;
 
 if (!empty($tms) && !empty($processes)) {
-    // Fetch order by ID for chronological history
-    $target_query = "SELECT tm_id, process_id, target_limit, assigned_date FROM daily_targets_xml WHERE tl_id = ? ORDER BY id ASC";
+    // Fetch order by assigned_date, ID for chronological history
+    $target_query = "SELECT tm_id, process_id, target_limit, assigned_date FROM daily_targets_xml WHERE tl_id = ? ORDER BY assigned_date ASC, id ASC";
     $stmt = $mysqli->prepare($target_query);
     $stmt->bind_param("i", $selected_tl_id);
     $stmt->execute();
@@ -218,7 +368,7 @@ require 'header.php';
         }
 
         .main-container {
-            padding: 4px 24px 24px 24px;
+            padding: 4px 16px 24px 16px;
             max-width: 100%;
             margin: 0 auto;
             margin-top: 0;
@@ -282,61 +432,55 @@ require 'header.php';
             margin-bottom: 0;
             border-collapse: separate;
             border-spacing: 0;
+            width: 100%;
         }
         
         .table thead th {
             background-color: var(--ash, #6c757d) !important;
             color: #ffffff !important;
             font-weight: 600;
-            font-size: 0.85rem;
+            font-size: 0.75rem;
+            line-height: 1.2;
             border-bottom: 1px solid var(--border-light);
             border-right: 1px solid var(--border-light);
-            padding: 12px 8px;
+            padding: 8px 4px;
             text-align: center;
-            white-space: nowrap;
+            vertical-align: middle;
+            white-space: normal;
             position: sticky;
             top: 0;
             z-index: 10;
-        }
-
-        .table thead .col-sno, 
-        .table thead .col-total, 
-        .table thead .col-name {
-            z-index: 15;
-            background-color: var(--ash, #6c757d) !important;
-            color: #ffffff !important;
         }
 
         .table tbody td {
             vertical-align: middle;
             border-bottom: 1px solid var(--border-light);
             border-right: 1px solid var(--border-light);
-            padding: 8px;
+            padding: 6px 4px;
         }
 
-        .sticky-col { position: sticky; background: #fff; z-index: 5; }
-        .col-sno { left: 0; width: 50px; text-align: center; font-weight: 600; color: #555; }
-        .col-total { left: 50px; width: 70px; text-align: center; font-weight: 700; color: #2c3e50; }
+        .col-sno { width: 42px; text-align: center; font-weight: 600; color: #555; }
+        .col-total { width: 54px; text-align: center; font-weight: 700; color: #2c3e50; }
         .col-name { 
-            left: 120px; 
-            min-width: 220px; 
-            box-shadow: 2px 0 5px rgba(0,0,0,0.03);
+            width: 170px;
+            min-width: 150px;
             border-right: 2px solid var(--border-light) !important;
         }
 
-        .emp-name { font-weight: 600; color: #333; font-size: 0.95rem; line-height: 1.2; }
-        .emp-id { font-size: 0.75rem; color: #888; margin-top: 2px; }
+        .emp-name { font-weight: 600; color: #333; font-size: 0.88rem; line-height: 1.2; }
+        .emp-id { font-size: 0.72rem; color: #888; margin-top: 2px; }
 
-        .target-cell { padding: 6px !important; background: transparent; }
+        .target-cell { padding: 4px 3px !important; background: transparent; }
         
         .target-input {
             width: 100%;
-            min-width: 65px;
-            height: 34px;
+            min-width: 0;
+            height: 32px;
             border: 1px solid var(--border-input); 
             border-radius: 4px;
             text-align: center;
-            font-size: 0.95rem;
+            font-size: 0.85rem;
+            padding: 2px 3px;
             color: #333;
             background-color: #ffffff;
             transition: all 0.2s ease;
@@ -393,6 +537,13 @@ require 'header.php';
         <?php if(isset($success_message)): ?>
             <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
                 <i class="fas fa-check-circle me-2"></i><?= h($success_message) ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <?php endif; ?>
+
+        <?php if(!empty($errors)): ?>
+            <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
+                <i class="fas fa-exclamation-circle me-2"></i><?= h(implode(' ', $errors)) ?>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <?php endif; ?>
@@ -455,6 +606,7 @@ require 'header.php';
                             if ($selected_tm_id > 0) {
                                 // ----- FILTER VIEW: SPECIFIC MEMBER HISTORY -----
                                 $revisions = $tm_revisions[$selected_tm_id] ?? [];
+                                $has_existing_targets = !empty($revisions);
                                 $selected_tm_name = '';
                                 foreach ($tms as $t) {
                                     if ($t['employee_id'] == $selected_tm_id) {
@@ -473,15 +625,35 @@ require 'header.php';
                                     $emp_total = 0;
                                     foreach ($rev_data as $val) $emp_total += (int)$val;
                             ?>
-                                <tr style="<?= !$is_latest ? 'background-color:#fcfcfc;' : '' ?>">
+                                <tr class="revision-row" data-rev-date="<?= h($rev_date) ?>" data-rev-label="<?= h($label) ?>" style="<?= !$is_latest ? 'background-color:#fcfcfc;' : '' ?>">
                                     <td class="sticky-col col-sno"><?= $sno++ ?></td>
-                                    <td class="sticky-col col-total"><?= $emp_total > 0 ? $emp_total : '-' ?></td>
+                                    <td class="sticky-col col-total rev-row-total"><?= $emp_total > 0 ? $emp_total : '-' ?></td>
                                     <td class="sticky-col col-name ps-3">
                                         <div class="emp-name"><?= h($selected_tm_name) ?></div>
                                         <div class="emp-id text-primary fw-bold"><?= $label ?></div>
                                         <?php if ($idx > 0 && !empty($rev_date)): ?>
                                             <div class="text-secondary small fw-normal" style="font-size: 11px;">
                                                 <i class="far fa-calendar-alt me-1"></i><?= date('d-M-Y', strtotime($rev_date)) ?>
+                                            </div>
+                                        <?php endif; ?>
+                                        <?php if ($has_existing_targets && $rev_date !== ''): ?>
+                                            <div class="mt-1 d-flex gap-1 rev-view-actions">
+                                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-rev" style="font-size: 11px;">
+                                                    <i class="fas fa-edit me-1"></i>Edit
+                                                </button>
+                                                <?php if ($idx > 0): ?>
+                                                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-rev" style="font-size: 11px;">
+                                                        <i class="fas fa-trash-alt me-1"></i>Delete
+                                                    </button>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="mt-1 d-none gap-1 rev-edit-actions">
+                                                <button type="button" class="btn btn-success btn-sm py-0 px-2 btn-save-rev" style="font-size: 11px;">
+                                                    <i class="fas fa-check me-1"></i>Save
+                                                </button>
+                                                <button type="button" class="btn btn-secondary btn-sm py-0 px-2 btn-cancel-rev" style="font-size: 11px;">
+                                                    <i class="fas fa-times me-1"></i>Cancel
+                                                </button>
                                             </div>
                                         <?php endif; ?>
                                     </td>
@@ -492,10 +664,10 @@ require 'header.php';
                                         $has_value_class = ($target_val !== '' && $target_val > 0) ? 'has-value' : '';
                                     ?>
                                     <td class="target-cell">
-                                        <?php if ($is_latest): ?>
+                                        <?php if (!$has_existing_targets): ?>
                                             <input type="number" name="targets[<?= $selected_tm_id ?>][<?= $proc['process_id'] ?>]" value="<?= h($display_val) ?>" class="target-input <?= $has_value_class ?>" min="0" placeholder="-" data-empid="<?= $selected_tm_id ?>">
                                         <?php else: ?>
-                                            <input type="text" value="<?= h($display_val) ?>" class="target-input" disabled style="background-color: transparent; border: 1px dashed #ccc; color:#888;">
+                                            <input type="number" value="<?= h($display_val) ?>" data-orig="<?= h($display_val) ?>" data-procid="<?= $proc['process_id'] ?>" class="target-input rev-input <?= $has_value_class ?>" min="0" placeholder="-" disabled style="background-color: transparent; border: 1px dashed #ccc; color:#888;">
                                         <?php endif; ?>
                                     </td>
                                     <?php endforeach; ?>
@@ -538,15 +710,34 @@ require 'header.php';
                 
                 <!-- Bottom Action Bar -->
                 <div class="action-footer">
-                    <div class="text-muted small">
-                        <i class="fas fa-info-circle me-1 text-primary"></i> 
-                        Empty cells clear targets. The table updates totals automatically.
-                    </div>
-                    <button type="submit" class="btn btn-primary px-5 py-2 fw-semibold">
-                        <i class="fas fa-save me-2"></i> Save Fixed Assignments
-                    </button>
+                    <?php if ($selected_tm_id > 0 && !empty($tm_revisions[$selected_tm_id])): ?>
+                        <div class="text-muted small">
+                            <i class="fas fa-info-circle me-1 text-primary"></i>
+                            Click <strong>Revision</strong> to add a new revision row, or use <strong>Edit / Delete</strong> on any revision.
+                        </div>
+                        <button type="button" id="btnAddRevision" class="btn btn-primary px-4 py-2 fw-semibold">
+                            <i class="fas fa-plus me-2"></i> Revision
+                        </button>
+                    <?php else: ?>
+                        <div class="text-muted small">
+                            <i class="fas fa-info-circle me-1 text-primary"></i> 
+                            Empty cells clear targets. The table updates totals automatically.
+                        </div>
+                        <button type="submit" class="btn btn-primary px-5 py-2 fw-semibold">
+                            <i class="fas fa-save me-2"></i> Save Fixed Assignments
+                        </button>
+                    <?php endif; ?>
                 </div>
             </form>
+
+            <?php if ($selected_tm_id > 0): ?>
+            <form method="post" id="revisionActionForm" class="d-none">
+                <input type="hidden" name="action" id="revFormAction" value="">
+                <input type="hidden" name="rev_tm_id" value="<?= $selected_tm_id ?>">
+                <input type="hidden" name="rev_date" id="revFormDate" value="">
+                <div id="revFormInputs"></div>
+            </form>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 
@@ -596,6 +787,7 @@ require 'header.php';
     </script>
     <script>
 document.addEventListener("DOMContentLoaded", function() {
+    <?php if ($selected_tm_id == 0): ?>
     const firstRowInputs = document.querySelectorAll('table tbody tr:first-child input');
 
     firstRowInputs.forEach(function(input, columnIndex) {
@@ -618,6 +810,210 @@ document.addEventListener("DOMContentLoaded", function() {
         // Optional: Add a title tooltip to let users know about this feature
         input.title = "Double-click to apply this value to all rows below";
     });
+    <?php else: ?>
+    // Single Employee Revision, Edit & Delete Handlers
+    const revForm = document.getElementById('revisionActionForm');
+    const revFormAction = document.getElementById('revFormAction');
+    const revFormDate = document.getElementById('revFormDate');
+    const revFormInputs = document.getElementById('revFormInputs');
+    const tbody = document.querySelector('table tbody');
+    const btnAddRevision = document.getElementById('btnAddRevision');
+    const selectedTmName = <?= json_encode($selected_tm_name ?? '') ?>;
+    const processList = <?= json_encode(array_column($processes, 'process_id')) ?>;
+
+    function updateRevRowTotal(row) {
+        let total = 0;
+        row.querySelectorAll('.rev-input').forEach(inp => {
+            const val = parseFloat(inp.value);
+            if (!isNaN(val)) total += val;
+            if (inp.value !== '' && val > 0) {
+                inp.classList.add('has-value');
+            } else {
+                inp.classList.remove('has-value');
+            }
+        });
+        const totalCell = row.querySelector('.rev-row-total');
+        if (totalCell) {
+            totalCell.textContent = total > 0 ? total : '-';
+        }
+    }
+
+    function submitRevisionForm(action, revDate, row) {
+        revFormAction.value = action;
+        revFormDate.value = revDate || '';
+        revFormInputs.innerHTML = '';
+
+        if (row) {
+            row.querySelectorAll('.rev-input').forEach(inp => {
+                const procId = inp.getAttribute('data-procid');
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = `rev_targets[${procId}]`;
+                hidden.value = inp.value;
+                revFormInputs.appendChild(hidden);
+            });
+        }
+        revForm.submit();
+    }
+
+    function cancelRowEdit(row) {
+        row.querySelectorAll('.rev-input').forEach(inp => {
+            inp.value = inp.getAttribute('data-orig') ?? '';
+            inp.disabled = true;
+            inp.style.backgroundColor = 'transparent';
+            inp.style.border = '1px dashed #ccc';
+            inp.style.color = '#888';
+        });
+        updateRevRowTotal(row);
+        const viewActions = row.querySelector('.rev-view-actions');
+        const editActions = row.querySelector('.rev-edit-actions');
+        if (viewActions) viewActions.classList.remove('d-none');
+        if (editActions) {
+            editActions.classList.add('d-none');
+            editActions.classList.remove('d-flex');
+        }
+    }
+
+    function bindRowEvents(row) {
+        row.querySelectorAll('.rev-input').forEach(inp => {
+            inp.addEventListener('input', () => updateRevRowTotal(row));
+        });
+
+        const editBtn = row.querySelector('.btn-edit-rev');
+        if (editBtn) {
+            editBtn.addEventListener('click', () => {
+                // Cancel any other row currently being edited
+                document.querySelectorAll('.revision-row').forEach(other => {
+                    if (other !== row && !other.classList.contains('new-revision-row')) {
+                        const otherEdit = other.querySelector('.rev-edit-actions');
+                        if (otherEdit && !otherEdit.classList.contains('d-none')) {
+                            cancelRowEdit(other);
+                        }
+                    }
+                });
+
+                row.querySelectorAll('.rev-input').forEach(inp => {
+                    inp.disabled = false;
+                    inp.style.backgroundColor = '';
+                    inp.style.border = '';
+                    inp.style.color = '';
+                });
+                updateRevRowTotal(row);
+
+                row.querySelector('.rev-view-actions').classList.add('d-none');
+                const editActions = row.querySelector('.rev-edit-actions');
+                editActions.classList.remove('d-none');
+                editActions.classList.add('d-flex');
+            });
+        }
+
+        const cancelBtn = row.querySelector('.btn-cancel-rev');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', () => cancelRowEdit(row));
+        }
+
+        const saveBtn = row.querySelector('.btn-save-rev');
+        if (saveBtn) {
+            saveBtn.addEventListener('click', () => {
+                const revDate = row.getAttribute('data-rev-date');
+                submitRevisionForm('edit_revision', revDate, row);
+            });
+        }
+
+        const deleteBtn = row.querySelector('.btn-delete-rev');
+        if (deleteBtn) {
+            deleteBtn.addEventListener('click', () => {
+                const revDate = row.getAttribute('data-rev-date');
+                const revLabel = row.getAttribute('data-rev-label');
+                if (confirm(`Are you sure you want to delete "${revLabel}"?`)) {
+                    submitRevisionForm('delete_revision', revDate, null);
+                }
+            });
+        }
+    }
+
+    document.querySelectorAll('.revision-row').forEach(bindRowEvents);
+
+    if (btnAddRevision && tbody) {
+        btnAddRevision.addEventListener('click', () => {
+            const existingNew = tbody.querySelector('.new-revision-row');
+            if (existingNew) {
+                const firstInp = existingNew.querySelector('.rev-input');
+                if (firstInp) firstInp.focus();
+                return;
+            }
+
+            const existingRows = tbody.querySelectorAll('.revision-row');
+            const nextSno = existingRows.length + 1;
+            const nextRevNum = existingRows.length; // index 0 = Assigned Target, so length == next R#
+            const lastRow = existingRows[existingRows.length - 1];
+
+            // Copy latest values from the last row (carry-forward)
+            const latestValues = {};
+            if (lastRow) {
+                lastRow.querySelectorAll('.rev-input').forEach(inp => {
+                    latestValues[inp.getAttribute('data-procid')] = inp.value;
+                });
+            }
+
+            const todayStr = new Date().toLocaleDateString('en-GB', {
+                day: '2-digit', month: 'short', year: 'numeric'
+            }).replace(/ /g, '-');
+
+            const newRow = document.createElement('tr');
+            newRow.className = 'revision-row new-revision-row';
+            newRow.style.backgroundColor = '#f8fbff';
+
+            let cellsHtml = `
+                <td class="sticky-col col-sno">${nextSno}</td>
+                <td class="sticky-col col-total rev-row-total">-</td>
+                <td class="sticky-col col-name ps-3">
+                    <div class="emp-name">${selectedTmName}</div>
+                    <div class="emp-id text-primary fw-bold">R${nextRevNum}: Revised Target ${nextRevNum}</div>
+                    <div class="text-secondary small fw-normal" style="font-size: 11px;">
+                        <i class="far fa-calendar-alt me-1"></i>${todayStr}
+                    </div>
+                    <div class="mt-1 d-flex gap-1">
+                        <button type="button" class="btn btn-success btn-sm py-0 px-2 btn-save-new-rev" style="font-size: 11px;">
+                            <i class="fas fa-check me-1"></i>Save
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm py-0 px-2 btn-cancel-new-rev" style="font-size: 11px;">
+                            <i class="fas fa-times me-1"></i>Cancel
+                        </button>
+                    </div>
+                </td>
+            `;
+
+            processList.forEach(procId => {
+                const val = latestValues[procId] ?? '';
+                const hasValClass = (val !== '' && parseFloat(val) > 0) ? 'has-value' : '';
+                cellsHtml += `
+                    <td class="target-cell">
+                        <input type="number" value="${val}" data-procid="${procId}" class="target-input rev-input ${hasValClass}" min="0" placeholder="-">
+                    </td>
+                `;
+            });
+
+            newRow.innerHTML = cellsHtml;
+            tbody.appendChild(newRow);
+            updateRevRowTotal(newRow);
+
+            newRow.querySelectorAll('.rev-input').forEach(inp => {
+                inp.addEventListener('input', () => updateRevRowTotal(newRow));
+            });
+
+            newRow.querySelector('.btn-cancel-new-rev').addEventListener('click', () => {
+                newRow.remove();
+            });
+
+            newRow.querySelector('.btn-save-new-rev').addEventListener('click', () => {
+                submitRevisionForm('add_revision', '', newRow);
+            });
+
+            newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
+    <?php endif; ?>
 });
 </script>
 </body>

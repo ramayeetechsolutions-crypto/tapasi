@@ -1114,12 +1114,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         <option value="14">Direct HTML</option>
                     </select>
                 </div>
+                <?php
+                $billed_month_options = [];
+                $bm_start = new DateTime('2026-09-01');
+                $bm_end   = new DateTime('2027-12-01');
+                while ($bm_start <= $bm_end) {
+                    $billed_month_options[] = "By " . $bm_start->format("M'y");
+                    $bm_start->modify('+1 month');
+                }
+                ?>
                 <div class="col-md-2">
                     <label class="form-label text-muted small fw-bold mb-1">Billed Status</label>
                     <select id="billedFilter" class="form-select form-select-sm">
                         <option value="">All Data</option>
-                        <option value="Billed">Billed</option>
                         <option value="Pending">Pending</option>
+                        <?php foreach ($billed_month_options as $bm_opt): ?>
+                            <option value="<?= h($bm_opt) ?>"><?= h($bm_opt) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-2">
@@ -1220,9 +1231,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             <div class="col-md-6">
                                 <label class="form-label fw-bold text-dark">Billed Status</label>
                                 <select name="billed" id="modal_billed" class="form-select border-secondary">
-                                    <option value="">Pending / Blank</option>
-                                    <option value="Yes">Yes</option>
-                                    <option value="No">No</option>
+                                    <option value="Pending">Pending</option>
+                                    <?php foreach ($billed_month_options as $bm_opt): ?>
+                                        <option value="<?= h($bm_opt) ?>"><?= h($bm_opt) ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="col-md-6">
@@ -1391,12 +1403,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     },
                     { data: 'remarks', render: function(data) { return data || '-'; } },
                     
-                    // Only these 2 fields are single-occurrence per job
                     { 
                         data: 'Billed', 
                         render: function(data, type, row) {
-                            if (!row.is_first) return ''; // Single
-                            return data === 'Yes' ? `<span class="badge bg-success bg-opacity-10 text-success border border-success">Billed</span>` : '<span class="text-muted">-</span>';
+                            var val = (data || '').trim();
+                            if (!val || val === 'Pending' || val === 'No') {
+                                return '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning">Pending</span>';
+                            }
+                            var label = (val === 'Yes') ? 'Billed' : val;
+                            var safeLabel = $('<div>').text(label).html();
+                            return `<span class="badge bg-success bg-opacity-10 text-success border border-success">${safeLabel}</span>`;
                         }
                     },
                     {
@@ -1519,8 +1535,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 var dispatchDateCell = data[15] || ""; // Col 15 Dispatch Date
                 var billedCell = data[17] || "";       // Col 17 Billed Status
                 
-                if (billedStatus === 'Billed' && billedCell.indexOf('Billed') === -1) return false;
-                if (billedStatus === 'Pending' && billedCell.indexOf('Billed') !== -1) return false;
+                if (billedStatus) {
+                    if (billedStatus === 'Pending') {
+                        if (billedCell.indexOf('Pending') === -1) return false;
+                    } else {
+                        if (billedCell.indexOf(billedStatus) === -1) return false;
+                    }
+                }
                 if (selectedMonth && dispatchDateCell.indexOf(selectedMonth) === -1) return false;
                 if (selectedYear && dispatchDateCell.indexOf(selectedYear) === -1) return false;
 
@@ -1620,7 +1641,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 success: function(res) {
                     if (res.success) {
                         const d = res.data;
-                        $('#modal_billed').val(d.Billed || '');
+                        $('#modal_billed').val((!d.Billed || d.Billed === 'No') ? 'Pending' : d.Billed);
                         $('#modal_despatched_date').val(d.despatched_date || '');
                         $('#modal_articles_text').val(d.articles_text || '');
                         
