@@ -302,7 +302,8 @@ require 'header.php';
 </div>
 
 <div class="card">
-<div class="card-body p-0 table-responsive">
+<div class="card-body p-0">
+<div class="table-responsive">
     <table class="table table-striped table-bordered align-middle mb-0">
         <thead class="table-light">
             <tr>
@@ -338,7 +339,7 @@ require 'header.php';
                 <td><?= h($row['no_of_equations']) ?></td>
                 <td><?= h($row['no_of_images']) ?></td>
                 <td><?= h($row['no_of_tables']) ?></td>
-                <td><?= h($row['dispatch_date']) ?></td>
+                <td class="text-nowrap"><?= h($row['dispatch_date']) ?></td>
                 <td><?= h($row['assigned_name']) ?></td>
                 <td><?= h($row['status']) ?></td>
                 <td><?= !empty($row['input_file'])?'<a href="'.h($row['input_file']).'" target="_blank">Download</a>':'' ?></td>
@@ -346,8 +347,8 @@ require 'header.php';
                 <td><?= h($row['rtat']) ?></td>
                 <td><?= h($row['atat']) ?></td>
                 <td><?= h($row['created_by']) ?></td>
-                <td><?= h($row['created_date']) ?></td>
-                <td><?= h($row['last_updated']) ?></td>
+                <td class="text-nowrap"><?= !empty($row['created_date']) ? date('d-m-Y H:i', strtotime($row['created_date'])) : '—' ?></td>
+                <td class="text-nowrap"><?= !empty($row['last_updated']) ? date('d-m-Y H:i', strtotime($row['last_updated'])) : '—' ?></td>
                 <td class="text-center" style="white-space: nowrap;">
                     <a href="job_management.php?mode=edit&id=<?= (int)$row['job_id'] ?>" class="btn btn-sm btn-warning me-1"><i class="fa fa-edit"></i></a>
                     <form method="post" class="d-inline" onsubmit="return confirm('Are you sure?');">
@@ -362,6 +363,7 @@ require 'header.php';
         <?php endif; ?>
         </tbody>
     </table>
+</div>
 </div>
 </div>
 

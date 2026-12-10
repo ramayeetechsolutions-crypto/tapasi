@@ -36,7 +36,9 @@ function formatDateOnly($date, $format = 'd-m-Y') {
 ?>
 <?php
 require 'db.php';
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES); }
 
@@ -289,6 +291,7 @@ if ($results->num_rows > 0) {
         }
 
 table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; font-size: 0.9rem; }
+.col-issue { max-width: 180px; min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* --- Vibrant Color Scheme --- */
 .status-in-progress {
@@ -492,7 +495,7 @@ html body .sys-kpi-card.kpi-rose {
                 <table class="table table-hover align-middle mb-0" id="jobTable">
                     <thead class="table-light">
                         <tr>
-                            <th>S.No</th><th class="col-date">Date</th><th>Client</th><th>Issue</th><th class="col-article">Article</th><th>Process</th>
+                            <th>S.No</th><th class="col-date">Date</th><th>Client</th><th class="col-issue">Issue</th><th class="col-article">Article</th><th>Process</th>
                             <th>CE Status</th><th>CE EQN</th><th>CE REF</th><th>CE Images</th><th>CE Tables</th><th class="col-datetime">CE Date</th><th>CE By</th>
                             <th>LE Status</th><th class="col-datetime">LE Date</th><th>LE By</th>
                             <th>TS Status</th><th class="col-datetime">TS Date</th><th>TS By</th>
@@ -523,7 +526,7 @@ html body .sys-kpi-card.kpi-rose {
                             <td><?=$i++?></td>
                             <td class="col-date"><?= formatDateTime($row['job_date'], 'd-m-Y') ?></td>
                             <td><?=h($row['team_client_name'] ?: $row['client_name'])?></td>
-                            <td><?=h($row['journal_issue'])?></td>
+                            <td class="col-issue" title="<?=h($row['journal_issue'])?>"><?=h($row['journal_issue'])?></td>
                             <td class="col-article" title="<?=h($row['article'])?>"><?=h($row['article'])?></td>
                             <td><?=h($row['process'])?></td>
 

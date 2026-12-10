@@ -427,6 +427,25 @@ require 'header.php';
         .compact-form { max-height: 80vh; overflow-y: auto; }
         .text-warning { color: #f39c12 !important; }
         .text-success { color: #27ae60 !important; }
+        .stage-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            margin: 0;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1.3;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .stage-pill:last-child { margin-bottom: 0; }
+        .stage-pill.stage-ce { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .stage-pill.stage-le { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+        .stage-pill.stage-pag { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .stage-pill.stage-qc { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .stage-pill.stage-xml { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+        .stage-pill.stage-awaiting { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
     </style>
 
     <div class="container-fluid py-3">
@@ -564,36 +583,38 @@ require 'header.php';
                                         <td><?= h($job['job_name']) ?></td>
                                         <td>
                                             <?php
-                                            // Display a badge for each job stage with the assigned TM
+                                            // Display a clean pill badge for each job stage with the assigned TM
                                             $process_name = $job['job_name'];
                                             $norm_proc = normalize_process($process_name);
                                             $stages = $processStageMap[$norm_proc] ?? [];
 
-                                            // Define colors for each stage
-                                            $bg_colors = [
-                                                'CE'  => 'bg-primary text-white',
-                                                'LE'  => 'bg-info text-dark',
-                                                'PAG' => 'bg-success text-white',
-                                                'QC'  => 'bg-warning text-dark',
-                                                'XML' => 'bg-danger text-white'
+                                            $stage_classes = [
+                                                'CE'  => 'stage-ce',
+                                                'LE'  => 'stage-le',
+                                                'PAG' => 'stage-pag',
+                                                'QC'  => 'stage-qc',
+                                                'XML' => 'stage-xml'
                                             ];
 
+                                            echo '<div class="d-inline-flex flex-nowrap align-items-center gap-1">';
                                             foreach ($stages as $stage):
                                                 $stage_field = 'assigned_' . strtolower($stage);
                                                 $stage_assigned = $job[$stage_field] ?? null;
 
                                                 if ($stage_assigned) {
-                                                    $display_text = $stage . '-' . h($stage_assigned); 
-                                                    $bg_class = $bg_colors[$stage] ?? 'bg-light text-dark';
+                                                    $display_text = $stage . '-' . h($stage_assigned);
+                                                    $pill_cls = $stage_classes[$stage] ?? 'stage-awaiting';
                                                 } else {
-                                                    $display_text = $stage . '-Awaiting'; 
-                                                    $bg_class = 'bg-secondary text-white';
+                                                    $display_text = $stage . '-Awaiting';
+                                                    $pill_cls = 'stage-awaiting';
                                                 }
                                             ?>
-                                                <span class="badge <?= $bg_class ?>" style="padding:6px 10px; font-size:0.85rem;">
+                                                <span class="stage-pill <?= $pill_cls ?>">
                                                     <?= $display_text ?>
                                                 </span>
-                                            <?php endforeach; ?>
+                                            <?php endforeach;
+                                            echo '</div>';
+                                            ?>
                                         </td>
                                         <td>
                                             <?php
@@ -611,20 +632,10 @@ require 'header.php';
                                             </span>
                                         </td>
                                         <td class="col-due-date"><?= formatDate($job['due_date']) ?></td>
-                                        <td>
-                                            <div class="btn-group btn-group-sm">
-                                                <!--a href="jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" title="Edit"><i class="fa fa-edit"></i></a-->
-                                                <form method="post" class="d-inline" onsubmit="return confirm('Delete this job?');">
-                                                    <input type="hidden" name="action" value="delete" />
-                                                    <input type="hidden" name="job_id" value="<?= (int)$job['job_id'] ?>" />
-                                                    <!--button type="submit" class="btn btn-danger" title="Delete"><i class="fa fa-trash"></i></button-->
-                                                </form>
-                                            </div>
-                                        </td>
                                     </tr>
                                 <?php endwhile; else: ?>
                                     <tr>
-                                        <td colspan="10" class="text-center py-3">
+                                        <td colspan="9" class="text-center py-3">
                                             No jobs found.
                                         </td>
                                     </tr>

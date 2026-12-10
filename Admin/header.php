@@ -781,6 +781,7 @@ $currentPage = $currentPage ?? basename($_SERVER['PHP_SELF'] ?? '');
             box-shadow: -2px 0 4px rgba(0, 0, 0, 0.05);
             text-align: center !important;
             white-space: nowrap;
+            min-width: 100px;
         }
         table.sticky-actions-table tbody td:last-child:not([colspan]) {
             position: sticky !important;
@@ -791,6 +792,7 @@ $currentPage = $currentPage ?? basename($_SERVER['PHP_SELF'] ?? '');
             box-shadow: -2px 0 4px rgba(0, 0, 0, 0.04);
             white-space: nowrap;
             text-align: center !important;
+            min-width: 100px;
         }
         table.sticky-actions-table.table-striped tbody tr:nth-of-type(odd) td:last-child:not([colspan]) {
             background-color: #f8f9fa !important;

@@ -318,24 +318,53 @@ if ($export_type === 'excel') {
         }
         .month-card {
             background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
             margin-bottom: 15px;
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .month-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.1);
         }
         .month-header {
-            /* background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); */
-            background-color: #707981 !important;
+            background-color: #6c757d !important;
             color: white;
-            padding: 15px;
-            font-weight: bold;
+            padding: 13px 16px;
+            font-weight: 600;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
         .month-content {
             padding: 15px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
         }
+        .month-total {
+            margin-top: auto;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .metric-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px 9px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            line-height: 1.3;
+        }
+        .metric-pill.mp-articles { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .metric-pill.mp-pages    { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .metric-pill.mp-zero     { background: #f8fafc; color: #64748b; border-color: #cbd5e1; }
         .filter-card {
             background-color: white;
             border-radius: 8px;
@@ -531,49 +560,55 @@ if ($export_type === 'excel') {
                 </div>
                 <div class="month-content">
                     <?php if (!empty($month['clients'])): ?>
-                        <?php foreach ($month['clients'] as $client): ?>
+                        <?php foreach ($month['clients'] as $client):
+                            $comp = trim((string)($client['company_name'] ?? ''));
+                        ?>
                         <div class="client-item">
                             <div>
-                                <div class="fw-bold"><?= h($client['client_name']) ?></div>
-                                <small class="text-muted"><?= h($client['company_name']) ?></small>
+                                <div class="fw-semibold text-dark"><?= h($client['client_name']) ?></div>
+                                <?php if ($comp !== '' && $comp !== $client['client_name']): ?>
+                                    <small class="text-muted"><?= h($comp) ?></small>
+                                <?php endif; ?>
                             </div>
                             <div class="text-end">
-                                <div>
-                                    <span class="badge badge-articles me-1"><?= formatNumber($client['articles']) ?> A</span>
-                                    <span class="badge badge-pages"><?= formatNumber($client['pages']) ?> P</span>
+                                <div class="d-inline-flex gap-1">
+                                    <span class="metric-pill <?= (int)$client['articles'] > 0 ? 'mp-articles' : 'mp-zero' ?>"><?= formatNumber($client['articles']) ?> A</span>
+                                    <span class="metric-pill <?= (int)$client['pages'] > 0 ? 'mp-pages' : 'mp-zero' ?>"><?= formatNumber($client['pages']) ?> P</span>
                                 </div>
-                                <small class="text-muted">
+                                <?php if ($client['images'] > 0 || $client['tables'] > 0): ?>
+                                <div class="small text-muted mt-1">
                                     <?php if ($client['images'] > 0): ?>
                                     <i class="fas fa-image"></i> <?= $client['images'] ?>
                                     <?php endif; ?>
                                     <?php if ($client['tables'] > 0): ?>
                                     <i class="fas fa-table ms-2"></i> <?= $client['tables'] ?>
                                     <?php endif; ?>
-                                </small>
+                                </div>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <div class="text-center py-3 text-muted">
-                            <i class="fas fa-inbox fa-2x mb-2"></i>
-                            <p>No data for this month</p>
+                        <div class="text-center py-4 text-muted my-auto">
+                            <i class="fas fa-inbox fa-2x mb-2 opacity-50"></i>
+                            <p class="mb-0 small">No data for this month</p>
                         </div>
                     <?php endif; ?>
                     
                     <?php if ($month['total_articles'] > 0): ?>
                     <div class="month-total">
-                        <div class="row">
-                            <div class="col">
-                                <small>Total Articles:</small>
-                                <div class="fw-bold"><?= formatNumber($month['total_articles']) ?></div>
+                        <div class="row g-2 text-center">
+                            <div class="col-4">
+                                <div class="text-muted text-uppercase" style="font-size:0.68rem; font-weight:600;">Articles</div>
+                                <div class="fw-bold text-dark"><?= formatNumber($month['total_articles']) ?></div>
                             </div>
-                            <div class="col">
-                                <small>Total Pages:</small>
-                                <div class="fw-bold"><?= formatNumber($month['total_pages']) ?></div>
+                            <div class="col-4">
+                                <div class="text-muted text-uppercase" style="font-size:0.68rem; font-weight:600;">Pages</div>
+                                <div class="fw-bold text-dark"><?= formatNumber($month['total_pages']) ?></div>
                             </div>
-                            <div class="col">
-                                <small>Clients:</small>
-                                <div class="fw-bold"><?= count($month['clients']) ?></div>
+                            <div class="col-4">
+                                <div class="text-muted text-uppercase" style="font-size:0.68rem; font-weight:600;">Clients</div>
+                                <div class="fw-bold text-dark"><?= count($month['clients']) ?></div>
                             </div>
                         </div>
                     </div>

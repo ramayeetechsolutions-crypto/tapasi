@@ -1,6 +1,8 @@
 <?php
 require '../db.php';
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 $pageTitle = "Dashboard";
 $currentPage = "dashboard";
@@ -271,7 +273,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 <i class="fas fa-users"></i>
             </div>
             <div class="stat-info">
-                <h3><?= number_format($client_count) ?></h3>
+                <h3><?= number_format((float)($client_count ?? 0)) ?></h3>
                 <p>Total Clients</p>
             </div>
         </div>

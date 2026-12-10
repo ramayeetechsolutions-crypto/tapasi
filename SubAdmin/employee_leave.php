@@ -5,7 +5,9 @@
 // -------------------------------------------------------------
 
 require 'db.php'; // Ensure your DB connection is here
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // [IMPORTANT] Replace with your actual session variable for logged-in employee
 $employee_username = $_SESSION['username'] ?? '';

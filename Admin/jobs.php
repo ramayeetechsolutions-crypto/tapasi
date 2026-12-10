@@ -532,6 +532,25 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)
         .executive-compact { max-width: 500px; }
         .text-warning { color: #f39c12 !important; }
         .text-success { color: #27ae60 !important; }
+        .stage-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            margin: 0;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            line-height: 1.3;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+        .stage-pill:last-child { margin-bottom: 0; }
+        .stage-pill.stage-ce { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .stage-pill.stage-le { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+        .stage-pill.stage-pag { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .stage-pill.stage-qc { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .stage-pill.stage-xml { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+        .stage-pill.stage-awaiting { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
     </style>
 </head>
 <body>
@@ -881,7 +900,7 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>ID</th><th>Date</th><th>Client</th><th>Journal/Issue</th><th>Article</th><th>Process</th><th>Assignment</th><th>Due Date</th>
+                                    <th>ID</th><th>Date</th><th>Client</th><th>Journal/Issue</th><th>Article</th><th>Process</th><th>Job Assign</th><th>Due Date</th>
                                     <?php if (in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)): ?><th>Actions</th><?php endif; ?>
                                 </tr>
                             </thead>
@@ -895,46 +914,33 @@ if ($mode === 'edit' && in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)
                                         <td><?= h($job['article']) ?></td>
                                         <td><?= h($job['job_name']) ?></td>
                                         <td>
-                                            <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#assignmentModal<?= $job['job_id'] ?>">
-                                                <i class="fa fa-users"></i> View
-                                            </button>
-                                            
-                                            <!-- IMPROVED: Assignment Modal -->
-                                            <div class="modal fade" id="assignmentModal<?= $job['job_id'] ?>" tabindex="-1">
-                                                <div class="modal-dialog modal-sm assignment-popup">
-                                                    <div class="modal-content">
-                                                        <div class="modal-header py-2">
-                                                            <h6 class="modal-title">Job Assignment</h6>
-                                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                        </div>
-                                                        <div class="modal-body">
-                                                            <?php
-                                                            $process_name = $job['job_name'];
-                                                            $norm_proc = normalize_process($process_name);
-                                                            $stages = $processStageMap[$norm_proc] ?? [];
-                                                            foreach ($stages as $stage):
-                                                                // FIXED: Get the assigned executive for this stage
-                                                                $stage_field = 'assigned_' . strtolower($stage);
-                                                                $stage_assigned = $job[$stage_field] ?? null;
-                                                                
-                                                                // Determine status and display
-                                                                if ($stage_assigned) {
-                                                                    $display_text = h($stage_assigned);
-                                                                    $text_class = 'text-success';
-                                                                } else {
-                                                                    $display_text = 'Need to Assign';
-                                                                    $text_class = 'text-warning';
-                                                                }
-                                                            ?>
-                                                                <div class="d-flex justify-content-between py-1 border-bottom">
-                                                                    <strong><?= h($stage) ?>:</strong>
-                                                                    <span class="<?= $text_class ?>"><?= $display_text ?></span>
-                                                                </div>
-                                                            <?php endforeach; ?>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            <?php
+                                            $process_name = $job['job_name'];
+                                            $norm_proc = normalize_process($process_name);
+                                            $stages = $processStageMap[$norm_proc] ?? [];
+                                            $stage_classes = [
+                                                'CE'  => 'stage-ce',
+                                                'LE'  => 'stage-le',
+                                                'PAG' => 'stage-pag',
+                                                'QC'  => 'stage-qc',
+                                                'XML' => 'stage-xml'
+                                            ];
+                                            echo '<div class="d-inline-flex flex-nowrap align-items-center gap-1">';
+                                            foreach ($stages as $stage):
+                                                $stage_field = 'assigned_' . strtolower($stage);
+                                                $stage_assigned = $job[$stage_field] ?? null;
+                                                if ($stage_assigned) {
+                                                    $display_text = $stage . '-' . h($stage_assigned);
+                                                    $pill_cls = $stage_classes[$stage] ?? 'stage-awaiting';
+                                                } else {
+                                                    $display_text = $stage . '-Awaiting';
+                                                    $pill_cls = 'stage-awaiting';
+                                                }
+                                            ?>
+                                                <span class="stage-pill <?= $pill_cls ?>"><?= $display_text ?></span>
+                                            <?php endforeach;
+                                            echo '</div>';
+                                            ?>
                                         </td>
                                         <td><?= formatDate($job['due_date']) ?></td>
                                         <?php if (in_array($role_name, ['Team Lead', 'Admin', 'HR'], true)): ?>

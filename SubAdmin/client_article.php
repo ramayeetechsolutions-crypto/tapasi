@@ -308,6 +308,24 @@ if ($export_type === 'excel') {
         .badge-pages { background-color: #e74c3c; }
         .badge-images { background-color: #f39c12; }
         .badge-tables { background-color: #9b59b6; }
+        .metric-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            line-height: 1.3;
+        }
+        .metric-pill.mp-articles { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .metric-pill.mp-pages    { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .metric-pill.mp-images   { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .metric-pill.mp-tables   { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+        .metric-pill.mp-zero     { background: #f8fafc; color: #64748b; border-color: #cbd5e1; }
+        .metric-pill.mp-avg      { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
         html body .sys-kpi-card.kpi-blue {
             background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
             background-color: #eef2ff !important;
@@ -441,7 +459,7 @@ if ($export_type === 'excel') {
                                 <th width="100" class="text-center">Pages</th>
                                 <th width="100" class="text-center">Images</th>
                                 <th width="100" class="text-center">Tables</th>
-                                <th width="120">Avg Pages/Article</th>
+                                <th width="140" class="text-center">Avg Pages/Article</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -450,48 +468,59 @@ if ($export_type === 'excel') {
                                 $serial = 1;
                                 foreach ($export_data as $row): 
                                     $avg_pages = $row['total_articles'] > 0 ? $row['total_pages'] / $row['total_articles'] : 0;
+                                    $contact_person = trim((string)($row['contact_person'] ?? ''));
+                                    $client_email   = trim((string)($row['email'] ?? ''));
+                                    $company_name   = trim((string)($row['company_name'] ?? ''));
                                 ?>
                                 <tr>
                                     <td class="fw-bold"><?= $serial++ ?></td>
                                     <td>
-                                        <div class="fw-bold"><?= h($row['client_name']) ?></div>
-                                        <div class="small text-muted"><?= h($row['company_name']) ?></div>
-                                        <div class="small">
-                                            <i class="fas fa-user me-1"></i><?= h($row['contact_person']) ?><br>
-                                            <i class="fas fa-envelope me-1"></i><?= h($row['email']) ?>
-                                        </div>
+                                        <div class="fw-semibold text-dark"><?= h($row['client_name']) ?></div>
+                                        <?php if ($company_name !== '' && $company_name !== $row['client_name']): ?>
+                                            <div class="small text-muted"><?= h($company_name) ?></div>
+                                        <?php endif; ?>
+                                        <?php if ($contact_person !== '' || $client_email !== ''): ?>
+                                            <div class="small text-secondary mt-1 d-flex flex-wrap gap-3">
+                                                <?php if ($contact_person !== ''): ?>
+                                                    <span><i class="fas fa-user me-1 text-muted"></i><?= h($contact_person) ?></span>
+                                                <?php endif; ?>
+                                                <?php if ($client_email !== ''): ?>
+                                                    <span><i class="fas fa-envelope me-1 text-muted"></i><?= h($client_email) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge badge-articles rounded-pill px-3 py-2"><?= formatNumber($row['total_articles']) ?></span>
+                                        <span class="metric-pill <?= (int)$row['total_articles'] > 0 ? 'mp-articles' : 'mp-zero' ?>"><?= formatNumber($row['total_articles']) ?></span>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge badge-pages rounded-pill px-3 py-2"><?= formatNumber($row['total_pages']) ?></span>
+                                        <span class="metric-pill <?= (int)$row['total_pages'] > 0 ? 'mp-pages' : 'mp-zero' ?>"><?= formatNumber($row['total_pages']) ?></span>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge badge-images rounded-pill px-3 py-2"><?= formatNumber($row['total_images']) ?></span>
+                                        <span class="metric-pill <?= (int)$row['total_images'] > 0 ? 'mp-images' : 'mp-zero' ?>"><?= formatNumber($row['total_images']) ?></span>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge badge-tables rounded-pill px-3 py-2"><?= formatNumber($row['total_tables']) ?></span>
+                                        <span class="metric-pill <?= (int)$row['total_tables'] > 0 ? 'mp-tables' : 'mp-zero' ?>"><?= formatNumber($row['total_tables']) ?></span>
                                     </td>
-                                    <td>
-                                        <span class="badge bg-secondary px-3 py-1"><?= number_format($avg_pages, 1) ?></span>
+                                    <td class="text-center">
+                                        <span class="metric-pill mp-avg"><?= number_format($avg_pages, 1) ?></span>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
                                 
                                 <!-- Grand Totals Row -->
-                                <tr style="background-color: #f8f9fa; font-weight: bold;">
-                                    <td colspan="2" class="text-end">GRAND TOTALS:</td>
-                                    <td class="text-center" style="color: #2ecc71;"><?= formatNumber($grand_totals['total_articles']) ?></td>
-                                    <td class="text-center" style="color: #e74c3c;"><?= formatNumber($grand_totals['total_pages']) ?></td>
-                                    <td class="text-center"><?= formatNumber($grand_totals['total_images']) ?></td>
-                                    <td class="text-center"><?= formatNumber($grand_totals['total_tables']) ?></td>
+                                <tr style="background-color: #f8fafc; font-weight: 700; border-top: 2px solid #cbd5e1;">
+                                    <td colspan="2" class="text-end text-uppercase small text-secondary">Grand Totals:</td>
+                                    <td class="text-center"><span class="metric-pill mp-articles"><?= formatNumber($grand_totals['total_articles']) ?></span></td>
+                                    <td class="text-center"><span class="metric-pill mp-pages"><?= formatNumber($grand_totals['total_pages']) ?></span></td>
+                                    <td class="text-center"><span class="metric-pill mp-images"><?= formatNumber($grand_totals['total_images']) ?></span></td>
+                                    <td class="text-center"><span class="metric-pill mp-tables"><?= formatNumber($grand_totals['total_tables']) ?></span></td>
                                     <td class="text-center">
                                         <?php 
                                         $grand_avg = $grand_totals['total_articles'] > 0 ? 
                                             $grand_totals['total_pages'] / $grand_totals['total_articles'] : 0;
-                                        echo number_format($grand_avg, 1);
                                         ?>
+                                        <span class="metric-pill mp-avg"><?= number_format($grand_avg, 1) ?></span>
                                     </td>
                                 </tr>
                             <?php else: ?>
