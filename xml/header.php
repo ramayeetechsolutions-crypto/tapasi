@@ -630,19 +630,43 @@ if ($row = $result->fetch_assoc()) {
                         </ul>
                     </li>
         <!-- Employee Dropdown -->
-            
+                    <?php 
+                    $user_role = $_SESSION["role_name"] ?? '';
+                    $is_tl = in_array($user_role, ['TL', 'Sub TL']) || ($tl == '3' || $tl == 'TL' || $tl == 'Team Leader');
+                    $unlock_req_count = 0;
+                    if ($is_tl && isset($mysqli)) {
+                        $tl_emp_name = trim((string)($row['employee_name'] ?? ''));
+                        if ($tl_emp_name !== '') {
+                            $chk_tbl = $mysqli->query("SHOW TABLES LIKE 'daily_production_remarks_xml'");
+                            if ($chk_tbl && $chk_tbl->num_rows > 0) {
+                                $chk_col = $mysqli->query("SHOW COLUMNS FROM `daily_production_remarks_xml` LIKE 'unlock_requested'");
+                                if ($chk_col && $chk_col->num_rows > 0) {
+                                    $st_cnt = $mysqli->prepare("SELECT COUNT(*) AS cnt
+                                                                FROM daily_production_remarks_xml dpr
+                                                                INNER JOIN employee_master em ON dpr.tm_id = em.employee_id
+                                                                WHERE em.reporting_manager = ? AND em.status = 'Active'
+                                                                  AND dpr.is_locked = 1 AND dpr.unlock_requested = 1");
+                                    if ($st_cnt) {
+                                        $st_cnt->bind_param("s", $tl_emp_name);
+                                        $st_cnt->execute();
+                                        if ($r_cnt = $st_cnt->get_result()->fetch_assoc()) {
+                                            $unlock_req_count = (int)$r_cnt['cnt'];
+                                        }
+                                        $st_cnt->close();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ?>
                   <li>
-                        <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee</a>
+                        <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a>
                         <ul class="nav-dropdown">
-                            <?php 
-                            $user_role = $_SESSION["role_name"] ?? '';
-                            $is_tl = in_array($user_role, ['TL', 'Sub TL']) || ($tl == '3' || $tl == 'TL' || $tl == 'Team Leader');
-                            ?>
                             <?php if ($is_tl): ?>
                                 <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
                                 <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
                                 <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approvals</a></li>
-                                <li><a href="tl_production_entries.php" class="<?= $currentPage === 'tl_production_entries.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-check"></i> Production Entries</a></li>
+                                <li><a href="tl_production_entries.php" class="<?= $currentPage === 'tl_production_entries.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-check"></i> Production Request<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a></li>
                             <?php else: ?>
                                 <li><a href="target_executive.php" class="<?= $currentPage === 'target_executive.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Production Entry</a></li>
                             <?php endif; ?>

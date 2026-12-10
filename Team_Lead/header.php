@@ -859,7 +859,7 @@ if ($row = $result->fetch_assoc()) {
          <li><a href="team_count_report.php" class="<?= $currentPage === 'team_count_report.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Team Report</a></li>
              <li class="nav-item">
         <a class="nav-link <?= $currentPage === 'CE_report.php' ? 'active' : '' ?>" href="CE_report.php">
-            <i class="fa fa-line-chart"></i> Reports
+            <i class="fas fa-file-alt"></i> Meeting Report
         </a>
     </li>
 
@@ -910,7 +910,7 @@ if ($row = $result->fetch_assoc()) {
                 <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
             </a>
             <ul class="nav-subdropdown">
-                <li><a href="#"><i class="fas fa-cogs"></i> UQ PAG Process</a></li>
+                <li><a href="uq_pag_process.php" class="<?= $currentPage === 'uq_pag_process.php' ? 'active' : '' ?>"><i class="fas fa-cogs"></i> UQ PAG Process</a></li>
             </ul>
         </li>
         <li>

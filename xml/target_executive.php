@@ -47,6 +47,15 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `daily_production_remarks_xml` (
     UNIQUE KEY `uniq_tm_date` (`tm_id`, `target_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+// Ensure unlock request columns exist on existing table
+$chk_ur = $mysqli->query("SHOW COLUMNS FROM `daily_production_remarks_xml` LIKE 'unlock_requested'");
+if ($chk_ur && $chk_ur->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `daily_production_remarks_xml`
+        ADD COLUMN `unlock_requested` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_locked`,
+        ADD COLUMN `unlock_reason` VARCHAR(500) DEFAULT NULL AFTER `unlock_requested`,
+        ADD COLUMN `unlock_requested_at` DATETIME DEFAULT NULL AFTER `unlock_reason`");
+}
+
 $user_role_session = $_SESSION['role_name'] ?? '';
 $is_tl_user = in_array($user_role_session, ['TL', 'Sub TL']);
 
@@ -83,14 +92,33 @@ function h($s) {
 // Set target date filter (defaults to today)
 $target_date = $_GET['target_date'] ?? date('Y-m-d');
 
-// Handle form submission (Saving Completed Counts)
+// Handle form submission (Saving Completed Counts or Requesting Unlock)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'request_unlock') {
+    $req_date = trim($_POST['target_date'] ?? '');
+    $req_reason = trim($_POST['unlock_reason'] ?? '');
+    if ($req_date !== '' && $current_user_id > 0) {
+        $st_req = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, is_locked, unlock_requested, unlock_reason, unlock_requested_at)
+                                    VALUES (?, ?, 1, 1, ?, NOW())
+                                    ON DUPLICATE KEY UPDATE is_locked = 1, unlock_requested = 1, unlock_reason = VALUES(unlock_reason), unlock_requested_at = NOW()");
+        if ($st_req) {
+            $st_req->bind_param("iss", $current_user_id, $req_date, $req_reason);
+            $st_req->execute();
+            $st_req->close();
+            $formatted_date = date('d M Y', strtotime($req_date));
+            $success_message = "Unlock request for {$formatted_date} has been sent to your Team Leader.";
+        }
+    }
+    $target_date = $req_date ?: $target_date;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_production') {
     $post_date = $_POST['target_date'];
     $completed_counts = $_POST['completed_counts'] ?? [];
     $post_remarks = trim($_POST['remarks'] ?? '');
+    $is_today_post = ($post_date === date('Y-m-d'));
 
-    if (!$is_tl_user && isProductionLocked($mysqli, $current_user_id, $post_date)) {
-        $error_message = "This production entry is already submitted and locked. Please contact your Team Leader to unlock it for editing.";
+    if (!$is_tl_user && !$is_today_post && isProductionLocked($mysqli, $current_user_id, $post_date)) {
+        $error_message = "This production entry is already submitted and locked. Please request your Team Leader to unlock it for editing.";
     } else {
         $mysqli->begin_transaction();
         try {
@@ -128,19 +156,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
 
-            // Save single remark for this date and auto-lock entry
-            $rem_stmt = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, remarks, is_locked, submitted_by, submitted_at)
-                                          VALUES (?, ?, ?, 1, ?, NOW())
-                                          ON DUPLICATE KEY UPDATE remarks = VALUES(remarks), is_locked = 1, submitted_by = VALUES(submitted_by), submitted_at = NOW()");
+            // Current date remains unlocked (is_locked = 0); past dates auto-lock after save (is_locked = 1)
+            $save_lock_val = $is_today_post ? 0 : 1;
+            $rem_stmt = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, remarks, is_locked, unlock_requested, unlock_reason, unlock_requested_at, submitted_by, submitted_at)
+                                          VALUES (?, ?, ?, ?, 0, NULL, NULL, ?, NOW())
+                                          ON DUPLICATE KEY UPDATE remarks = VALUES(remarks), is_locked = VALUES(is_locked), unlock_requested = 0, unlock_reason = NULL, unlock_requested_at = NULL, submitted_by = VALUES(submitted_by), submitted_at = NOW()");
             if ($rem_stmt) {
-                $rem_stmt->bind_param("isss", $current_user_id, $post_date, $post_remarks, $current_user);
+                $rem_stmt->bind_param("issis", $current_user_id, $post_date, $post_remarks, $save_lock_val, $current_user);
                 $rem_stmt->execute();
                 $rem_stmt->close();
             }
 
             $mysqli->commit();
             $formatted_date = date('d M Y', strtotime($post_date));
-            $success_message = "Your completed job counts for {$formatted_date} have been saved and locked successfully!";
+            if ($is_today_post) {
+                $success_message = "Your completed job counts for {$formatted_date} have been saved! You can continue editing today's entry anytime.";
+            } else {
+                $success_message = "Your completed job counts for {$formatted_date} have been saved and locked successfully!";
+            }
         } catch (Exception $e) {
             $mysqli->rollback();
             $errors[] = "Error saving production: " . $e->getMessage();
@@ -209,19 +242,24 @@ $stmt_daily->close();
 // 3. Fetch single Remarks & Lock status for Selected Date
 $existing_remarks = '';
 $has_remark_row = false;
+$unlock_requested = 0;
+$unlock_reason = '';
+$is_today_selected = ($target_date === date('Y-m-d'));
 $is_locked = isProductionLocked($mysqli, $current_user_id, $target_date);
-$st_rem = $mysqli->prepare("SELECT remarks FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
+$st_rem = $mysqli->prepare("SELECT remarks, unlock_requested, unlock_reason FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
 if ($st_rem) {
     $st_rem->bind_param("is", $current_user_id, $target_date);
     $st_rem->execute();
     $res_rem = $st_rem->get_result();
     if ($r_rem = $res_rem->fetch_assoc()) {
         $existing_remarks = $r_rem['remarks'] ?? '';
+        $unlock_requested = (int)($r_rem['unlock_requested'] ?? 0);
+        $unlock_reason = $r_rem['unlock_reason'] ?? '';
         $has_remark_row = true;
     }
     $st_rem->close();
 }
-$can_edit = $is_tl_user || !$is_locked;
+$can_edit = $is_tl_user || $is_today_selected || !$is_locked;
 
 $pageTitle = "Daily Production Entry";
 require 'header.php';
@@ -501,28 +539,62 @@ require 'header.php';
                 </div>
                 
                 <!-- Bottom Action Bar -->
-                <div class="action-footer">
+                <div class="action-footer flex-wrap gap-2">
                     <?php if ($can_edit): ?>
                         <div class="text-muted small">
                             <i class="fas fa-info-circle me-1 text-primary"></i> 
-                            Update your counts and remarks, then click save. Once saved, it will be locked.
+                            <?php if ($is_today_selected): ?>
+                                Update your counts and remarks, then click save. Today's entry remains editable all day.
+                            <?php else: ?>
+                                Entry is unlocked for editing. Update your counts and remarks, then click save.
+                            <?php endif; ?>
                         </div>
                         <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm">
                             <i class="fas fa-save me-2"></i> Save Production
                         </button>
                     <?php else: ?>
-                        <div class="text-success small fw-semibold">
-                            <i class="fas fa-lock me-1"></i> 
-                            Production entry is submitted and locked (View Only). Contact your Team Leader if any changes are required.
-                        </div>
+                        <?php if ($unlock_requested === 1): ?>
+                            <div class="text-warning-emphasis small fw-semibold">
+                                <i class="fas fa-clock me-1 text-warning"></i> 
+                                Unlock request sent to your Team Leader (Waiting for approval).
+                                <?php if ($unlock_reason !== ''): ?>
+                                    <span class="text-muted fw-normal ms-1">Reason: <?= h($unlock_reason) ?></span>
+                                <?php endif; ?>
+                            </div>
+                        <?php else: ?>
+                            <div class="text-danger small fw-semibold">
+                                <i class="fas fa-lock me-1"></i> 
+                                Past date production entry is locked. Request your Team Leader to unlock it for editing.
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <input type="text" id="unlockReasonInput" class="form-control form-control-sm" placeholder="Reason for unlock (optional)..." style="width: 230px;" maxlength="500">
+                                <button type="button" class="btn btn-warning px-3 py-2 fw-semibold shadow-sm text-nowrap" onclick="submitUnlockRequest()">
+                                    <i class="fas fa-unlock-alt me-1"></i> Request Unlock to TL
+                                </button>
+                            </div>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>
+        </form>
+
+        <form method="post" id="unlockRequestForm" class="d-none">
+            <input type="hidden" name="action" value="request_unlock">
+            <input type="hidden" name="target_date" value="<?= h($target_date) ?>">
+            <input type="hidden" name="unlock_reason" id="unlockReasonHidden" value="">
         </form>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        function submitUnlockRequest() {
+            const reasonInp = document.getElementById('unlockReasonInput');
+            const reasonHidden = document.getElementById('unlockReasonHidden');
+            if (reasonInp && reasonHidden) {
+                reasonHidden.value = reasonInp.value.trim();
+            }
+            document.getElementById('unlockRequestForm').submit();
+        }
         document.addEventListener('DOMContentLoaded', function() {
             // Auto-hide success alerts
             setTimeout(() => {

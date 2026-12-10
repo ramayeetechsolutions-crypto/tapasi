@@ -327,10 +327,10 @@ if ($mode === 'edit') {
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
 $sort = $_GET['sort'] ?? 'employee_username';
-$dir = strtolower($_GET['dir'] ?? 'desc');
+$dir = strtolower($_GET['dir'] ?? 'asc');
 $sortable = ['employee_username','employee_id','employee_name','date_of_birth','joining_date','process','status'];
 if (!in_array($sort,$sortable,true)) $sort='employee_username';
-$dir = ($dir=='asc')?'asc':'desc';
+$dir = ($dir=='desc')?'desc':'asc';
 
 // TL can only see their team members
 $sess_user = $mysqli->real_escape_string($_SESSION["username"] ?? '');
@@ -775,7 +775,11 @@ require 'header.php';
                                         <i class="fas fa-sort<?= $sort == 'employee_id' ? ($dir == 'asc' ? '-up' : '-down') : '' ?>"></i>
                                     </a>
                                 </th>
-                                <th>ID</th>
+                                <th>ID
+                                    <a href="?<?= http_build_query(array_merge($_GET, ['sort' => 'employee_username', 'dir' => $sort == 'employee_username' && $dir == 'asc' ? 'desc' : 'asc'])) ?>" class="text-white">
+                                        <i class="fas fa-sort<?= $sort == 'employee_username' ? ($dir == 'asc' ? '-up' : '-down') : '' ?>"></i>
+                                    </a>
+                                </th>
                                 <th>Name</th>
                                 <th>DOB</th>
                                 <th>DOJ</th>

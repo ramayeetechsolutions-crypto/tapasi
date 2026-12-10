@@ -814,7 +814,11 @@ require 'header.php';
                                         <i class="fas fa-sort<?= $sort == 'employee_id' ? ($dir == 'asc' ? '-up' : '-down') : '' ?>"></i>
                                     </a>
                                 </th>
-                                <th>ID</th>
+                                <th>ID
+                                    <a href="?<?= http_build_query(array_merge($_GET, ['sort' => 'employee_username', 'dir' => $sort == 'employee_username' && $dir == 'asc' ? 'desc' : 'asc'])) ?>" class="text-white">
+                                        <i class="fas fa-sort<?= $sort == 'employee_username' ? ($dir == 'asc' ? '-up' : '-down') : '' ?>"></i>
+                                    </a>
+                                </th>
                                 <th>Name</th>
                                 <th>DOB</th>
                                 <th>DOJ</th>

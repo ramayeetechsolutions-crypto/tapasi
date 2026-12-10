@@ -485,14 +485,25 @@ function getStatusBadge($status) {
 
                             <td><?= formatDateOnly($row['dispatch_date'], 'd M') ?></td>
                             <?php
-                                $live_tat = 0;
+                                $live_tat = null;
                                 if (!empty($row['date']) && $row['date'] !== '0000-00-00') {
-                                    $start = new DateTime($row['date']);
-                                    $end = (!empty($row['dispatch_date']) && $row['dispatch_date'] !== '0000-00-00') ? new DateTime($row['dispatch_date']) : new DateTime();
-                                    $live_tat = $start->diff($end)->format('%a');
+                                    $start = new DateTime(date('Y-m-d', strtotime($row['date'])));
+                                    $end = (!empty($row['dispatch_date']) && $row['dispatch_date'] !== '0000-00-00')
+                                        ? new DateTime(date('Y-m-d', strtotime($row['dispatch_date'])))
+                                        : new DateTime(date('Y-m-d'));
+                                    $live_tat = (int)$start->diff($end)->format('%r%a');
+                                }
+                                if ($live_tat === null) {
+                                    $tat_badge = 'bg-light text-muted border';
+                                    $tat_label = '—';
+                                } else {
+                                    $tat_label = $live_tat . ($live_tat === 1 ? ' Day' : ' Days');
+                                    if ($live_tat <= 2) $tat_badge = 'bg-success text-white';
+                                    elseif ($live_tat <= 5) $tat_badge = 'bg-warning text-dark';
+                                    else $tat_badge = 'bg-danger text-white';
                                 }
                             ?>
-                            <td><span class="badge bg-dark"><?= $live_tat ?> Days</span></td>
+                            <td><span class="badge <?= $tat_badge ?>"><?= $tat_label ?></span></td>
                         </tr>
                         <?php endforeach; else: ?>
                         <tr><td colspan="21" class="text-center">No AP jobs found.</td></tr>

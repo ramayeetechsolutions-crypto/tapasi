@@ -61,15 +61,15 @@ function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES);
 }
 
-// Calculate TAT helper
+// Calculate TAT helper (date-only for exact calendar days)
 function calculateTAT($received_date, $dispatch_date) {
     if (empty($received_date) || $received_date === '0000-00-00') return '';
     try {
-        $start = new DateTime($received_date);
+        $start = new DateTime(date('Y-m-d', strtotime($received_date)));
         if (!empty($dispatch_date) && $dispatch_date !== '0000-00-00') {
-            $end = new DateTime($dispatch_date);
+            $end = new DateTime(date('Y-m-d', strtotime($dispatch_date)));
         } else {
-            $end = new DateTime();
+            $end = new DateTime(date('Y-m-d'));
         }
         $diff = $start->diff($end);
         $days = (int)$diff->format('%r%a');
@@ -1129,12 +1129,21 @@ require 'header.php';
                                                onchange="updateField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
                                     </td>
 
-                                    <!-- 17. TAT (Auto-calculated) -->
-                                    <td>
-                                        <input type="text" id="tat-<?= $row['id'] ?>" 
-                                               class="form-control form-control-sm editable-input text-center bg-light fw-bold" style="width: 55px;"
-                                               value="<?= h($row['tat'] ?? '') ?>" 
-                                               placeholder="--" readonly>
+                                    <!-- 17. TAT (Auto-calculated with color badge) -->
+                                    <?php
+                                        $live_tat = calculateTAT($row['date'] ?? '', $row['dispatch_date'] ?? '');
+                                        $tat_badge_class = 'bg-light text-muted border';
+                                        $tat_text = '--';
+                                        if ($live_tat !== '') {
+                                            $tat_days = (int)$live_tat;
+                                            $tat_text = $tat_days . ($tat_days === 1 ? ' Day' : ' Days');
+                                            if ($tat_days <= 2) $tat_badge_class = 'bg-success text-white';
+                                            elseif ($tat_days <= 5) $tat_badge_class = 'bg-warning text-dark';
+                                            else $tat_badge_class = 'bg-danger text-white';
+                                        }
+                                    ?>
+                                    <td class="text-center">
+                                        <span id="tat-<?= $row['id'] ?>" class="badge <?= $tat_badge_class ?> px-2 py-1" style="font-size: 0.78rem; min-width: 58px;"><?= h($tat_text) ?></span>
                                     </td>
                                 </tr>
                             <?php endwhile; ?>
@@ -1172,7 +1181,19 @@ require 'header.php';
                 } else {
                     if (data.tat !== undefined) {
                         const tatElem = document.getElementById(`tat-${id}`);
-                        if (tatElem) tatElem.value = data.tat;
+                        if (tatElem) {
+                            tatElem.className = 'badge px-2 py-1';
+                            if (data.tat === '' || data.tat === null) {
+                                tatElem.classList.add('bg-light', 'text-muted', 'border');
+                                tatElem.textContent = '--';
+                            } else {
+                                const days = parseInt(data.tat, 10);
+                                tatElem.textContent = days + (days === 1 ? ' Day' : ' Days');
+                                if (days <= 2) tatElem.classList.add('bg-success', 'text-white');
+                                else if (days <= 5) tatElem.classList.add('bg-warning', 'text-dark');
+                                else tatElem.classList.add('bg-danger', 'text-white');
+                            }
+                        }
                     }
                     if (data.total_hrs !== undefined) {
                         const hrsElem = document.getElementById(`total-hrs-${id}`);
