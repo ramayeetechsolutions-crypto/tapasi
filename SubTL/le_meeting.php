@@ -1003,6 +1003,31 @@ if (!function_exists('h')) {
             color: #ffffff;
             box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
         }
+        .meeting-kpi-card {
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid rgba(15, 23, 42, 0.06);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+        .meeting-kpi-card.kpi-blue    { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); }
+        .meeting-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); }
+        .meeting-kpi-card.kpi-cyan    { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%); }
+        .meeting-kpi-card.kpi-amber   { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); }
+        .meeting-kpi-icon {
+            width: 44px; height: 44px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.15rem; color: #fff; flex-shrink: 0;
+        }
+        .kpi-blue .meeting-kpi-icon    { background: #2563eb; }
+        .kpi-emerald .meeting-kpi-icon { background: #059669; }
+        .kpi-cyan .meeting-kpi-icon    { background: #0891b2; }
+        .kpi-amber .meeting-kpi-icon   { background: #d97706; }
+        .meeting-kpi-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #475569; letter-spacing: 0.03em; }
+        .meeting-kpi-value { font-size: 1.45rem; font-weight: 800; color: #0f172a; line-height: 1.15; }
+        .meeting-kpi-sub   { font-size: 0.72rem; color: #64748b; }
     </style>
 </head>
 <body>
@@ -1058,10 +1083,74 @@ if (!function_exists('h')) {
             ];
         }
     ?>
+    <?php
+    $dash_members = count($team_data ?? []);
+    $dash_total_pts = 0.0;
+    $dash_prod_sum = 0.0;
+    $dash_acc_sum = 0.0;
+    foreach (($team_data ?? []) as $td_item) {
+        $dash_total_pts += (float)($td_item['small_box_total_points'] ?? 0);
+        $dash_prod_sum  += (float)($td_item['net_prod_pct'] ?? 0);
+        $dash_acc_sum   += (float)($td_item['accuracy'] ?? 0);
+    }
+    $dash_avg_prod = $dash_members > 0 ? round($dash_prod_sum / $dash_members, 2) : 0;
+    $dash_avg_acc  = $dash_members > 0 ? round($dash_acc_sum / $dash_members, 2) : 0;
+    ?>
+    <!-- Dynamic Meeting Dashboard Cards -->
+    <div class="row mb-3 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="meeting-kpi-card kpi-blue">
+                <div class="meeting-kpi-icon"><i class="fas fa-users"></i></div>
+                <div>
+                    <div class="meeting-kpi-label">Team Members</div>
+                    <div class="meeting-kpi-value"><?= $dash_members ?></div>
+                    <div class="meeting-kpi-sub">Filtered members</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="meeting-kpi-card kpi-emerald">
+                <div class="meeting-kpi-icon"><i class="fas fa-star"></i></div>
+                <div>
+                    <div class="meeting-kpi-label">Total Points</div>
+                    <div class="meeting-kpi-value"><?= number_format($dash_total_pts, 2) ?></div>
+                    <div class="meeting-kpi-sub">Week <?= $w1 ?> summary</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="meeting-kpi-card kpi-cyan">
+                <div class="meeting-kpi-icon"><i class="fas fa-chart-line"></i></div>
+                <div>
+                    <div class="meeting-kpi-label">Avg Net Prod %</div>
+                    <div class="meeting-kpi-value"><?= $dash_avg_prod ?>%</div>
+                    <div class="meeting-kpi-sub">Net production</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="meeting-kpi-card kpi-amber">
+                <div class="meeting-kpi-icon"><i class="fas fa-check-double"></i></div>
+                <div>
+                    <div class="meeting-kpi-label">Avg Accuracy %</div>
+                    <div class="meeting-kpi-value"><?= $dash_avg_acc ?>%</div>
+                    <div class="meeting-kpi-sub">Quality accuracy</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- FILTER FORM (Matching XML Meeting Report) -->
     <div class="card mb-3 shadow-sm border-0">
         <div class="card-body py-3">
             <form method="GET" class="row g-3 align-items-end">
+                <?php
+                $active_tab = $_GET['active_tab'] ?? '#weeklyReportPane';
+                if (!in_array($active_tab, ['#weeklyReportPane', '#pointsTargetPane', '#chartPane'], true)) {
+                    $active_tab = '#weeklyReportPane';
+                }
+                ?>
+                <input type="hidden" name="active_tab" id="activeTabInput" value="<?= h($active_tab) ?>">
                 <div class="col-md-2">
                     <label class="form-label small fw-bold mb-1">Start Date</label>
                     <input type="date" name="start_date" class="form-control form-control-sm" value="<?= h($w1_from) ?>">
@@ -1283,20 +1372,25 @@ if (!function_exists('h')) {
     <div class="mb-3">
         <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active py-1 px-3" data-bs-toggle="tab" data-bs-target="#weeklyReportPane" type="button" role="tab">
+                <button class="nav-link <?= $active_tab === '#weeklyReportPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#weeklyReportPane" type="button" role="tab">
                     Weekly Report Data
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#pointsTargetPane" type="button" role="tab">
+                <button class="nav-link <?= $active_tab === '#pointsTargetPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#pointsTargetPane" type="button" role="tab">
                     Points Target Summary (Week <?= $w1 ?>)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $active_tab === '#chartPane' ? 'active' : '' ?> py-1 px-3" id="chartTabBtn" data-bs-toggle="tab" data-bs-target="#chartPane" type="button" role="tab">
+                    Production vs Accuracy Chart
                 </button>
             </li>
         </ul>
     </div>
 
     <div class="tab-content">
-        <div class="tab-pane fade show active" id="weeklyReportPane" role="tabpanel">
+        <div class="tab-pane fade <?= $active_tab === '#weeklyReportPane' ? 'show active' : '' ?>" id="weeklyReportPane" role="tabpanel">
     <!-- WEEKLY REPORT TABLE -->
     <h5 class="section-title"><i class="fas fa-table text-primary"></i> Weekly Report Data</h5>
     <div class="table-container">
@@ -1415,7 +1509,7 @@ if (!function_exists('h')) {
     </div>
         </div>
 
-        <div class="tab-pane fade" id="pointsTargetPane" role="tabpanel">
+        <div class="tab-pane fade <?= $active_tab === '#pointsTargetPane' ? 'show active' : '' ?>" id="pointsTargetPane" role="tabpanel">
     <!-- 2ND SMALL BOX: TARGET, DAILY POINTS, DAYS, LEAVE, TOTAL POINTS -->
     <h5 class="section-title"><i class="fas fa-calculator text-primary"></i> Points Target Summary (Week <?= $w1 ?>)</h5>
     <div class="table-container small-box-wrapper">
@@ -1497,15 +1591,17 @@ if (!function_exists('h')) {
         </div>
     </div>
         </div>
-    </div>
 
+        <div class="tab-pane fade <?= $active_tab === '#chartPane' ? 'show active' : '' ?>" id="chartPane" role="tabpanel">
     <!-- BAR DIAGRAM -->
-    <div class="chart-card mt-4">
+    <div class="chart-card">
         <div class="chart-header">
             <h5 class="mb-0 text-white"><i class="fas fa-chart-bar text-white"></i> Production vs Accuracy Chart</h5>
         </div>
         <div class="chart-body">
             <canvas id="productionChart" height="100"></canvas>
+        </div>
+    </div>
         </div>
     </div>
 
@@ -1898,6 +1994,21 @@ if (!function_exists('h')) {
     };
 
     const productionChartInstance = new Chart(ctx, config);
+    const chartTabBtn = document.getElementById('chartTabBtn');
+    if (chartTabBtn) {
+        chartTabBtn.addEventListener('shown.bs.tab', function () {
+            productionChartInstance.resize();
+            productionChartInstance.update();
+        });
+    }
+    document.querySelectorAll('#prodTabs button[data-bs-toggle="tab"]').forEach(function (tabBtn) {
+        tabBtn.addEventListener('shown.bs.tab', function (e) {
+            const activeTabInput = document.getElementById('activeTabInput');
+            if (activeTabInput) {
+                activeTabInput.value = e.target.getAttribute('data-bs-target') || '#weeklyReportPane';
+            }
+        });
+    });
 </script>
 
 </body>

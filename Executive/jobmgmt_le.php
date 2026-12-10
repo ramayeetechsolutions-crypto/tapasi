@@ -283,7 +283,11 @@ if ($results->num_rows > 0) {
         // Map intermediate statuses to dashboard count keys to avoid Undefined array key error
         $count_key = 'In Progress'; // Default fallback for 'LE Done', 'LE-QC Done', etc.
         if ($final_status === 'Need to Assign' || $final_status === 'Pending' || $final_status === '') {
-            $count_key = 'Need to Assign';
+            if (!empty(trim((string)($row['assigned_to_le'] ?? ''))) || !empty(trim((string)($row['assigned_to_le_qc'] ?? '')))) {
+                $count_key = 'In Progress';
+            } else {
+                $count_key = 'Need to Assign';
+            }
         } elseif ($final_status === 'Completed' || $final_status === 'Done' || $final_status === 'LE & LE-QC Done') {
             $count_key = 'Completed';
         }
