@@ -249,6 +249,26 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
         }
         
         if ($stmt->execute()) {
+            if ($field === 'status_button' && in_array(strtolower($val), ['query', 'query sent', 'query received'], true)) {
+                require_once __DIR__ . '/../query_sync_helper.php';
+                $q_job_stmt = $mysqli->prepare("SELECT j.job_date, COALESCE(NULLIF(c.team_client_name,''), c.client_name) AS client_name, j.journal_issue, j.article FROM le JOIN jobs j ON le.job_id = j.job_id LEFT JOIN client_master c ON j.client_id = c.client_id WHERE le.id = ?");
+                $q_job = null;
+                if ($q_job_stmt) {
+                    $q_job_stmt->bind_param("i", $le_id);
+                    $q_job_stmt->execute();
+                    $q_job = $q_job_stmt->get_result()->fetch_assoc();
+                    $q_job_stmt->close();
+                }
+                syncUqRemarkToQueries(
+                    $mysqli,
+                    'le:' . $le_id,
+                    $val,
+                    (string)($q_job['job_date'] ?? ''),
+                    (string)($q_job['client_name'] ?? ''),
+                    (string)($q_job['journal_issue'] ?? ''),
+                    (string)($q_job['article'] ?? '')
+                );
+            }
             if ($field === 'status_button' && $val === 'Moved') {
                 $le_carry = $mysqli->prepare("SELECT le.job_id, le.priority, ce.remarks AS ce_remarks, ce.priority AS ce_priority FROM le LEFT JOIN ce ON ce.job_id = le.job_id WHERE le.id = ?");
                 if ($le_carry) {
@@ -1473,7 +1493,7 @@ require 'header.php';
                                         <select class="form-select form-select-sm p-1" style="font-size: 10px; width: 95px; height: 22px; padding: 0 2px;" data-previous="<?= h($sb_val) ?>" onfocus="this.setAttribute('data-previous', this.value)" onchange="updateInlineField(<?= $row['id'] ?>, 'status_button', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $sb_options = ['Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction'];
+                                            $sb_options = ['Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'Not in server', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction'];
                                             foreach($sb_options as $opt) {
                                                 $selected = ($sb_val === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";

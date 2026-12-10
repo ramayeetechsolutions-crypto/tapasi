@@ -685,6 +685,49 @@ html body .sys-kpi-card.kpi-amber {
 .table tbody tr td:has(.cell-st-need) .badge, .table tbody tr td:has(.cell-st-need) small,
 .table tbody tr td:has(.cell-st-progress) .badge, .table tbody tr td:has(.cell-st-progress) small { color: #ffffff !important; }
 .table tbody tr td:has(.cell-st-pending) .badge, .table tbody tr td:has(.cell-st-pending) small { color: #212529 !important; }
+.table tbody tr td.client-name-cell,
+#jobTable tbody tr td.client-name-cell {
+    color: #0d6efd !important;
+    font-weight: 600 !important;
+}
+.table-sticky-assign,
+#jobTable.table-sticky-assign {
+    width: auto !important;
+    min-width: 100% !important;
+}
+.table thead th.date-col,
+.table-sticky-assign thead th.date-col,
+#jobTable thead th.date-col {
+    width: 66px !important;
+    min-width: 62px !important;
+    max-width: 70px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 3px !important;
+}
+.table thead th.time-col,
+.table-sticky-assign thead th.time-col,
+#jobTable thead th.time-col {
+    width: 50px !important;
+    min-width: 46px !important;
+    max-width: 54px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
+.table thead th.compact-num-col,
+.table-sticky-assign thead th.compact-num-col,
+#jobTable thead th.compact-num-col {
+    width: 46px !important;
+    min-width: 42px !important;
+    max-width: 52px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
 </style>
 <?php
 function getStatusBadge($status, $username = '', $emp_map = []) {
@@ -860,35 +903,35 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:650px; overflow:auto;">
-                <table class="table table-hover table-striped table-bordered table-sticky-assign" id="jobTable" style="min-width: 2200px; border-collapse: separate; border-spacing: 0;">
+                <table class="table table-hover table-striped table-bordered table-sticky-assign" id="jobTable" style="width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>LE Comp. Date</th>
-                            <th>CE Comp. Date</th>
-                            <th>Rec. Date</th>
+                            <th class="date-col">LE Comp. Date</th>
+                            <th class="date-col">CE Comp. Date</th>
+                            <th class="date-col">Rec. Date</th>
                             <th>Client</th>
                             <th>Journal</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
-                            <th>EQ</th>
-                            <th>Images</th>
-                            <th>Tables</th>
+                            <th class="compact-num-col">EQ</th>
+                            <th class="compact-num-col">Images</th>
+                            <th class="compact-num-col">Tables</th>
                             <th>Process</th>
-                            <th>Due Date</th>
+                            <th class="date-col">Due Date</th>
                             <th>CE Status</th>
-                            <th>Word Count</th>
-                            <th>WC-ExRef</th>
+                            <th class="num-col">Word Count</th>
+                            <th class="num-col">WC-ExRef</th>
                             <th>REF Status</th>
-                            <th>REF Count</th>
+                            <th class="num-col">REF Count</th>
                             <th>FQA Status</th>
                             <th>LE Assignment</th>
                             <th>LE-QC Assignment</th>
-                            <th>LE Start</th>
-                            <th>LE End</th>
-                            <th>LE-QC Start</th>
-                            <th>LE-QC End</th>
+                            <th class="time-col">LE Start</th>
+                            <th class="time-col">LE End</th>
+                            <th class="time-col">LE-QC Start</th>
+                            <th class="time-col">LE-QC End</th>
                             <th>Status</th>
                             <th>Priority</th>
-<th>TAT</th>
+<th class="num-col">TAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -950,10 +993,10 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 }
                         ?>
                         <tr>
-                            <td><?= (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDateOnly($row['last_updated'], 'd-m-Y') : '—' ?></td>
-                            <td><?= formatDateOnly($row['ce_date'], 'd-m-Y') ?></td>
-                            <td><?= formatDateOnly($row['job_date'], 'd-m-Y') ?></td>
-                            <td><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>
+                            <td><?= (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDateOnly($row['last_updated'], 'd M') : '—' ?></td>
+                            <td><?= formatDateOnly($row['ce_date'], 'd M') ?></td>
+                            <td><?= formatDateOnly($row['job_date'], 'd M') ?></td>
+                            <td class="client-name-cell"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>
                             <td><?php
                                 $j_val = trim($row['journal'] ?? '');
                                 $i_val = trim($row['issue'] ?? '');
@@ -975,7 +1018,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                              <td><?= h(!empty($row['images']) ? $row['images'] : ($row['ce_images'] ?? '0')) ?></td>
                             <td><?= h(!empty($row['tables_count']) ? $row['tables_count'] : ($row['ce_tables'] ?? '0')) ?></td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
-                            <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
                             <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map) ?></td>
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '0' ?></td>
                             <td><?= h($row['wc_exref'] ?? '—') ?></td>

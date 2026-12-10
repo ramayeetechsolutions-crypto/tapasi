@@ -136,6 +136,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         if ($upd) {
             $upd->bind_param("ssssi", $img_inst, $img_path, $remarks, $current_user, $job_id);
             if ($upd->execute()) {
+                if (in_array(strtolower($remarks), ['query', 'query sent', 'query received'], true)) {
+                    require_once __DIR__ . '/../query_sync_helper.php';
+                    $q_job_stmt = $mysqli->prepare("SELECT j.job_date, COALESCE(NULLIF(c.team_client_name,''), c.client_name) AS client_name, j.journal_issue, j.article FROM jobs j LEFT JOIN client_master c ON j.client_id = c.client_id WHERE j.job_id = ?");
+                    $q_job = null;
+                    if ($q_job_stmt) {
+                        $q_job_stmt->bind_param("i", $job_id);
+                        $q_job_stmt->execute();
+                        $q_job = $q_job_stmt->get_result()->fetch_assoc();
+                        $q_job_stmt->close();
+                    }
+                    syncUqRemarkToQueries(
+                        $mysqli,
+                        'uq_xml:' . $job_id,
+                        $remarks,
+                        (string)($q_job['job_date'] ?? ''),
+                        (string)($q_job['client_name'] ?? ''),
+                        (string)($q_job['journal_issue'] ?? ''),
+                        (string)($q_job['article'] ?? '')
+                    );
+                }
                 echo json_encode(['success' => true, 'message' => 'Row details saved successfully.']);
             } else {
                 echo json_encode(['success' => false, 'error' => 'Failed to save row details.']);

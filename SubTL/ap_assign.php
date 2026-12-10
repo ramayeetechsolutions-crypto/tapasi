@@ -126,7 +126,9 @@ $STATUS_OPTIONS = [
 
 $REMARKS_OPTIONS = [
     'Hold',
+    'Query',
     'Query Sent',
+    'Query Received',
     'Urgent',
     'Send Today',
     'Client priority',
@@ -295,6 +297,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
     $stmt = $mysqli->prepare("UPDATE ap_assign SET $col_status = ?, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("si", $status, $id);
     if ($stmt->execute()) {
+        if ($field === 'remarks' && in_array(strtolower($value), ['query', 'query sent', 'query received'], true)) {
+            require_once __DIR__ . '/../query_sync_helper.php';
+            $q_ap = $mysqli->query("SELECT date, client, mail_subject, articles FROM ap_assign WHERE id = $id")->fetch_assoc();
+            syncUqRemarkToQueries(
+                $mysqli,
+                'ap:' . $id,
+                $value,
+                (string)($q_ap['date'] ?? ''),
+                (string)($q_ap['client'] ?? ''),
+                (string)($q_ap['mail_subject'] ?? ''),
+                (string)($q_ap['articles'] ?? '')
+            );
+        }
         echo json_encode(['success' => true]);
     } else {
         echo json_encode(['success' => false, 'message' => $stmt->error]);
@@ -354,6 +369,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'inline_edit') {
     $stmt = $mysqli->prepare("UPDATE ap_assign SET `$field` = ?, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("si", $value, $id);
     if ($stmt->execute()) {
+        if ($field === 'remarks' && in_array(strtolower($value), ['query', 'query sent', 'query received'], true)) {
+            require_once __DIR__ . '/../query_sync_helper.php';
+            $q_ap = $mysqli->query("SELECT date, client, mail_subject, articles FROM ap_assign WHERE id = $id")->fetch_assoc();
+            syncUqRemarkToQueries(
+                $mysqli,
+                'ap:' . $id,
+                $value,
+                (string)($q_ap['date'] ?? ''),
+                (string)($q_ap['client'] ?? ''),
+                (string)($q_ap['mail_subject'] ?? ''),
+                (string)($q_ap['articles'] ?? '')
+            );
+        }
         echo json_encode(['success' => true]);
     } else {
         echo json_encode(['success' => false, 'message' => $stmt->error]);
@@ -388,6 +416,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
     $stmt = $mysqli->prepare($query);
     $stmt->bind_param("si", $assigned_to, $id);
     if ($stmt->execute()) {
+        if ($field === 'remarks' && in_array(strtolower($value), ['query', 'query sent', 'query received'], true)) {
+            require_once __DIR__ . '/../query_sync_helper.php';
+            $q_ap = $mysqli->query("SELECT date, client, mail_subject, articles FROM ap_assign WHERE id = $id")->fetch_assoc();
+            syncUqRemarkToQueries(
+                $mysqli,
+                'ap:' . $id,
+                $value,
+                (string)($q_ap['date'] ?? ''),
+                (string)($q_ap['client'] ?? ''),
+                (string)($q_ap['mail_subject'] ?? ''),
+                (string)($q_ap['articles'] ?? '')
+            );
+        }
         echo json_encode(['success' => true]);
     } else {
         echo json_encode(['success' => false, 'message' => $stmt->error]);

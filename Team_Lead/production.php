@@ -473,7 +473,7 @@ unset($m);
             border-right: 1px solid #dee2e6; border-bottom: 1px solid #dee2e6;
         }
         #productionTable thead th {
-            background-color: #1e293b !important; color: #fff !important; text-align: center; border-color: #334155 !important;
+            background-color: #6c757d !important; color: #fff !important; text-align: center; border-color: #5a6268 !important;
             position: sticky !important; top: 0 !important; z-index: 100 !important;
         }
         .th-week { background-color: #2563eb !important; --bs-table-bg: #2563eb !important; color: #ffffff !important; font-weight: 700; }
@@ -488,9 +488,9 @@ unset($m);
         #productionTable tbody tr:hover .sticky-col { background-color: #f1f5f9 !important; --bs-table-bg: #f1f5f9 !important; }
         #productionTable tbody tr .sticky-col.td-leave-cnt { background-color: #fef2f2 !important; --bs-table-bg: #fef2f2 !important; }
         #productionTable tbody tr .sticky-col.td-total-p { background-color: #eef2ff !important; --bs-table-bg: #eef2ff !important; border-right: 2px solid #64748b !important; }
-        #productionTable thead th.sticky-col { z-index: 250 !important; top: 0 !important; background-color: #1e293b !important; --bs-table-bg: #1e293b !important; }
+        #productionTable thead th.sticky-col { z-index: 250 !important; top: 0 !important; background-color: #6c757d !important; --bs-table-bg: #6c757d !important; }
         #productionTable thead th.sticky-col.th-leave { background-color: #dc2626 !important; --bs-table-bg: #dc2626 !important; }
-        #productionTable thead th.sticky-col.th-total-p { background-color: #1e3a8a !important; --bs-table-bg: #1e3a8a !important; border-right: 2px solid #94a3b8 !important; }
+        #productionTable thead th.sticky-col.th-total-p { background-color: #6c757d !important; --bs-table-bg: #6c757d !important; border-right: 2px solid #94a3b8 !important; }
     </style>
 </head>
 <body>
@@ -591,7 +591,7 @@ unset($m);
                         <tr>
                             <?php foreach ($columns as $col): ?>
                                 <?php if ($col['type'] === 'day'): ?>
-                                    <th style="font-size:10.5px; background:#334155;"><?= h($col['label']) ?></th>
+                                    <th style="font-size:10.5px; background:#6c757d;"><?= h($col['label']) ?></th>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                         </tr>

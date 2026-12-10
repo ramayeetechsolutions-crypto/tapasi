@@ -123,6 +123,19 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
         $stmt = $mysqli->prepare("UPDATE wk_le SET $field = ?, last_updated = NOW() WHERE id = ?");
         $stmt->bind_param("si", $val, $id);
         if ($stmt->execute()) {
+            if ($field === 'remarks' && in_array(strtolower(trim((string)$val)), ['query', 'query sent', 'query received'], true)) {
+                require_once __DIR__ . '/../query_sync_helper.php';
+                $q_wk = $mysqli->query("SELECT received_date, issue, articles FROM wk_le WHERE id = $id")->fetch_assoc();
+                syncUqRemarkToQueries(
+                    $mysqli,
+                    'wk_le:' . $id,
+                    $val,
+                    (string)($q_wk['received_date'] ?? ''),
+                    'WK',
+                    (string)($q_wk['issue'] ?? ''),
+                    (string)($q_wk['articles'] ?? '')
+                );
+            }
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -615,7 +628,7 @@ require 'header.php';
                                                 onchange="updateField(<?= $row['id'] ?>, 'remarks', this.value)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $opts = ['Hold', 'Query Sent', 'Urgent', 'Send Today', 'Client priority', 'Before 11 AM', 'Before 1 PM', 'Before 5 PM', 'Completed'];
+                                            $opts = ['Hold', 'Query', 'Query Sent', 'Query Received', 'Urgent', 'Send Today', 'Client priority', 'Before 11 AM', 'Before 1 PM', 'Before 5 PM', 'Completed'];
                                             foreach($opts as $o) {
                                                 $sel = (($row['remarks'] ?? '') === $o) ? 'selected' : '';
                                                 echo "<option value=\"".h($o)."\" $sel>".h($o)."</option>";
