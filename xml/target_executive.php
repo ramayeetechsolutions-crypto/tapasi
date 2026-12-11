@@ -61,27 +61,27 @@ $is_tl_user = in_array($user_role_session, ['TL', 'Sub TL']);
 
 // Helper to check if a date entry is locked for an employee
 function isProductionLocked($mysqli, $tm_id, $date) {
-    $st = $mysqli->prepare("SELECT is_locked FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
+    // Today (or future) is never locked for entry
+    if ($date >= date('Y-m-d')) {
+        return false;
+    }
+
+    // Past dates are locked by default unless explicitly unlocked by a TL
+    $st = $mysqli->prepare("SELECT is_locked, unlocked_by FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
     if ($st) {
         $st->bind_param("is", $tm_id, $date);
         $st->execute();
         $res = $st->get_result();
         if ($r = $res->fetch_assoc()) {
             $st->close();
-            return ((int)$r['is_locked'] === 1);
+            $is_unlocked_by_tl = ((int)$r['is_locked'] === 0 && !empty($r['unlocked_by']));
+            return !$is_unlocked_by_tl;
         }
         $st->close();
     }
-    // Fallback for legacy entries saved before remarks table existed
-    $st2 = $mysqli->prepare("SELECT id FROM daily_achieved_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
-    if ($st2) {
-        $st2->bind_param("is", $tm_id, $date);
-        $st2->execute();
-        $has_rows = $st2->get_result()->num_rows > 0;
-        $st2->close();
-        return $has_rows;
-    }
-    return false;
+
+    // No row for a past date -> locked (must request TL unlock)
+    return true;
 }
 
 // Helper functions
@@ -451,7 +451,7 @@ require 'header.php';
                     <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
                         <i class="fas fa-lock me-1"></i> Submitted (View Only)
                     </span>
-                <?php elseif ($has_remark_row && !$is_locked): ?>
+                <?php elseif (!$is_today_selected && $has_remark_row && !$is_locked): ?>
                     <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
                         <i class="fas fa-unlock me-1"></i> Unlocked by TL for Editing
                     </span>

@@ -757,7 +757,7 @@ $monthly_achievement = $total_output_month;
                         </div>
                         <div>
                             <h4 class="fw-bold mb-0 text-white" style="font-size: 18px; letter-spacing: -0.3px;">
-                                TEAM PRODUCTION – <?= strtoupper($month_label) ?>
+                                UQ SUMMARY – <?= strtoupper($month_label) ?>
                             </h4>
                         </div>
                     </div>
@@ -879,7 +879,7 @@ $monthly_achievement = $total_output_month;
                     <div class="table-card-header">
                         <div>
                             <h6 class="fw-bold mb-0 text-dark">
-                                <i class="fas fa-calendar-alt text-secondary me-2"></i> Team Production – <?= $month_label ?>
+                                <i class="fas fa-calendar-alt text-secondary me-2"></i> UQ Summary – <?= $month_label ?>
                             </h6>
                             <span class="text-muted" style="font-size: 11px;">
                                 Opening backlog: <strong class="text-danger"><?= number_format($opening_backlog) ?></strong>
