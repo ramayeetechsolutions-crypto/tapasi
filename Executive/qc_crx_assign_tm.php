@@ -1054,7 +1054,6 @@ require 'header.php';
                             <th>LE Status</th>
                             <th>PAG</th>
                             <th>QC</th>
-                            <th>Due Date</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
                             <th>IMG_TAB_Stage</th>
@@ -1062,6 +1061,7 @@ require 'header.php';
                             <th>Priority</th>
                             <th>Dispatch Date</th>
                             <th>Upload By</th>
+                            <th>Due Date</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
@@ -1205,19 +1205,6 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Tail Columns -->
-                                    <td>
-                                        <?php 
-                                        $due = $row['job_due_date'] ?? $row['due_date'] ?? '';
-                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
-                                        ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
-                                                <?= formatDate(substr($due, 0, 10), 'd M') ?>
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="text-muted">—</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    
                                     <!-- QC_CRX_Stage Column -->
                                     <td>
                                         <select class="form-select form-select-sm p-1" style="min-width: 130px; font-size: 11px; <?= getStageSelectStyle($row['qc_crx_stage'] ?? '') ?>" 
@@ -1326,6 +1313,19 @@ require 'header.php';
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
+                                    </td>
+                                    <!-- Due Date -->
+                                    <td>
+                                        <?php 
+                                        $due = $row['job_due_date'] ?? $row['due_date'] ?? '';
+                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
+                                        ?>
+                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                                <?= formatDate(substr($due, 0, 10), 'd M') ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">—</span>
+                                        <?php endif; ?>
                                     </td>
                                     <!-- Status Column with Move Button -->
                                     <td style="text-align: center; vertical-align: middle;">

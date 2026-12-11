@@ -1080,7 +1080,6 @@ require 'header.php';
                             <th>Tables</th>
                             <th>Table_FQA</th>
                             <th>Process</th>
-                            <th>Due Date</th>
                             <th>FQA Status</th>
                             <th>LE Status</th>
                             <th style="width: 140px; min-width: 140px;">Word process</th>
@@ -1089,6 +1088,7 @@ require 'header.php';
                             <th>NOTE</th>
                             <th>Path</th>
                             <th>Priority</th>
+                            <th>Due Date</th>
                             <th>Moved</th>
                             <th>TAT</th>
                             
@@ -1289,19 +1289,6 @@ require 'header.php';
                                     
                                     <!-- Process -->
                                     <td><span class="badge bg-secondary"><?= h($row['process_name'] ?? 'N/A') ?></span></td>
-                                    <!-- Due Date -->
-                                    <td>
-                                        <?php 
-                                        $due = $row['due_date'] ?? '';
-                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
-                                        ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
-                                                <?= formatDate($due, 'd M') ?>
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="text-muted">—</span>
-                                        <?php endif; ?>
-                                    </td>
                                     <!-- FQA Status -->
                                     <?php
                                         $proc_name = strtoupper(trim(str_replace(' ', '', $row['process_name'] ?? '')));
@@ -1546,6 +1533,19 @@ require 'header.php';
                                             <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
                                             <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
                                         </select>
+                                    </td>
+                                    <!-- Due Date -->
+                                    <td>
+                                        <?php 
+                                        $due = $row['due_date'] ?? '';
+                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
+                                        ?>
+                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                                <?= formatDate($due, 'd M') ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">—</span>
+                                        <?php endif; ?>
                                     </td>
                                     <!-- Moved Column with Move Button -->
                                     <td style="text-align: center; vertical-align: middle;">

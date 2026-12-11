@@ -1625,7 +1625,6 @@ require 'header.php';
                             <th>Images</th>
                             <th>Tables</th>
                             <th>Process</th>
-                            <th>Due Date</th>
                             <th>Remarks</th>
                             <th>CE Assignment</th>
                             <th>Word Count</th>
@@ -1634,6 +1633,7 @@ require 'header.php';
                             <th>FQA Assignment</th>
                             <th>FQA Count</th>
                             <th>Priority</th>
+                            <th>Due Date</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
@@ -1718,17 +1718,6 @@ require 'header.php';
                                     <!-- 7. Process -->
                                     <td>
                                         <span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;"><?= h($row['process'] ?? 'N/A') ?></span>
-                                    </td>
-
-                                    <!-- 8. Due Date -->
-                                    <td>
-                                        <?php if ($row['due_date'] && $row['due_date'] != '0000-00-00' && $row['due_date'] != '0000-00-00 00:00:00'): ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $row['days_remaining'] ?> days remaining">
-                                                <?= formatDate($row['due_date'], 'd M') ?>
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
                                     </td>
 
                                     <!-- Remarks Dropdown -->
@@ -1951,6 +1940,17 @@ require 'header.php';
                                             <option value="Client Priority" <?= ($row['priority'] ?? '') == 'Client Priority' ? 'selected' : '' ?>>Client Priority</option>
                                             <option value="Urgent" <?= ($row['priority'] ?? '') == 'Urgent' ? 'selected' : '' ?>>Urgent</option>
                                         </select>
+                                    </td>
+
+                                    <!-- 8. Due Date -->
+                                    <td>
+                                        <?php if ($row['due_date'] && $row['due_date'] != '0000-00-00' && $row['due_date'] != '0000-00-00 00:00:00'): ?>
+                                            <span class="due-date <?= $due_class ?>" title="<?= $row['days_remaining'] ?> days remaining">
+                                                <?= formatDate($row['due_date'], 'd M') ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
                                     </td>
 
                                     <!-- Status Column with Move Button -->
