@@ -991,8 +991,6 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <th class="time-col">QC Start</th>
                             <th class="time-col">QC End</th>
                             <th class="date-col">Due Date</th>
-                            <th class="num-col">R-TAT</th>
-                            <th class="num-col">A-TAT</th>
                             <th class="date-col">Dispatch Date</th>
                             <th>Upload By</th>
                             <th>QC_CRX_Stage</th>
@@ -1061,8 +1059,6 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '—' ?></td>
                             
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
-                            <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
-                            <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
                             
                             <!-- Dispatch & Upload -->
                             <?php 
@@ -1163,7 +1159,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="23" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

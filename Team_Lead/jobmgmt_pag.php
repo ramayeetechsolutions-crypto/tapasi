@@ -977,8 +977,6 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <th>TS</th>
                             <th class="time-col">TS Start</th>
                             <th class="time-col">TS End</th>
-                            <th class="num-col">R-TAT</th>
-                            <th class="num-col">A-TAT</th>
                             <th>Path</th>
                             <th>Priority</th>
                             <th class="num-col">TAT</th>
@@ -1096,9 +1094,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?= $ts_start ?></td>
                             <td><?= $ts_end ?></td>
                             
-                            <!-- TAT, Path & Priority -->
-                            <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
-                            <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
+                            <!-- Path & Priority -->
                             <td>
                                 <?php if(!empty($row['path'])): ?>
                                     <span class="badge <?= (strtoupper($row['path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;">
@@ -1129,7 +1125,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="24" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="22" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

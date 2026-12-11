@@ -38,8 +38,9 @@ function h($s) {
 }
 
 function formatDate($date, $format = 'd-m-Y') {
-    if (!$date) return '';
-    $dateObj = DateTime::createFromFormat('Y-m-d', $date);
+    if (!$date || $date === '0000-00-00' || $date === '0000-00-00 00:00:00') return '';
+    $dateOnly = substr(trim((string)$date), 0, 10);
+    $dateObj = DateTime::createFromFormat('Y-m-d', $dateOnly);
     return $dateObj ? $dateObj->format($format) : $date;
 }
 
@@ -1066,9 +1067,9 @@ require 'header.php';
                 <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1800px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>LE Moved Dt</th>
-                            <th>CE Moved Dt</th>
-                            <th>Rec. Date</th>
+                            <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">LE Moved Dt</th>
+                            <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">CE Moved Dt</th>
+                            <th style="width: 58px; min-width: 58px; max-width: 58px; white-space: normal; line-height: 1.15;">Rec. Date</th>
                             <th>Client</th>
                             <th class="col-journal" style="width: 110px; min-width: 110px; max-width: 110px;">Journals</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
@@ -1134,11 +1135,11 @@ require 'header.php';
                             ?>
                                 <tr class="<?= trim($row_class) ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- LE Moved Date -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10)) : '—' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '—' ?></td>
                                     <!-- CE Moved Date -->
-                                    <td><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10)) : '—' ?></td>
+                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '—' ?></td>
                                     <!-- Received Date (Using PAG Creation Date) -->
-                                    <td class="col-rec-date <?= $rec_date_cell_class ?>"><?= formatDate(substr($row['created_at'], 0, 10)) ?></td>
+                                    <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;"><?= formatDate(substr($row['created_at'], 0, 10), 'd M') ?></td>
                                     <!-- Client -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
                                     <!-- Journals -->
@@ -1295,7 +1296,7 @@ require 'header.php';
                                         if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
                                         ?>
                                             <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
-                                                <?= formatDate($due) ?>
+                                                <?= formatDate($due, 'd M') ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="text-muted">—</span>

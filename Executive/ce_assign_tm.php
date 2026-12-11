@@ -76,8 +76,9 @@ function h($s) {
 }
 
 function formatDate($date, $format = 'd-m-Y') {
-    if (!$date) return '';
-    $dateObj = DateTime::createFromFormat('Y-m-d', $date);
+    if (!$date || $date === '0000-00-00' || $date === '0000-00-00 00:00:00') return '';
+    $dateOnly = substr(trim((string)$date), 0, 10);
+    $dateObj = DateTime::createFromFormat('Y-m-d', $dateOnly);
     return $dateObj ? $dateObj->format($format) : $date;
 }
 
@@ -1616,7 +1617,7 @@ require 'header.php';
                     <thead>
                         <tr>
                             <th>S.No</th>
-                            <th>Rec. Date</th>
+                            <th style="width: 58px; min-width: 58px; max-width: 58px; white-space: normal; line-height: 1.15;">Rec. Date</th>
                             <th>Client</th>
                             <th>Journal</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
@@ -1659,8 +1660,8 @@ require 'header.php';
                                     <td><?= $i ?></td>
 
                                     <!-- Received Date -->
-                                    <td>
-                                        <span class="fw-500 text-muted"><?= formatDate($row['job_date'] ?? '') ?></span>
+                                    <td style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;">
+                                        <span class="fw-500 text-muted"><?= formatDate($row['job_date'] ?? '', 'd M') ?></span>
                                     </td>
 
                                     <!-- 1. Client -->
@@ -1721,9 +1722,9 @@ require 'header.php';
 
                                     <!-- 8. Due Date -->
                                     <td>
-                                        <?php if ($row['due_date']): ?>
+                                        <?php if ($row['due_date'] && $row['due_date'] != '0000-00-00' && $row['due_date'] != '0000-00-00 00:00:00'): ?>
                                             <span class="due-date <?= $due_class ?>" title="<?= $row['days_remaining'] ?> days remaining">
-                                                <?= formatDate($row['due_date']) ?>
+                                                <?= formatDate($row['due_date'], 'd M') ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
