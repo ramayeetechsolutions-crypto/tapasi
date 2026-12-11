@@ -457,6 +457,36 @@ if ($result && $row = $result->fetch_assoc()) {
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <script>document.documentElement.classList.add('erp-unified-font-portal', 'tl-portal');</script>
+    <style>
+        .table-sticky-assign th.sticky-article-col {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 260 !important;
+            background-color: #6c757d !important;
+            --bs-table-bg: #6c757d !important;
+            color: #ffffff !important;
+        }
+        .table-sticky-assign td.sticky-article-col {
+            position: sticky !important;
+            z-index: 45 !important;
+            background-color: #ffffff !important;
+            --bs-table-bg: #ffffff !important;
+        }
+        .table-sticky-assign.table-striped tbody tr:nth-of-type(odd) td.sticky-article-col,
+        .table-sticky-assign tbody tr:nth-child(even) td.sticky-article-col {
+            background-color: #f8fafc !important;
+            --bs-table-bg: #f8fafc !important;
+        }
+        .table-sticky-assign tbody tr:hover td.sticky-article-col {
+            background-color: #f1f5f9 !important;
+            --bs-table-bg: #f1f5f9 !important;
+        }
+        .table-sticky-assign th.sticky-article-last,
+        .table-sticky-assign td.sticky-article-last {
+            border-right: 2px solid #94a3b8 !important;
+            box-shadow: 3px 0 6px rgba(15, 23, 42, 0.08);
+        }
+    </style>
 </head>
 <body>
     <header>
@@ -775,13 +805,22 @@ if ($result && $row = $result->fetch_assoc()) {
                 var ths = Array.from(headerTr.children);
                 if (ths.length === 0) return;
 
-                // 1. Locate the Journal column index (Freeze until Journal field from S.No)
+                // 1. Locate the Articles column index (Freeze from S.No through Articles), fallback to Journal/Client
                 var journalIndex = -1;
                 for (var i = 0; i < ths.length; i++) {
                     var text = ths[i].textContent.trim().toUpperCase();
-                    if (text === 'JOURNAL' || text.indexOf('JOURNAL') !== -1) {
+                    if ((text === 'ARTICLES' || text === 'ARTICLE') || (text.indexOf('ARTICLE') !== -1 && text.indexOf('COUNT') === -1)) {
                         journalIndex = i;
                         break;
+                    }
+                }
+                if (journalIndex === -1) {
+                    for (var i = 0; i < ths.length; i++) {
+                        var text = ths[i].textContent.trim().toUpperCase();
+                        if (text === 'JOURNAL' || text.indexOf('JOURNAL') !== -1) {
+                            journalIndex = i;
+                            break;
+                        }
                     }
                 }
                 if (journalIndex === -1 && !table.classList.contains('table-sticky-assign')) {
@@ -803,6 +842,15 @@ if ($result && $row = $result->fetch_assoc()) {
 
                 var freezeIndex = journalIndex;
                 table.classList.add('table-sticky-assign');
+                table.style.setProperty('border-collapse', 'separate', 'important');
+                table.style.setProperty('border-spacing', '0', 'important');
+                var respWrap = table.closest('.table-responsive');
+                if (respWrap) {
+                    respWrap.style.setProperty('overflow', 'auto', 'important');
+                    if (!respWrap.style.maxHeight) {
+                        respWrap.style.setProperty('max-height', 'calc(100vh - 210px)', 'important');
+                    }
+                }
 
                 // Ensure thead and tbody have proper stacking contexts so headers stay on top when scrolling vertically
                 if (thead) {

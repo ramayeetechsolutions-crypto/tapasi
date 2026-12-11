@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || 
@@ -521,11 +521,10 @@ if ($results->num_rows > 0) {
             background-color: #ffffff !important;
         }
         
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
+        /* Full Row Hover Effect */
         .table tbody tr:hover td,
         .table-sticky-assign tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
+            background-color: #e9ecef !important;
             transition: background-color 0.1s ease;
         }
         
@@ -536,10 +535,10 @@ if ($results->num_rows > 0) {
             background-color: #e9ecef !important;
         }
 
-        .table tbody tr:hover td small,
-        .table-sticky-assign tbody tr:hover td small,
-        #jobTable tbody tr:hover td small {
-            color: #198754 !important;
+        .table tbody tr:hover td.bg-success small,
+        .table-sticky-assign tbody tr:hover td.bg-success small,
+        #jobTable tbody tr:hover td.bg-success small {
+            color: #ffffff !important;
         }
 
         .table .badge,

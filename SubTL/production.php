@@ -137,17 +137,13 @@ if ($pr = $mysqli->query("SELECT process_id, process_name FROM process_master"))
 
 // Load active UQ team members (team_id = 2)
 $members = [];
-$emp_sql = "SELECT employee_id, employee_username, employee_name, shift, joining_date, process, department, user_role_id
+$hasDeptCol = ($chkDept = $mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'department'")) && $chkDept->num_rows > 0;
+if ($chkDept) $chkDept->free();
+$deptSelect = $hasDeptCol ? ", department" : "";
+$emp_sql = "SELECT employee_id, employee_username, employee_name, shift, joining_date, process, user_role_id{$deptSelect}
             FROM employee_master
             WHERE status = 'Active' AND team_id = 2
-            ORDER BY CASE
-                WHEN UPPER(COALESCE(department,'')) = 'CE' THEN 1
-                WHEN UPPER(COALESCE(department,'')) = 'LE' THEN 2
-                WHEN UPPER(COALESCE(department,'')) IN ('TS','PAG') THEN 3
-                WHEN UPPER(COALESCE(department,'')) = 'QC' THEN 4
-                WHEN UPPER(COALESCE(department,'')) = 'AP' THEN 5
-                ELSE 6
-            END, employee_username ASC";
+            ORDER BY employee_username ASC";
 if ($er = $mysqli->query($emp_sql)) {
     while ($e = $er->fetch_assoc()) {
         $uname = trim((string)$e['employee_username']);
@@ -476,21 +472,34 @@ unset($m);
             background-color: #6c757d !important; color: #fff !important; text-align: center; border-color: #5a6268 !important;
             position: sticky !important; top: 0 !important; z-index: 100 !important;
         }
-        .th-week { background-color: #2563eb !important; --bs-table-bg: #2563eb !important; color: #ffffff !important; font-weight: 700; }
+        .th-week { background-color: #1d4ed8 !important; --bs-table-bg: #1d4ed8 !important; color: #ffffff !important; font-weight: 700; }
         .td-week { background-color: #f0fdf4 !important; font-weight: 700; color: #166534; text-align: right; }
         .td-total-p { background-color: #eef2ff !important; font-weight: 700; color: #1e3a8a; text-align: right; }
         .td-leave-cnt { background-color: #fef2f2 !important; font-weight: 700; color: #991b1b; text-align: center; }
         .cell-leave { background-color: #fed7aa !important; color: #9a3412 !important; font-weight: 700; text-align: center; }
         .cell-leave-cl { background-color: #bbf7d0 !important; color: #166534 !important; font-weight: 700; text-align: center; }
-        .cell-val { text-align: right; }
-        .cell-zero { text-align: center; color: #94a3b8; }
+        .cell-val { text-align: right; font-weight: 600; color: #0f172a; }
+        .cell-zero { text-align: center; color: #cbd5e1; }
+        #productionTable tbody tr:nth-child(even) { background-color: #f8fafc; }
         #productionTable .sticky-col { position: sticky !important; z-index: 50 !important; background-color: #fff !important; --bs-table-bg: #fff !important; }
+        #productionTable tbody tr:nth-child(even) .sticky-col { background-color: #f8fafc !important; --bs-table-bg: #f8fafc !important; }
         #productionTable tbody tr:hover .sticky-col { background-color: #f1f5f9 !important; --bs-table-bg: #f1f5f9 !important; }
         #productionTable tbody tr .sticky-col.td-leave-cnt { background-color: #fef2f2 !important; --bs-table-bg: #fef2f2 !important; }
-        #productionTable tbody tr .sticky-col.td-total-p { background-color: #eef2ff !important; --bs-table-bg: #eef2ff !important; border-right: 2px solid #64748b !important; }
+        #productionTable tbody tr .sticky-col.td-total-p { background-color: #eef2ff !important; --bs-table-bg: #eef2ff !important; border-right: 2px solid #64748b !important; box-shadow: 3px 0 6px rgba(15, 23, 42, 0.08); }
         #productionTable thead th.sticky-col { z-index: 250 !important; top: 0 !important; background-color: #6c757d !important; --bs-table-bg: #6c757d !important; }
-        #productionTable thead th.sticky-col.th-leave { background-color: #dc2626 !important; --bs-table-bg: #dc2626 !important; }
-        #productionTable thead th.sticky-col.th-total-p { background-color: #6c757d !important; --bs-table-bg: #6c757d !important; border-right: 2px solid #94a3b8 !important; }
+        #productionTable thead th.sticky-col.th-leave { background-color: #b91c1c !important; --bs-table-bg: #b91c1c !important; }
+        #productionTable thead th.sticky-col.th-total-p { background-color: #475569 !important; --bs-table-bg: #475569 !important; border-right: 2px solid #94a3b8 !important; box-shadow: 3px 0 6px rgba(15, 23, 42, 0.12); }
+        .prod-kpi-card {
+            background: #ffffff; border-radius: 12px; padding: 14px 18px;
+            border: 1px solid #e2e8f0; border-left: 4px solid var(--kpi-accent, #4361ee);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+            display: flex; align-items: center; gap: 14px; height: 100%;
+        }
+        .prod-kpi-icon {
+            width: 42px; height: 42px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 16px; flex-shrink: 0;
+        }
     </style>
 </head>
 <body>
@@ -503,6 +512,62 @@ unset($m);
         <button type="button" class="btn btn-success btn-sm" onclick="exportProductionExcel()">
             <i class="fas fa-file-excel me-1"></i> Export Excel
         </button>
+    </div>
+
+    <!-- KPI Summary Strip -->
+    <?php
+    $kpi_members = count($members);
+    $kpi_total_points = 0;
+    $kpi_total_leaves = 0;
+    $kpi_top_name = '—';
+    $kpi_top_points = 0;
+    foreach ($members as $km) {
+        $kpi_total_points += (int)($km['total_p'] ?? 0);
+        $kpi_total_leaves += (int)($km['leave_count'] ?? 0);
+        if ((int)($km['total_p'] ?? 0) > $kpi_top_points) {
+            $kpi_top_points = (int)$km['total_p'];
+            $kpi_top_name = $km['name'] ?: $km['username'];
+        }
+    }
+    ?>
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="prod-kpi-card" style="--kpi-accent:#4361ee;">
+                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#4361ee,#3f37c9);"><i class="fas fa-users"></i></div>
+                <div>
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Active Members</div>
+                    <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_members) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="prod-kpi-card" style="--kpi-accent:#10b981;">
+                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i class="fas fa-chart-line"></i></div>
+                <div>
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Total Points</div>
+                    <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_total_points) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="prod-kpi-card" style="--kpi-accent:#f59e0b;">
+                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fas fa-trophy"></i></div>
+                <div class="min-w-0">
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Top Performer</div>
+                    <div class="fw-bold text-dark text-truncate" style="font-size:0.95rem;" title="<?= h($kpi_top_name) ?>"><?= h($kpi_top_name) ?></div>
+                    <small class="text-muted"><?= number_format($kpi_top_points) ?> pts</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="prod-kpi-card" style="--kpi-accent:#ef4444;">
+                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);"><i class="fas fa-calendar-minus"></i></div>
+                <div>
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Leave Days</div>
+                    <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_total_leaves) ?></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Filter Card -->
@@ -584,7 +649,7 @@ unset($m);
                                 <?php if ($col['type'] === 'day'): ?>
                                     <th><?= h($col['day_name']) ?></th>
                                 <?php else: ?>
-                                    <th rowspan="2" class="th-week" style="background-color:#2563eb !important; --bs-table-bg:#2563eb !important; color:#ffffff !important;"><?= h($col['week_label']) ?></th>
+                                    <th rowspan="2" class="th-week" style="background-color:#1d4ed8 !important; --bs-table-bg:#1d4ed8 !important; color:#ffffff !important;"><?= h($col['week_label']) ?></th>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                         </tr>
@@ -659,18 +724,21 @@ function applyStickyOffsets() {
     let left = 0;
     const offsets = [];
     ths.forEach((th, idx) => {
+        const w = Math.ceil(th.getBoundingClientRect().width);
+        th.style.minWidth = w + 'px';
+        th.style.width = w + 'px';
         offsets[idx] = left;
-        left += th.getBoundingClientRect().width;
+        left += w;
     });
     tbl.querySelectorAll('.sticky-col').forEach(el => {
         const idx = parseInt(el.getAttribute('data-sticky-idx'), 10);
         if (!isNaN(idx) && offsets[idx] !== undefined) {
-            el.style.left = offsets[idx] + 'px';
+            el.style.setProperty('left', offsets[idx] + 'px', 'important');
         }
     });
     if (headerRows.length > 1) {
         const dayTh = headerRows[0].querySelector('th:not([rowspan])');
-        const row1H = dayTh ? dayTh.getBoundingClientRect().height : 26;
+        const row1H = dayTh ? Math.round(dayTh.getBoundingClientRect().height) : 26;
         headerRows[1].querySelectorAll('th').forEach(th => {
             th.style.setProperty('top', row1H + 'px', 'important');
         });
