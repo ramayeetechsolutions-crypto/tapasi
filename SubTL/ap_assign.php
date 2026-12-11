@@ -822,7 +822,7 @@ require 'header.php';
                 <table class="table table-hover table-bordered mb-0 table-sticky-assign" style="min-width: 2250px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th style="white-space: nowrap;">Rec. Date</th>
+                            <th style="width: 76px; min-width: 76px; max-width: 76px; white-space: nowrap;">Rec. Date</th>
                             <th>Client</th>
                             <th>Mail Subject</th>
                             <th>Process</th>
@@ -850,7 +850,7 @@ require 'header.php';
                                 <tr id="row-<?= $row['id'] ?>">
                                     <!-- 1. Received Date (Read-Only, Single Line) -->
                                     <td class="align-middle text-center" style="white-space: nowrap;">
-                                        <?= !empty($row['date']) ? date('d-m-Y', strtotime($row['date'])) : '—' ?>
+                                        <?= !empty($row['date']) ? date('d M', strtotime($row['date'])) : '—' ?>
                                     </td>
 
                                     <!-- 2. Client (Read-Only, Team Client Name) -->

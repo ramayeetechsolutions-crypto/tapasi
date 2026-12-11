@@ -302,8 +302,9 @@ function h($s) {
 }
 if (!function_exists('formatDate')) {
 function formatDate($date, $format = 'd-m-Y') {
-    if (!$date) return '';
-    $dateObj = DateTime::createFromFormat('Y-m-d', $date);
+    if (!$date || $date === '0000-00-00' || $date === '0000-00-00 00:00:00') return '';
+    $dateOnly = substr(trim((string)$date), 0, 10);
+    $dateObj = DateTime::createFromFormat('Y-m-d', $dateOnly);
     return $dateObj ? $dateObj->format($format) : $date;
 }
 }
@@ -1039,9 +1040,9 @@ require 'header.php';
                 <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1200px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>LE Moved Dt</th>
-                            <th>CE Moved Dt</th>
-                            <th>Rec. Date</th>
+                            <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">LE Moved Dt</th>
+                            <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">CE Moved Dt</th>
+                            <th style="width: 58px; min-width: 58px; max-width: 58px; white-space: normal; line-height: 1.15;">Rec. Date</th>
                             <th>Client</th>
                             <th>Journal</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
@@ -1054,8 +1055,6 @@ require 'header.php';
                             <th>PAG</th>
                             <th>QC</th>
                             <th>Due Date</th>
-                            <th>R-TAT</th>
-                            <th>A-TAT</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
                             <th>IMG_TAB_Stage</th>
@@ -1102,9 +1101,9 @@ require 'header.php';
                             ?>
                                 <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- Date Fields -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10)) : '—' ?></td>
-                                    <td><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10)) : '—' ?></td>
-                                    <td class="col-rec-date <?= $rec_date_cell_class ?>"><?= formatDate(substr($row['pag_received_date'] ?? '', 0, 10)) ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '—' ?></td>
+                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '—' ?></td>
+                                    <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;"><?= formatDate(substr($row['pag_received_date'] ?? '', 0, 10), 'd M') ?></td>
                                     
                                     <!-- Job Info -->
                                     <td><span class="fw-500"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?></span></td>
@@ -1212,14 +1211,12 @@ require 'header.php';
                                         if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
                                         ?>
                                             <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
-                                                <?= formatDate(substr($due, 0, 10)) ?>
+                                                <?= formatDate(substr($due, 0, 10), 'd M') ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="text-muted">—</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
-                                    <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
                                     
                                     <!-- QC_CRX_Stage Column -->
                                     <td>
@@ -1354,7 +1351,7 @@ require 'header.php';
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="26" class="empty-state">
+                                <td colspan="24" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending QC Assignments</h6>
                                     <p class="text-muted small">All jobs have been assigned, or there are no jobs that have completed the PAG phase yet.</p>

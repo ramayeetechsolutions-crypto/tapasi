@@ -873,6 +873,9 @@ require 'header.php';
         <h1 class="mb-0">
             <i class="fas fa-bullseye"></i> Employee Target
         </h1>
+        <button type="button" class="btn btn-primary btn-sm" id="assignWeeklyHeaderBtn" onclick="openAssignWeeklyTarget()">
+            <i class="fas fa-plus-circle me-1"></i> Assign Weekly Target
+        </button>
     </div>
 
     <?php if(isset($success_message)): ?>
@@ -977,11 +980,6 @@ require 'header.php';
                 <li class="nav-item" role="presentation">
                     <button class="nav-link <?= $active_tab === '#assignedTargetsPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#assignedTargetsPane" type="button" role="tab">
                         Assigned Targets
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link <?= $active_tab === '#assignWeeklyPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#assignWeeklyPane" type="button" role="tab">
-                        Assign Weekly Target
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -1535,9 +1533,25 @@ require 'header.php';
             modal.show();
         }
         
+        function openAssignWeeklyTarget() {
+            document.querySelectorAll('#prodTabs .nav-link').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content > .tab-pane').forEach(pane => pane.classList.remove('show', 'active'));
+            const assignPane = document.getElementById('assignWeeklyPane');
+            if (assignPane) {
+                assignPane.classList.add('show', 'active');
+                assignPane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            const activeTabInput = document.getElementById('activeTabInput');
+            if (activeTabInput) {
+                activeTabInput.value = '#assignWeeklyPane';
+            }
+        }
+
         // Preserve active tab on filter submit
         document.querySelectorAll('#prodTabs button[data-bs-toggle="tab"]').forEach(function (tabBtn) {
             tabBtn.addEventListener('shown.bs.tab', function (e) {
+                const assignPane = document.getElementById('assignWeeklyPane');
+                if (assignPane) assignPane.classList.remove('show', 'active');
                 const activeTabInput = document.getElementById('activeTabInput');
                 if (activeTabInput) {
                     activeTabInput.value = e.target.getAttribute('data-bs-target') || '#assignedTargetsPane';

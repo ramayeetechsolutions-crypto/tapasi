@@ -27,6 +27,135 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `client_data_manual_entries` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )");
 
+// Ensure UQ Client Details table exists
+$mysqli->query("CREATE TABLE IF NOT EXISTS `uq_client_details` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `client_id` INT NOT NULL,
+    `journal_name` VARCHAR(255) NOT NULL,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'Active',
+    `season` VARCHAR(100) NULL DEFAULT NULL,
+    `remarks` TEXT NULL,
+    `dtd` VARCHAR(100) NULL DEFAULT NULL,
+    `created_date` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `updated_date` DATETIME NULL DEFAULT NULL
+)");
+
+$uq_season_options = [
+    'Freq-Triannual', 'Bi-Monthly', 'Regular', 'Quaterly', 'Monthly', 'Weekly', 'Daily', 'Other'
+];
+
+// Handle UQ Client Details Add / Edit / Delete / Toggle
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['add_uq_client_detail', 'edit_uq_client_detail', 'delete_uq_client_detail', 'toggle_uq_client_detail'], true)) {
+    $uq_act = $_POST['action'];
+    $qs = $_GET;
+    $qs['active_tab'] = 'clientDetailsPane';
+
+    if ($uq_act === 'add_uq_client_detail' || $uq_act === 'edit_uq_client_detail') {
+        $u_cid = (int)trim((string)($_POST['client_id'] ?? '0'));
+        $u_journal = trim((string)($_POST['journal_name'] ?? ''));
+        $u_status = trim((string)($_POST['status'] ?? 'Active'));
+        $u_season = trim((string)($_POST['season'] ?? ''));
+        $u_remarks = trim((string)($_POST['remarks'] ?? ''));
+        $u_dtd = trim((string)($_POST['dtd'] ?? ''));
+        $u_prod_email = trim((string)($_POST['production_email'] ?? ''));
+
+        if ($u_cid <= 0 || $u_journal === '') {
+            $qs['msg'] = 'Client Name and Journal Name are required.';
+            $qs['msg_type'] = 'danger';
+            header('Location: client_data.php?' . http_build_query($qs));
+            exit;
+        }
+
+        if ($u_prod_email !== '') {
+            $upd_mail = $mysqli->prepare("UPDATE client_master SET production_email = ? WHERE client_id = ?");
+            if ($upd_mail) {
+                $upd_mail->bind_param("si", $u_prod_email, $u_cid);
+                $upd_mail->execute();
+                $upd_mail->close();
+            }
+        }
+
+        if ($uq_act === 'add_uq_client_detail') {
+            $chk = $mysqli->prepare("SELECT id FROM uq_client_details WHERE client_id = ? AND journal_name = ?");
+            $chk->bind_param("is", $u_cid, $u_journal);
+            $chk->execute();
+            $exists = $chk->get_result()->num_rows > 0;
+            $chk->close();
+
+            if ($exists) {
+                $qs['msg'] = 'This Journal already exists for the selected client.';
+                $qs['msg_type'] = 'danger';
+            } else {
+                $ins = $mysqli->prepare("INSERT INTO uq_client_details (client_id, journal_name, status, season, remarks, dtd, created_date) VALUES (?, ?, ?, ?, ?, ?, NOW())");
+                $ins->bind_param("isssss", $u_cid, $u_journal, $u_status, $u_season, $u_remarks, $u_dtd);
+                if ($ins->execute()) {
+                    $qs['msg'] = 'Client detail entry added successfully.';
+                    $qs['msg_type'] = 'success';
+                } else {
+                    $qs['msg'] = 'Error adding entry: ' . $ins->error;
+                    $qs['msg_type'] = 'danger';
+                }
+                $ins->close();
+            }
+        } else {
+            $u_id = (int)($_POST['id'] ?? 0);
+            if ($u_id > 0) {
+                $chk = $mysqli->prepare("SELECT id FROM uq_client_details WHERE client_id = ? AND journal_name = ? AND id != ?");
+                $chk->bind_param("isi", $u_cid, $u_journal, $u_id);
+                $chk->execute();
+                $exists = $chk->get_result()->num_rows > 0;
+                $chk->close();
+
+                if ($exists) {
+                    $qs['msg'] = 'Entry already exists for this client with the same journal name.';
+                    $qs['msg_type'] = 'danger';
+                } else {
+                    $upd = $mysqli->prepare("UPDATE uq_client_details SET client_id = ?, journal_name = ?, status = ?, season = ?, remarks = ?, dtd = ?, updated_date = NOW() WHERE id = ?");
+                    $upd->bind_param("isssssi", $u_cid, $u_journal, $u_status, $u_season, $u_remarks, $u_dtd, $u_id);
+                    if ($upd->execute()) {
+                        $qs['msg'] = 'Client detail entry updated successfully.';
+                        $qs['msg_type'] = 'success';
+                    } else {
+                        $qs['msg'] = 'Error updating entry: ' . $upd->error;
+                        $qs['msg_type'] = 'danger';
+                    }
+                    $upd->close();
+                }
+            }
+        }
+    } elseif ($uq_act === 'delete_uq_client_detail') {
+        $u_id = (int)($_POST['id'] ?? 0);
+        if ($u_id > 0) {
+            $del = $mysqli->prepare("DELETE FROM uq_client_details WHERE id = ?");
+            $del->bind_param("i", $u_id);
+            $del->execute();
+            $del->close();
+            $qs['msg'] = 'Client detail entry deleted.';
+            $qs['msg_type'] = 'warning';
+        }
+    } elseif ($uq_act === 'toggle_uq_client_detail') {
+        $u_id = (int)($_POST['id'] ?? 0);
+        if ($u_id > 0) {
+            $res = $mysqli->prepare("SELECT status FROM uq_client_details WHERE id = ?");
+            $res->bind_param("i", $u_id);
+            $res->execute();
+            $res->bind_result($curr_st);
+            $res->fetch();
+            $res->close();
+            $new_st = ($curr_st === 'Active') ? 'Inactive' : 'Active';
+            $upd = $mysqli->prepare("UPDATE uq_client_details SET status = ?, updated_date = NOW() WHERE id = ?");
+            $upd->bind_param("si", $new_st, $u_id);
+            $upd->execute();
+            $upd->close();
+            $qs['msg'] = "Status changed to $new_st.";
+            $qs['msg_type'] = 'info';
+        }
+    }
+
+    header('Location: client_data.php?' . http_build_query($qs));
+    exit;
+}
+
 // Handle Add Entry form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_client_entry') {
     $entry_date = trim((string)($_POST['entry_date'] ?? date('Y-m-d')));
@@ -218,6 +347,58 @@ if ($c_res) {
         }
     }
     $c_res->free();
+}
+
+// Load UQ Client Details entries and dropdown clients (UQ & Common only, matching xml_clients.php)
+$chk_ct_cd = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+if ($chk_ct_cd && $chk_ct_cd->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+}
+
+$uq_detail_clients = [];
+$udc_res = $mysqli->query("SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common') ORDER BY team_client_name, client_name");
+if ($udc_res) {
+    while ($r = $udc_res->fetch_assoc()) {
+        $uq_detail_clients[] = $r;
+    }
+    $udc_res->free();
+}
+
+$uq_mode = $_GET['uq_mode'] ?? 'view';
+$uq_edit_entry = null;
+if ($uq_mode === 'edit') {
+    $uq_edit_id = (int)($_GET['uq_id'] ?? 0);
+    if ($uq_edit_id > 0) {
+        $ue_stmt = $mysqli->prepare("SELECT ucd.*, cm.client_name, cm.team_client_name, cm.company_name, cm.production_email FROM uq_client_details ucd JOIN client_master cm ON ucd.client_id = cm.client_id WHERE ucd.id = ?");
+        if ($ue_stmt) {
+            $ue_stmt->bind_param("i", $uq_edit_id);
+            $ue_stmt->execute();
+            $uq_edit_entry = $ue_stmt->get_result()->fetch_assoc();
+            $ue_stmt->close();
+        }
+    }
+    if (!$uq_edit_entry) $uq_mode = 'view';
+}
+
+$uq_client_details_list = [];
+$ucd_res = $mysqli->query("SELECT ucd.id, ucd.client_id, ucd.journal_name, ucd.status, ucd.season, ucd.remarks, ucd.dtd,
+                                  cm.client_name, cm.team_client_name, cm.company_name, cm.production_email
+                           FROM uq_client_details ucd
+                           JOIN client_master cm ON ucd.client_id = cm.client_id
+                           ORDER BY COALESCE(NULLIF(cm.team_client_name, ''), cm.client_name) ASC, ucd.journal_name ASC");
+if ($ucd_res) {
+    while ($r = $ucd_res->fetch_assoc()) {
+        $uq_client_details_list[] = $r;
+    }
+    $ucd_res->free();
+}
+
+$active_cd_tab = $_GET['active_tab'] ?? 'clientStatusPane';
+if ($uq_mode === 'add' || $uq_mode === 'edit') {
+    $active_cd_tab = 'clientDetailsPane';
+}
+if (!in_array($active_cd_tab, ['clientStatusPane', 'tsPagSummaryPane', 'clientDetailsPane'], true)) {
+    $active_cd_tab = 'clientStatusPane';
 }
 
 // 2. Completed count from Input Output Sheet logic (per client_id)
@@ -464,6 +645,7 @@ foreach ($clients as $c) {
 </head>
 <body>
 <div class="container-fluid px-3 py-3">
+    <?php if ($uq_mode !== 'add' && $uq_mode !== 'edit'): ?>
     <div class="page-title-container">
         <div>
             <h5 class="mb-0"><i class="fas fa-users me-2"></i>Client Data</h5>
@@ -524,21 +706,27 @@ foreach ($clients as $c) {
     <div class="mb-3">
         <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active py-1 px-3" type="button" data-tab-target="#clientStatusPane">
+                <button class="nav-link <?= $active_cd_tab === 'clientStatusPane' ? 'active' : '' ?> py-1 px-3" type="button" data-tab-target="#clientStatusPane">
                     Client Status Summary (<?= date('d-M-Y') ?>)
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link py-1 px-3" type="button" data-tab-target="#tsPagSummaryPane">
-                    TS / Pagination Client Summary
+                <button class="nav-link <?= $active_cd_tab === 'tsPagSummaryPane' ? 'active' : '' ?> py-1 px-3" type="button" data-tab-target="#tsPagSummaryPane">
+                    UQ Client Summary
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $active_cd_tab === 'clientDetailsPane' ? 'active' : '' ?> py-1 px-3" type="button" data-tab-target="#clientDetailsPane">
+                    Client Details
                 </button>
             </li>
         </ul>
     </div>
+    <?php endif; ?>
 
     <div class="tab-content">
         <!-- Tab 1: Client Status Summary (Main Page) -->
-        <div class="tab-pane fade show active" id="clientStatusPane" role="tabpanel">
+        <div class="tab-pane fade <?= $active_cd_tab === 'clientStatusPane' ? 'show active' : '' ?>" id="clientStatusPane" role="tabpanel">
             <?php if (!empty($_GET['msg'])): ?>
                 <div class="alert alert-success alert-dismissible fade show py-2 mb-2" role="alert">
                     <i class="fas fa-check-circle me-1"></i> <?= h($_GET['msg']) ?>
@@ -549,9 +737,6 @@ foreach ($clients as $c) {
                 <div class="card-header bg-white fw-bold py-2 d-flex justify-content-between align-items-center">
                     <span><i class="fas fa-building me-1 text-primary"></i> Client Status Summary (<?= date('d-M-Y') ?>)</span>
                     <div class="d-flex align-items-center gap-2">
-                        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addClientEntryModal">
-                            <i class="fas fa-plus-circle me-1"></i> Add Entry
-                        </button>
                         <span class="badge bg-secondary">Clients: <?= count($clients) ?></span>
                     </div>
                 </div>
@@ -624,11 +809,11 @@ foreach ($clients as $c) {
             </div>
         </div>
 
-        <!-- Tab 2: TS / Pagination Client Summary -->
-        <div class="tab-pane fade" id="tsPagSummaryPane" role="tabpanel">
+        <!-- Tab 2: UQ Client Summary -->
+        <div class="tab-pane fade <?= $active_cd_tab === 'tsPagSummaryPane' ? 'show active' : '' ?>" id="tsPagSummaryPane" role="tabpanel">
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-bold py-2">
-                    <i class="fas fa-file-alt me-1 text-success"></i> TS / Pagination Client Summary
+                    <i class="fas fa-file-alt me-1 text-success"></i> UQ Client Summary
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 650px;">
@@ -658,6 +843,201 @@ foreach ($clients as $c) {
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- Tab 3: Client Details -->
+        <div class="tab-pane fade <?= $active_cd_tab === 'clientDetailsPane' ? 'show active' : '' ?>" id="clientDetailsPane" role="tabpanel">
+            <?php if (!empty($_GET['msg']) && $active_cd_tab === 'clientDetailsPane'): ?>
+                <div class="alert alert-<?= h($_GET['msg_type'] ?? 'success') ?> alert-dismissible fade show py-2 mb-2" role="alert">
+                    <i class="fas fa-check-circle me-1"></i> <?= h($_GET['msg']) ?>
+                    <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($uq_mode === 'add' || $uq_mode === 'edit'): ?>
+                <div class="d-flex justify-content-between align-items-center mb-3" style="background-color: #6c757d; color: #ffffff; padding: 12px 20px; border-radius: 12px;">
+                    <h5 class="fw-bold mb-0 text-white"><i class="fas fa-file-code me-2"></i><?= $uq_mode === 'edit' ? 'Edit UQ Client' : 'Add New UQ Client' ?></h5>
+                    <a href="client_data.php?active_tab=clientDetailsPane" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back</a>
+                </div>
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <form method="post" autocomplete="off">
+                            <input type="hidden" name="action" value="<?= $uq_mode === 'edit' ? 'edit_uq_client_detail' : 'add_uq_client_detail' ?>">
+                            <?php if ($uq_mode === 'edit'): ?>
+                                <input type="hidden" name="id" value="<?= (int)($uq_edit_entry['id'] ?? 0) ?>">
+                            <?php endif; ?>
+
+                            <!-- Form Row 1: Client, Journal, Status -->
+                            <div class="row mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">Client Name <span class="text-danger">*</span></label>
+                                    <select class="form-select form-select-sm" id="uq_cd_client_id" name="client_id" required <?= $uq_mode === 'edit' ? 'disabled' : '' ?> onchange="onUqCdClientChange(this)">
+                                        <option value="">Select Client...</option>
+                                        <?php
+                                        $displayed_uq_clients = [];
+                                        foreach ($uq_detail_clients as $udc):
+                                            $display_name = !empty($udc['team_client_name']) ? $udc['team_client_name'] : $udc['client_name'];
+                                            if (($uq_mode === 'edit' && isset($uq_edit_entry['client_id']) && $uq_edit_entry['client_id'] == $udc['client_id']) || !in_array($display_name, $displayed_uq_clients)):
+                                                $displayed_uq_clients[] = $display_name;
+                                        ?>
+                                            <option value="<?= (int)$udc['client_id'] ?>"
+                                                    <?= ($uq_mode === 'edit' && isset($uq_edit_entry['client_id']) && $uq_edit_entry['client_id'] == $udc['client_id']) ? 'selected' : '' ?>
+                                                    data-company="<?= h($udc['company_name'] ?? '') ?>"
+                                                    data-email="<?= h($udc['production_email'] ?? '') ?>">
+                                                <?= h($display_name) ?>
+                                            </option>
+                                        <?php
+                                            endif;
+                                        endforeach;
+                                        ?>
+                                    </select>
+                                    <?php if ($uq_mode === 'edit'): ?>
+                                        <input type="hidden" name="client_id" value="<?= (int)($uq_edit_entry['client_id'] ?? 0) ?>">
+                                    <?php endif; ?>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">Journal Name <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control form-control-sm" name="journal_name" value="<?= isset($uq_edit_entry['journal_name']) ? h($uq_edit_entry['journal_name']) : '' ?>" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">Status</label>
+                                    <select class="form-select form-select-sm" name="status">
+                                        <option value="Active" <?= (isset($uq_edit_entry['status']) && $uq_edit_entry['status'] === 'Active') ? 'selected' : '' ?>>Active</option>
+                                        <option value="Inactive" <?= (isset($uq_edit_entry['status']) && $uq_edit_entry['status'] === 'Inactive') ? 'selected' : '' ?>>Inactive</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Form Row 2: Company Name, Season, Mail ID -->
+                            <div class="row mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold text-muted">Company Name (Auto-fetched)</label>
+                                    <div id="uq_cd_company_display" class="<?= ($uq_mode === 'edit' && !empty($uq_edit_entry['company_name'])) ? 'text-dark fw-bold' : 'text-muted' ?>" style="background-color: #e9ecef; border: 1px solid #ced4da; padding: 0.375rem 0.75rem; border-radius: 0.25rem; min-height: 35px;">
+                                        <?= $uq_mode === 'edit' ? (h($uq_edit_entry['company_name'] ?? '') ?: 'No Company Name listed') : 'Select a client first...' ?>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">Season</label>
+                                    <select class="form-select form-select-sm" name="season">
+                                        <option value="">-- Select Season --</option>
+                                        <?php foreach ($uq_season_options as $s_opt): ?>
+                                            <option value="<?= h($s_opt) ?>" <?= (isset($uq_edit_entry['season']) && $uq_edit_entry['season'] === $s_opt) ? 'selected' : '' ?>><?= h($s_opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold" for="uq_cd_production_email">Mail ID(Production)</label>
+                                    <input type="text" class="form-control form-control-sm" name="production_email" id="uq_cd_production_email" placeholder="Enter production mail ID..." value="<?= $uq_mode === 'edit' ? h($uq_edit_entry['production_email'] ?? '') : '' ?>">
+                                </div>
+                            </div>
+
+                            <!-- Form Row 3: Remarks, DTD -->
+                            <div class="row mb-3">
+                                <div class="col-md-8">
+                                    <label class="form-label fw-bold">Remarks</label>
+                                    <input type="text" class="form-control form-control-sm" name="remarks" value="<?= isset($uq_edit_entry['remarks']) ? h($uq_edit_entry['remarks']) : '' ?>" placeholder="Special instructions...">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">DTD</label>
+                                    <input type="text" class="form-control form-control-sm" name="dtd" value="<?= isset($uq_edit_entry['dtd']) ? h($uq_edit_entry['dtd']) : '' ?>" placeholder="e.g. 3 Days">
+                                </div>
+                            </div>
+
+                            <hr>
+                            <button type="submit" class="btn btn-primary btn-sm px-4"><i class="fas fa-save me-1"></i> <?= $uq_mode === 'edit' ? 'Update Entry' : 'Save Entry' ?></button>
+                        </form>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold py-2 d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-info-circle me-1 text-primary"></i> Client Details</span>
+                        <a href="client_data.php?active_tab=clientDetailsPane&uq_mode=add" class="btn btn-primary btn-sm">
+                            <i class="fas fa-plus me-1"></i> Add Entry
+                        </a>
+                    </div>
+                    <div class="card-body p-2 border-bottom bg-light">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-4">
+                                <input type="text" id="uqDetailSearch" class="form-control form-control-sm" placeholder="Search Client, Journal, Company, DTD..." oninput="filterUqClientDetails()">
+                            </div>
+                            <div class="col-md-2">
+                                <select id="uqDetailStatusFilter" class="form-select form-select-sm" onchange="filterUqClientDetails()">
+                                    <option value="">All Status</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                            <div class="col-auto">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('uqDetailSearch').value=''; document.getElementById('uqDetailStatusFilter').value=''; filterUqClientDetails();">
+                                    <i class="fas fa-undo me-1"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive" style="max-height: 650px;">
+                            <table id="uqClientDetailsTable" class="table table-bordered table-hover client-table mb-0">
+                                <thead class="table-dark sticky-top">
+                                    <tr>
+                                        <th class="text-center" style="width: 55px;">S.NO</th>
+                                        <th>CLIENT NAME</th>
+                                        <th>JOURNAL NAME</th>
+                                        <th class="text-center">STATUS</th>
+                                        <th>COMPANY NAME</th>
+                                        <th class="text-center">SEASON</th>
+                                        <th class="text-center">MAIL ID(PRODUCTION)</th>
+                                        <th class="text-center">REMARKS</th>
+                                        <th class="text-center">DTD</th>
+                                        <th class="text-center" style="width: 95px;">ACTIONS</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (!empty($uq_client_details_list)): $sno = 1; ?>
+                                        <?php foreach ($uq_client_details_list as $ucd):
+                                            $disp_client = !empty($ucd['team_client_name']) ? $ucd['team_client_name'] : $ucd['client_name'];
+                                        ?>
+                                        <tr data-status="<?= h($ucd['status']) ?>">
+                                            <td class="text-center fw-bold"><?= $sno++ ?></td>
+                                            <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($disp_client) ?></td>
+                                            <td><?= h($ucd['journal_name']) ?: '-' ?></td>
+                                            <td class="text-center">
+                                                <form method="post" style="display:inline; margin:0;">
+                                                    <input type="hidden" name="action" value="toggle_uq_client_detail">
+                                                    <input type="hidden" name="id" value="<?= (int)$ucd['id'] ?>">
+                                                    <button type="submit" class="btn btn-sm <?= $ucd['status'] === 'Active' ? 'btn-success' : 'btn-danger' ?>" style="font-size:11px; padding:2px 8px; border-radius:4px; font-weight:700;">
+                                                        <?= h($ucd['status']) ?>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                            <td title="<?= h($ucd['company_name'] ?? '') ?>"><?= h($ucd['company_name'] ?? '') ?: '-' ?></td>
+                                            <td class="text-center"><?= h($ucd['season'] ?? '') ?: '-' ?></td>
+                                            <td class="text-center" title="<?= h($ucd['production_email'] ?? '') ?>"><?= h($ucd['production_email'] ?? '') ?: '-' ?></td>
+                                            <td class="text-center" title="<?= h($ucd['remarks'] ?? '') ?>"><?= h($ucd['remarks'] ?? '') ?: '-' ?></td>
+                                            <td class="text-center"><?= h($ucd['dtd'] ?? '') ?: '-' ?></td>
+                                            <td class="text-center text-nowrap">
+                                                <a href="client_data.php?active_tab=clientDetailsPane&uq_mode=edit&uq_id=<?= (int)$ucd['id'] ?>" class="btn btn-outline-primary btn-sm py-0 px-1" title="Edit">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                                <form method="post" class="d-inline" onsubmit="return confirm('Delete this entry?');">
+                                                    <input type="hidden" name="action" value="delete_uq_client_detail">
+                                                    <input type="hidden" name="id" value="<?= (int)$ucd['id'] ?>">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete">
+                                                        <i class="fas fa-trash-alt"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <tr id="uqDetailsEmptyRow"><td colspan="10" class="text-center text-muted py-4">No client details found. Click "Add Entry" to add one.</td></tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -834,6 +1214,46 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
+function onUqCdClientChange(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const companyBox = document.getElementById('uq_cd_company_display');
+    const emailInput = document.getElementById('uq_cd_production_email');
+    if (opt && opt.value) {
+        const comp = opt.getAttribute('data-company') || '';
+        const email = opt.getAttribute('data-email') || '';
+        if (companyBox) {
+            companyBox.textContent = comp || 'No Company Name listed';
+            companyBox.classList.remove('text-muted');
+            companyBox.classList.add('text-dark', 'fw-bold');
+        }
+        if (emailInput) {
+            emailInput.value = email;
+        }
+    } else {
+        if (companyBox) {
+            companyBox.textContent = 'Select a client first...';
+            companyBox.classList.add('text-muted');
+            companyBox.classList.remove('text-dark', 'fw-bold');
+        }
+        if (emailInput) {
+            emailInput.value = '';
+        }
+    }
+}
+
+function filterUqClientDetails() {
+    const q = (document.getElementById('uqDetailSearch')?.value || '').toLowerCase().trim();
+    const st = (document.getElementById('uqDetailStatusFilter')?.value || '').trim();
+    const rows = document.querySelectorAll('#uqClientDetailsTable tbody tr[data-status]');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        const rStatus = row.getAttribute('data-status') || '';
+        const matchQ = !q || text.includes(q);
+        const matchSt = !st || rStatus === st;
+        row.style.display = (matchQ && matchSt) ? '' : 'none';
+    });
+}
+
 function exportClientDataExcel() {
     const t1 = document.getElementById('clientStatusTable');
     const t2 = document.getElementById('clientPagTable');
@@ -841,7 +1261,7 @@ function exportClientDataExcel() {
     const maxRows = Math.max(t1.rows.length, t2.rows.length);
 
     let html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table>';
-    html += `<tr><td colspan="6" style="${tdStyle}background:#334155;color:#fff;font-weight:bold;text-align:center;">Client Status Summary (${<?= json_encode(date('d-M-Y')) ?>})</td><td></td><td colspan="3" style="${tdStyle}background:#334155;color:#fff;font-weight:bold;text-align:center;">TS / Pagination Client Summary (<?= $cur_year ?>)</td></tr>`;
+    html += `<tr><td colspan="6" style="${tdStyle}background:#334155;color:#fff;font-weight:bold;text-align:center;">Client Status Summary (${<?= json_encode(date('d-M-Y')) ?>})</td><td></td><td colspan="3" style="${tdStyle}background:#334155;color:#fff;font-weight:bold;text-align:center;">UQ Client Summary (<?= $cur_year ?>)</td></tr>`;
 
     const renderRow = (row, colCount) => {
         if (!row) return `<td colspan="${colCount}"></td>`;
