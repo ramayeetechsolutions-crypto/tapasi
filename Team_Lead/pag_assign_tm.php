@@ -44,43 +44,53 @@ function formatDate($date, $format = 'd-m-Y') {
     return $dateObj ? $dateObj->format($format) : $date;
 }
 
-// --- AUTO FIX DB SCHEMA (For missing time, count and status columns) ---
-$check_columns = [
-    'pag_start_time' => "TIME NULL DEFAULT NULL",
-    'pag_end_time' => "TIME NULL DEFAULT NULL",
-    'img_start_time' => "TIME NULL DEFAULT NULL",
-    'img_end_time' => "TIME NULL DEFAULT NULL",
-    'eq' => "VARCHAR(50) NULL DEFAULT '0'",
-    'images' => "VARCHAR(50) NULL DEFAULT '0'",
-    'tables_count' => "VARCHAR(50) NULL DEFAULT '0'",
-    'pages' => "VARCHAR(50) NULL DEFAULT '0'",
-    'word_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
-    'pag_status_col' => "VARCHAR(100) DEFAULT 'Need to Assign'",
-    'table_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
-    'table_start_time' => "TIME NULL DEFAULT NULL",
-    'table_end_time' => "TIME NULL DEFAULT NULL",
-    'assigned_to_table' => "VARCHAR(100) NULL DEFAULT NULL",
-    'table_fqa_count' => "VARCHAR(50) NULL DEFAULT '0'",
-    'table_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
-    'assigned_to_table_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
-    'table_fqa_start_time' => "TIME NULL DEFAULT NULL",
-    'table_fqa_end_time' => "TIME NULL DEFAULT NULL",
-    'wp_count' => "VARCHAR(50) NULL DEFAULT '0'",
-    'ts_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
-    'assigned_to_ts_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
-    'ts_fqa_start_time' => "TIME NULL DEFAULT NULL",
-    'ts_fqa_end_time' => "TIME NULL DEFAULT NULL",
-    'ts_fqa_count' => "VARCHAR(50) NULL DEFAULT '0'",
-    'remarks' => "VARCHAR(255) NULL DEFAULT NULL",
-    'note' => "VARCHAR(255) NULL DEFAULT NULL",
-    'path' => "VARCHAR(255) NULL DEFAULT NULL",
-    'priority' => "VARCHAR(50) NULL DEFAULT NULL"
-];
-foreach ($check_columns as $col => $definition) {
-    $check = $mysqli->query("SHOW COLUMNS FROM pag LIKE '$col'");
-    if ($check && $check->num_rows == 0) {
-        $mysqli->query("ALTER TABLE pag ADD COLUMN $col $definition");
+// --- AUTO FIX DB SCHEMA (Run once per session on GET, single SHOW COLUMNS query) ---
+if (empty($_SESSION['pag_schema_checked_v1']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $check_columns = [
+        'pag_start_time' => "TIME NULL DEFAULT NULL",
+        'pag_end_time' => "TIME NULL DEFAULT NULL",
+        'img_start_time' => "TIME NULL DEFAULT NULL",
+        'img_end_time' => "TIME NULL DEFAULT NULL",
+        'eq' => "VARCHAR(50) NULL DEFAULT '0'",
+        'images' => "VARCHAR(50) NULL DEFAULT '0'",
+        'tables_count' => "VARCHAR(50) NULL DEFAULT '0'",
+        'pages' => "VARCHAR(50) NULL DEFAULT '0'",
+        'word_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+        'pag_status_col' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+        'table_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+        'table_start_time' => "TIME NULL DEFAULT NULL",
+        'table_end_time' => "TIME NULL DEFAULT NULL",
+        'assigned_to_table' => "VARCHAR(100) NULL DEFAULT NULL",
+        'table_fqa_count' => "VARCHAR(50) NULL DEFAULT '0'",
+        'table_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+        'assigned_to_table_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
+        'table_fqa_start_time' => "TIME NULL DEFAULT NULL",
+        'table_fqa_end_time' => "TIME NULL DEFAULT NULL",
+        'wp_count' => "VARCHAR(50) NULL DEFAULT '0'",
+        'ts_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+        'assigned_to_ts_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
+        'ts_fqa_start_time' => "TIME NULL DEFAULT NULL",
+        'ts_fqa_end_time' => "TIME NULL DEFAULT NULL",
+        'ts_fqa_count' => "VARCHAR(50) NULL DEFAULT '0'",
+        'remarks' => "VARCHAR(255) NULL DEFAULT NULL",
+        'note' => "VARCHAR(255) NULL DEFAULT NULL",
+        'path' => "VARCHAR(255) NULL DEFAULT NULL",
+        'priority' => "VARCHAR(50) NULL DEFAULT NULL"
+    ];
+    $existing_cols = [];
+    $cols_res = $mysqli->query("SHOW COLUMNS FROM pag");
+    if ($cols_res) {
+        while ($c_row = $cols_res->fetch_assoc()) {
+            $existing_cols[$c_row['Field']] = true;
+        }
+        $cols_res->free();
     }
+    foreach ($check_columns as $col => $definition) {
+        if (!isset($existing_cols[$col])) {
+            $mysqli->query("ALTER TABLE pag ADD COLUMN $col $definition");
+        }
+    }
+    $_SESSION['pag_schema_checked_v1'] = true;
 }
 // --------------------------------------------------------------
 
@@ -136,38 +146,6 @@ if ($effective_manager) {
             $tms[] = $tm;
         }
         $stmt->close();
-    }
-}
-
-// Fetch all active employees for Employee filter
-$all_employees = [];
-$emp_filter_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name ASC");
-if ($emp_filter_res) {
-    while ($e_row = $emp_filter_res->fetch_assoc()) {
-        $all_employees[] = $e_row;
-    }
-}
-
-// Only TS/QC team members for filter section dropdowns
-$ts_filter_tms = [];
-$res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
-                                FROM employee_master em 
-                                WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
-                                  AND em.status = 'Active' 
-                                  AND (
-                                      FIND_IN_SET('3', em.process) 
-                                      OR FIND_IN_SET('20', em.process) 
-                                      OR FIND_IN_SET('68', em.process) 
-                                      OR FIND_IN_SET('67', em.process) 
-                                      OR FIND_IN_SET('9', em.process) 
-                                      OR em.process = 'TS' 
-                                      OR em.team_id = 5
-                                  ) 
-                                  AND em.employee_username != 'TPS026' 
-                                ORDER BY em.employee_name ASC");
-if ($res_ts_filter) {
-    while ($ts_row = $res_ts_filter->fetch_assoc()) {
-        $ts_filter_tms[] = $ts_row;
     }
 }
 
@@ -412,6 +390,38 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     exit;
 }
 
+// Fetch all active employees for Employee filter (loaded only for page render, not AJAX)
+$all_employees = [];
+$emp_filter_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name ASC");
+if ($emp_filter_res) {
+    while ($e_row = $emp_filter_res->fetch_assoc()) {
+        $all_employees[] = $e_row;
+    }
+}
+
+// Only TS/QC team members for filter section dropdowns
+$ts_filter_tms = [];
+$res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
+                                FROM employee_master em 
+                                WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
+                                  AND em.status = 'Active' 
+                                  AND (
+                                      FIND_IN_SET('3', em.process) 
+                                      OR FIND_IN_SET('20', em.process) 
+                                      OR FIND_IN_SET('68', em.process) 
+                                      OR FIND_IN_SET('67', em.process) 
+                                      OR FIND_IN_SET('9', em.process) 
+                                      OR em.process = 'TS' 
+                                      OR em.team_id = 5
+                                  ) 
+                                  AND em.employee_username != 'TPS026' 
+                                ORDER BY em.employee_name ASC");
+if ($res_ts_filter) {
+    while ($ts_row = $res_ts_filter->fetch_assoc()) {
+        $ts_filter_tms[] = $ts_row;
+    }
+}
+
 // Get filter parameters
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
 $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
@@ -531,35 +541,38 @@ if (!$stmt) {
 }
 $stmt->execute();
 $pag_result = $stmt->get_result();
+$pag_rows = $pag_result ? $pag_result->fetch_all(MYSQLI_ASSOC) : [];
 $stmt->close();
 
-// Get unique statuses for filter dropdown
-$status_query = "SELECT DISTINCT status FROM pag WHERE status != 'Completed' AND status != 'Done' ORDER BY status";
-$status_result = $mysqli->query($status_query);
+// Compute count statistics in PHP from fetched rows (avoids duplicate full-table query)
+$stats = [
+    'total' => count($pag_rows),
+    'need_assign' => 0,
+    'in_progress' => 0,
+    'pag_assigned' => 0,
+    'images_assigned' => 0,
+];
+foreach ($pag_rows as $s_row) {
+    $st_main = $s_row['status'] ?? '';
+    $st_pag  = $s_row['pag_status_col'] ?? '';
+    $st_tbl  = $s_row['table_status'] ?? '';
+    $as_pag  = $s_row['assigned_to_pag'] ?? '';
+    $as_img  = $s_row['assigned_to_img'] ?? '';
+    $as_tbl  = $s_row['assigned_to_table'] ?? '';
 
-// Get count statistics (Using same conditions for accuracy)
-$stats_query = "SELECT 
-                    COUNT(*) as total,
-                    SUM(CASE WHEN pag.status = 'Need to Assign' OR pag.pag_status_col = 'Need to Assign' OR pag.table_status = 'Need to Assign' OR pag.assigned_to_pag IS NULL OR pag.assigned_to_pag = '' THEN 1 ELSE 0 END) as need_assign,
-                    SUM(CASE WHEN pag.status = 'In Progress' OR pag.pag_status_col = 'In Progress' OR (pag.assigned_to_pag IS NOT NULL AND pag.assigned_to_pag != '') THEN 1 ELSE 0 END) as in_progress,
-                    SUM(CASE WHEN pag.assigned_to_pag IS NOT NULL AND pag.assigned_to_pag != '' THEN 1 ELSE 0 END) as pag_assigned,
-                    SUM(CASE WHEN (pag.assigned_to_img IS NOT NULL AND pag.assigned_to_img != '') OR (pag.assigned_to_table IS NOT NULL AND pag.assigned_to_table != '') THEN 1 ELSE 0 END) as images_assigned
-                FROM pag 
-                LEFT JOIN jobs j ON pag.job_id = j.job_id
-                LEFT JOIN client_master c ON j.client_id = c.client_id
-                LEFT JOIN job_master p ON j.process_id = p.job_id
-                LEFT JOIN ce ON j.job_id = ce.job_id
-                LEFT JOIN le ON j.job_id = le.job_id
-                WHERE $where_sql";
-
-$stats_stmt = $mysqli->prepare($stats_query);
-if (!empty($params)) {
-    $stats_stmt->bind_param($types, ...$params);
+    if ($st_main === 'Need to Assign' || $st_pag === 'Need to Assign' || $st_tbl === 'Need to Assign' || $as_pag === '' || $as_pag === null) {
+        $stats['need_assign']++;
+    }
+    if ($st_main === 'In Progress' || $st_pag === 'In Progress' || ($as_pag !== '' && $as_pag !== null)) {
+        $stats['in_progress']++;
+    }
+    if ($as_pag !== '' && $as_pag !== null) {
+        $stats['pag_assigned']++;
+    }
+    if (($as_img !== '' && $as_img !== null) || ($as_tbl !== '' && $as_tbl !== null)) {
+        $stats['images_assigned']++;
+    }
 }
-$stats_stmt->execute();
-$stats_result = $stats_stmt->get_result();
-$stats = $stats_result->fetch_assoc();
-$stats_stmt->close();
 
 require 'header.php';
 ?>
@@ -1095,8 +1108,8 @@ require 'header.php';
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if ($pag_result && $pag_result->num_rows > 0): ?>
-                            <?php while ($row = $pag_result->fetch_assoc()): 
+                        <?php if (!empty($pag_rows)): ?>
+                            <?php foreach ($pag_rows as $row): 
                                 $has_pag = !empty($row['assigned_to_pag']);
                                 $has_word = !empty($row['assigned_to_img']);
                                 $row_class = ($has_pag || $has_word) ? 'assigned' : '';
@@ -1567,7 +1580,7 @@ require 'header.php';
                                         <span class="badge <?= $bg ?>"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
                                     </td>
                                 </tr>
-                            <?php endwhile; ?>
+                            <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
                                 <td colspan="18" class="empty-state">
@@ -1583,12 +1596,12 @@ require 'header.php';
         </div>
 
         <!-- Pagination Info -->
-        <?php if ($pag_result && $pag_result->num_rows > 0): ?>
+        <?php if (!empty($pag_rows)): ?>
             <div class="row mt-3">
                 <div class="col-12">
                     <div class="d-flex justify-content-between align-items-center">
                         <small class="text-muted">
-                            <i class="fas fa-list me-1"></i> Showing <?= $pag_result->num_rows ?> ready job(s)
+                            <i class="fas fa-list me-1"></i> Showing <?= count($pag_rows) ?> ready job(s)
                         </small>
                         <small class="text-muted">
                             Reporting Manager: <strong><?= h($reporting_manager) ?></strong>

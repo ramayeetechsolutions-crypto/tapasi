@@ -24,6 +24,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 require_once 'db.php';
+require_once __DIR__ . '/../meeting_production_helper.php';
 
 // --- AUTO ENSURE COLUMNS EXIST IN weekly_targets ---
 $chk_cols = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'reason'");
@@ -678,7 +679,8 @@ if (!empty($user_employee_name)) {
                 $qc_crx_pages = (int)($res_qc_crx['total_prod'] ?? 0);
             }
 
-            $production = $qc_pages + $qc_fqa_pages + $pag_crx_pages + $qc_crx_pages;
+            $qc_default_production = $qc_pages + $qc_fqa_pages + $pag_crx_pages + $qc_crx_pages;
+            $production = $qc_default_production;
             
             // Get Internal & External Errors (shared per TM)
             $internal_errors = 0;
@@ -745,6 +747,14 @@ if (!empty($user_employee_name)) {
                 }
                 if ($emp_legacy_leave == 0 && $leave_count > 0) {
                     $emp_legacy_leave = $leave_count;
+                }
+
+                // Get Production for this specific Process (supports all processes: QC, TS, AP, CE, LE)
+                $mapped_prod = getMeetingProcessProduction($mysqli, $emp_username, $proc_name, $w1_from, $w1_to);
+                if ($mapped_prod !== null) {
+                    $production = $mapped_prod;
+                } else {
+                    $production = $qc_default_production;
                 }
 
                 // Prod Points = Production / (Target / 100)

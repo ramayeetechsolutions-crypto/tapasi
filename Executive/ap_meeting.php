@@ -439,8 +439,20 @@ $user_employee_name = !empty($user_reporting_manager) ? $user_reporting_manager 
 $target_sql = "SELECT SUM(target_limit) as total_target, SUM(leave_count) as total_leave FROM weekly_targets WHERE tm_id = ? AND week_number = ? AND year = ?";
 $stmt_target = $mysqli->prepare($target_sql);
 
-// Production Query fetching Article Count (word_count) for AP
-$prod_sql = "SELECT SUM(j.word_count) as total_prod FROM ap_assign a JOIN jobs j ON a.job_id = j.job_id WHERE a.process_member = ? AND a.process_status = 'Completed' AND DATE(a.date) BETWEEN ? AND ?";
+// Production Query fetching Article Count (word_count) for AP (Process Member, Suppl. Member 1, Suppl. Member 2)
+$prod_sql = "SELECT COALESCE(SUM(
+    (CASE WHEN a.process_member = ? AND a.process_status = 'Completed' THEN COALESCE(NULLIF(j.word_count, 0), 0) ELSE 0 END) +
+    (CASE WHEN a.supplements_member = ? AND a.supplements_status = 'Completed' THEN COALESCE(NULLIF(j.word_count, 0), 0) ELSE 0 END) +
+    (CASE WHEN a.supplements_member_2 = ? AND a.supplements_status_2 = 'Completed' THEN COALESCE(NULLIF(j.word_count, 0), 0) ELSE 0 END)
+), 0) as total_prod
+FROM ap_assign a
+JOIN jobs j ON a.job_id = j.job_id
+WHERE (
+    (a.process_member = ? AND a.process_status = 'Completed')
+    OR (a.supplements_member = ? AND a.supplements_status = 'Completed')
+    OR (a.supplements_member_2 = ? AND a.supplements_status_2 = 'Completed')
+)
+AND DATE(COALESCE(a.last_updated, a.date, j.job_date)) BETWEEN ? AND ?";
 $stmt_prod = $mysqli->prepare($prod_sql);
 
 $internal_error_sql = "SELECT COUNT(*) as error_count FROM article_errors WHERE team_error_made_by = ? AND (LOWER(internal_external) = 'internal' OR internal_external IS NULL OR internal_external = '') AND DATE(date) BETWEEN ? AND ?";
@@ -538,10 +550,10 @@ if (!empty($user_employee_name)) {
                 }
             }
             
-            // Fetch Production (Article Count sum from AP jobs)
+            // Fetch Production (Article Count sum from AP jobs across Process Member, Suppl. Member 1, Suppl. Member 2)
             $production = 0;
             if (isset($stmt_prod) && $stmt_prod) {
-                $stmt_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
+                $stmt_prod->bind_param("ssssssss", $emp_username, $emp_username, $emp_username, $emp_username, $emp_username, $emp_username, $w1_from, $w1_to);
                 $stmt_prod->execute();
                 $res_prod = $stmt_prod->get_result()->fetch_assoc();
                 $production = $res_prod['total_prod'] ?? 0;

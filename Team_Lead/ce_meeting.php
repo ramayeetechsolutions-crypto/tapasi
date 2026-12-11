@@ -21,6 +21,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 require_once 'db.php';
+require_once __DIR__ . '/../meeting_production_helper.php';
 
 // --- AUTO ENSURE COLUMNS EXIST IN weekly_targets ---
 $chk_cols = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'reason'");
@@ -723,36 +724,26 @@ if (!empty($user_employee_name)) {
                     $emp_legacy_leave = $leave_count;
                 }
 
-                // Get Production for this specific Process (from existing DB tables)
-                $production = 0;
-                if ($proc_name === 'CE' && $stmt_prod_ce) {
-                    $stmt_prod_ce->bind_param("ssss", $emp_username, $emp_username, $w1_from, $w1_to);
-                    $stmt_prod_ce->execute();
-                    $res_p = $stmt_prod_ce->get_result()->fetch_assoc();
-                    $production = (float)($res_p['total_prod'] ?? 0);
-                } elseif (($proc_name === 'Reference-CE' || $proc_name === 'CE-REF') && $stmt_prod_ref) {
-                    $stmt_prod_ref->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                    $stmt_prod_ref->execute();
-                    $res_p = $stmt_prod_ref->get_result()->fetch_assoc();
-                    $production = (float)($res_p['total_prod'] ?? 0);
-                } elseif ($proc_name === 'FQA-CE' && $stmt_prod_fqa) {
-                    $stmt_prod_fqa->bind_param("ssss", $emp_username, $emp_username, $w1_from, $w1_to);
-                    $stmt_prod_fqa->execute();
-                    $res_p = $stmt_prod_fqa->get_result()->fetch_assoc();
-                    $production = (float)($res_p['total_prod'] ?? 0);
-                } elseif ($stmt_prod) {
-                    $types26 = str_repeat("s", 26);
-                    $stmt_prod->bind_param($types26, 
-                        $emp_username, $emp_username, $w1_from, $w1_to,
-                        $emp_username, $w1_from, $w1_to,
-                        $emp_username, $emp_username, $w1_from, $w1_to,
-                        $emp_username, $emp_username, $emp_username, $w1_from, $w1_to,
-                        $emp_username, $emp_username, $emp_username, $w1_from, $w1_to,
-                        $emp_username, $emp_username, $emp_username, $w1_from, $w1_to
-                    );
-                    $stmt_prod->execute();
-                    $res_prod = $stmt_prod->get_result()->fetch_assoc();
-                    $production = (float)($res_prod['total_prod'] ?? 0);
+                // Get Production for this specific Process (supports all processes: CE, LE, TS, QC, AP)
+                $mapped_prod = getMeetingProcessProduction($mysqli, $emp_username, $proc_name, $w1_from, $w1_to);
+                if ($mapped_prod !== null) {
+                    $production = $mapped_prod;
+                } else {
+                    $production = 0;
+                    if ($stmt_prod) {
+                        $types26 = str_repeat("s", 26);
+                        $stmt_prod->bind_param($types26, 
+                            $emp_username, $emp_username, $w1_from, $w1_to,
+                            $emp_username, $w1_from, $w1_to,
+                            $emp_username, $emp_username, $w1_from, $w1_to,
+                            $emp_username, $emp_username, $emp_username, $w1_from, $w1_to,
+                            $emp_username, $emp_username, $emp_username, $w1_from, $w1_to,
+                            $emp_username, $emp_username, $emp_username, $w1_from, $w1_to
+                        );
+                        $stmt_prod->execute();
+                        $res_prod = $stmt_prod->get_result()->fetch_assoc();
+                        $production = (float)($res_prod['total_prod'] ?? 0);
+                    }
                 }
 
                 // Prod Points = Production / (Target / 100)
