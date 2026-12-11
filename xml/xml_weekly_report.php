@@ -1039,7 +1039,7 @@ if (!empty($employee_id)) {
         <!-- Weekly Report Table (TABLE FIRST) -->
         <div class="card mb-4">
             <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Production Details</h5>
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Production Details - <?= h($period_label . $selected_employee_label) ?></h5>
             </div>
             <div class="card-body p-0">
                 <div class="table-container">
