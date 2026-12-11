@@ -1913,5 +1913,135 @@ require 'header.php';
     updatePurpleRows();
     setInterval(updatePurpleRows, 30000);
     </script>
+<!-- Assign TM UI Enhancement: Hide ID/Name badge & color In Progress (Orange) / Completed (Green) -->
+<style>
+    html body .table-sticky-assign .tm-badge,
+    html body .table-sticky-assign .tm-badge ~ small,
+    html body .table-sticky-assign td.assignment-cell > small,
+    html body .table-sticky-assign td.assignment-cell small.text-muted,
+    html body .table-sticky-assign .le-badge,
+    html body .table-sticky-assign .le-badge ~ small,
+    html body .table-sticky-assign .member-info-container,
+    html body table .tm-badge,
+    html body table .tm-badge ~ small,
+    html body table td.assignment-cell > small,
+    html body table td.assignment-cell small.text-muted,
+    html body table .le-badge,
+    html body table .le-badge ~ small,
+    html body table .member-info-container {
+        display: none !important;
+    }
+    html body table tbody td select.status-select-inprogress {
+        background-color: #fd7e14 !important;
+        color: #ffffff !important;
+        border-color: #e8590c !important;
+        font-weight: 600 !important;
+    }
+    html body table tbody td select.status-select-completed {
+        background-color: #198754 !important;
+        color: #ffffff !important;
+        border-color: #146c43 !important;
+        font-weight: 600 !important;
+    }
+    html body table tbody td select.status-select-inprogress option,
+    html body table tbody td select.status-select-completed option {
+        background-color: #ffffff !important;
+        color: #212529 !important;
+        font-weight: 500 !important;
+    }
+</style>
+<script>
+(function() {
+    function styleClientColumnBlue() {
+        document.querySelectorAll('table').forEach(function(tbl) {
+            var ths = tbl.querySelectorAll('thead tr th');
+            var clientIdx = -1;
+            ths.forEach(function(th, idx) {
+                var txt = (th.textContent || '').trim().toUpperCase();
+                if (txt === 'CLIENT' || txt === 'CLIENT NAME') {
+                    clientIdx = idx;
+                }
+            });
+            if (clientIdx < 0) return;
+            tbl.querySelectorAll('tbody tr').forEach(function(tr) {
+                var td = tr.children[clientIdx];
+                if (!td) return;
+                td.style.setProperty('color', '#0d6efd', 'important');
+                td.style.setProperty('font-weight', '600', 'important');
+                td.querySelectorAll('span, div, strong, a, small').forEach(function(el) {
+                    el.style.setProperty('color', '#0d6efd', 'important');
+                    el.style.setProperty('font-weight', '600', 'important');
+                });
+            });
+        });
+    }
+    function isStatusSelect(sel) {
+        return Array.prototype.some.call(sel.options, function(opt) {
+            return opt.value === 'In Progress' || opt.value === 'Completed';
+        });
+    }
+    function syncAssignStatusColors() {
+        styleClientColumnBlue();
+        document.querySelectorAll('table tbody select').forEach(function(sel) {
+            if (!isStatusSelect(sel)) return;
+            var td = sel.closest('td');
+            if (td) {
+                td.querySelectorAll('.tm-badge, .le-badge, .member-info-container, small').forEach(function(el) {
+                    el.style.setProperty('display', 'none', 'important');
+                });
+            }
+            sel.classList.remove('status-select-inprogress', 'status-select-completed');
+            if (sel.value === 'In Progress') {
+                sel.classList.add('status-select-inprogress');
+                sel.style.setProperty('background-color', '#fd7e14', 'important');
+                sel.style.setProperty('color', '#ffffff', 'important');
+                sel.style.setProperty('border-color', '#e8590c', 'important');
+            } else if (sel.value === 'Completed') {
+                sel.classList.add('status-select-completed');
+                sel.style.setProperty('background-color', '#198754', 'important');
+                sel.style.setProperty('color', '#ffffff', 'important');
+                sel.style.setProperty('border-color', '#146c43', 'important');
+            } else {
+                sel.style.setProperty('background-color', '#f9f9f9', 'important');
+                sel.style.setProperty('color', '#212529', 'important');
+                sel.style.setProperty('border-color', '#ccc', 'important');
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncAssignStatusColors);
+    } else {
+        syncAssignStatusColors();
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        syncAssignStatusColors();
+        var observer = new MutationObserver(function() {
+            syncAssignStatusColors();
+        });
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['data-prev', 'data-previous', 'disabled']
+        });
+    });
+    document.addEventListener('change', function(e) {
+        var target = e.target;
+        if (target && target.tagName === 'SELECT' && !isStatusSelect(target) && target.value) {
+            var td = target.closest('td');
+            if (td) {
+                td.querySelectorAll('select').forEach(function(s) {
+                    if (isStatusSelect(s) && s.value === 'Need to Assign') {
+                        s.value = 'In Progress';
+                    }
+                });
+            }
+        }
+        syncAssignStatusColors();
+        setTimeout(syncAssignStatusColors, 250);
+        setTimeout(syncAssignStatusColors, 750);
+    });
+})();
+</script>
 </body>
 </html>
