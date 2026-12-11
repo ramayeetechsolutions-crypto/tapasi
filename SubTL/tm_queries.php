@@ -147,6 +147,34 @@ $queries = $stmt->get_result();
 if (!$queries) {
     $queries = false;
 }
+
+$query_rows = [];
+$filter_clients = [];
+$filter_issues = [];
+$filter_articles = [];
+$filter_reasons = [];
+$filter_rec_dates = [];
+if ($queries) {
+    while ($qr = $queries->fetch_assoc()) {
+        $query_rows[] = $qr;
+        $c_v = trim((string)($qr['client'] ?? ''));
+        if ($c_v !== '') $filter_clients[$c_v] = $c_v;
+        $i_v = trim((string)($qr['issue'] ?? ''));
+        if ($i_v !== '') $filter_issues[$i_v] = $i_v;
+        $a_v = trim((string)($qr['article'] ?? ''));
+        if ($a_v !== '') $filter_articles[$a_v] = $a_v;
+        $r_v = trim((string)($qr['query'] ?? ''));
+        if ($r_v !== '') $filter_reasons[$r_v] = $r_v;
+        $rd_raw = !empty($qr['query_received_date']) ? $qr['query_received_date'] : (empty($qr['ce_id']) ? ($qr['created_at'] ?? $qr['query_date']) : '');
+        $rd_v = $rd_raw !== '' ? trim((string)formatDate($rd_raw)) : '';
+        if ($rd_v !== '' && $rd_v !== '—') $filter_rec_dates[$rd_v] = $rd_v;
+    }
+    natcasesort($filter_clients);
+    natcasesort($filter_issues);
+    natcasesort($filter_articles);
+    natcasesort($filter_reasons);
+    natcasesort($filter_rec_dates);
+}
 ?>
 <?php require 'header.php';?>
 <!DOCTYPE html>
@@ -339,6 +367,11 @@ if (!$queries) {
                 <h5 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-user-circle me-2" style="color: #ffffff !important;"></i>Welcome, <?= h($current_name) ?>!</h5>
                 <small class="text-white opacity-75" style="color: rgba(255,255,255,0.85) !important;"><i class="fas fa-id-card me-1" style="color: #ffffff !important;"></i><?= h($current_username) ?> | Employee Query Portal</small>
             </div>
+            <div>
+                <button type="button" class="btn btn-primary fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#submitQueryModal">
+                    <i class="fas fa-plus-circle me-1"></i> Submit New Query
+                </button>
+            </div>
         </div>
         
         <?php if (!empty($_GET['msg'])): ?>
@@ -350,80 +383,8 @@ if (!$queries) {
 
         <div class="container-fluid">
             <div class="row">
-                <!-- Left Column: Query Entry Form -->
-                <div class="col-lg-5 col-md-12">
-                    <div class="form-section">
-                        <h4 class="section-title"><i class="fas fa-edit me-2"></i>Submit New Query</h4>
-                        
-                        <!-- User Info Boxes -->
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <div class="info-box">
-                                    <h6><i class="fas fa-user me-1"></i> Username</h6>
-                                    <p><?= h($current_username) ?></p>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="info-box info-box-name">
-                                    <h6><i class="fas fa-id-badge me-1"></i> Name</h6>
-                                    <p><?= h($current_name) ?></p>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <!-- Query Form -->
-                        <form method="post" autocomplete="off">
-                            <input type="hidden" name="action" value="add">
-                            <input type="hidden" name="employee_username" value="<?= h($current_username) ?>">
-                            <input type="hidden" name="name" value="<?= h($current_name) ?>">
-
-                            <div class="mb-3">
-                                <label for="query_date" class="form-label">
-                                    <i class="fas fa-calendar-alt me-2"></i>Query Date <span class="text-danger">*</span>
-                                </label>
-                                <input type="date" class="form-control" id="query_date" name="query_date" 
-                                       value="<?= date('Y-m-d') ?>" required max="<?= date('Y-m-d') ?>">
-                            </div>
-
-                            <!-- Puthusa Add panna Client, Issue, Article Inputs -->
-                            <div class="row">
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label"><i class="fas fa-building me-1"></i>Client</label>
-                                    <input type="text" class="form-control" name="client" placeholder="Enter Client">
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label"><i class="fas fa-book-open me-1"></i>Issue</label>
-                                    <input type="text" class="form-control" name="issue" placeholder="Enter Issue">
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label"><i class="fas fa-file-alt me-1"></i>Article</label>
-                                    <input type="text" class="form-control" name="article" placeholder="Enter Article">
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="query" class="form-label">
-                                    <i class="fas fa-comment-dots me-2"></i>Query Details <span class="text-danger">*</span>
-                                </label>
-                                <textarea class="form-control" id="query" name="query" rows="8" 
-                                          placeholder="Please describe your query in detail. Be specific about your issue or question for better assistance..." 
-                                          required></textarea>
-                                <div class="form-text mt-2">
-                                    <i class="fas fa-lightbulb me-1"></i> Tips: Include specific details, error messages, and what you've tried.
-                                </div>
-                            </div>
-
-                            <div class="d-grid gap-2 mt-4">
-                                <button type="submit" class="btn btn-submit">
-                                    <i class="fas fa-paper-plane me-2"></i> Submit Query
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Right Column: Data Table -->
-                <div class="col-lg-7 col-md-12">
+                <!-- Main Content: My Query History -->
+                <div class="col-12">
                     <div class="table-section">
                         <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                             <h4 class="section-title mb-0 border-0 pb-0"><i class="fas fa-list me-1"></i>My Query History</h4>
@@ -436,18 +397,63 @@ if (!$queries) {
                             </span>
                         </div>
                         
-                        <!-- Date Filter -->
+                        <!-- Date & Column Filters -->
                         <div class="filter-card">
-                            <form method="get" class="row g-3 align-items-end">
+                            <form method="get" class="row g-2 align-items-end">
                                 <div class="col-auto">
                                     <label for="date_from" class="form-label mb-1 text-nowrap"><i class="fas fa-calendar-minus me-1"></i> From Date</label>
-                                    <input type="date" name="date_from" class="form-control form-control-sm" style="width: 140px;" 
+                                    <input type="date" name="date_from" class="form-control form-control-sm" style="width: 130px;" 
                                            value="<?= h($date_from) ?>" max="<?= date('Y-m-d') ?>">
                                 </div>
                                 <div class="col-auto">
                                     <label for="date_to" class="form-label mb-1 text-nowrap"><i class="fas fa-calendar-plus me-1"></i> To Date</label>
-                                    <input type="date" name="date_to" class="form-control form-control-sm" style="width: 140px;" 
+                                    <input type="date" name="date_to" class="form-control form-control-sm" style="width: 130px;" 
                                            value="<?= h($date_to) ?>" max="<?= date('Y-m-d') ?>">
+                                </div>
+                                <div class="col-auto">
+                                    <label class="form-label mb-1 text-nowrap">Client</label>
+                                    <select class="form-select form-select-sm col-filter" data-col="1" style="width: 135px;">
+                                        <option value="">All Clients</option>
+                                        <?php foreach ($filter_clients as $opt): ?>
+                                            <option value="<?= h($opt) ?>"><?= h($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-auto">
+                                    <label class="form-label mb-1 text-nowrap">Issue</label>
+                                    <select class="form-select form-select-sm col-filter" data-col="2" style="width: 125px;">
+                                        <option value="">All Issues</option>
+                                        <?php foreach ($filter_issues as $opt): ?>
+                                            <option value="<?= h($opt) ?>"><?= h($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-auto">
+                                    <label class="form-label mb-1 text-nowrap">Articles</label>
+                                    <select class="form-select form-select-sm col-filter" data-col="3" style="width: 125px;">
+                                        <option value="">All Articles</option>
+                                        <?php foreach ($filter_articles as $opt): ?>
+                                            <option value="<?= h($opt) ?>"><?= h($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-auto">
+                                    <label class="form-label mb-1 text-nowrap">Query Reason</label>
+                                    <select class="form-select form-select-sm col-filter" data-col="4" style="width: 135px;">
+                                        <option value="">All Reasons</option>
+                                        <?php foreach ($filter_reasons as $opt): ?>
+                                            <option value="<?= h($opt) ?>"><?= h($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-auto">
+                                    <label class="form-label mb-1 text-nowrap">Query Rec. Date</label>
+                                    <select class="form-select form-select-sm col-filter" data-col="5" style="width: 130px;">
+                                        <option value="">All Dates</option>
+                                        <?php foreach ($filter_rec_dates as $opt): ?>
+                                            <option value="<?= h($opt) ?>"><?= h($opt) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 </div>
                                 <div class="col-auto d-flex align-items-center gap-2">
                                     <button type="submit" class="btn btn-primary btn-sm text-nowrap">
@@ -462,11 +468,11 @@ if (!$queries) {
 
                         <!-- Queries Table -->
                         <div class="table-responsive queries-table-wrap">
-                            <table class="table table-hover align-middle mb-0">
+                            <table class="table table-hover align-middle mb-0" id="queriesTable">
                                 <thead class="sticky-top">
                                     <tr>
                                         <th width="120">Received Date</th>
-                                        <th>Client</th>
+                                        <th width="170" style="width: 170px; max-width: 180px;">Client</th>
                                         <th>Issue</th>
                                         <th>Articles</th>
                                         <th>Query Reason</th>
@@ -474,15 +480,15 @@ if (!$queries) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php if($queries && $queries->num_rows > 0): ?>
-                                        <?php while($row = $queries->fetch_assoc()): ?>
+                                    <?php if(count($query_rows) > 0): ?>
+                                        <?php foreach($query_rows as $row): ?>
                                         <tr>
                                             <!-- Received Date -->
                                             <td>
                                                 <small class="fw-bold text-muted"><?= h(formatDate($row['query_date'])) ?></small>
                                             </td>
                                             <!-- Client -->
-                                            <td><?= h($row['client'] ?? '—') ?></td>
+                                            <td style="color: #0d6efd !important; font-weight: 600; max-width: 180px;"><?= h($row['client'] ?? '—') ?></td>
                                             <!-- Issue -->
                                             <td><?= h($row['issue'] ?? '—') ?></td>
                                             <!-- Articles -->
@@ -561,7 +567,7 @@ if (!$queries) {
                                             </div>
                                         </div>
                                         <?php endif; ?>
-                                        <?php endwhile; ?>
+                                        <?php endforeach; ?>
                                     <?php else: ?>
                                         <tr>
                                             <td colspan="5" class="text-center py-5">
@@ -590,6 +596,82 @@ if (!$queries) {
                         </div>
                         <?php endif; ?>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submit New Query Modal -->
+    <div class="modal fade" id="submitQueryModal" tabindex="-1" aria-labelledby="submitQueryModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="submitQueryModalLabel"><i class="fas fa-edit me-2"></i>Submit New Query</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="info-box">
+                                <h6><i class="fas fa-user me-1"></i> Username</h6>
+                                <p><?= h($current_username) ?></p>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="info-box info-box-name">
+                                <h6><i class="fas fa-id-badge me-1"></i> Name</h6>
+                                <p><?= h($current_name) ?></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form method="post" autocomplete="off">
+                        <input type="hidden" name="action" value="add">
+                        <input type="hidden" name="employee_username" value="<?= h($current_username) ?>">
+                        <input type="hidden" name="name" value="<?= h($current_name) ?>">
+
+                        <div class="mb-3">
+                            <label for="query_date" class="form-label">
+                                <i class="fas fa-calendar-alt me-2"></i>Query Date <span class="text-danger">*</span>
+                            </label>
+                            <input type="date" class="form-control" id="query_date" name="query_date"
+                                   value="<?= date('Y-m-d') ?>" required max="<?= date('Y-m-d') ?>">
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label"><i class="fas fa-building me-1"></i>Client</label>
+                                <input type="text" class="form-control" name="client" placeholder="Enter Client">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label"><i class="fas fa-book-open me-1"></i>Issue</label>
+                                <input type="text" class="form-control" name="issue" placeholder="Enter Issue">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label"><i class="fas fa-file-alt me-1"></i>Article</label>
+                                <input type="text" class="form-control" name="article" placeholder="Enter Article">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="query" class="form-label">
+                                <i class="fas fa-comment-dots me-2"></i>Query Details <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="query" name="query" rows="5"
+                                      placeholder="Please describe your query in detail. Be specific about your issue or question for better assistance..."
+                                      required></textarea>
+                            <div class="form-text mt-1">
+                                <i class="fas fa-lightbulb me-1"></i> Tips: Include specific details, error messages, and what you've tried.
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-submit">
+                                <i class="fas fa-paper-plane me-2"></i> Submit Query
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
@@ -669,6 +751,36 @@ if (!$queries) {
                         tableSection.scrollTop = 0;
                     }
                 });
+            }
+
+            // Column header live filters
+            const colFilters = document.querySelectorAll('.filter-card .col-filter');
+            const queriesTable = document.getElementById('queriesTable');
+            const countBadge = document.querySelector('.query-count-badge');
+            if (colFilters.length && queriesTable) {
+                const applyColFilters = () => {
+                    const filters = Array.from(colFilters).map(inp => ({
+                        col: parseInt(inp.getAttribute('data-col'), 10),
+                        val: inp.value.trim().toLowerCase()
+                    }));
+                    const rows = queriesTable.querySelectorAll('tbody tr');
+                    let visibleCount = 0;
+                    rows.forEach(row => {
+                        const cells = row.cells;
+                        if (cells.length < 6) return;
+                        const match = filters.every(f => {
+                            if (!f.val) return true;
+                            const txt = (cells[f.col].innerText || cells[f.col].textContent || '').trim().toLowerCase();
+                            return txt === f.val;
+                        });
+                        row.style.display = match ? '' : 'none';
+                        if (match) visibleCount++;
+                    });
+                    if (countBadge) {
+                        countBadge.textContent = visibleCount + ' query(ies)';
+                    }
+                };
+                colFilters.forEach(sel => sel.addEventListener('change', applyColFilters));
             }
         });
     </script>

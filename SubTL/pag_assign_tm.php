@@ -216,46 +216,53 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $col = 'pag_status_col';
     }
     
-    // Check statuses to decide main job status (auto-move only when both TS and TS_FQA are Completed)
-    $current_word = ($target_type === 'word') ? $new_status : ($curr_data['word_status'] ?? 'Need to Assign');
-    $current_pag = ($target_type === 'pag') ? $new_status : ($curr_data['pag_status_col'] ?? 'Need to Assign');
-    $current_table = $curr_data['table_status'] ?? '';
-    $current_ts_fqa = ($target_type === 'ts_fqa') ? $new_status : ($curr_data['ts_fqa_status'] ?? 'Need to Assign');
-
+    // Keep main status as In Progress until the user clicks the Move button
     $main_status = 'In Progress';
-    if (
-        in_array($current_word, ['Completed', 'W-Complete', 'ID_Complete']) &&
-        $current_pag === 'Completed' &&
-        $current_table === 'Completed' &&
-        in_array($current_ts_fqa, ['FQA completed', 'FQA Completed', 'Completed'])
-    ) {
-        $main_status = 'Completed'; // Move to TS Report
-    }
-    
-    if ($main_status === 'Completed') {
-        $stmt = $mysqli->prepare("UPDATE pag SET $col = ?, status = ?, pag_date = CURDATE(), last_updated = NOW() WHERE id = ?");
-    } else {
-        $stmt = $mysqli->prepare("UPDATE pag SET $col = ?, status = ?, last_updated = NOW() WHERE id = ?");
-    }
+    $stmt = $mysqli->prepare("UPDATE pag SET $col = ?, status = ?, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("ssi", $new_status, $main_status, $pag_id);
-    
+
     if ($stmt->execute()) {
-        if ($main_status === 'Completed') {
-            $pag_carry = $mysqli->prepare("SELECT job_id, priority FROM pag WHERE id = ?");
-            if ($pag_carry) {
-                $pag_carry->bind_param("i", $pag_id);
-                $pag_carry->execute();
-                $pc = $pag_carry->get_result()->fetch_assoc();
-                $pag_carry->close();
-                $p_jid = (int)($pc['job_id'] ?? 0);
-                $p_pri = trim((string)($pc['priority'] ?? ''));
-                if ($p_jid > 0 && $p_pri !== '') {
-                    $u_qc = $mysqli->prepare("UPDATE qc SET priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
-                    if ($u_qc) { $u_qc->bind_param("si", $p_pri, $p_jid); $u_qc->execute(); $u_qc->close(); }
-                }
+        echo json_encode(['success' => true, 'status' => $new_status]);
+    } else {
+        echo json_encode(['success' => false, 'message' => $mysqli->error]);
+    }
+    exit;
+}
+
+// Handle AJAX Move button (moves job to TS Report / QC)
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_pag') {
+    header('Content-Type: application/json');
+    $pag_id = (int)($_POST['pag_id'] ?? 0);
+    if ($pag_id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'Invalid job ID.']);
+        exit;
+    }
+
+    $chk = $mysqli->prepare("SELECT job_id, priority FROM pag WHERE id = ?");
+    $chk->bind_param("i", $pag_id);
+    $chk->execute();
+    $curr = $chk->get_result()->fetch_assoc();
+    $chk->close();
+
+    if (!$curr) {
+        echo json_encode(['success' => false, 'message' => 'Job not found.']);
+        exit;
+    }
+
+    $upd = $mysqli->prepare("UPDATE pag SET status = 'Completed', pag_date = CURDATE(), last_updated = NOW() WHERE id = ?");
+    $upd->bind_param("i", $pag_id);
+    if ($upd->execute()) {
+        $p_jid = (int)($curr['job_id'] ?? 0);
+        $p_pri = trim((string)($curr['priority'] ?? ''));
+        if ($p_jid > 0 && $p_pri !== '') {
+            $u_qc = $mysqli->prepare("UPDATE qc SET priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
+            if ($u_qc) {
+                $u_qc->bind_param("si", $p_pri, $p_jid);
+                $u_qc->execute();
+                $u_qc->close();
             }
         }
-        echo json_encode(['success' => true, 'status' => $new_status]);
+        echo json_encode(['success' => true]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
     }
@@ -302,6 +309,26 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $stmt->bind_param("si", $val, $pag_id);
         }
         if ($stmt->execute()) {
+            if ($field === 'remarks' && in_array(strtolower($val), ['query', 'query sent', 'query received'], true)) {
+                require_once __DIR__ . '/../query_sync_helper.php';
+                $q_job_stmt = $mysqli->prepare("SELECT j.job_date, COALESCE(NULLIF(c.team_client_name,''), c.client_name) AS client_name, j.journal_issue, j.article FROM pag JOIN jobs j ON pag.job_id = j.job_id LEFT JOIN client_master c ON j.client_id = c.client_id WHERE pag.id = ?");
+                $q_job = null;
+                if ($q_job_stmt) {
+                    $q_job_stmt->bind_param("i", $pag_id);
+                    $q_job_stmt->execute();
+                    $q_job = $q_job_stmt->get_result()->fetch_assoc();
+                    $q_job_stmt->close();
+                }
+                syncUqRemarkToQueries(
+                    $mysqli,
+                    'pag:' . $pag_id,
+                    $val,
+                    (string)($q_job['job_date'] ?? ''),
+                    (string)($q_job['client_name'] ?? ''),
+                    (string)($q_job['journal_issue'] ?? ''),
+                    (string)($q_job['article'] ?? '')
+                );
+            }
             echo json_encode(['success' => true]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -1061,6 +1088,7 @@ require 'header.php';
                             <th>NOTE</th>
                             <th>Path</th>
                             <th>Priority</th>
+                            <th>Moved</th>
                             <th>TAT</th>
                             
                         </tr>
@@ -1128,7 +1156,7 @@ require 'header.php';
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 110px;" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $remarks_options = ['Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $remarks_options = ['Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
                                             foreach($remarks_options as $opt) {
                                                 $selected = (isset($row['remarks']) && $row['remarks'] === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";
@@ -1448,7 +1476,7 @@ require 'header.php';
                                     <!-- TS_FQA Column -->
                                     <?php 
                                         $ts_fqa_stat = $row['ts_fqa_status'] ?? 'Need to Assign';
-                                        $ts_fqa_done = in_array($ts_fqa_stat, ['FQA Completed', 'Completed']);
+                                        $ts_fqa_done = in_array($ts_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed']);
                                         $ts_fqa_inprogress = (!$ts_fqa_done && !empty($row['assigned_to_ts_fqa']));
                                         $ts_fqa_badge_cls = 'pending';
                                         if ($ts_fqa_done) { $ts_fqa_badge_cls = 'completed'; }
@@ -1517,6 +1545,15 @@ require 'header.php';
                                             <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
                                             <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
                                         </select>
+                                    </td>
+                                    <!-- Moved Column with Move Button -->
+                                    <td style="text-align: center; vertical-align: middle;">
+                                        <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
+                                                style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
+                                                onclick="movePagJob(<?= $row['id'] ?>)"
+                                                title="Move to Next Process">
+                                            <i class="fas fa-paper-plane me-1"></i> Move
+                                        </button>
                                     </td>
                                     <!-- TAT Column -->
                                     <?php
@@ -1623,6 +1660,30 @@ require 'header.php';
         window.addEventListener('beforeunload', saveScrollPositions);
 
         // Status Update Function
+        function movePagJob(pagId) {
+            showLoading();
+            fetch('pag_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=move_pag&pag_id=' + pagId
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    showNotification('success', 'Job moved to next process!');
+                    setTimeout(() => { window.location.reload(); }, 500);
+                } else {
+                    showNotification('danger', data.message || 'Cannot move job.');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Error:', error);
+                showNotification('danger', 'Network error while moving job.');
+            });
+        }
+
         function updateStatus(pagId, type, newStatus, selectElement = null) {
             const select = selectElement || (typeof event !== 'undefined' ? event.target : null);
             const prevValue = select ? (select.getAttribute('data-prev') || select.value) : '';

@@ -733,6 +733,66 @@ html body .sys-kpi-card.kpi-amber {
     background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
     background-color: #fffbeb !important;
 }
+/* Full-cell status fill matching XML Process Status */
+.table tbody tr td:has(.cell-st-completed),
+.table tbody tr:hover td:has(.cell-st-completed) { background-color: #198754 !important; --bs-table-bg: #198754 !important; --bs-table-accent-bg: #198754 !important; box-shadow: inset 0 0 0 9999px #198754 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-need),
+.table tbody tr:hover td:has(.cell-st-need)      { background-color: #0d6efd !important; --bs-table-bg: #0d6efd !important; --bs-table-accent-bg: #0d6efd !important; box-shadow: inset 0 0 0 9999px #0d6efd !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-pending),
+.table tbody tr:hover td:has(.cell-st-pending)   { background-color: #ffc107 !important; --bs-table-bg: #ffc107 !important; --bs-table-accent-bg: #ffc107 !important; box-shadow: inset 0 0 0 9999px #ffc107 !important; color: #212529 !important; }
+.table tbody tr td:has(.cell-st-progress),
+.table tbody tr:hover td:has(.cell-st-progress)  { background-color: #fd7e14 !important; --bs-table-bg: #fd7e14 !important; --bs-table-accent-bg: #fd7e14 !important; box-shadow: inset 0 0 0 9999px #fd7e14 !important; color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-completed) .badge,
+.table tbody tr td:has(.cell-st-need) .badge,
+.table tbody tr td:has(.cell-st-pending) .badge,
+.table tbody tr td:has(.cell-st-progress) .badge { background-color: transparent !important; padding: 0 !important; font-size: 0.78rem !important; font-weight: 700 !important; }
+.table tbody tr td:has(.cell-st-completed) *,
+.table tbody tr td:has(.cell-st-need) *,
+.table tbody tr td:has(.cell-st-progress) * { color: #ffffff !important; }
+.table tbody tr td:has(.cell-st-pending) * { color: #212529 !important; }
+.table tbody tr td.client-name-cell,
+#jobTable tbody tr td.client-name-cell {
+    color: #0d6efd !important;
+    font-weight: 600 !important;
+}
+.table-sticky-assign,
+#jobTable.table-sticky-assign {
+    width: auto !important;
+    min-width: 100% !important;
+}
+.table thead th.date-col,
+.table-sticky-assign thead th.date-col,
+#jobTable thead th.date-col {
+    width: 66px !important;
+    min-width: 62px !important;
+    max-width: 70px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 3px !important;
+}
+.table thead th.time-col,
+.table-sticky-assign thead th.time-col,
+#jobTable thead th.time-col {
+    width: 50px !important;
+    min-width: 46px !important;
+    max-width: 54px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
+.table thead th.compact-num-col,
+.table-sticky-assign thead th.compact-num-col,
+#jobTable thead th.compact-num-col {
+    width: 46px !important;
+    min-width: 42px !important;
+    max-width: 52px !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    padding: 4px 2px !important;
+}
 </style>
 <?php
 function getStatusBadge($status, $username = '', $emp_map = []) {
@@ -740,20 +800,20 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     if (empty($st)) $st = 'Pending';
     
     if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0 || strcasecmp($st, 'LE Done') === 0 || strcasecmp($st, 'LE-QC Done') === 0 || strcasecmp($st, 'LE & LE-QC Done') === 0 || strcasecmp($st, 'PAG_CRX_Compelete') === 0) {
-        $badge = '<span class="badge" style="background-color: #28a745 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
+        $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
-        $badge = '<span class="badge" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+        $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
     } elseif (strcasecmp($st, 'Pending') === 0) {
-        $badge = '<span class="badge" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
+        $badge = '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     } else {
         $label = (strcasecmp($st, 'In Progress') === 0 || strcasecmp($st, 'WIP') === 0) ? 'In Progress' : h($st);
-        $badge = '<span class="badge" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
+        $badge = '<span class="badge cell-st-progress" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
     }
     
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
         $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
-        return $badge . '<br><small style="color: #198754 !important; font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
+        return $badge . '<br><small style="font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     return $badge;
 }
@@ -911,30 +971,30 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height:650px; overflow:auto;">
-                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" id="jobTable" style="min-width: 2400px; border-collapse: separate; border-spacing: 0;">
+                <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" id="jobTable" style="width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th>LE Moved Dt</th>
-                            <th>CE Moved Dt</th>
-                            <th>Rec. Date</th>
+                            <th class="date-col">LE Moved Dt</th>
+                            <th class="date-col">CE Moved Dt</th>
+                            <th class="date-col">Rec. Date</th>
                             <th>Client</th>
                             <th>Journal</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
-                            <th>EQN</th>
-                            <th>Pages</th>
-                            <th>Images</th>
+                            <th class="compact-num-col">EQN</th>
+                            <th class="num-col">Pages</th>
+                            <th class="compact-num-col">Images</th>
                             <th>Tables</th>
                             <th>Process</th>
                             <th>CE Status</th>
                             <th>LE Status</th>
                             <th>TS Status</th>
                             <th>QC Assign</th>
-                            <th>QC Start</th>
-                            <th>QC End</th>
-                            <th>Due Date</th>
-                            <th>R-TAT</th>
-                            <th>A-TAT</th>
-                            <th>Dispatch Date</th>
+                            <th class="time-col">QC Start</th>
+                            <th class="time-col">QC End</th>
+                            <th class="date-col">Due Date</th>
+                            <th class="num-col">R-TAT</th>
+                            <th class="num-col">A-TAT</th>
+                            <th class="date-col">Dispatch Date</th>
                             <th>Upload By</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
@@ -942,7 +1002,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <th>Path</th>
                             <th>Priority</th>
                             <th>Status</th>
-                            <th>TAT</th>
+                            <th class="num-col">TAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -950,10 +1010,10 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             foreach($all_jobs as $row): 
                         ?>
                         <tr>
-                            <td><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDateOnly(substr($row['le_moved_date'], 0, 10), 'd-m-Y') : '—' ?></td>
-                            <td><?= !empty($row['ce_moved_date']) ? formatDateOnly(substr($row['ce_moved_date'], 0, 10), 'd-m-Y') : '—' ?></td>
-                            <td><?= !empty($row['pag_received_date']) ? formatDateOnly(substr($row['pag_received_date'], 0, 10), 'd-m-Y') : '—' ?></td>
-                            <td><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>
+                            <td><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDateOnly(substr($row['le_moved_date'], 0, 10), 'd M') : '—' ?></td>
+                            <td><?= !empty($row['ce_moved_date']) ? formatDateOnly(substr($row['ce_moved_date'], 0, 10), 'd M') : '—' ?></td>
+                            <td><?= !empty($row['pag_received_date']) ? formatDateOnly(substr($row['pag_received_date'], 0, 10), 'd M') : '—' ?></td>
+                            <td class="client-name-cell"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>
                             <td><?= h($row['journal_issue']) ?></td>
                             <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['article'] ?? '') ?>"><?= h($row['article']) ?></td>
                             <td><?= h($row['eq'] ?? '0') ?></td>
@@ -1001,7 +1061,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?= !empty($row['qc_start_time']) ? date('H:i', strtotime($row['qc_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '—' ?></td>
                             
-                            <td><?= formatDateOnly($row['due_date'], 'd-m-Y') ?></td>
+                            <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
                             <td class="fw-bold"><?= intval($row['rtat'] ?? 0) ?></td>
                             <td class="fw-bold"><?= intval($row['atat'] ?? 0) ?></td>
                             
@@ -1013,7 +1073,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                         ? $row['qc_dispatch_date']
                                         : ($row['dispatch_date'] ?? ''));
                             ?>
-                            <td><?= !empty($final_dispatch) && $final_dispatch != '0000-00-00' && $final_dispatch != '0000-00-00 00:00:00' ? formatDateOnly(substr($final_dispatch, 0, 10), 'd-m-Y') : '—' ?></td>
+                            <td><?= !empty($final_dispatch) && $final_dispatch != '0000-00-00' && $final_dispatch != '0000-00-00 00:00:00' ? formatDateOnly(substr($final_dispatch, 0, 10), 'd M') : '—' ?></td>
                             <?php 
                                 // QC Completed = QC row. CRX columns must show dash.
                                 // Only show CRX data when QC is NOT Completed AND QC_CRX stage IS Moved.

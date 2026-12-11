@@ -148,7 +148,7 @@ while ($cur_dt <= $end_dt) {
         'display_date' => $cur_dt->format('j-M'),
         'week' => $wk_label,
         'ce_rcd' => 0, 'ce_wci' => 0, 'ce_upld' => 0, 'ce_wco' => 0, 'ce_pending' => 0,
-        'le_rcd' => 0, 'le_upld' => 0, 'le_pending' => 0,
+        'le_rcd' => 0, 'le_upld' => 0, 'le_file_rcd' => 0, 'le_file_upld' => 0, 'le_pending' => 0,
         'pag_rcd' => 0, 'pag_upld' => 0, 'pag_pages' => 0, 'pag_pending' => 0,
         'ap_rcd' => 0, 'ap_upld' => 0, 'ap_pending' => 0,
     ];
@@ -205,9 +205,11 @@ foreach ($ce_upld_map as $dt => $r) {
     }
 }
 
-// 2. LE-Team Received & Uploaded
+// 2. LE-Team Received (Word Count) & Uploaded (WC-ExRef)
 $le_rcd_map = fetchDateMap($mysqli,
-    "SELECT DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) AS dt, COUNT(*) AS cnt
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) AS dt,
+            COUNT(*) AS cnt,
+            COALESCE(SUM(COALESCE(NULLIF(CAST(COALESCE(NULLIF(TRIM(l.word_count), ''), '0') AS UNSIGNED), 0), j.word_count, 0)), 0) AS wc
      FROM le l
      JOIN jobs j ON j.job_id = l.job_id
      WHERE DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) BETWEEN ? AND ?
@@ -216,12 +218,15 @@ $le_rcd_map = fetchDateMap($mysqli,
 );
 foreach ($le_rcd_map as $dt => $r) {
     if (isset($daily[$dt])) {
-        $daily[$dt]['le_rcd'] = (int)$r['cnt'];
+        $daily[$dt]['le_rcd']      = (int)$r['wc'];
+        $daily[$dt]['le_file_rcd'] = (int)$r['cnt'];
     }
 }
 
 $le_upld_map = fetchDateMap($mysqli,
-    "SELECT DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) AS dt, COUNT(*) AS cnt
+    "SELECT DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) AS dt,
+            COUNT(*) AS cnt,
+            COALESCE(SUM(CAST(COALESCE(NULLIF(TRIM(l.wc_exref), ''), '0') AS UNSIGNED)), 0) AS exref
      FROM le l
      WHERE (LOWER(TRIM(COALESCE(l.status,''))) LIKE '%completed%' OR LOWER(TRIM(COALESCE(l.status,''))) LIKE '%done%')
        AND DATE(COALESCE(CASE WHEN YEAR(l.le_comp_date) > 0 THEN l.le_comp_date END, CASE WHEN YEAR(l.le_date) > 0 THEN l.le_date END, l.last_updated)) BETWEEN ? AND ?
@@ -230,7 +235,8 @@ $le_upld_map = fetchDateMap($mysqli,
 );
 foreach ($le_upld_map as $dt => $r) {
     if (isset($daily[$dt])) {
-        $daily[$dt]['le_upld'] = (int)$r['cnt'];
+        $daily[$dt]['le_upld']      = (int)$r['exref'];
+        $daily[$dt]['le_file_upld'] = (int)$r['cnt'];
     }
 }
 
@@ -343,7 +349,7 @@ $weekly = [];
 foreach ($weeks_in_range as $wk) {
     $weekly[$wk] = [
         'ce_rcd' => 0, 'ce_wci' => 0, 'ce_upld' => 0, 'ce_wco' => 0, 'ce_pending' => 0,
-        'le_rcd' => 0, 'le_upld' => 0, 'le_pending' => 0,
+        'le_rcd' => 0, 'le_upld' => 0, 'le_file_rcd' => 0, 'le_file_upld' => 0, 'le_pending' => 0,
         'pag_rcd' => 0, 'pag_upld' => 0, 'pag_pages' => 0, 'pag_pending' => 0,
         'ap_rcd' => 0, 'ap_upld' => 0, 'ap_pending' => 0,
     ];
@@ -359,7 +365,7 @@ $today_date = date('Y-m-d');
 foreach ($daily as $dt => &$row) {
     if ($dt <= $today_date) {
         $ce_run  = max(0, $ce_run + $row['ce_rcd'] - $row['ce_upld']);
-        $le_run  = max(0, $le_run + $row['le_rcd'] - $row['le_upld']);
+        $le_run  = max(0, $le_run + $row['le_file_rcd'] - $row['le_file_upld']);
         $pag_run = max(0, $pag_run + $row['pag_rcd'] - $row['pag_upld']);
         $ap_run  = max(0, $ap_run + $row['ap_rcd'] - $row['ap_upld']);
 
@@ -855,8 +861,8 @@ for ($w = 1; $w <= 53; $w++) {
                                             <td><?= $r['ce_upld'] ?></td>
                                             <td><?= number_format($r['ce_wco']) ?></td>
                                             <td class="fw-semibold"><?= $r['ce_pending'] ?></td>
-                                            <td><?= $r['le_rcd'] ?></td>
-                                            <td><?= $r['le_upld'] ?></td>
+                                            <td><?= number_format($r['le_rcd']) ?></td>
+                                            <td><?= number_format($r['le_upld']) ?></td>
                                             <td class="fw-semibold"><?= $r['le_pending'] ?></td>
                                             <td><?= $r['pag_rcd'] ?></td>
                                             <td><?= $r['pag_upld'] ?></td>
@@ -875,8 +881,8 @@ for ($w = 1; $w <= 53; $w++) {
                                             <td><?= $wr['ce_upld'] ?></td>
                                             <td><?= number_format($wr['ce_wco']) ?></td>
                                             <td><?= $wr['ce_pending'] ?></td>
-                                            <td><?= $wr['le_rcd'] ?></td>
-                                            <td><?= $wr['le_upld'] ?></td>
+                                            <td><?= number_format($wr['le_rcd']) ?></td>
+                                            <td><?= number_format($wr['le_upld']) ?></td>
                                             <td><?= $wr['le_pending'] ?></td>
                                             <td><?= $wr['pag_rcd'] ?></td>
                                             <td><?= $wr['pag_upld'] ?></td>
@@ -939,8 +945,8 @@ for ($w = 1; $w <= 53; $w++) {
                                             <td><?= $wr['ce_upld'] ?></td>
                                             <td><?= number_format($wr['ce_wco']) ?></td>
                                             <td><?= $wr['ce_pending'] ?></td>
-                                            <td><?= $wr['le_rcd'] ?></td>
-                                            <td><?= $wr['le_upld'] ?></td>
+                                            <td><?= number_format($wr['le_rcd']) ?></td>
+                                            <td><?= number_format($wr['le_upld']) ?></td>
                                             <td><?= $wr['le_pending'] ?></td>
                                             <td><?= $wr['pag_rcd'] ?></td>
                                             <td><?= $wr['pag_upld'] ?></td>

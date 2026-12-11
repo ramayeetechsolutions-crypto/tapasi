@@ -847,6 +847,25 @@ require 'header.php';
     .progress-cell {
         min-width: 200px;
     }
+    #prodTabs.nav-pills {
+        background: #f1f5f9;
+        padding: 3px;
+        border-radius: 8px;
+        gap: 4px;
+        display: inline-flex;
+    }
+    #prodTabs .nav-link {
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #475569;
+        padding: 5px 12px !important;
+    }
+    #prodTabs .nav-link.active {
+        background: #2563eb;
+        color: #ffffff;
+        box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+    }
 </style>
 
 <div class="main-content">
@@ -877,6 +896,13 @@ require 'header.php';
     <!-- Filter Section -->
     <div class="filter-section">
         <form method="get" class="row g-2 align-items-end">
+            <?php
+            $active_tab = $_GET['active_tab'] ?? '#assignedTargetsPane';
+            if (!in_array($active_tab, ['#assignedTargetsPane', '#assignWeeklyPane', '#targetRevisionPane'], true)) {
+                $active_tab = '#assignedTargetsPane';
+            }
+            ?>
+            <input type="hidden" name="active_tab" id="activeTabInput" value="<?= h($active_tab) ?>">
             <!-- Team Filter (CE, LE, TS, QC) - Only for UQ Team -->
             <?php if ($is_uq_team): ?>
             <div class="col-md-2">
@@ -945,14 +971,36 @@ require 'header.php';
         </form>
     </div>
 
-        <!-- ROW 1: Left: Assign Target & Stats | Right: Target Revision Table -->
-        <div class="row">
-            <!-- Left Side: Assign Target Form & Quick Stats -->
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Assign Weekly Target</h5>
-                    </div>
+        <!-- View Switcher Tabs -->
+        <div class="mb-3">
+            <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link <?= $active_tab === '#assignedTargetsPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#assignedTargetsPane" type="button" role="tab">
+                        Assigned Targets
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link <?= $active_tab === '#assignWeeklyPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#assignWeeklyPane" type="button" role="tab">
+                        Assign Weekly Target
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link <?= $active_tab === '#targetRevisionPane' ? 'active' : '' ?> py-1 px-3" data-bs-toggle="tab" data-bs-target="#targetRevisionPane" type="button" role="tab">
+                        Target Revision
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="tab-content">
+            <!-- Tab 2: Assign Weekly Target Form -->
+            <div class="tab-pane fade <?= $active_tab === '#assignWeeklyPane' ? 'show active' : '' ?>" id="assignWeeklyPane" role="tabpanel">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Assign Weekly Target</h5>
+                            </div>
                     <div class="card-body">
                         <form method="post" autocomplete="off">
                             <input type="hidden" name="action" value="assign_target">
@@ -1023,50 +1071,12 @@ require 'header.php';
                         </form>
                     </div>
                 </div>
-                
-                <!-- Quick Stats -->
-                <div class="card mt-3">
-                    <div class="card-header">
-                        <h6 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Quick Stats</h6>
-                    </div>
-                    <div class="card-body">
-                        <?php if(!empty($targets)): ?>
-                        <?php 
-                        $total_target = array_sum(array_column($targets, 'target_limit'));
-                        $total_achieved = array_sum(array_column($targets, 'achieved_target'));
-                        $overall_percentage = $total_target > 0 ? round(($total_achieved / $total_target) * 100, 2) : 0;
-                        ?>
-                        <div class="text-center">
-                            <div class="display-6 fw-bold 
-                                <?= $overall_percentage >= 100 ? 'text-success' : 
-                                   ($overall_percentage >= 70 ? 'text-warning' : 'text-danger') ?>">
-                                <?= $overall_percentage ?>%
-                            </div>
-                            <small class="text-muted">Overall Achievement Rate</small>
-                        </div>
-                        <hr>
-                        <div class="row">
-                            <div class="col-6 text-center">
-                                <div class="h4 fw-bold text-primary"><?= count($targets) ?></div>
-                                <small class="text-muted">Targets</small>
-                            </div>
-                            <div class="col-6 text-center">
-                                <div class="h4 fw-bold text-success"><?= $total_achieved ?></div>
-                                <small class="text-muted">Achieved</small>
-                            </div>
-                        </div>
-                        <?php else: ?>
-                        <div class="text-center text-muted">
-                            <i class="fas fa-chart-bar fa-2x mb-2"></i>
-                            <p>No data available</p>
-                        </div>
-                        <?php endif; ?>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Side: Assigned Targets Table -->
-            <div class="col-md-8">
+            <!-- Tab 1: Assigned Targets Table (Main Page) -->
+            <div class="tab-pane fade <?= $active_tab === '#assignedTargetsPane' ? 'show active' : '' ?>" id="assignedTargetsPane" role="tabpanel">
                 <div class="card">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="mb-0"><i class="fas fa-list-check me-2"></i>Assigned Targets</h5>
@@ -1080,7 +1090,7 @@ require 'header.php';
                                 <thead>
                                     <tr>
                                         <th width="50">S.No</th>
-                                        <th>Team Member</th>
+                                        <th width="170" style="width: 170px; max-width: 180px;">Team Member</th>
                                         <th width="120">Process</th>
                                         <th width="100">Week</th>
                                         <th width="120" class="text-center">Target Limit</th>
@@ -1173,11 +1183,9 @@ require 'header.php';
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- ROW 2: Target Revision Table (Full Width) -->
-        <div class="row mt-4">
-            <div class="col-12">
+            <!-- Tab 3: Target Revision Table -->
+            <div class="tab-pane fade <?= $active_tab === '#targetRevisionPane' ? 'show active' : '' ?>" id="targetRevisionPane" role="tabpanel">
                 <form method="post">
                     <input type="hidden" name="action" value="save_revisions">
                     <div class="card">
@@ -1527,6 +1535,16 @@ require 'header.php';
             modal.show();
         }
         
+        // Preserve active tab on filter submit
+        document.querySelectorAll('#prodTabs button[data-bs-toggle="tab"]').forEach(function (tabBtn) {
+            tabBtn.addEventListener('shown.bs.tab', function (e) {
+                const activeTabInput = document.getElementById('activeTabInput');
+                if (activeTabInput) {
+                    activeTabInput.value = e.target.getAttribute('data-bs-target') || '#assignedTargetsPane';
+                }
+            });
+        });
+
         // Auto-dismiss alerts
         setTimeout(() => {
             const alerts = document.querySelectorAll('.alert:not(.alert-info)');

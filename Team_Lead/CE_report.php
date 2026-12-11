@@ -8,11 +8,13 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // Get current user (team leader)
-$current_username = $_SESSION['username'] ?? ''; // Adjust based on your session variable
+$current_username = $_SESSION['username'] ?? '';
 
 // Helper functions
-function h($s) { 
-    return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); 
+if (!function_exists('h')) {
+    function h($s) { 
+        return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); 
+    }
 }
 
 function calculateExperience($joining_date) {
@@ -28,30 +30,108 @@ function calculateExperience($joining_date) {
     return $years . ' Y ' . $months . ' M';
 }
 
+if (!function_exists('getFiscalWeeks')) {
+    function getFiscalWeeks($fy_year) {
+        $cur_start = new DateTime("$fy_year-04-01");
+        $fy_end = new DateTime(($fy_year + 1) . "-03-31");
+        $weeks = [];
+        $w = 1;
+        while ($cur_start <= $fy_end) {
+            $w_start = $cur_start->format('Y-m-d');
+            $end = clone $cur_start;
+            while ($end->format('N') != 6 && $end < $fy_end) {
+                $end->modify('+1 day');
+            }
+            $w_end = $end->format('Y-m-d');
+            $weeks[$w] = [
+                'week' => $w,
+                'start' => $w_start,
+                'end' => $w_end,
+                'year' => $fy_year
+            ];
+            $cur_start = clone $end;
+            while ($cur_start->format('N') != 1 && $cur_start <= $fy_end) {
+                $cur_start->modify('+1 day');
+            }
+            $w++;
+        }
+        return $weeks;
+    }
+}
+
+if (!function_exists('calculateFiscalWeekNumber')) {
+    function calculateFiscalWeekNumber($dateStr) {
+        if (!$dateStr) return 1;
+        $d = new DateTime($dateStr);
+        $year = (int)$d->format('Y');
+        $month = (int)$d->format('m');
+        $fiscalStart = ($month < 4) ? new DateTime(($year - 1) . '-04-01') : new DateTime($year . '-04-01');
+        if ($d < $fiscalStart) return 1;
+        $cur = clone $fiscalStart;
+        $sundays = 0;
+        while ($cur < $d) {
+            if ($cur->format('w') == 0) $sundays++;
+            $cur->modify('+1 day');
+        }
+        return (1 + $sundays);
+    }
+}
+
 // Get current team leader's team_id
 $team_leader_team = null;
+$team_leader_name = '';
+$team_leader_team_name = '';
 if ($current_username) {
-    $stmt = $mysqli->prepare("SELECT e.team_id, team_name FROM employee_master e, team_master t WHERE employee_username = ? AND e.team_id=t.team_id AND e.status = 'Active'");
+    $stmt = $mysqli->prepare("SELECT e.team_id, e.employee_name, t.team_name FROM employee_master e, team_master t WHERE employee_username = ? AND e.team_id=t.team_id AND e.status = 'Active'");
     $stmt->bind_param("s", $current_username);
     $stmt->execute();
     $result = $stmt->get_result();
     if ($row = $result->fetch_assoc()) {
         $team_leader_team = $row['team_id'];
+        $team_leader_name = $row['employee_name'];
         $team_leader_team_name = $row['team_name'];
     }
     $stmt->close();
 }
 
-// Get parameters
-$week = $_GET['week'] ?? date('W');
-$year = $_GET['year'] ?? date('Y');
+// Calculate Default Financial Week (Starts April 1st)
+$today = new DateTime();
+$curr_y = (int)$today->format('Y');
+if ((int)$today->format('n') < 4) { $curr_y--; }
+$default_week = calculateFiscalWeekNumber($today->format('Y-m-d'));
 
+// Get parameters
+$start_date_param = trim($_GET['start_date'] ?? '');
+$end_date_param   = trim($_GET['end_date'] ?? '');
+$employee_id      = trim($_GET['employee_id'] ?? '');
+$team_id          = trim($_GET['team_id'] ?? '');
+$process          = trim($_GET['process'] ?? '');
+
+if (!empty($start_date_param) && !empty($end_date_param)) {
+    $start_date = $start_date_param;
+    $end_date = $end_date_param;
+    $s_dt = new DateTime($start_date);
+    $fy_calc_y = (int)$s_dt->format('Y');
+    if ((int)$s_dt->format('n') < 4) { $fy_calc_y--; }
+    $week = isset($_GET['week']) && $_GET['week'] !== '' ? (int)$_GET['week'] : calculateFiscalWeekNumber($start_date);
+    $year = isset($_GET['year']) && $_GET['year'] !== '' ? (int)$_GET['year'] : $fy_calc_y;
+} else {
+    $year = (int)($_GET['year'] ?? $curr_y);
+    $week = (int)($_GET['week'] ?? $default_week);
+    $fy_weeks = getFiscalWeeks($year);
+    if (isset($fy_weeks[$week])) {
+        $start_date = $fy_weeks[$week]['start'];
+        $end_date = $fy_weeks[$week]['end'];
+    } else {
+        $start_date = date('Y-m-d');
+        $end_date = date('Y-m-d');
+    }
+}
+
+$week_str = "Week " . (int)$week . ", " . (int)$year;
 
 // Handle Excel Download - Simple .xls without libraries
 if (isset($_GET['download']) && $_GET['download'] == 'excel') {
-    // Fetch data for Excel with designation name and process name
-    $week_str = "Week " . (int)$week . ", " . (int)$year;
-    
     $sql = "SELECT 
         em.employee_id,
         em.employee_name,
@@ -72,7 +152,7 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
         FROM error_log
         WHERE week = ? AND status = 'Active'
         GROUP BY error_made_by
-) ec ON em.employee_username = ec.employee_username COLLATE utf8mb4_general_ci
+    ) ec ON em.employee_username = ec.employee_username COLLATE utf8mb4_general_ci
     LEFT JOIN process_master pm ON em.designation_id = pm.process_id AND pm.status = 'Active'
     LEFT JOIN designation_master d ON em.designation_id = d.designation_id AND d.status = 'Active'
     WHERE em.status = 'Active' 
@@ -80,25 +160,19 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
     ORDER BY em.employee_name ASC";
     
     $stmt = $mysqli->prepare($sql);
-    $stmt->bind_param("iiis", $week, $year, $week_str, $team_leader_team);
+    $stmt->bind_param("iisi", $week, $year, $week_str, $team_leader_team);
     $stmt->execute();
     $excel_data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
     
-    // Set filename
     $filename = "Weekly_Report_Week_{$week}_{$year}_Team_{$team_leader_team_name}.xls";
     
-    // Set headers for download
     header('Content-Type: application/vnd.ms-excel');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Pragma: no-cache');
     header('Expires: 0');
     
-    // Start HTML table (Excel can open HTML as .xls)
-    echo '<html>';
-    echo '<head>';
-    echo '<meta charset="UTF-8">';
-    echo '<style>';
+    echo '<html><head><meta charset="UTF-8"><style>';
     echo 'table { border-collapse: collapse; width: 100%; }';
     echo 'th { background-color: #2c3e50; color: white; font-weight: bold; padding: 8px; border: 1px solid #ddd; text-align: center; }';
     echo 'td { padding: 8px; border: 1px solid #ddd; }';
@@ -106,64 +180,32 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
     echo '.subtitle { text-align: center; padding: 5px; }';
     echo '.header-row { background-color: #f8f9fa; }';
     echo '.summary-row { background-color: #e9ecef; font-weight: bold; }';
-    echo '</style>';
-    echo '</head>';
-    echo '<body>';
-    
-    // Title
+    echo '</style></head><body>';
     echo '<table>';
-    echo '<tr><td colspan="14" class="title">WEEKLY PRODUCTION REPORT</td></tr>';
+    echo '<tr><td colspan="14" class="title">Meeting Report</td></tr>';
     echo '<tr><td colspan="14" class="subtitle">Week: ' . $week . ', Year: ' . $year . '</td></tr>';
     echo '<tr><td colspan="14" class="subtitle">Team: ' . $team_leader_team_name . '</td></tr>';
     echo '<tr><td colspan="14">&nbsp;</td></tr>';
-    
-    // Table headers
     echo '<tr class="header-row">';
-    echo '<th>S.No</th>';
-    echo '<th>Employee ID</th>';
-    echo '<th>Employee Name</th>';
-    echo '<th>Experience</th>';
-    echo '<th>Designation</th>';
-    echo '<th>Process</th>';
-    echo '<th>Target</th>';
-    echo '<th>Achieved</th>';
-    echo '<th>Points</th>';
-    echo '<th>Errors</th>';
-    echo '<th>Error Points</th>';
-    echo '<th>Production %</th>';
-    echo '<th>Accuracy %</th>';
-    echo '<th>NET Prod %</th>';
+    echo '<th>S.No</th><th>Employee ID</th><th>Employee Name</th><th>Experience</th><th>Designation</th><th>Process</th>';
+    echo '<th>Target</th><th>Achieved</th><th>Points</th><th>Errors</th><th>Error Points</th><th>Production %</th><th>Accuracy %</th><th>NET Prod %</th>';
     echo '</tr>';
     
-    // Initialize totals
-    $team_totals = [
-        'target' => 0,
-        'achieved' => 0,
-        'points' => 0,
-        'errors' => 0,
-        'error_points' => 0
-    ];
-    
-    // Write data rows
+    $team_totals = ['target' => 0, 'achieved' => 0, 'points' => 0, 'errors' => 0, 'error_points' => 0];
     $sno = 1;
     foreach ($excel_data as $emp) {
-        // Calculate metrics
         $achieved = $emp['achieved_target'] > 0 ? $emp['achieved_target'] : 0;
         $points = $achieved / 250;
         $error_points = $emp['error_count'];
         $production_percentage = $emp['target_limit'] > 0 ? ($achieved / $emp['target_limit']) * 100 : 0;
-        
-        // Calculate accuracy
         if ($achieved > 0) {
             $accuracy_percentage = (($achieved - ($emp['error_count'] * 100)) / $achieved) * 100;
             $accuracy_percentage = max(0, min(100, $accuracy_percentage));
         } else {
             $accuracy_percentage = 0;
         }
-        
         $net_prod = ($production_percentage * $accuracy_percentage) / 100;
         
-        // Add to team totals
         $team_totals['target'] += $emp['target_limit'];
         $team_totals['achieved'] += $achieved;
         $team_totals['points'] += $points;
@@ -188,7 +230,6 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
         echo '</tr>';
     }
     
-    // Team summary row
     $team_avg_production = $team_totals['target'] > 0 ? ($team_totals['achieved'] / $team_totals['target']) * 100 : 0;
     if ($team_totals['achieved'] > 0) {
         $team_avg_accuracy = (($team_totals['achieved'] - ($team_totals['errors'] * 100)) / $team_totals['achieved']) * 100;
@@ -208,57 +249,153 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
     echo '<td>' . number_format($team_avg_production, 1) . '%</td>';
     echo '<td>' . number_format($team_avg_accuracy, 1) . '%</td>';
     echo '<td>' . number_format($team_avg_net, 1) . '%</td>';
-    echo '</tr>';
-    
-    echo '</table>';
-    echo '</body>';
-    echo '</html>';
+    echo '</tr></table></body></html>';
     exit();
 }
 
-// Build the SQL query with designation name and process name
-$week_str = "Week " . (int)$week . ", " . (int)$year;
+// Fetch Teams for Filter Dropdown
+$teams_filter_list = [];
+$teams_res = $mysqli->query("SELECT team_id, team_name FROM team_master WHERE status = 'Active' ORDER BY team_name");
+if ($teams_res) {
+    while ($t = $teams_res->fetch_assoc()) {
+        $teams_filter_list[] = $t;
+    }
+}
 
-$sql = "SELECT 
+// Fetch Employees for Filter Dropdown (scoped to TL's team)
+$all_emp_filter_list = [];
+$emp_filter_sql = "SELECT employee_id, employee_name, employee_username FROM employee_master WHERE status = 'Active'";
+if (!empty($team_leader_team)) {
+    $emp_filter_sql .= " AND team_id = " . (int)$team_leader_team;
+}
+$emp_filter_sql .= " ORDER BY employee_name ASC";
+$all_emp_filter_res = $mysqli->query($emp_filter_sql);
+if ($all_emp_filter_res) {
+    while ($e = $all_emp_filter_res->fetch_assoc()) {
+        $all_emp_filter_list[] = $e;
+    }
+}
+
+// Fetch Processes for Filter Dropdown & Mapping
+$all_proc_filter_list = [];
+$all_proc_filter_res = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status = 'Active' ORDER BY process_name");
+if ($all_proc_filter_res) {
+    while ($p = $all_proc_filter_res->fetch_assoc()) {
+        $all_proc_filter_list[] = $p;
+    }
+}
+
+$process_map = [];
+$pm_result = $mysqli->query("SELECT process_id, process_name FROM process_master");
+if ($pm_result) {
+    while ($row = $pm_result->fetch_assoc()) {
+        if (!empty($row['process_name'])) {
+            $process_map[$row['process_id']] = trim($row['process_name']);
+        }
+    }
+}
+
+// Build Employee Filter Conditions (No XML tables used)
+$emp_conds = ["em.status = 'Active'"];
+if (!empty($employee_id)) {
+    $emp_conds[] = "em.employee_id = " . (int)$employee_id;
+} elseif (!empty($team_id)) {
+    $emp_conds[] = "em.team_id = " . (int)$team_id;
+} elseif (!empty($team_leader_team)) {
+    $emp_conds[] = "em.team_id = " . (int)$team_leader_team;
+}
+
+if (!empty($process)) {
+    $p_esc = $mysqli->real_escape_string($process);
+    $emp_conds[] = "(pm.process_name LIKE '%$p_esc%' OR em.process LIKE '%$p_esc%')";
+}
+
+$employees_sql = "SELECT 
     em.employee_id,
     em.employee_name,
     em.employee_username,
     em.team_id,
     em.designation_id,
     em.joining_date,
-    COALESCE(wt.target_limit, 0) as target_limit,
-    COALESCE(wt.achieved_target, 0) as achieved_target,
-    COALESCE(ec.error_count, 0) as error_count,
+    em.process,
     pm.process_name,
     d.designation_name
 FROM employee_master em
-LEFT JOIN weekly_targets wt ON em.employee_username = wt.tm_id AND wt.week_number = ? AND wt.year = ?
-LEFT JOIN (
-    SELECT 
-        error_made_by AS employee_username,
-        COUNT(*) as error_count
-    FROM error_log
-    WHERE week = ? AND status = 'Active'
-    GROUP BY error_made_by
-) ec ON em.employee_username = ec.employee_username COLLATE utf8mb4_general_ci
 LEFT JOIN process_master pm ON em.designation_id = pm.process_id AND pm.status = 'Active'
 LEFT JOIN designation_master d ON em.designation_id = d.designation_id AND d.status = 'Active'
-WHERE em.status = 'Active' 
-AND em.team_id = ?
+WHERE " . implode(" AND ", $emp_conds) . "
 ORDER BY em.employee_name ASC";
-// Prepare and execute
-$stmt = $mysqli->prepare($sql);
-if ($stmt) {
-    $stmt->bind_param("iiis", $week, $year, $week_str, $team_leader_team);
-    $stmt->execute();
-    $performance_data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-    $stmt->close();
+
+$employees_res = $mysqli->query($employees_sql)->fetch_all(MYSQLI_ASSOC);
+
+// Fetch Target & Achieved from weekly_targets (CE_report's own calculation source)
+$wt_by_user = [];
+if (!empty($start_date_param) && !empty($end_date_param) && empty($_GET['week'])) {
+    // Custom date range / month / year: sum weekly_targets for matching fiscal weeks in range
+    $s_dt = new DateTime($start_date);
+    $e_dt = new DateTime($end_date);
+    $fy_start = (int)$s_dt->format('Y');
+    if ((int)$s_dt->format('n') < 4) { $fy_start--; }
+    $fy_end_y = (int)$e_dt->format('Y');
+    if ((int)$e_dt->format('n') < 4) { $fy_end_y--; }
+
+    $week_pairs = [];
+    for ($fy = $fy_start; $fy <= $fy_end_y; $fy++) {
+        foreach (getFiscalWeeks($fy) as $fw) {
+            if ($fw['end'] >= $start_date && $fw['start'] <= $end_date) {
+                $week_pairs[] = "(week_number = " . (int)$fw['week'] . " AND year = " . (int)$fw['year'] . ")";
+            }
+        }
+    }
+    if (!empty($week_pairs)) {
+        $wt_sql = "SELECT tm_id, SUM(target_limit) as target_limit, SUM(achieved_target) as achieved_target
+                   FROM weekly_targets
+                   WHERE " . implode(" OR ", $week_pairs) . "
+                   GROUP BY tm_id";
+        $wt_res = $mysqli->query($wt_sql);
+        if ($wt_res) {
+            while ($r = $wt_res->fetch_assoc()) {
+                $wt_by_user[$r['tm_id']] = $r;
+            }
+        }
+    }
 } else {
-    $performance_data = [];
-    echo "Error preparing query: " . htmlspecialchars($mysqli->error);
+    $wt_stmt = $mysqli->prepare("SELECT tm_id, SUM(target_limit) as target_limit, SUM(achieved_target) as achieved_target FROM weekly_targets WHERE week_number = ? AND year = ? GROUP BY tm_id");
+    if ($wt_stmt) {
+        $wt_stmt->bind_param("ii", $week, $year);
+        $wt_stmt->execute();
+        $wt_res = $wt_stmt->get_result();
+        while ($r = $wt_res->fetch_assoc()) {
+            $wt_by_user[$r['tm_id']] = $r;
+        }
+        $wt_stmt->close();
+    }
 }
 
-// Calculate metrics for each employee and prepare chart data
+// Fetch Internal & External Errors from error_log
+$formatted_week = sprintf("%02d", $week);
+$err_sql = "SELECT error_made_by,
+                   SUM(CASE WHEN LOWER(COALESCE(internal_external, 'internal')) = 'external' THEN 0 ELSE 1 END) as internal_errors,
+                   SUM(CASE WHEN LOWER(COALESCE(internal_external, '')) = 'external' THEN 1 ELSE 0 END) as external_errors,
+                   COUNT(*) as total_errors
+            FROM error_log
+            WHERE ((week = '" . $mysqli->real_escape_string($week_str) . "' OR week LIKE '%" . (int)$week . "%' OR week LIKE '%" . $mysqli->real_escape_string($formatted_week) . "%')
+                   OR (error_date BETWEEN '" . $mysqli->real_escape_string($start_date) . "' AND '" . $mysqli->real_escape_string($end_date) . "'))
+              AND status = 'Active'
+            GROUP BY error_made_by";
+$err_res = $mysqli->query($err_sql);
+$employee_errors = [];
+if ($err_res) {
+    while ($row = $err_res->fetch_assoc()) {
+        $key = trim((string)($row['error_made_by'] ?? ''));
+        if ($key !== '') {
+            $employee_errors[$key] = $row;
+        }
+    }
+}
+
+// Calculate metrics for each employee using CE_report's formulas
+$performance_data = [];
 $chart_labels = [];
 $chart_net_prod = [];
 $chart_accuracy = [];
@@ -267,6 +404,8 @@ $team_stats = [
     'total_target' => 0,
     'total_achieved' => 0,
     'total_errors' => 0,
+    'total_internal_errors' => 0,
+    'total_external_errors' => 0,
     'total_points' => 0,
     'total_error_points' => 0,
     'avg_production' => 0,
@@ -274,46 +413,120 @@ $team_stats = [
     'avg_net_prod' => 0
 ];
 
-foreach ($performance_data as &$emp) {
-    // Calculate all metrics
-    $emp['achieved'] = $emp['achieved_target'] > 0 ? $emp['achieved_target'] : 0;
-    $emp['points'] = $emp['achieved'] / 250; // 250 words = 1 point
-    $emp['error_points'] = $emp['error_count']; // Assuming 1 error = 1 point deduction
-    $emp['production_percentage'] = $emp['target_limit'] > 0 ? ($emp['achieved'] / $emp['target_limit']) * 100 : 0;
-    
-    // Calculate accuracy: (Achieved words - (Errors * 100)) / Achieved words * 100
-    // Assuming each error deducts 100 words from accuracy calculation
-    if ($emp['achieved'] > 0) {
-        $emp['accuracy_percentage'] = (($emp['achieved'] - ($emp['error_count'] * 100)) / $emp['achieved']) * 100;
-        $emp['accuracy_percentage'] = max(0, min(100, $emp['accuracy_percentage'])); // Clamp between 0-100
+foreach ($employees_res as $emp) {
+    $username = $emp['employee_username'];
+    $emp_name = $emp['employee_name'];
+
+    // Process display
+    if (!empty($emp['process_name'])) {
+        $emp['process_display_name'] = $emp['process_name'];
+    } else {
+        $raw_processes = explode(',', (string)($emp['process'] ?? ''));
+        $mapped_names = [];
+        foreach ($raw_processes as $pid) {
+            $pid = trim($pid);
+            if (!empty($pid) && isset($process_map[$pid])) {
+                $mapped_names[] = $process_map[$pid];
+            }
+        }
+        $emp['process_display_name'] = !empty($mapped_names) ? implode(', ', array_unique($mapped_names)) : ($emp['designation_name'] ?: ($emp['designation_id'] ?: 'Unassigned'));
+    }
+
+    $target_limit = (float)($wt_by_user[$username]['target_limit'] ?? 0);
+    $achieved_raw = (float)($wt_by_user[$username]['achieved_target'] ?? 0);
+    $achieved = $achieved_raw > 0 ? $achieved_raw : 0;
+
+    // Match errors by username or name
+    $int_err = 0;
+    $ext_err = 0;
+    foreach ($employee_errors as $err_key => $err_data) {
+        if ($err_key !== 'NA' && (strcasecmp($err_key, $username) === 0 || strcasecmp($err_key, trim($emp_name)) === 0)) {
+            $int_err += (int)$err_data['internal_errors'];
+            $ext_err += (int)$err_data['external_errors'];
+        }
+    }
+    $total_err = $int_err + $ext_err;
+
+    $emp['target_pages'] = $target_limit;
+    $emp['achieved_pages'] = $achieved;
+    $emp['points'] = $achieved / 250;
+    $emp['internal_errors'] = $int_err;
+    $emp['external_errors'] = $ext_err;
+    $emp['internal_error_points'] = $int_err;
+    $emp['external_error_points'] = $ext_err;
+
+    // CE_report's own Production %, Accuracy %, and NET Prod % formulas
+    $emp['production_percentage'] = $target_limit > 0 ? ($achieved / $target_limit) * 100 : 0;
+    if ($achieved > 0) {
+        $emp['accuracy_percentage'] = (($achieved - ($total_err * 100)) / $achieved) * 100;
+        $emp['accuracy_percentage'] = max(0, min(100, $emp['accuracy_percentage']));
     } else {
         $emp['accuracy_percentage'] = 0;
     }
-    
-    // Calculate NET Production: (Production % * Accuracy %) / 100
     $emp['net_prod_percentage'] = ($emp['production_percentage'] * $emp['accuracy_percentage']) / 100;
-    
-    // Format experience
     $emp['experience'] = calculateExperience($emp['joining_date']);
-    
-    // Use designation name if available, otherwise use designation_id
-    $emp['designation_display'] = $emp['designation_name'] ?: $emp['designation_id'];
-    
-    // Use process name if available, otherwise use designation_id
-    $emp['process_display'] = $emp['process_name'] ?: $emp['designation_id'];
-    
-    // Add to chart data
-    $chart_labels[] = $emp['employee_name'] . ' (' . $emp['designation_display'] . ')';
+
+    $performance_data[] = $emp;
+
+    $chart_labels[] = $emp['employee_name'];
     $chart_net_prod[] = round($emp['net_prod_percentage'], 2);
     $chart_accuracy[] = round($emp['accuracy_percentage'], 2);
-    
-    // Add to team stats
+
     $team_stats['total_employees']++;
-    $team_stats['total_target'] += $emp['target_limit'];
-    $team_stats['total_achieved'] += $emp['achieved'];
-    $team_stats['total_errors'] += $emp['error_count'];
+    $team_stats['total_target'] += $target_limit;
+    $team_stats['total_achieved'] += $achieved;
+    $team_stats['total_internal_errors'] += $int_err;
+    $team_stats['total_external_errors'] += $ext_err;
+    $team_stats['total_errors'] += $total_err;
     $team_stats['total_points'] += $emp['points'];
-    $team_stats['total_error_points'] += $emp['error_points'];
+    $team_stats['total_error_points'] += $total_err;
+}
+
+if ($team_stats['total_employees'] > 0) {
+    $team_stats['avg_production'] = $team_stats['total_target'] > 0 ? ($team_stats['total_achieved'] / $team_stats['total_target']) * 100 : 0;
+    if ($team_stats['total_achieved'] > 0) {
+        $team_stats['avg_accuracy'] = (($team_stats['total_achieved'] - ($team_stats['total_errors'] * 100)) / $team_stats['total_achieved']) * 100;
+        $team_stats['avg_accuracy'] = max(0, min(100, $team_stats['avg_accuracy']));
+    } else {
+        $team_stats['avg_accuracy'] = 0;
+    }
+    $team_stats['avg_net_prod'] = ($team_stats['avg_production'] * $team_stats['avg_accuracy']) / 100;
+}
+
+// Compute Dynamic Header & Chart Period Label
+$start_m_d = date('m-d', strtotime($start_date));
+$end_m_d   = date('m-d', strtotime($end_date));
+$start_y   = (int)date('Y', strtotime($start_date));
+$end_y     = (int)date('Y', strtotime($end_date));
+
+$period_label = '';
+if ($start_m_d === '04-01' && $end_m_d === '03-31' && $end_y === ($start_y + 1)) {
+    $period_label = "{$start_y} - {$end_y} (April - March)";
+} else {
+    $first_day = date('Y-m-01', strtotime($start_date));
+    $last_day  = date('Y-m-t', strtotime($start_date));
+    if ($start_date === $first_day && $end_date === $last_day) {
+        $period_label = date('F Y', strtotime($start_date));
+    } elseif (date('Y-m', strtotime($start_date)) === date('Y-m', strtotime($end_date)) && (strtotime($end_date) - strtotime($start_date)) > 7 * 86400) {
+        $period_label = date('F Y', strtotime($start_date));
+    } else {
+        if (!empty($week)) {
+            $period_label = "Week {$week}, {$year}";
+        } else {
+            $period_label = date('d-M-Y', strtotime($start_date)) . ' to ' . date('d-M-Y', strtotime($end_date));
+        }
+    }
+}
+
+$selected_employee_label = '';
+if (!empty($employee_id)) {
+    foreach ($all_emp_filter_list as $emp_item) {
+        if ((string)$emp_item['employee_id'] === (string)$employee_id) {
+            $e_code = !empty($emp_item['employee_username']) ? " (" . $emp_item['employee_username'] . ")" : "";
+            $selected_employee_label = " - " . $emp_item['employee_name'] . $e_code;
+            break;
+        }
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -321,7 +534,7 @@ foreach ($performance_data as &$emp) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weekly Production Report - Team <?= h($team_leader_team_name) ?></title>
+    <title>Meeting Report - Team <?= h($team_leader_team_name) ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -355,116 +568,90 @@ foreach ($performance_data as &$emp) {
             align-items: center;
             gap: 10px;
         }
-        .stat-card { border-radius: 10px; padding: 20px; text-align: center; color: #ffffff !important; cursor: pointer; }
-        .stat-card *,
-        .stat-card h3,
-        .stat-card h6,
-        .stat-card i { color: #ffffff !important; }
-        .stat-card.employees { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important; }
-        .stat-card.target { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important; }
-        .stat-card.achieved { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important; }
-        .stat-card.errors { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%) !important; }
-        .stat-card h3 { font-size: 2.5rem; margin: 10px 0; color: #ffffff !important; }
-                /* Grid Table Styles - Matching xml/xml_unique_start.php */
-        .table th,
-        .table thead th {
-            background-color: #5e6b77 !important; 
-            color: #ffffff !important;
-            border: 1px solid #dee2e6 !important;
-            font-weight: 600;
-            font-size: 12.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.025em;
-            padding: 8px 10px;
-            white-space: nowrap;
-            text-align: center;
-            vertical-align: middle;
+        .filter-box { background-color: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); }
+        .table-responsive {
+            max-height: 65vh;
+            overflow-y: auto;
         }
-        
+        .table {
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+            width: 100% !important;
+            margin-bottom: 0 !important;
+        }
+        .table th,
+        .table thead th,
+        .table-responsive .table thead th {
+            background-color: var(--ash, #5e6b77) !important;
+            font-weight: bold !important;
+            font-size: 0.68rem !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.01em !important;
+            color: white !important;
+            padding: 0.4rem 0.2rem !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            border-top: 1px solid #dee2e6 !important;
+            white-space: normal !important;
+            line-height: 1.15 !important;
+            text-align: center !important;
+            vertical-align: middle !important;
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 10 !important;
+        }
         .table td,
         .table tbody td {
-            vertical-align: middle;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            color: #334155;
-            border: 1px solid #dee2e6 !important;
-            text-align: center;
-            white-space: nowrap;
+            vertical-align: middle !important;
+            border-bottom: 1px solid #dee2e6 !important;
+            font-size: 0.74rem !important;
+            padding: 0.35rem 0.25rem !important;
+            white-space: normal !important;
+            word-break: normal !important;
         }
-        
-        /* Visible Zebra Striping matching xml/xml_unique_start.php */
-        .table tbody tr:nth-child(even) td {
+        .table tbody tr:nth-child(even) td:not(.bg-warning):not(.bg-danger) {
             background-color: #f2f4f6 !important;
         }
-        
-        .table tbody tr:nth-child(odd) td {
+        .table tbody tr:nth-child(odd) td:not(.bg-warning):not(.bg-danger) {
             background-color: #ffffff !important;
         }
-        
-        /* Full Row Hover Effect matching xml/xml_unique_start.php */
-        .table tbody tr:hover td {
-            background-color: #c4cbd3 !important;
-            cursor: pointer;
-            transition: background-color 0.1s ease;
-        }
-        
-        .table tbody tr:hover td.sticky-assign-col,
-        .table tbody tr:hover td.sticky-assign-cell {
+        .table tbody tr:hover td:not(.bg-warning):not(.bg-danger) {
             background-color: #e9ecef !important;
         }
-        .team-badge { font-size: 1.2em; padding: 10px 20px; }
+        .table tbody tr:nth-child(even) td.sticky-col-1 {
+            background-color: #f2f4f6 !important;
+        }
+        .table tbody tr:nth-child(odd) td.sticky-col-1 {
+            background-color: #ffffff !important;
+        }
+        .table tbody tr:hover td.sticky-col-1 {
+            background-color: #e9ecef !important;
+        }
+        .table tbody tr.table-secondary td {
+            background-color: #e2e3e5 !important;
+            font-weight: bold;
+        }
         .chart-container { height: 400px; }
-        .download-btn { font-size: 1.1em; }
-        .metric-badge { font-size: 0.85em; }
-        html body .sys-kpi-card.kpi-indigo {
-            background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
-            background-color: #eef2ff !important;
-        }
-        html body .sys-kpi-card.kpi-rose {
-            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
-            background-color: #fef2f2 !important;
-        }
-        html body .sys-kpi-card.kpi-cyan {
-            background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important;
-            background-color: #ecfeff !important;
-        }
-        html body .sys-kpi-card.kpi-amber {
-            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
-            background-color: #fffbeb !important;
-        }
+        html body .sys-kpi-card.kpi-indigo { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
+        html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
+        html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
+        html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
     </style>
 </head>
 <body>
     <?php require 'header.php'; ?>
     
     <div class="main-content">
-        <!-- Header with Title, Week Selector, and Download Button -->
+        <!-- Header with Title -->
         <div class="page-title-container">
             <div>
-                <h4 class="mb-1 text-white"><i class="fas fa-file-alt me-2"></i>WEEKLY PRODUCTION REPORT</h4>
-                <p class="text-white-50 mb-0 small">Team: <?= h($team_leader_team_name) ?> | Week <?= $week ?>, <?= $year ?></p>
-            </div>
-            <div class="d-flex align-items-center gap-3">
-                <!-- Week Selector Form -->
-                <form method="get" class="row g-2 align-items-center">
-                    <div class="col-auto">
-                        <input type="number" name="week" class="form-control form-control-sm" value="<?= $week ?>" min="1" max="53" style="width: 80px;" placeholder="Week">
-                    </div>
-                    <div class="col-auto">
-                        <input type="number" name="year" class="form-control form-control-sm" value="<?= $year ?>" min="2020" max="2030" style="width: 100px;" placeholder="Year">
-                    </div>
-                    <div class="col-auto">
-                        <button type="submit" class="btn btn-light btn-sm fw-semibold">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
-                        </button>
-                    </div>
-                </form>
+                <h4 class="mb-1 text-white"><i class="fas fa-file-alt me-2"></i>Meeting Report</h4>
+                <p class="text-white-50 mb-0 small">Team: <?= h($team_leader_team_name) ?> | <?= h($period_label) ?> (<?= date('d-m-Y', strtotime($start_date)) ?> to <?= date('d-m-Y', strtotime($end_date)) ?>)<?= !empty($selected_employee_label) ? ' | ' . h(ltrim($selected_employee_label, ' - ')) : '' ?></p>
             </div>
         </div>
 
-        <!-- Team Statistics -->
-        <div class="row mb-4 g-3">
-            <div class="col-md-3 col-sm-6">
+        <!-- Team Statistics Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
                 <div class="sys-kpi-card kpi-indigo">
                     <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
                     <div class="sys-kpi-body">
@@ -474,7 +661,7 @@ foreach ($performance_data as &$emp) {
                     </div>
                 </div>
             </div>
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-3">
                 <div class="sys-kpi-card kpi-rose">
                     <div class="sys-kpi-icon"><i class="fas fa-bullseye"></i></div>
                     <div class="sys-kpi-body">
@@ -484,7 +671,7 @@ foreach ($performance_data as &$emp) {
                     </div>
                 </div>
             </div>
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-3">
                 <div class="sys-kpi-card kpi-cyan">
                     <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
                     <div class="sys-kpi-body">
@@ -494,7 +681,7 @@ foreach ($performance_data as &$emp) {
                     </div>
                 </div>
             </div>
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-3">
                 <div class="sys-kpi-card kpi-amber">
                     <div class="sys-kpi-icon"><i class="fas fa-exclamation-triangle"></i></div>
                     <div class="sys-kpi-body">
@@ -506,151 +693,219 @@ foreach ($performance_data as &$emp) {
             </div>
         </div>
 
-        <!-- Performance Chart -->
-        <div class="card mb-4">
-            <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Performance Chart - Week <?= $week ?>, <?= $year ?></h5>
-            </div>
-            <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="performanceChart"></canvas>
+        <!-- Filter Form -->
+        <div class="filter-box">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Start Date</label>
+                    <input type="date" name="start_date" class="form-control form-control-sm" value="<?= h($start_date) ?>">
                 </div>
-            </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">End Date</label>
+                    <input type="date" name="end_date" class="form-control form-control-sm" value="<?= h($end_date) ?>">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Select Week</label>
+                    <select id="week_selector" class="form-select form-select-sm">
+                        <option value="">Custom Date</option>
+                        <?php
+                        $current_month = (int)date('n');
+                        $fy_yr = (int)date('Y');
+                        if ($current_month < 4) { $fy_yr--; }
+                        $fiscal_weeks = getFiscalWeeks($fy_yr);
+                        foreach ($fiscal_weeks as $fw) {
+                            $w = $fw['week'];
+                            $w_start = $fw['start'];
+                            $w_end = $fw['end'];
+                            $w_start_fmt = date('d-M-y', strtotime($w_start));
+                            $w_end_fmt = date('d-M-y', strtotime($w_end));
+                            $val = "{$w_start}|{$w_end}";
+                            $selected = ($val === "$start_date|$end_date" || ((int)$week === $w && empty($start_date_param))) ? 'selected' : '';
+                            echo "<option value='{$val}' {$selected} data-week='{$w}' data-year='{$fy_yr}'>Week {$w} ({$w_start_fmt} to {$w_end_fmt})</option>";
+                        }
+                        ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Select Month</label>
+                    <select id="month_selector" class="form-select form-select-sm">
+                        <option value="">Select Month</option>
+                        <?php
+                        $fy_base = date('Y');
+                        if (date('n') < 4) { $fy_base--; }
+                        $fy_months = [
+                            ['m' => 4, 'y' => $fy_base, 'name' => 'April'],
+                            ['m' => 5, 'y' => $fy_base, 'name' => 'May'],
+                            ['m' => 6, 'y' => $fy_base, 'name' => 'June'],
+                            ['m' => 7, 'y' => $fy_base, 'name' => 'July'],
+                            ['m' => 8, 'y' => $fy_base, 'name' => 'August'],
+                            ['m' => 9, 'y' => $fy_base, 'name' => 'September'],
+                            ['m' => 10, 'y' => $fy_base, 'name' => 'October'],
+                            ['m' => 11, 'y' => $fy_base, 'name' => 'November'],
+                            ['m' => 12, 'y' => $fy_base, 'name' => 'December'],
+                            ['m' => 1, 'y' => $fy_base + 1, 'name' => 'January'],
+                            ['m' => 2, 'y' => $fy_base + 1, 'name' => 'February'],
+                            ['m' => 3, 'y' => $fy_base + 1, 'name' => 'March']
+                        ];
+                        foreach ($fy_months as $fym) {
+                            $m_str = str_pad($fym['m'], 2, '0', STR_PAD_LEFT);
+                            $y_str = $fym['y'];
+                            $m_start = "{$y_str}-{$m_str}-01";
+                            $last_day = date('t', strtotime($m_start));
+                            $m_end = "{$y_str}-{$m_str}-{$last_day}";
+                            $val = "{$m_start}|{$m_end}";
+                            $selected = ($val === "$start_date|$end_date") ? 'selected' : '';
+                            echo "<option value='{$val}' {$selected}>{$fym['name']} {$y_str}</option>";
+                        }
+                        ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Select Year</label>
+                    <select id="year_selector" class="form-select form-select-sm">
+                        <option value="">Select Year</option>
+                        <?php
+                        $curr_fy_start = (int)date('Y');
+                        if ((int)date('n') < 4) { $curr_fy_start--; }
+                        for ($fy = $curr_fy_start + 1; $fy >= $curr_fy_start - 3; $fy--) {
+                            $fy_next = $fy + 1;
+                            $fy_start_date = "$fy-04-01";
+                            $fy_end_date = "$fy_next-03-31";
+                            $val = "{$fy_start_date}|{$fy_end_date}";
+                            $selected = ($val === "$start_date|$end_date") ? 'selected' : '';
+                            echo "<option value='{$val}' {$selected}>{$fy} - {$fy_next} (April - March)</option>";
+                        }
+                        ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Employee</label>
+                    <select name="employee_id" class="form-select form-select-sm">
+                        <option value="">All Employees</option>
+                        <?php foreach($all_emp_filter_list as $emp_opt): ?>
+                            <option value="<?= $emp_opt['employee_id'] ?>" <?= (string)$employee_id === (string)$emp_opt['employee_id'] ? 'selected' : '' ?>>
+                                <?= !empty($emp_opt['employee_username']) ? h($emp_opt['employee_username']) . ' - ' : '' ?><?= h($emp_opt['employee_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Team</label>
+                    <select name="team_id" class="form-select form-select-sm">
+                        <option value="">All Teams</option>
+                        <?php foreach($teams_filter_list as $team_opt): ?>
+                            <option value="<?= $team_opt['team_id'] ?>" <?= (string)$team_id === (string)$team_opt['team_id'] ? 'selected' : '' ?>>
+                                <?= h($team_opt['team_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold">Process</label>
+                    <select name="process" class="form-select form-select-sm">
+                        <option value="">All Processes</option>
+                        <?php foreach($all_proc_filter_list as $proc_opt): ?>
+                            <option value="<?= h($proc_opt['process_name']) ?>" <?= $process === $proc_opt['process_name'] ? 'selected' : '' ?>>
+                                <?= h($proc_opt['process_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <input type="hidden" name="week" id="hidden_week" value="<?= h($week) ?>">
+                <input type="hidden" name="year" id="hidden_year" value="<?= h($year) ?>">
+                <div class="col-md-4 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="CE_report.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                </div>
+            </form>
         </div>
 
         <!-- Weekly Report Table -->
-        <div class="card">
+        <div class="card mb-4">
             <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Weekly Production Details</h5>
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Production Details</h5>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover">
                         <thead>
                             <tr>
-                                <th>S.No</th>
+                                <th class="sticky-col-1">S.No</th>
                                 <th>ID</th>
                                 <th>Name</th>
                                 <th>Exp</th>
                                 <th>Process</th>
-                                <th>Target</th>
-                                <th>Achieved</th>
-                                <th>Points<br><small class="text-light">(250 words = 1 point)</small></th>
-                                <th>Errors</th>
-                                <th>Error Points</th>
+                                <th>Target Pages</th>
+                                <th>Achieved Pages</th>
                                 <th>Production %</th>
-                                <th>Accuracy %</th>
+                                <th>Internal Error</th>
+                                <th>Error Points</th>
+                                <th>External Error</th>
+                                <th>Error Points</th>
                                 <th>NET Prod %</th>
+                                <th>Accuracy %</th>
+                                <th>Leave</th>
+                                <th>Remarks</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if(!empty($performance_data)): ?>
                                 <?php $counter = 1; ?>
                                 <?php foreach($performance_data as $emp): ?>
-                                <tr>
-                                    <td class="fw-bold"><?= $counter++ ?></td>
-                                    <td><span class="badge bg-secondary"><?= h($emp['employee_username']) ?></span></td>
-                                    <td>
-                                        <strong><?= h($emp['employee_name']) ?></strong><br>
-                                        <small class="text-muted"><?= h($emp['designation_name']) ?></small>
-                                    </td>
-                                    <td><?= h($emp['experience']) ?></td>
-                                    <td><span class="badge bg-info"><?= h($emp['process_name']) ?></span></td>
-                                    <td class="text-end"><?= number_format($emp['target_limit']) ?></td>
-                                    <td class="text-end">
-                                        <?= number_format($emp['achieved']) ?>
-                                        <?php if($emp['achieved'] > 0): ?>
-                                            <span class="badge bg-success metric-badge ms-1">
-                                                <?= number_format($emp['achieved_target'] > 0 ? $emp['achieved_target'] : 0) ?>
-                                            </span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-end">
-                                        <?php if($emp['points'] > 0): ?>
-                                            <span class="badge bg-primary metric-badge">
-                                                <?= number_format($emp['points'], 2) ?>
-                                            </span>
+                                <tr class="text-center align-middle">
+                                    <td class="fw-bold sticky-col-1 text-nowrap"><?= $counter++ ?></td>
+                                    <td class="text-nowrap"><?= h($emp['employee_username']) ?></td>
+                                    <td class="text-start" style="min-width: 95px;"><?= h($emp['employee_name']) ?></td>
+                                    <td class="text-nowrap"><?= h($emp['experience']) ?></td>
+                                    <td style="max-width: 120px; font-size: 0.68rem; line-height: 1.2;"><?= h($emp['process_display_name'] ?? 'Unassigned') ?></td>
+                                    <td><?= number_format($emp['target_pages']) ?></td>
+                                    <td><?= number_format($emp['achieved_pages']) ?></td>
+                                    <td><?= number_format($emp['production_percentage'], 1) ?>%</td>
+                                    <td class="fw-bold">
+                                        <?php if ($emp['internal_errors'] > 0): ?>
+                                            <span class="badge" style="background-color: #fd7e14; color: #ffffff; font-size: 0.76rem; padding: 0.3em 0.55em;"><?= $emp['internal_errors'] ?></span>
                                         <?php else: ?>
-                                            <span class="text-muted">0.00</span>
+                                            <?= $emp['internal_errors'] ?>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-center">
-                                        <?php if($emp['error_count'] > 0): ?>
-                                            <span class="badge bg-danger"><?= $emp['error_count'] ?></span>
+                                    <td class="fw-bold text-danger"><?= $emp['internal_error_points'] ?></td>
+                                    <td class="fw-bold">
+                                        <?php if ($emp['external_errors'] > 0): ?>
+                                            <span class="badge" style="background-color: #dc3545; color: #ffffff; font-size: 0.76rem; padding: 0.3em 0.55em;"><?= $emp['external_errors'] ?></span>
                                         <?php else: ?>
-                                            <span class="badge bg-success">0</span>
+                                            <?= $emp['external_errors'] ?>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-center">
-                                        <?php if($emp['error_points'] > 0): ?>
-                                            <span class="badge bg-warning"><?= $emp['error_points'] ?></span>
-                                        <?php else: ?>
-                                            <span class="badge bg-success">0</span>
-                                        <?php endif; ?>
+                                    <td class="fw-bold text-danger"><?= $emp['external_error_points'] ?></td>
+                                    <td class="fw-bold"><?= number_format($emp['net_prod_percentage'], 1) ?></td>
+                                    <td class="fw-bold"><?= number_format($emp['accuracy_percentage'], 2) ?>%</td>
+                                    <td class="p-1">
+                                        <input type="text" class="form-control form-control-sm text-center" name="leave[<?= h($emp['employee_username']) ?>]" value="0" style="width: 44px; min-width: 44px; padding: 0.15rem 0.25rem; font-size: 0.75rem; margin: 0 auto;">
                                     </td>
-                                    <td class="text-center">
-                                        <span class="badge 
-                                            <?= $emp['production_percentage'] >= 100 ? 'bg-success' : 
-                                              ($emp['production_percentage'] >= 80 ? 'bg-info' : 
-                                              ($emp['production_percentage'] >= 60 ? 'bg-warning' : 'bg-danger')) ?>">
-                                            <?= number_format($emp['production_percentage'], 1) ?>%
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge 
-                                            <?= $emp['accuracy_percentage'] >= 100 ? 'bg-success' : 
-                                              ($emp['accuracy_percentage'] >= 95 ? 'bg-info' : 
-                                              ($emp['accuracy_percentage'] >= 90 ? 'bg-warning' : 'bg-danger')) ?>">
-                                            <?= number_format($emp['accuracy_percentage'], 1) ?>%
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge 
-                                            <?= $emp['net_prod_percentage'] >= 100 ? 'bg-success' : 
-                                              ($emp['net_prod_percentage'] >= 85 ? 'bg-info' : 
-                                              ($emp['net_prod_percentage'] >= 70 ? 'bg-warning' : 'bg-danger')) ?>">
-                                            <?= number_format($emp['net_prod_percentage'], 1) ?>%
-                                        </span>
+                                    <td class="p-1">
+                                        <span class="text-muted">—</span>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
                                 
                                 <!-- Team Summary Row -->
-                                <tr class="table-secondary fw-bold">
+                                <tr class="table-secondary fw-bold text-center">
                                     <td colspan="5" class="text-end">TEAM SUMMARY:</td>
-                                    <td class="text-end"><?= number_format($team_stats['total_target']) ?></td>
-                                    <td class="text-end"><?= number_format($team_stats['total_achieved']) ?></td>
-                                    <td class="text-end"><?= number_format($team_stats['total_points'], 2) ?></td>
-                                    <td class="text-center"><?= $team_stats['total_errors'] ?></td>
-                                    <td class="text-center"><?= $team_stats['total_error_points'] ?></td>
-                                    <td class="text-center">
-                                        <span class="badge 
-                                            <?= $team_stats['avg_production'] >= 100 ? 'bg-success' : 
-                                              ($team_stats['avg_production'] >= 80 ? 'bg-info' : 
-                                              ($team_stats['avg_production'] >= 60 ? 'bg-warning' : 'bg-danger')) ?>">
-                                            <?= number_format($team_stats['avg_production'], 1) ?>%
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge 
-                                            <?= $team_stats['avg_accuracy'] >= 100 ? 'bg-success' : 
-                                              ($team_stats['avg_accuracy'] >= 95 ? 'bg-info' : 
-                                              ($team_stats['avg_accuracy'] >= 90 ? 'bg-warning' : 'bg-danger')) ?>">
-                                            <?= number_format($team_stats['avg_accuracy'], 1) ?>%
-                                        </span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge 
-                                            <?= $team_stats['avg_net_prod'] >= 100 ? 'bg-success' : 
-                                              ($team_stats['avg_net_prod'] >= 85 ? 'bg-info' : 
-                                              ($team_stats['avg_net_prod'] >= 70 ? 'bg-warning' : 'bg-danger')) ?>">
-                                            <?= number_format($team_stats['avg_net_prod'], 1) ?>%
-                                        </span>
-                                    </td>
+                                    <td><?= number_format($team_stats['total_target']) ?></td>
+                                    <td><?= number_format($team_stats['total_achieved']) ?></td>
+                                    <td><?= number_format($team_stats['avg_production'], 1) ?></td>
+                                    <td><?= $team_stats['total_internal_errors'] ?></td>
+                                    <td><?= $team_stats['total_internal_errors'] ?></td>
+                                    <td><?= $team_stats['total_external_errors'] ?></td>
+                                    <td><?= $team_stats['total_external_errors'] ?></td>
+                                    <td><?= number_format($team_stats['avg_net_prod'], 1) ?></td>
+                                    <td><?= number_format($team_stats['avg_accuracy'], 2) ?>%</td>
+                                    <td></td>
+                                    <td></td>
                                 </tr>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="13" class="text-center py-4">
+                                    <td colspan="16" class="text-center py-4">
                                         <div class="text-muted">
                                             <i class="fas fa-clipboard-list fa-3x mb-3"></i>
                                             <h5>No production data available</h5>
@@ -664,32 +919,113 @@ foreach ($performance_data as &$emp) {
                 </div>
             </div>
         </div>
+
+        <!-- Performance Chart -->
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Performance Chart - <?= h($period_label . $selected_employee_label) ?></h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Performance Chart
+        $('#week_selector').change(function() {
+            var val = $(this).val();
+            if (val) {
+                var dates = val.split('|');
+                $('input[name="start_date"]').val(dates[0]);
+                $('input[name="end_date"]').val(dates[1]);
+                $('#month_selector').val('');
+                $('#year_selector').val('');
+                var selectedWeek = $(this).find('option:selected').data('week');
+                var selectedYear = $(this).find('option:selected').data('year');
+                if (selectedWeek) { $('#hidden_week').val(selectedWeek); }
+                if (selectedYear) { $('#hidden_year').val(selectedYear); }
+            }
+        });
+
+        $('#month_selector').change(function() {
+            var val = $(this).val();
+            if (val) {
+                var dates = val.split('|');
+                $('input[name="start_date"]').val(dates[0]);
+                $('input[name="end_date"]').val(dates[1]);
+                $('#week_selector').val('');
+                $('#year_selector').val('');
+                $('#hidden_week').val('');
+            }
+        });
+
+        $('#year_selector').change(function() {
+            var val = $(this).val();
+            if (val) {
+                var dates = val.split('|');
+                $('input[name="start_date"]').val(dates[0]);
+                $('input[name="end_date"]').val(dates[1]);
+                $('#week_selector').val('');
+                $('#month_selector').val('');
+                $('#hidden_week').val('');
+            }
+        });
+
+        const netProdData = <?= json_encode($chart_net_prod) ?>;
+        const accuracyData = <?= json_encode($chart_accuracy) ?>;
+        const allValues = [...netProdData, ...accuracyData].map(Number).filter(v => !isNaN(v));
+        const maxVal = allValues.length ? Math.max(...allValues) : 100;
+        const computedYMax = Math.max(120, Math.ceil((maxVal + 18) / 20) * 20);
+
+        const barTopLabelPlugin = {
+            id: 'barTopLabelPlugin',
+            afterDatasetsDraw(chart) {
+                const ctx = chart.ctx;
+                chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    const meta = chart.getDatasetMeta(datasetIndex);
+                    if (!meta.hidden) {
+                        meta.data.forEach((element, index) => {
+                            const val = dataset.data[index];
+                            if (val !== undefined && val !== null && !isNaN(val) && val > 0) {
+                                ctx.save();
+                                ctx.font = 'bold 11px sans-serif';
+                                ctx.fillStyle = '#1e293b';
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'bottom';
+                                ctx.fillText(val + '%', element.x, element.y - 3);
+                                ctx.restore();
+                            }
+                        });
+                    }
+                });
+            }
+        };
+
         const ctx = document.getElementById('performanceChart').getContext('2d');
         const performanceChart = new Chart(ctx, {
             type: 'bar',
+            plugins: [barTopLabelPlugin],
             data: {
                 labels: <?= json_encode($chart_labels) ?>,
                 datasets: [{
                     label: 'NET Prod %',
-                    data: <?= json_encode($chart_net_prod) ?>,
+                    data: netProdData,
                     backgroundColor: 'rgba(54, 162, 235, 0.7)',
                     borderColor: 'rgba(54, 162, 235, 1)',
                     borderWidth: 1,
                     yAxisID: 'y'
                 }, {
                     label: 'Accuracy %',
-                    data: <?= json_encode($chart_accuracy) ?>,
-                    backgroundColor: 'rgba(75, 192, 192, 0.7)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
+                    data: accuracyData,
+                    backgroundColor: '#198754',
+                    borderColor: '#146c43',
                     borderWidth: 1,
-                    type: 'line',
-                    yAxisID: 'y1'
+                    type: 'bar',
+                    yAxisID: 'y'
                 }]
             },
             options: {
@@ -704,22 +1040,13 @@ foreach ($performance_data as &$emp) {
                     },
                     y: {
                         beginAtZero: true,
-                        max: 120,
-                        title: {
-                            display: true,
-                            text: 'NET Prod %'
-                        }
-                    },
-                    y1: {
-                        beginAtZero: true,
-                        max: 120,
-                        position: 'right',
-                        title: {
-                            display: true,
-                            text: 'Accuracy %'
+                        max: computedYMax,
+                        ticks: {
+                            stepSize: 20
                         },
-                        grid: {
-                            drawOnChartArea: false
+                        title: {
+                            display: true,
+                            text: 'Percentage (%)'
                         }
                     }
                 },
@@ -729,7 +1056,7 @@ foreach ($performance_data as &$emp) {
                     },
                     title: {
                         display: true,
-                        text: 'Performance Comparison - Week <?= $week ?>, <?= $year ?>'
+                        text: <?= json_encode('Performance Comparison - ' . $period_label . $selected_employee_label) ?>
                     }
                 }
             }
