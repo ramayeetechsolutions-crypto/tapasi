@@ -556,6 +556,24 @@ if ($row = $result->fetch_assoc()) {
                 padding: 10px 2%;
             }
         }
+        @keyframes notifPulse {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
+            }
+            70% {
+                transform: scale(1.1);
+                box-shadow: 0 0 0 6px rgba(220, 53, 69, 0);
+            }
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+            }
+        }
+        .notif-badge-anim {
+            display: inline-block;
+            animation: notifPulse 1.6s ease-in-out infinite;
+        }
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
@@ -576,7 +594,7 @@ if ($row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'target_executive.php', 'teamleader_ot_approval.php', 'tl_production_entries.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'xml_weekly_report.php', 'error_entry_wk.php', 'error_entry_uq.php'];
+                $reportPages = ['client_report.php', 'team_summary.php', 'team_count_report.php', 'xml_weekly_report.php', 'error_entry_wk.php', 'error_entry_uq.php'];
                 $xmlPages = ['uq_summary.php', 'xml_clients.php', 'xml_unique_start.php', 'upload_xml.php'];
                 ?>
                 <ul class="nav-menu">
@@ -660,13 +678,13 @@ if ($row = $result->fetch_assoc()) {
                     }
                     ?>
                   <li>
-                        <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a>
+                        <a href="#" class="<?= in_array($currentPage, $employeePages) ? 'active' : '' ?>"><i class="fas fa-user-tie"></i> Employee<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1 notif-badge-anim" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a>
                         <ul class="nav-dropdown">
                             <?php if ($is_tl): ?>
                                 <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
                                 <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
                                 <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approvals</a></li>
-                                <li><a href="tl_production_entries.php" class="<?= $currentPage === 'tl_production_entries.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-check"></i> Production Request<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a></li>
+                                <li><a href="tl_production_entries.php" class="<?= $currentPage === 'tl_production_entries.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-check"></i> Production Request<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1 notif-badge-anim" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a></li>
                             <?php else: ?>
                                 <li><a href="target_executive.php" class="<?= $currentPage === 'target_executive.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Production Entry</a></li>
                             <?php endif; ?>
@@ -765,6 +783,7 @@ if ($row = $result->fetch_assoc()) {
                         <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Reports</a>
                         <ul class="nav-dropdown">
                             <li><a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
+                            <li><a href="team_summary.php" class="<?= $currentPage === 'team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
                             <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Production Report</a></li>
                             <?php if ($is_tl): ?>
                             <li><a href="xml_weekly_report.php"><i class="fas fa-file-alt"></i> Meeting Report</a></li>

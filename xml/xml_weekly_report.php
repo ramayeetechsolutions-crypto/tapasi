@@ -752,9 +752,19 @@ if (!empty($employee_id)) {
         .stat-card i { color: #ffffff !important; }
         .filter-box { background-color: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); }
         /* ADDED: Scrollable container for the table */
+        .table-container {
+            width: 100%;
+            position: relative;
+            background: #ffffff;
+        }
+
         .table-responsive {
-            max-height: 65vh; /* Sets height so table scrolls internally */
-            overflow-y: auto;
+            width: 100%;
+            max-height: 70vh !important;
+            overflow-y: auto !important;
+            overflow-x: auto !important;
+            position: relative !important;
+            -webkit-overflow-scrolling: touch;
         }
 
         .table {
@@ -764,26 +774,28 @@ if (!empty($employee_id)) {
             margin-bottom: 0 !important;
         }
 
+        .table thead {
+            position: static !important;
+        }
+
         .table th,
         .table thead th,
         .table-responsive .table thead th {
-            background-color: var(--ash, #5e6b77) !important;
-            font-weight: bold !important;
-            font-size: 0.68rem !important;
-            text-transform: uppercase !important;
-            letter-spacing: 0.01em !important;
-            color: white !important;
-            padding: 0.4rem 0.2rem !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-top: 1px solid #dee2e6 !important;
-            white-space: normal !important;
-            line-height: 1.15 !important;
-            text-align: center !important;
-            vertical-align: middle !important;
-            /* ADDED: Sticky properties to freeze the header */
+            background-color: #5e6b77 !important;
+            color: #ffffff !important;
             position: sticky !important;
             top: 0 !important;
-            z-index: 10 !important;
+            z-index: 100 !important;
+            border: 1px solid #4f5a64 !important;
+            vertical-align: middle !important;
+            text-align: center !important;
+            padding: 8px 6px !important;
+            font-size: 0.8rem !important;
+            font-weight: 600 !important;
+            line-height: 1.2 !important;
+            text-transform: uppercase !important;
+            white-space: normal !important;
+            box-sizing: border-box !important;
         }
 
         .table td,
@@ -1029,9 +1041,10 @@ if (!empty($employee_id)) {
             <div class="card-header bg-secondary text-white">
                 <h5 class="mb-0"><i class="fas fa-table me-2"></i>Production Details</h5>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
+                <div class="table-container">
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover">
+                    <table class="table table-bordered table-striped align-middle mb-0">
                         <thead>
                             <tr>
                                 <th class="sticky-col-1">S.No</th>
@@ -1134,6 +1147,7 @@ if (!empty($employee_id)) {
                             <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
                 </div>
             </div>
         </div>
