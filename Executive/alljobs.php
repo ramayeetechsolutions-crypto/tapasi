@@ -1174,7 +1174,6 @@ require 'header.php';
                             <th>Images</th>
                             <th>Tables</th>
                             <th>Process</th>
-                            <th>Due Date</th>
                             <th>CE Status</th>
                             <th>Word Count</th>
                             <th>WC-ExRef</th>
@@ -1183,6 +1182,7 @@ require 'header.php';
                             <th>FQA Status</th>
                             <th>LE Assignment</th>
                             <th>LE-QC Assignment</th>
+                            <th>Due Date</th>
                             <th>Status</th>
                             <th>Moved</th>
                             <th>Priority</th>
@@ -1261,18 +1261,6 @@ require 'header.php';
                                     </td>
                                     <td>
                                         <span class="badge bg-secondary"><?= h($row['process'] ?? 'N/A') ?></span>
-                                    </td>
-                                    <td>
-                                        <?php 
-                                        $due = $row['due_date_le'] ?? $row['job_due_date'] ?? $row['due_date'] ?? '';
-                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
-                                        ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
-                                                <?= formatDate($due, 'd M') ?>
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
                                     </td>
                                     <!-- CE Status -->
                                     <!-- CE Status -->
@@ -1488,6 +1476,20 @@ require 'header.php';
                                     </td>
                                 
                                 
+                                    <!-- Due Date -->
+                                    <td>
+                                        <?php 
+                                        $due = $row['due_date_le'] ?? $row['job_due_date'] ?? $row['due_date'] ?? '';
+                                        if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
+                                        ?>
+                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                                <?= formatDate($due, 'd M') ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
+                                    </td>
+
                                     <!-- Status Button Column -->
                                     <td>
                                         <?php $sb_val = $row['status_button'] ?? ''; ?>
