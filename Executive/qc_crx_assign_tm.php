@@ -221,11 +221,58 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_to_report') {
     $stmt->bind_param("i", $qc_id);
     if ($stmt->execute()) {
         $stmt->close();
-        if ($job_id > 0) {
-            $mysqli->query("UPDATE qc_crx SET is_moved = 1, last_updated = NOW() WHERE job_id = $job_id");
-            // Also ensure if pag_crx_stage is complete, pag table is marked completed
-            $c_res = $mysqli->query("SELECT pag_crx_stage, pag_crx_assigned_to, pag_crx_start_time, pag_crx_end_time FROM qc_crx WHERE id = $qc_id");
-            if ($c_row = $c_res->fetch_assoc()) {
+        $c_res = $mysqli->query("SELECT * FROM qc_crx WHERE id = $qc_id");
+        $c_row = $c_res ? $c_res->fetch_assoc() : null;
+        $jid = $job_id > 0 ? $job_id : (int)($c_row['job_id'] ?? 0);
+
+        if ($jid > 0) {
+            $mysqli->query("UPDATE qc_crx SET is_moved = 1, last_updated = NOW() WHERE job_id = $jid");
+            if ($c_row) {
+                // Sync qc_crx details to qc table for Input & Output sheet
+                $q_tm = $c_row['assigned_to_qc'] ?? '';
+                $q_st = !empty($c_row['qc_start_time']) ? $c_row['qc_start_time'] : null;
+                $q_et = !empty($c_row['qc_end_time']) ? $c_row['qc_end_time'] : null;
+                $q_dt = (!empty($c_row['qc_date']) && $c_row['qc_date'] !== '0000-00-00 00:00:00') ? $c_row['qc_date'] : null;
+                $q_disp = (!empty($c_row['dispatch_date']) && $c_row['dispatch_date'] !== '0000-00-00') ? $c_row['dispatch_date'] : null;
+                $q_up = $c_row['upload_by'] ?? '';
+                $q_path = $c_row['path'] ?? '';
+                $q_pri = $c_row['priority'] ?? '';
+
+                $chk_qc = $mysqli->query("SELECT id FROM qc WHERE job_id = $jid LIMIT 1");
+                if ($chk_qc && $chk_qc->num_rows > 0) {
+                    $u_qc = $mysqli->prepare("UPDATE qc SET status = 'Completed', is_moved = 1, assigned_to_qc = COALESCE(NULLIF(?, ''), assigned_to_qc), qc_start_time = COALESCE(?, qc_start_time), qc_end_time = COALESCE(?, qc_end_time), qc_date = COALESCE(qc_date, ?, NOW()), dispatch_date = COALESCE(?, dispatch_date), upload_by = COALESCE(NULLIF(?, ''), upload_by), path = COALESCE(NULLIF(?, ''), path), priority = COALESCE(NULLIF(?, ''), priority), last_updated = NOW() WHERE job_id = ?");
+                    if ($u_qc) {
+                        $u_qc->bind_param("ssssssssi", $q_tm, $q_st, $q_et, $q_dt, $q_disp, $q_up, $q_path, $q_pri, $jid);
+                        $u_qc->execute();
+                        $u_qc->close();
+                    }
+                } else {
+                    $i_qc = $mysqli->prepare("INSERT INTO qc (job_id, status, is_moved, assigned_to_qc, qc_start_time, qc_end_time, qc_date, dispatch_date, upload_by, path, priority, created_at, last_updated) VALUES (?, 'Completed', 1, ?, ?, ?, COALESCE(?, NOW()), ?, ?, ?, ?, NOW(), NOW())");
+                    if ($i_qc) {
+                        $i_qc->bind_param("issssssss", $jid, $q_tm, $q_st, $q_et, $q_dt, $q_disp, $q_up, $q_path, $q_pri);
+                        $i_qc->execute();
+                        $i_qc->close();
+                    }
+                }
+
+                if ($q_disp !== null) {
+                    $u_jd = $mysqli->prepare("UPDATE jobs SET dispatch_date = ? WHERE job_id = ?");
+                    if ($u_jd) {
+                        $u_jd->bind_param("si", $q_disp, $jid);
+                        $u_jd->execute();
+                        $u_jd->close();
+                    }
+                }
+                if ($q_path !== '') {
+                    $u_jp = $mysqli->prepare("UPDATE jobs SET file_path = ? WHERE job_id = ?");
+                    if ($u_jp) {
+                        $u_jp->bind_param("si", $q_path, $jid);
+                        $u_jp->execute();
+                        $u_jp->close();
+                    }
+                }
+
+                // Also ensure if pag_crx_stage is complete, pag table is marked completed
                 if (in_array($c_row['pag_crx_stage'], ['PAG_CRX_Compelete', 'Completed', 'Done'])) {
                     $ptm = $c_row['pag_crx_assigned_to'] ?? '';
                     $st = $c_row['pag_crx_start_time'] ?? null;
@@ -243,9 +290,9 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_to_report') {
                         img_start_time = IF(img_start_time IS NULL, $st_sql, img_start_time),
                         img_end_time = IF(img_end_time IS NULL, $et_sql, img_end_time),
                         last_updated = NOW() 
-                    WHERE job_id = $job_id");
+                    WHERE job_id = $jid");
                     if (!empty($ptm)) {
-                        $mysqli->query("UPDATE jobs SET assigned_pag = '$ptm' WHERE job_id = $job_id");
+                        $mysqli->query("UPDATE jobs SET assigned_pag = '$ptm' WHERE job_id = $jid");
                     }
                 }
             }

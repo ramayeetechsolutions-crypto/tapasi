@@ -344,10 +344,36 @@ if ($to_date) {
 // Build WHERE SQL
 $where_sql = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
 
+$qc_crx_join_sql = $has_qc_crx
+    ? "LEFT JOIN (
+        SELECT q1.*
+        FROM qc_crx q1
+        INNER JOIN (SELECT job_id, MAX(id) AS max_id FROM qc_crx GROUP BY job_id) q2 ON q1.id = q2.max_id
+    ) qcr ON qcr.job_id = j.job_id"
+    : "";
+$qc_crx_dispatch_expr = $has_qc_crx
+    ? "COALESCE(CASE WHEN YEAR(qcr.dispatch_date) > 0 THEN qcr.dispatch_date END, CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END)"
+    : "COALESCE(CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END)";
+$qc_crx_date_expr = $has_qc_crx
+    ? "COALESCE(CASE WHEN YEAR(qcr.qc_date) > 0 THEN qcr.qc_date END, qc.qc_date)"
+    : "qc.qc_date";
+$qc_crx_status_expr = $has_qc_crx
+    ? "COALESCE(NULLIF(TRIM(qc.status), ''), NULLIF(TRIM(qcr.status), ''), CASE WHEN qcr.is_moved = 1 OR qcr.qc_crx_stage = 'Moved' THEN 'Completed' END)"
+    : "qc.status";
+$qc_crx_assigned_expr = $has_qc_crx
+    ? "COALESCE(NULLIF(TRIM(qcr.assigned_to_qc), ''), NULLIF(TRIM(qc.assigned_to_qc), ''))"
+    : "qc.assigned_to_qc";
+$qc_crx_upload_expr = $has_qc_crx
+    ? "COALESCE(NULLIF(TRIM(qcr.upload_by), ''), NULLIF(TRIM(qc.upload_by), ''))"
+    : "qc.upload_by";
+$qc_crx_last_upd_expr = $has_qc_crx
+    ? "COALESCE(CASE WHEN YEAR(qcr.last_updated) > 0 THEN qcr.last_updated END, qc.last_updated)"
+    : "qc.last_updated";
+
 // Main query - updated to include dispatch_date from jobs and data from job_uploads
 $sql = "SELECT 
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal_issue, j.article,
-    jm.job_name AS process, qc.dispatch_date, j.file_path as jfile_path, j.assigned_to, j.assigned_ce, j.assigned_pag,
+    jm.job_name AS process, $qc_crx_dispatch_expr AS dispatch_date, j.file_path as jfile_path, j.assigned_to, j.assigned_ce, j.assigned_pag,
     j.h_ce, j.h_le, j.h_ts, j.h_qc,
     ce.eq as ce_eq, ce.ref as ce_ref, ce.images as ce_images, ce.tables_count as ce_tables,
     ce.ce_date, ce.done_by AS ce_done_by, ce.status AS ce_status, ce.assigned_to_content, ce.last_updated AS ce_last_updated,
@@ -355,9 +381,9 @@ $sql = "SELECT
     le.last_updated AS le_moved_date, le.assigned_to_le, le.assigned_to_le_qc, le.status_button AS le_status_button,
     le.eq AS le_eq, le.images AS le_images, le.tables_count AS le_tables,
     pag.pag_date, pag.done_by AS pag_done_by, pag.status AS pag_status, pag.assigned_to_pag, pag.last_updated AS pag_last_updated,
-    qc.qc_date, qc.done_by AS qc_done_by, qc.status AS qc_status, qc.assigned_to_qc, qc.upload_by AS qc_upload_by, qc.last_updated AS qc_last_updated,
+    $qc_crx_date_expr AS qc_date, qc.done_by AS qc_done_by, $qc_crx_status_expr AS qc_status, $qc_crx_assigned_expr AS assigned_to_qc, $qc_crx_upload_expr AS qc_upload_by, $qc_crx_last_upd_expr AS qc_last_updated,
     pag.eq AS pag_eq, pag.pages, pag.images, pag.tables_count, j.due_date, qc.rtat, qc.atat,
-    ju.upload_date, COALESCE(qc.upload_by, ju.upload_by) AS upload_by, ju.file_path,
+    ju.upload_date, COALESCE($qc_crx_upload_expr, ju.upload_by) AS upload_by, ju.file_path,
     COALESCE($qc_crx_path_expr, NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS display_path
 
 FROM jobs j
@@ -368,6 +394,7 @@ LEFT JOIN ce  ON ce.job_id=j.job_id
 LEFT JOIN le  ON le.job_id=j.job_id
 LEFT JOIN pag ON pag.job_id=j.job_id
 LEFT JOIN qc  ON qc.job_id=j.job_id
+$qc_crx_join_sql
 
 -- Join with job_uploads table to get upload information
 LEFT JOIN (
