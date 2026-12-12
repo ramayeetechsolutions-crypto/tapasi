@@ -21,9 +21,9 @@ if (!function_exists('getMeetingProcessProduction')) {
             return (float)($row['total_prod'] ?? 0);
         };
 
-        // 1. TS / PAG
+        // 1. TS / PAG (Pages + TS_FQA + PAG_CRX)
         if (in_array($proc, ['PAG', 'TS', 'PAGINATOR-TS'], true)) {
-            return $runSum(
+            $ts_pages = $runSum(
                 "SELECT COALESCE(SUM(CAST(p.pages AS UNSIGNED)), 0) AS total_prod
                  FROM jobs j
                  LEFT JOIN pag p ON j.job_id = p.job_id
@@ -32,9 +32,27 @@ if (!function_exists('getMeetingProcessProduction')) {
                    AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?",
                 "sssss", $emp, $emp, $emp, $from, $to
             );
+            $ts_fqa = $runSum(
+                "SELECT COALESCE(SUM(CAST(p.ts_fqa_count AS UNSIGNED)), 0) AS total_prod
+                 FROM pag p
+                 WHERE p.assigned_to_ts_fqa = ?
+                   AND p.ts_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
+                   AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?",
+                "sss", $emp, $from, $to
+            );
+            $pag_crx = $runSum(
+                "SELECT COALESCE(SUM(CAST(crx.pag_crx_count AS UNSIGNED)), 0) AS total_prod
+                 FROM jobs j
+                 JOIN qc_crx crx ON j.job_id = crx.job_id
+                 WHERE crx.pag_crx_assigned_to = ?
+                   AND crx.pag_crx_stage IN ('PAG_CRX_Compelete', 'PAG_CRX_Complete', 'Completed', 'Done')
+                   AND DATE(COALESCE(crx.last_updated, crx.created_at, crx.qc_date, j.job_date)) BETWEEN ? AND ?",
+                "sss", $emp, $from, $to
+            );
+            return $ts_pages + $ts_fqa + $pag_crx;
         }
 
-        // 2. TAB/IMG & Table-CE
+        // 2. TAB/IMG & Table-CE (Table + Table_FQA)
         if (in_array($proc, ['TAB/IMG', 'TAB', 'TABLE-CE', 'TABLE'], true)) {
             $pag_tbl = $runSum(
                 "SELECT COALESCE(SUM(CAST(p.tables_count AS UNSIGNED)), 0) AS total_prod
@@ -44,7 +62,16 @@ if (!function_exists('getMeetingProcessProduction')) {
                    AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?",
                 "sss", $emp, $from, $to
             );
-            if ($proc === 'TABLE-CE' && $pag_tbl == 0) {
+            $pag_tbl_fqa = $runSum(
+                "SELECT COALESCE(SUM(CAST(p.table_fqa_count AS UNSIGNED)), 0) AS total_prod
+                 FROM pag p
+                 WHERE p.assigned_to_table_fqa = ?
+                   AND p.table_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
+                   AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?",
+                "sss", $emp, $from, $to
+            );
+            $total_tbl = $pag_tbl + $pag_tbl_fqa;
+            if ($proc === 'TABLE-CE' && $total_tbl == 0) {
                 $ce_tbl = $runSum(
                     "SELECT COALESCE(SUM(CAST(c.tables_count AS UNSIGNED)), 0) AS total_prod
                      FROM ce c
@@ -55,7 +82,7 @@ if (!function_exists('getMeetingProcessProduction')) {
                 );
                 return $ce_tbl;
             }
-            return $pag_tbl;
+            return $total_tbl;
         }
 
         // 3. PRE-PAG (Word Process)
@@ -82,9 +109,9 @@ if (!function_exists('getMeetingProcessProduction')) {
             );
         }
 
-        // 5. QC & QC/PAG
+        // 5. QC & QC/PAG (QC + QC_FQA)
         if (in_array($proc, ['QC', 'QC/PAG'], true)) {
-            return $runSum(
+            $qc_pages = $runSum(
                 "SELECT COALESCE(SUM(CAST(p.pages AS UNSIGNED)), 0) AS total_prod
                  FROM jobs j
                  JOIN qc q ON j.job_id = q.job_id
@@ -94,6 +121,17 @@ if (!function_exists('getMeetingProcessProduction')) {
                    AND DATE(COALESCE(q.qc_date, q.last_updated, j.job_date)) BETWEEN ? AND ?",
                 "ssss", $emp, $emp, $from, $to
             );
+            $qc_fqa_pages = $runSum(
+                "SELECT COALESCE(SUM(CAST(p.pages AS UNSIGNED)), 0) AS total_prod
+                 FROM jobs j
+                 JOIN qc q ON j.job_id = q.job_id
+                 LEFT JOIN pag p ON j.job_id = p.job_id
+                 WHERE q.assigned_to_qc_fqa = ?
+                   AND q.qc_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed', 'Done')
+                   AND DATE(COALESCE(q.qc_date, q.last_updated, j.job_date)) BETWEEN ? AND ?",
+                "sss", $emp, $from, $to
+            );
+            return $qc_pages + $qc_fqa_pages;
         }
 
         // 6. QC_FQA
