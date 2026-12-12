@@ -458,6 +458,57 @@ if ($result && $row = $result->fetch_assoc()) {
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
     <script>document.documentElement.classList.add('erp-unified-font-portal', 'tl-portal');</script>
     <style>
+        @keyframes meetingFadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        html.meeting-page-ui .page-title-container,
+        html.meeting-page-ui .card,
+        html.meeting-page-ui .chart-card,
+        html.meeting-page-ui .table-container,
+        html.meeting-page-ui .stats-card,
+        html.meeting-page-ui .stat-card,
+        html.meeting-page-ui .sys-kpi-card,
+        html.meeting-page-ui .meeting-kpi-card {
+            animation: meetingFadeUp 0.35s ease both;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+        }
+        html.meeting-page-ui .meeting-kpi-card:nth-child(2) { animation-delay: 0.06s; }
+        html.meeting-page-ui .meeting-kpi-card:nth-child(3) { animation-delay: 0.12s; }
+        html.meeting-page-ui .meeting-kpi-card:nth-child(4) { animation-delay: 0.18s; }
+        html.meeting-page-ui .chart-card:hover,
+        html.meeting-page-ui .stats-card:hover,
+        html.meeting-page-ui .stat-card:hover,
+        html.meeting-page-ui .sys-kpi-card:hover,
+        html.meeting-page-ui .meeting-kpi-card:hover {
+            transform: translateY(-5px) !important;
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14) !important;
+        }
+        html.meeting-page-ui .meeting-kpi-icon {
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        html.meeting-page-ui .meeting-kpi-card:hover .meeting-kpi-icon {
+            transform: scale(1.1) rotate(3deg) !important;
+        }
+        html.meeting-page-ui .card:hover {
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09) !important;
+        }
+        html.meeting-page-ui .btn {
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        html.meeting-page-ui .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+        }
+        html.meeting-page-ui table tbody tr td {
+            transition: background-color 0.15s ease;
+        }
+        html.meeting-page-ui table tbody tr:hover td:not(.sticky-assign-col) {
+            background-color: #f1f5f9 !important;
+        }
+    </style>
+    <script>if (/meeting/i.test(window.location.pathname)) document.documentElement.classList.add('meeting-page-ui');</script>
+    <style>
         .table-sticky-assign th.sticky-article-col {
             position: sticky !important;
             top: 0 !important;

@@ -937,9 +937,9 @@ require 'header.php';
     <div class="container-fluid px-4">
 
         <!-- Statistics Cards -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-2">
-                <div class="stats-card card-total">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+            <div class="col">
+                <div class="stats-card card-total h-100">
                     <div class="stats-icon total">
                         <i class="fas fa-clipboard-list"></i>
                     </div>
@@ -949,8 +949,8 @@ require 'header.php';
                     </div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="stats-card card-need">
+            <div class="col">
+                <div class="stats-card card-need h-100">
                     <div class="stats-icon need">
                         <i class="fas fa-hourglass-start"></i>
                     </div>
@@ -960,8 +960,8 @@ require 'header.php';
                     </div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="stats-card card-progress">
+            <div class="col">
+                <div class="stats-card card-progress h-100">
                     <div class="stats-icon progress">
                         <i class="fas fa-spinner"></i>
                     </div>
@@ -971,8 +971,8 @@ require 'header.php';
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-pag">
+            <div class="col">
+                <div class="stats-card card-pag h-100">
                     <div class="stats-icon pag">
                         <i class="fas fa-file-pdf"></i>
                     </div>
@@ -982,8 +982,8 @@ require 'header.php';
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-images">
+            <div class="col">
+                <div class="stats-card card-images h-100">
                     <div class="stats-icon images">
                         <i class="fas fa-image"></i>
                     </div>
