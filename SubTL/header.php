@@ -783,6 +783,11 @@ if ($result && $row = $result->fetch_assoc()) {
                         </a>
                         <ul class="nav-dropdown">
                             <li>
+                                <a href="change_password.php">
+                                    <i class="fas fa-key"></i> Change Password
+                                </a>
+                            </li>
+                            <li>
                                 <a href="../logout.php">
                                     <i class="fas fa-sign-out-alt"></i> Logout
                                 </a>

@@ -1137,6 +1137,7 @@ if ($row = $result->fetch_assoc()) {
                      <li>
                         <a href="#"><i class="fas fa-star"></i> TL- <?php echo $_SESSION["username"]?></a>
                         <ul class="nav-dropdown">
+                            <li><a href="change_password.php"><i class="fas fa-key"></i> Change Password</a></li>
                             <?php if ($_SESSION["username"]=='TPS002') {?>
                             <li><a href="switch_tm.php"><i class="fas fa-list"></i> Switch to TL</a></li>
                             <?php }?>
