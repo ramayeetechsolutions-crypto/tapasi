@@ -599,10 +599,10 @@ if ($row = $result->fetch_assoc()) {
                 ?>
                 <ul class="nav-menu">
                     <li>
-                        <a href="#" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                        <a href="#" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php', 'wk_dashboard.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
                         <ul class="nav-dropdown">
                             <li><a href="dashboard_tl.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> UQ Dashboard</a></li>
-                            <li><a href="#"><i class="fas fa-tachometer-alt"></i> WK Dashboard</a></li>
+                            <li><a href="wk_dashboard.php" class="<?php echo $currentPage === 'wk_dashboard.php' ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> WK Dashboard</a></li>
                         </ul>
                     </li>
 
@@ -743,8 +743,8 @@ if ($row = $result->fetch_assoc()) {
                                 </a>
                                 <ul class="nav-sub-dropdown">
                                     <li>
-                                        <a href="#">
-                                            <i class="fas fa-sitemap"></i> WK Process
+                                        <a href="wk_jats_process.php" class="<?= $currentPage === 'wk_jats_process.php' ? 'active' : '' ?>">
+                                            <i class="fas fa-sitemap"></i> WK JATS Process
                                         </a>
                                     </li>
                                     <li>
