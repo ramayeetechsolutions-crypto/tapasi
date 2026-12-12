@@ -39,7 +39,7 @@ function getClients($mysqli) {
         $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
     }
     $clients =[];
-    $sql = "SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common') ORDER BY team_client_name";
+    $sql = "SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('XML', 'Common', 'UQ & XML') ORDER BY team_client_name";
     $result = $mysqli->query($sql);
     if ($result) {
         while ($row = $result->fetch_assoc()) {
