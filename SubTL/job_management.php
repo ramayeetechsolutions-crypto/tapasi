@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || 
@@ -577,13 +577,40 @@ if ($results->num_rows > 0) {
 <!-- Global Tapasi Stylesheet -->
 <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
 <style>
+@keyframes ioFadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ioCardBounce {
+    0%   { transform: translateY(0); }
+    40%  { transform: translateY(-6px); }
+    70%  { transform: translateY(-2px); }
+    100% { transform: translateY(-4px); }
+}
 .team-summary-box {
     background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
     padding: 8px 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    animation: ioFadeUp 0.35s ease both;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.team-summary-box:hover {
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 .team-summary-title { font-size: 0.78rem; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
 .mini-kpi {
     border-radius: 7px; color: #fff; padding: 5px 6px; text-align: center;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    cursor: pointer;
+}
+.mini-kpi:hover {
+    animation: ioCardBounce 0.45s ease-in-out forwards;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14);
+}
+.mini-kpi .kpi-icon {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mini-kpi:hover .kpi-icon {
+    transform: scale(1.12) rotate(3deg);
 }
 .mini-kpi .count { font-size: 1.05rem; font-weight: 700; line-height: 1.1; }
 .mini-kpi .label { font-size: 0.66rem; opacity: 0.92; white-space: nowrap; }

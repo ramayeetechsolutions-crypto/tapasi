@@ -7392,8 +7392,8 @@ html.tl-portal body .mini-kpi {
 }
 
 html.tl-portal body .mini-kpi:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1) !important;
+    animation: salesCardBounce 0.45s ease-in-out forwards !important;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14) !important;
 }
 
 html.tl-portal body .mini-kpi .kpi-icon {

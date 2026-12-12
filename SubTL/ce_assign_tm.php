@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -1763,20 +1763,18 @@ require 'header.php';
                                                 $ce_badge_cls = 'in-progress'; // Purple
                                             }
                                         ?>
+                                        <?php $ce_emp_suffix = !empty($row['assigned_to_content']) ? ' (' . h($row['assigned_to_content']) . ')' : ''; ?>
                                         <div class="mb-1">
-                                            <select class="form-select form-select-sm p-0 px-1" 
-                                                    style="font-size: 11px; width: 130px; height: 22px; border-color: #ccc; background-color: #f9f9f9;" 
+                                            <select class="form-select form-select-sm p-0 px-2" 
+                                                    style="font-size: 11px; width: 100%; min-width: 155px; height: 24px; border-color: #ccc; background-color: #f9f9f9;" 
                                                     data-prev="<?= h($ce_curr_status) ?>" onchange="updateStatus(<?= $row['id'] ?>, 'ce', this.value, this)">
                                                 <option value="Need to Assign" <?= ($ce_curr_status == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                                <option value="In Progress" <?= ($ce_curr_status == 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                                <option value="Completed" <?= ($ce_curr_status == 'Completed') ? 'selected' : '' ?>>Completed</option>
+                                                <option value="In Progress" <?= ($ce_curr_status == 'In Progress') ? 'selected' : '' ?>>In Progress<?= $ce_emp_suffix ?></option>
+                                                <option value="Completed" <?= ($ce_curr_status == 'Completed') ? 'selected' : '' ?>>Completed<?= $ce_emp_suffix ?></option>
                                             </select>
                                         </div>
 
                                         <?php if (!empty($row['assigned_to_content'])): ?>
-                                            <div class="tm-badge <?= $ce_badge_cls ?> mb-1" title="CE TM">
-                                                <i class="fas <?= $ce_icon ?>"></i> <?= h($row['assigned_to_content']) ?>
-                                            </div>
                                             <small class="text-muted d-block mb-1">
                                                 <?php foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_content']) { echo h($tm['employee_name']); break; } } ?>
                                             </small>

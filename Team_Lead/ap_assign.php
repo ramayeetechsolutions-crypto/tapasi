@@ -703,33 +703,33 @@ require 'header.php';
 
     <div class="container-fluid px-4">
         <!-- Stats Row (Exact 5-Card Palette from WK TS Assign) -->
-        <div class="row g-3 mb-3">
-            <div class="col-md-2">
-                <div class="stats-card card-total">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-3">
+            <div class="col">
+                <div class="stats-card card-total h-100">
                     <div class="stats-icon text-primary"><i class="fas fa-list"></i></div>
                     <div><h4 class="mb-0 fw-bold"><?= $stats['total'] ?? 0 ?></h4><small class="text-muted">Total Pending</small></div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="stats-card card-need">
+            <div class="col">
+                <div class="stats-card card-need h-100">
                     <div class="stats-icon text-warning"><i class="fas fa-hourglass-start"></i></div>
                     <div><h4 class="mb-0 fw-bold"><?= $stats['need_assign'] ?? 0 ?></h4><small class="text-muted">Need to Assign</small></div>
                 </div>
             </div>
-            <div class="col-md-2">
-                <div class="stats-card card-progress">
+            <div class="col">
+                <div class="stats-card card-progress h-100">
                     <div class="stats-icon text-info"><i class="fas fa-spinner"></i></div>
                     <div><h4 class="mb-0 fw-bold"><?= $stats['in_progress'] ?? 0 ?></h4><small class="text-muted">In Progress</small></div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-content">
+            <div class="col">
+                <div class="stats-card card-content h-100">
                     <div class="stats-icon text-success"><i class="fas fa-user-check"></i></div>
                     <div><h4 class="mb-0 fw-bold"><?= $stats['process_assigned'] ?? 0 ?></h4><small class="text-muted">Process Assigned</small></div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-images">
+            <div class="col">
+                <div class="stats-card card-images h-100">
                     <div class="stats-icon text-purple" style="color: #a21caf;"><i class="fas fa-check-double"></i></div>
                     <div><h4 class="mb-0 fw-bold"><?= $stats['supplements_assigned'] ?? 0 ?></h4><small class="text-muted">Supplements Assigned</small></div>
                 </div>

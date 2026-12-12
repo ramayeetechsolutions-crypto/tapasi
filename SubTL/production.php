@@ -489,16 +489,48 @@ unset($m);
         #productionTable thead th.sticky-col { z-index: 250 !important; top: 0 !important; background-color: #6c757d !important; --bs-table-bg: #6c757d !important; }
         #productionTable thead th.sticky-col.th-leave { background-color: #b91c1c !important; --bs-table-bg: #b91c1c !important; }
         #productionTable thead th.sticky-col.th-total-p { background-color: #475569 !important; --bs-table-bg: #475569 !important; border-right: 2px solid #94a3b8 !important; box-shadow: 3px 0 6px rgba(15, 23, 42, 0.12); }
+        @keyframes prodFadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes prodCardBounce {
+            0%   { transform: translateY(0); }
+            40%  { transform: translateY(-7px); }
+            70%  { transform: translateY(-2px); }
+            100% { transform: translateY(-5px); }
+        }
+        .page-title-container { animation: prodFadeUp 0.3s ease both; }
+        .card { animation: prodFadeUp 0.38s ease both; transition: box-shadow 0.25s ease; }
         .prod-kpi-card {
             background: #ffffff; border-radius: 12px; padding: 14px 18px;
             border: 1px solid #e2e8f0; border-left: 4px solid var(--kpi-accent, #4361ee);
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
             display: flex; align-items: center; gap: 14px; height: 100%;
+            animation: prodFadeUp 0.35s ease both;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+        }
+        .prod-kpi-card.kpi-blue    { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border-color: #c7d2fe; border-left-color: #4361ee; }
+        .prod-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-color: #a7f3d0; border-left-color: #10b981; animation-delay: 0.06s; }
+        .prod-kpi-card.kpi-amber   { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-color: #fde68a; border-left-color: #f59e0b; animation-delay: 0.12s; }
+        .prod-kpi-card.kpi-rose    { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border-color: #fecaca; border-left-color: #ef4444; animation-delay: 0.18s; }
+        .prod-kpi-card:hover {
+            animation: prodCardBounce 0.45s ease-in-out forwards;
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
         }
         .prod-kpi-icon {
             width: 42px; height: 42px; border-radius: 10px;
             display: flex; align-items: center; justify-content: center;
             color: #fff; font-size: 16px; flex-shrink: 0;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .prod-kpi-card:hover .prod-kpi-icon {
+            transform: scale(1.1) rotate(3deg);
+        }
+        #productionTable tbody tr td {
+            transition: background-color 0.15s ease;
+        }
+        #productionTable tbody tr:hover td:not(.sticky-col):not(.td-week):not(.cell-leave):not(.cell-leave-cl) {
+            background-color: #f1f5f9 !important;
         }
     </style>
 </head>
@@ -532,7 +564,7 @@ unset($m);
     ?>
     <div class="row g-3 mb-3">
         <div class="col-sm-6 col-lg-3">
-            <div class="prod-kpi-card" style="--kpi-accent:#4361ee;">
+            <div class="prod-kpi-card kpi-blue" style="--kpi-accent:#4361ee;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#4361ee,#3f37c9);"><i class="fas fa-users"></i></div>
                 <div>
                     <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Active Members</div>
@@ -541,7 +573,7 @@ unset($m);
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
-            <div class="prod-kpi-card" style="--kpi-accent:#10b981;">
+            <div class="prod-kpi-card kpi-emerald" style="--kpi-accent:#10b981;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i class="fas fa-chart-line"></i></div>
                 <div>
                     <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Total Points</div>
@@ -550,7 +582,7 @@ unset($m);
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
-            <div class="prod-kpi-card" style="--kpi-accent:#f59e0b;">
+            <div class="prod-kpi-card kpi-amber" style="--kpi-accent:#f59e0b;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fas fa-trophy"></i></div>
                 <div class="min-w-0">
                     <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Top Performer</div>
@@ -560,7 +592,7 @@ unset($m);
             </div>
         </div>
         <div class="col-sm-6 col-lg-3">
-            <div class="prod-kpi-card" style="--kpi-accent:#ef4444;">
+            <div class="prod-kpi-card kpi-rose" style="--kpi-accent:#ef4444;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);"><i class="fas fa-calendar-minus"></i></div>
                 <div>
                     <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Leave Days</div>
