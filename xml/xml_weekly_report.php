@@ -673,7 +673,7 @@ if ($start_m_d === '04-01' && $end_m_d === '03-31' && $end_y === ($start_y + 1))
     } else {
         // 4. Week
         if (!empty($week)) {
-            $period_label = "Week {$week}, {$year}";
+            $period_label = "Week {$week} (" . date('d-M-y', strtotime($start_date)) . " to " . date('d-M-y', strtotime($end_date)) . ")";
         } else {
             $period_label = date('d-M-Y', strtotime($start_date)) . ' to ' . date('d-M-Y', strtotime($end_date));
         }

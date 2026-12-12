@@ -202,16 +202,17 @@ $emp_by_username = []; // lower(username) => ['username' => ..., 'name' => ...]
 $emp_by_name     = []; // lower(name)     => ['username' => ..., 'name' => ...]
 $members_data    = []; // pre-seeded with all active team members under reporting_manager
 
-$st_emp = $mysqli->prepare("SELECT employee_username, employee_name FROM employee_master WHERE reporting_manager = ? AND status = 'Active' ORDER BY employee_username ASC");
+$st_emp = $mysqli->prepare("SELECT employee_id, employee_username, employee_name FROM employee_master WHERE reporting_manager = ? AND status = 'Active' ORDER BY employee_username ASC");
 if ($st_emp) {
     $st_emp->bind_param("s", $tl_name_for_query);
     $st_emp->execute();
     $res_emp = $st_emp->get_result();
     while ($er = $res_emp->fetch_assoc()) {
+        $eid   = (int)$er['employee_id'];
         $uname = trim((string)$er['employee_username']);
         $ename = trim((string)$er['employee_name']);
         if ($uname !== '' || $ename !== '') {
-            $entry = ['username' => $uname, 'name' => ($ename !== '' ? $ename : $uname)];
+            $entry = ['employee_id' => $eid, 'username' => $uname, 'name' => ($ename !== '' ? $ename : $uname)];
             if ($uname !== '') $emp_by_username[strtolower($uname)] = $entry;
             if ($ename !== '') $emp_by_name[strtolower($ename)]     = $entry;
 
@@ -220,11 +221,28 @@ if ($st_emp) {
                 ? $ename . ' (' . $uname . ')'
                 : $entry['name'];
             $members_data[$key] = createEmptyBucket($selected_year, $selected_month, $days_in_month, [
-                'key' => $key, 'name' => $entry['name'], 'username' => $uname, 'display' => $display
+                'key' => $key, 'employee_id' => $eid, 'name' => $entry['name'], 'username' => $uname, 'display' => $display
             ]);
         }
     }
     $st_emp->close();
+}
+
+// Fetch Daily Production Entry totals from daily_achieved_xml for selected month
+$daily_prod_by_emp = []; // [employee_id][date] => total_achieved
+$st_ach = $mysqli->prepare("SELECT tm_id, target_date, COALESCE(SUM(achieved_target), 0) AS total_ach FROM daily_achieved_xml WHERE target_date BETWEEN ? AND ? GROUP BY tm_id, target_date");
+if ($st_ach) {
+    $st_ach->bind_param("ss", $month_start_date, $month_end_date);
+    $st_ach->execute();
+    $res_ach = $st_ach->get_result();
+    while ($ar = $res_ach->fetch_assoc()) {
+        $tid = (int)$ar['tm_id'];
+        $tdt = trim((string)$ar['target_date']);
+        if ($tid > 0 && $tdt !== '') {
+            $daily_prod_by_emp[$tid][$tdt] = (float)$ar['total_ach'];
+        }
+    }
+    $st_ach->close();
 }
 
 function resolveMemberInfo($raw_token, $emp_by_username, $emp_by_name) {
@@ -268,6 +286,7 @@ function createEmptyBucket($selected_year, $selected_month, $days_in_month, $met
         ];
     }
     return [
+        'employee_id'        => (int)($meta['employee_id'] ?? 0),
         'name'               => $meta['name'] ?? '',
         'username'           => $meta['username'] ?? '',
         'display'            => $meta['display'] ?? '',
@@ -497,7 +516,7 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
         }
         .main-content {
             margin-top: 75px;
-            padding: 15px 3%;
+            padding: 15px 6px;
         }
         .filter-banner {
             background: #5e6b77;
@@ -553,14 +572,32 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
         }
         .table-responsive-custom {
             max-height: 540px;
-            overflow: auto;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: #808080 #f1f5f9;
+        }
+        .table-responsive-custom::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .table-responsive-custom::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .table-responsive-custom::-webkit-scrollbar-thumb {
+            background: #808080;
+            border-radius: 3px;
+        }
+        .table-responsive-custom::-webkit-scrollbar-thumb:hover {
+            background: #666666;
         }
         .sheet-table {
             border-collapse: separate;
             border-spacing: 0;
             width: 100%;
-            font-size: 11.8px;
+            font-size: 11px;
         }
+        #teamSummaryTable thead th,
         .sheet-table thead th {
             position: sticky;
             top: 0;
@@ -570,9 +607,17 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
             text-align: center;
             vertical-align: middle;
             font-weight: 700;
-            padding: 8px 6px;
+            font-size: 9.5px !important;
+            line-height: 1.2 !important;
+            padding: 6px 3px !important;
             border: 1px solid #454f59;
-            white-space: nowrap;
+            white-space: nowrap !important;
+            text-transform: none !important;
+        }
+        .sheet-table tbody td,
+        .sheet-table tfoot td {
+            padding: 5px 3px;
+            text-align: center;
         }
         .sheet-table thead tr.sub-header th {
             top: 33px;
@@ -704,45 +749,81 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
         </div>
     </div>
 
-    <!-- TOP 4 KPI CARDS -->
+    <!-- TOP 4 KPI CARDS (Daily Production Entry Totals) -->
+    <?php
+    $visible_members = ($has_selected_member && isset($members_data[$selected_member]))
+        ? [$selected_member => $members_data[$selected_member]]
+        : $members_data;
+
+    $kpi_monthly_total = 0;
+    $kpi_today_total   = 0;
+    $kpi_top_name      = '-';
+    $kpi_top_total     = 0;
+
+    foreach ($members_data as $m_info) {
+        $eid = (int)($m_info['employee_id'] ?? 0);
+        $m_sum = 0;
+        if ($eid > 0 && isset($daily_prod_by_emp[$eid])) {
+            foreach ($daily_prod_by_emp[$eid] as $dt_val) {
+                $m_sum += $dt_val;
+            }
+        }
+        if ($m_sum > $kpi_top_total) {
+            $kpi_top_total = $m_sum;
+            $kpi_top_name  = $m_info['name'];
+        }
+    }
+
+    foreach ($visible_members as $m_info) {
+        $eid = (int)($m_info['employee_id'] ?? 0);
+        if ($eid > 0 && isset($daily_prod_by_emp[$eid])) {
+            foreach ($daily_prod_by_emp[$eid] as $dt_key => $dt_val) {
+                $kpi_monthly_total += $dt_val;
+                if ($dt_key === $today_str) {
+                    $kpi_today_total += $dt_val;
+                }
+            }
+        }
+    }
+    ?>
     <div class="row g-3 mb-4">
         <div class="col-lg-3 col-sm-6">
             <div class="sys-kpi-card kpi-emerald">
                 <div class="sys-kpi-icon"><i class="fas fa-trophy"></i></div>
                 <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Monthly Achievement</div>
-                    <div class="sys-kpi-value"><?= number_format($kpi_achievement) ?></div>
+                    <div class="sys-kpi-label">Monthly Total Production</div>
+                    <div class="sys-kpi-value"><?= number_format($kpi_monthly_total) ?></div>
                     <div class="sys-kpi-sub"><?= h($active_sheet_bucket['display']) ?></div>
                 </div>
             </div>
         </div>
         <div class="col-lg-3 col-sm-6">
             <div class="sys-kpi-card kpi-indigo">
-                <div class="sys-kpi-icon"><i class="fas fa-hourglass-start"></i></div>
+                <div class="sys-kpi-icon"><i class="fas fa-bolt"></i></div>
                 <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Opening Backlog</div>
-                    <div class="sys-kpi-value"><?= number_format($kpi_opening) ?></div>
-                    <div class="sys-kpi-sub">Prior Months</div>
+                    <div class="sys-kpi-label">Today's Total</div>
+                    <div class="sys-kpi-value"><?= number_format($kpi_today_total) ?></div>
+                    <div class="sys-kpi-sub"><?= date('d M Y', strtotime($today_str)) ?></div>
                 </div>
             </div>
         </div>
         <div class="col-lg-3 col-sm-6">
             <div class="sys-kpi-card kpi-blue">
-                <div class="sys-kpi-icon"><i class="fas fa-inbox"></i></div>
+                <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
                 <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Total Input</div>
-                    <div class="sys-kpi-value"><?= number_format($kpi_input) ?></div>
-                    <div class="sys-kpi-sub"><?= date('M Y', strtotime($month_start_date)) ?></div>
+                    <div class="sys-kpi-label">Active Members</div>
+                    <div class="sys-kpi-value"><?= count($members_data) ?></div>
+                    <div class="sys-kpi-sub"><?= h($month_label) ?></div>
                 </div>
             </div>
         </div>
         <div class="col-lg-3 col-sm-6">
             <div class="sys-kpi-card kpi-amber">
-                <div class="sys-kpi-icon"><i class="fas fa-flag-checkered"></i></div>
+                <div class="sys-kpi-icon"><i class="fas fa-star"></i></div>
                 <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Closing Backlog</div>
-                    <div class="sys-kpi-value"><?= number_format($kpi_closing) ?></div>
-                    <div class="sys-kpi-sub">Current Balance</div>
+                    <div class="sys-kpi-label">Top Performer</div>
+                    <div class="sys-kpi-value" style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= h($kpi_top_name) ?></div>
+                    <div class="sys-kpi-sub"><?= number_format($kpi_top_total) ?> completed</div>
                 </div>
             </div>
         </div>
@@ -753,271 +834,107 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
             <i class="fas fa-info-circle me-2"></i>No team member data found for <?= h($month_label) ?>.
         </div>
     <?php else: ?>
-        <!-- 2 TABS -->
-        <div class="mb-3">
-            <ul class="nav nav-pills nav-pills-custom" id="teamSummaryTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link <?= !$has_selected_member ? 'active' : '' ?>"
-                            id="tab-today-btn" data-bs-toggle="pill" data-bs-target="#tab-today" type="button" role="tab">
-                        <i class="fas fa-bolt me-1"></i> Today's Member-Wise Summary
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button class="nav-link <?= $has_selected_member ? 'active' : '' ?>"
-                            id="tab-member-btn" data-bs-toggle="pill" data-bs-target="#tab-member" type="button" role="tab">
-                        <i class="fas fa-user-chart me-1"></i> Team Member<?= $has_selected_member ? ' (' . h($active_sheet_bucket['display']) . ')' : '' ?>
-                    </button>
-                </li>
-            </ul>
-        </div>
-
-        <div class="tab-content" id="teamSummaryTabsContent">
-            <!-- TAB 1: TODAY'S MEMBER-WISE SUMMARY -->
-            <div class="tab-pane fade <?= !$has_selected_member ? 'show active' : '' ?>" id="tab-today" role="tabpanel">
-                <div class="table-card">
-                    <div class="table-card-header">
-                        <div>
-                            <h6 class="fw-bold mb-0 text-dark">
-                                <i class="fas fa-bolt text-primary me-2"></i>Today's Member-Wise Summary (<?= $is_today_in_month ? date('d M Y', strtotime($today_str)) : h($month_label) ?>)
-                            </h6>
-                        </div>
-                        <span class="badge bg-primary py-1 px-3" style="font-size: 11px;">
-                            <?= $is_today_in_month ? 'Today' : 'Month Snapshot' ?>
-                        </span>
-                    </div>
-                    <?php if (!$is_today_in_month): ?>
-                        <div class="p-4 text-center text-muted">
-                            <i class="fas fa-calendar-times me-1"></i> Today (<?= date('d M Y') ?>) is outside <?= h($month_label) ?>. Switch to the <strong>Team Member</strong> tab to view <?= h($month_label) ?> details.
-                        </div>
-                    <?php else: ?>
-                        <div class="table-responsive">
-                            <table class="table table-bordered sheet-table mb-0">
-                                <thead>
-                                    <tr>
-                                        <th rowspan="2" class="date-col" style="min-width: 200px;">TEAM MEMBER</th>
-                                        <th colspan="3" style="border-right: 2px solid #374151;">XML (NLM, JATS, CLOCKSS, SCIELO, EBSCO)</th>
-                                        <th colspan="3" style="border-right: 2px solid #374151;">PUBMED / BIBLAT / DOAJ</th>
-                                        <th colspan="3" style="border-right: 2px solid #374151;">HTML (HTML, NEW HTML)</th>
-                                        <th colspan="3">DIRECT HTML</th>
-                                    </tr>
-                                    <tr class="sub-header">
-                                        <th>I/P</th><th>O/P</th><th style="border-right: 2px solid #374151;">PENDING</th>
-                                        <th>I/P</th><th>O/P</th><th style="border-right: 2px solid #374151;">PENDING</th>
-                                        <th>I/P</th><th>O/P</th><th style="border-right: 2px solid #374151;">PENDING</th>
-                                        <th>I/P</th><th>O/P</th><th>PENDING</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($today_members as $m_key => $m_info):
-                                        $td = $m_info['daily_data'][$today_str];
-                                    ?>
-                                        <tr>
-                                            <td class="date-col text-start fw-bold px-3">
-                                                <a href="?year=<?= $selected_year ?>&month=<?= $selected_month ?>&member=<?= urlencode($m_key) ?>" class="text-decoration-none text-dark">
-                                                    <i class="fas fa-user-circle text-primary me-1"></i><?= h($m_info['display']) ?>
-                                                </a>
-                                            </td>
-                                            <td><?= fmtVal($td['xml_in']) ?></td>
-                                            <td><?= fmtVal($td['xml_out']) ?></td>
-                                            <td style="border-right: 2px solid #cbd5e1;"><?= fmtPending($td['xml_pending'], $td['has_activity']) ?></td>
-
-                                            <td><?= fmtVal($td['pubmed_in']) ?></td>
-                                            <td><?= fmtVal($td['pubmed_out']) ?></td>
-                                            <td style="border-right: 2px solid #cbd5e1;"><?= fmtPending($td['pubmed_pending'], $td['has_activity']) ?></td>
-
-                                            <td><?= fmtVal($td['html_in']) ?></td>
-                                            <td><?= fmtVal($td['html_out']) ?></td>
-                                            <td style="border-right: 2px solid #cbd5e1;"><?= fmtPending($td['html_pending'], $td['has_activity']) ?></td>
-
-                                            <td><?= fmtVal($td['direct_html_in']) ?></td>
-                                            <td><?= fmtVal($td['direct_html_out']) ?></td>
-                                            <td><?= fmtPending($td['direct_html_pending'], $td['has_activity']) ?></td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    <?php endif; ?>
+        <!-- DATE-WISE TEAM MEMBER PRODUCTION TABLE -->
+        <div class="table-card">
+            <div class="table-card-header">
+                <div>
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="fas fa-calendar-check text-secondary me-2"></i><?= h($active_sheet_bucket['display']) ?> – <?= h($month_label) ?>
+                    </h6>
+                    <span class="text-muted" style="font-size: 11px;">
+                        Source: Daily Production Entry &nbsp;|&nbsp;
+                        Monthly Total: <strong class="text-success"><?= number_format($kpi_monthly_total) ?></strong>
+                        &nbsp;|&nbsp; Today: <strong class="text-primary"><?= number_format($kpi_today_total) ?></strong>
+                    </span>
+                </div>
+                <div>
+                    <span class="badge bg-secondary py-1 px-3" style="font-size: 11px;">
+                        <?= $has_selected_member ? 'Individual Member' : 'All ' . count($visible_members) . ' Team Members' ?>
+                    </span>
                 </div>
             </div>
 
-            <!-- TAB 2: TEAM MEMBER (SINGLE DATE-WISE / WEEK-WISE / MONTH-WISE TABLE) -->
-            <div class="tab-pane fade <?= $has_selected_member ? 'show active' : '' ?>" id="tab-member" role="tabpanel">
-                <div class="table-card">
-                    <div class="table-card-header">
-                        <div>
-                            <h6 class="fw-bold mb-0 text-dark">
-                                <i class="fas fa-user text-secondary me-2"></i><?= h($active_sheet_bucket['display']) ?> – <?= h($month_label) ?>
-                            </h6>
-                            <span class="text-muted" style="font-size: 11px;">
-                                Opening Backlog: <strong class="text-danger"><?= number_format($active_sheet_bucket['opening_backlog']) ?></strong>
-                                | Month Input: <strong class="text-primary"><?= number_format($active_sheet_bucket['total_input_month']) ?></strong>
-                                | Month Output: <strong class="text-success"><?= number_format($active_sheet_bucket['total_output_month']) ?></strong>
-                                | Closing Pending: <strong class="text-warning-emphasis"><?= number_format($active_sheet_bucket['closing_backlog']) ?></strong>
-                            </span>
-                        </div>
-                        <div>
-                            <span class="badge bg-secondary py-1 px-3" style="font-size: 11px;">
-                                <?= $has_selected_member ? 'Individual Member' : 'All Members Combined' ?>
-                            </span>
-                        </div>
-                    </div>
+            <div class="table-responsive-custom">
+                <table id="teamSummaryTable" class="table table-bordered sheet-table mb-0">
+                    <thead>
+                        <tr>
+                            <th class="date-col" style="width: 88px;">DATE</th>
+                            <?php foreach ($visible_members as $m_info): ?>
+                                <th>
+                                    <?= h($m_info['name']) ?>
+                                    <?php if (!empty($m_info['username'])): ?>
+                                        <br><small class="opacity-75 fw-normal" style="font-size: 9px;"><?= h($m_info['username']) ?></small>
+                                    <?php endif; ?>
+                                </th>
+                            <?php endforeach; ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $current_week_num = null;
+                        $wk_member_totals = array_fill_keys(array_keys($visible_members), 0.0);
+                        $month_member_totals = array_fill_keys(array_keys($visible_members), 0.0);
 
-                    <div class="table-responsive-custom">
-                        <table class="table table-bordered sheet-table mb-0">
-                            <thead>
-                                <tr>
-                                    <th rowspan="2" class="date-col" style="min-width: 130px;">DATE</th>
-                                    <th colspan="3" style="border-right: 2px solid #374151;">XML (NLM, JATS, CLOCKSS, SCIELO, EBSCO)</th>
-                                    <th colspan="3" style="border-right: 2px solid #374151;">PUBMED / BIBLAT / DOAJ</th>
-                                    <th colspan="3" style="border-right: 2px solid #374151;">HTML (HTML, NEW HTML)</th>
-                                    <th colspan="3">DIRECT HTML</th>
-                                </tr>
-                                <tr class="sub-header">
-                                    <th style="min-width: 60px;">I/P</th>
-                                    <th style="min-width: 60px;">O/P</th>
-                                    <th style="min-width: 68px; border-right: 2px solid #374151;">PENDING</th>
-                                    <th style="min-width: 60px;">I/P</th>
-                                    <th style="min-width: 60px;">O/P</th>
-                                    <th style="min-width: 68px; border-right: 2px solid #374151;">PENDING</th>
-                                    <th style="min-width: 60px;">I/P</th>
-                                    <th style="min-width: 60px;">O/P</th>
-                                    <th style="min-width: 68px; border-right: 2px solid #374151;">PENDING</th>
-                                    <th style="min-width: 60px;">I/P</th>
-                                    <th style="min-width: 60px;">O/P</th>
-                                    <th style="min-width: 68px;">PENDING</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php
-                                $current_week_num = null;
-                                $wk_totals = [
-                                    'xml_in' => 0, 'xml_out' => 0, 'xml_pend' => 0,
-                                    'pub_in' => 0, 'pub_out' => 0, 'pub_pend' => 0,
-                                    'htm_in' => 0, 'htm_out' => 0, 'htm_pend' => 0,
-                                    'dir_in' => 0, 'dir_out' => 0, 'dir_pend' => 0,
-                                ];
+                        $day_keys = array_keys($active_sheet_bucket['daily_data']);
+                        $last_day_key = end($day_keys);
 
-                                $day_keys = array_keys($active_sheet_bucket['daily_data']);
-                                $last_day_key = end($day_keys);
+                        foreach ($active_sheet_bucket['daily_data'] as $dt_str => $day_row):
+                            if ($day_row['day_name'] === 'Sun') continue;
 
-                                foreach ($active_sheet_bucket['daily_data'] as $dt_str => $day_row):
-                                    if ($day_row['day_name'] === 'Sun') continue;
+                            $wk_num = calculateFiscalWeekNumber($dt_str);
+                            if ($current_week_num === null) {
+                                $current_week_num = $wk_num;
+                            }
 
-                                    $wk_num = calculateFiscalWeekNumber($dt_str);
-                                    if ($current_week_num === null) {
-                                        $current_week_num = $wk_num;
-                                    }
-
-                                    $wk_totals['xml_in']   += $day_row['xml_in'];
-                                    $wk_totals['xml_out']  += $day_row['xml_out'];
-                                    $wk_totals['xml_pend']  = $day_row['xml_pending'];
-
-                                    $wk_totals['pub_in']   += $day_row['pubmed_in'];
-                                    $wk_totals['pub_out']  += $day_row['pubmed_out'];
-                                    $wk_totals['pub_pend']  = $day_row['pubmed_pending'];
-
-                                    $wk_totals['htm_in']   += $day_row['html_in'];
-                                    $wk_totals['htm_out']  += $day_row['html_out'];
-                                    $wk_totals['htm_pend']  = $day_row['html_pending'];
-
-                                    $wk_totals['dir_in']   += $day_row['direct_html_in'];
-                                    $wk_totals['dir_out']  += $day_row['direct_html_out'];
-                                    $wk_totals['dir_pend']  = $day_row['direct_html_pending'];
-
-                                    $is_today_row = ($dt_str === $today_str);
+                            $is_today_row = ($dt_str === $today_str);
+                        ?>
+                            <tr class="<?= $is_today_row ? 'today-row' : '' ?>">
+                                <td class="date-col text-start px-2">
+                                    <?= h($day_row['date_label']) ?> <span class="text-muted">(<?= h($day_row['day_name']) ?>)</span>
+                                    <?php if ($is_today_row): ?>
+                                        <span class="badge bg-primary ms-1" style="font-size: 9px;">TODAY</span>
+                                    <?php endif; ?>
+                                </td>
+                                <?php foreach ($visible_members as $m_key => $m_info):
+                                    $eid = (int)($m_info['employee_id'] ?? 0);
+                                    $val = ($eid > 0 && isset($daily_prod_by_emp[$eid][$dt_str])) ? (float)$daily_prod_by_emp[$eid][$dt_str] : 0.0;
+                                    $wk_member_totals[$m_key] += $val;
+                                    $month_member_totals[$m_key] += $val;
                                 ?>
-                                    <tr class="<?= $is_today_row ? 'today-row' : '' ?>">
-                                        <td class="date-col text-start px-2">
-                                            <?= h($day_row['date_label']) ?> <span class="text-muted">(<?= h($day_row['day_name']) ?>)</span>
-                                            <?php if ($is_today_row): ?>
-                                                <span class="badge bg-primary ms-1" style="font-size: 9px;">TODAY</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td><?= fmtVal($day_row['xml_in']) ?></td>
-                                        <td><?= fmtVal($day_row['xml_out']) ?></td>
-                                        <td style="border-right: 2px solid #cbd5e1;"><?= fmtPending($day_row['xml_pending'], $day_row['has_activity']) ?></td>
-
-                                        <td><?= fmtVal($day_row['pubmed_in']) ?></td>
-                                        <td><?= fmtVal($day_row['pubmed_out']) ?></td>
-                                        <td style="border-right: 2px solid #cbd5e1;"><?= fmtPending($day_row['pubmed_pending'], $day_row['has_activity']) ?></td>
-
-                                        <td><?= fmtVal($day_row['html_in']) ?></td>
-                                        <td><?= fmtVal($day_row['html_out']) ?></td>
-                                        <td style="border-right: 2px solid #cbd5e1;"><?= fmtPending($day_row['html_pending'], $day_row['has_activity']) ?></td>
-
-                                        <td><?= fmtVal($day_row['direct_html_in']) ?></td>
-                                        <td><?= fmtVal($day_row['direct_html_out']) ?></td>
-                                        <td><?= fmtPending($day_row['direct_html_pending'], $day_row['has_activity']) ?></td>
-                                    </tr>
-                                    <?php
-                                    $next_dt = date('Y-m-d', strtotime($dt_str . ' +1 day'));
-                                    $is_end_of_week = ($day_row['day_name'] === 'Sat' || $dt_str === $last_day_key || (isset($active_sheet_bucket['daily_data'][$next_dt]) && $active_sheet_bucket['daily_data'][$next_dt]['day_name'] === 'Sun'));
-                                    if ($is_end_of_week):
-                                    ?>
-                                        <tr class="week-total-row">
-                                            <td class="date-col text-start px-2">
-                                                <i class="fas fa-calendar-week text-secondary me-1"></i>Week <?= (int)$current_week_num ?> Total
-                                            </td>
-                                            <td><?= fmtVal($wk_totals['xml_in']) ?></td>
-                                            <td><?= fmtVal($wk_totals['xml_out']) ?></td>
-                                            <td style="border-right: 2px solid #94a3b8;"><?= fmtPending($wk_totals['xml_pend'], true) ?></td>
-
-                                            <td><?= fmtVal($wk_totals['pub_in']) ?></td>
-                                            <td><?= fmtVal($wk_totals['pub_out']) ?></td>
-                                            <td style="border-right: 2px solid #94a3b8;"><?= fmtPending($wk_totals['pub_pend'], true) ?></td>
-
-                                            <td><?= fmtVal($wk_totals['htm_in']) ?></td>
-                                            <td><?= fmtVal($wk_totals['htm_out']) ?></td>
-                                            <td style="border-right: 2px solid #94a3b8;"><?= fmtPending($wk_totals['htm_pend'], true) ?></td>
-
-                                            <td><?= fmtVal($wk_totals['dir_in']) ?></td>
-                                            <td><?= fmtVal($wk_totals['dir_out']) ?></td>
-                                            <td><?= fmtPending($wk_totals['dir_pend'], true) ?></td>
-                                        </tr>
-                                    <?php
-                                        $wk_totals = [
-                                            'xml_in' => 0, 'xml_out' => 0, 'xml_pend' => 0,
-                                            'pub_in' => 0, 'pub_out' => 0, 'pub_pend' => 0,
-                                            'htm_in' => 0, 'htm_out' => 0, 'htm_pend' => 0,
-                                            'dir_in' => 0, 'dir_out' => 0, 'dir_pend' => 0,
-                                        ];
-                                        $current_week_num = null;
-                                    endif;
-                                endforeach;
-                                ?>
-                            </tbody>
-                            <tfoot>
-                                <?php
-                                $m_xml_pend = $active_sheet_bucket['process_opening']['xml'] + $active_sheet_bucket['process_totals']['xml']['in'] - $active_sheet_bucket['process_totals']['xml']['out'];
-                                $m_pub_pend = $active_sheet_bucket['process_opening']['pubmed'] + $active_sheet_bucket['process_totals']['pubmed']['in'] - $active_sheet_bucket['process_totals']['pubmed']['out'];
-                                $m_htm_pend = $active_sheet_bucket['process_opening']['html'] + $active_sheet_bucket['process_totals']['html']['in'] - $active_sheet_bucket['process_totals']['html']['out'];
-                                $m_dir_pend = $active_sheet_bucket['process_opening']['direct_html'] + $active_sheet_bucket['process_totals']['direct_html']['in'] - $active_sheet_bucket['process_totals']['direct_html']['out'];
-                                ?>
-                                <tr class="month-total-row">
+                                    <td><?= fmtVal($val) ?></td>
+                                <?php endforeach; ?>
+                            </tr>
+                            <?php
+                            $next_dt = date('Y-m-d', strtotime($dt_str . ' +1 day'));
+                            $is_end_of_week = ($day_row['day_name'] === 'Sat' || $dt_str === $last_day_key || (isset($active_sheet_bucket['daily_data'][$next_dt]) && $active_sheet_bucket['daily_data'][$next_dt]['day_name'] === 'Sun'));
+                            if ($is_end_of_week):
+                            ?>
+                                <tr class="week-total-row">
                                     <td class="date-col text-start px-2">
-                                        <i class="fas fa-award me-1"></i>Month Total
+                                        <i class="fas fa-calendar-week text-secondary me-1"></i>Week <?= (int)$current_week_num ?> Total
                                     </td>
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['xml']['in']) ?></td>
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['xml']['out']) ?></td>
-                                    <td style="border-right: 2px solid #3b82f6;"><?= fmtPending($m_xml_pend, true) ?></td>
-
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['pubmed']['in']) ?></td>
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['pubmed']['out']) ?></td>
-                                    <td style="border-right: 2px solid #3b82f6;"><?= fmtPending($m_pub_pend, true) ?></td>
-
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['html']['in']) ?></td>
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['html']['out']) ?></td>
-                                    <td style="border-right: 2px solid #3b82f6;"><?= fmtPending($m_htm_pend, true) ?></td>
-
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['direct_html']['in']) ?></td>
-                                    <td><?= number_format($active_sheet_bucket['process_totals']['direct_html']['out']) ?></td>
-                                    <td><?= fmtPending($m_dir_pend, true) ?></td>
+                                    <?php foreach ($visible_members as $m_key => $m_info): ?>
+                                        <td><?= fmtVal($wk_member_totals[$m_key]) ?></td>
+                                    <?php endforeach; ?>
                                 </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </div>
+                            <?php
+                                $wk_member_totals = array_fill_keys(array_keys($visible_members), 0.0);
+                                $current_week_num = null;
+                            endif;
+                        endforeach;
+                        ?>
+                    </tbody>
+                    <tfoot>
+                        <tr class="month-total-row">
+                            <td class="date-col text-start px-2">
+                                <i class="fas fa-award me-1"></i>Month Total
+                            </td>
+                            <?php foreach ($visible_members as $m_key => $m_info): ?>
+                                <td><?= number_format($month_member_totals[$m_key]) ?></td>
+                            <?php endforeach; ?>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         </div>
     <?php endif; ?>

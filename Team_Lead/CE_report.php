@@ -3,6 +3,7 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 require 'db.php';
+require_once __DIR__ . '/../meeting_production_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -462,7 +463,55 @@ if ($err_res) {
     }
 }
 
-// Calculate metrics for each employee using CE_report's formulas
+// Helper: Fetch process-wise achieved count using meeting_production_helper.php (plus LE wc_exref & Table FQA)
+function getUqProcessAchieved($mysqli, $emp_username, $proc_name, $from_date, $to_date) {
+    $proc = strtoupper(trim((string)$proc_name));
+    if ($proc === '' || $proc === 'UNASSIGNED') return 0.0;
+    if ($proc === 'LANGUAGE EDITOR') $proc = 'LE';
+
+    if ($proc === 'LE') {
+        $stmt = $mysqli->prepare(
+            "SELECT COALESCE(SUM(COALESCE(NULLIF(CAST(l.wc_exref AS UNSIGNED), 0), NULLIF(l.word_count, 0), NULLIF(c.word_count, 0), NULLIF(j.word_count, 0), 0)), 0) AS total_prod
+             FROM jobs j
+             LEFT JOIN le l ON j.job_id = l.job_id
+             LEFT JOIN ce c ON j.job_id = c.job_id
+             WHERE (l.assigned_to_le = ? OR j.assigned_le = ?)
+               AND (l.status IN ('Completed', 'Done', 'LE Done', 'LE & LE-QC Done') OR l.le_comp_date IS NOT NULL)
+               AND DATE(COALESCE(l.le_comp_date, l.le_date, l.date, j.job_date)) BETWEEN ? AND ?"
+        );
+        if ($stmt) {
+            $stmt->bind_param("ssss", $emp_username, $emp_username, $from_date, $to_date);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            return (float)($row['total_prod'] ?? 0);
+        }
+        return 0.0;
+    }
+
+    if (in_array($proc, ['TABLE_FQA', 'TABLE FQA', 'TAB_FQA'], true)) {
+        $stmt = $mysqli->prepare(
+            "SELECT COALESCE(SUM(CAST(p.table_fqa_count AS UNSIGNED)), 0) AS total_prod
+             FROM pag p
+             WHERE p.assigned_to_table_fqa = ?
+               AND p.table_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
+               AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?"
+        );
+        if ($stmt) {
+            $stmt->bind_param("sss", $emp_username, $from_date, $to_date);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            return (float)($row['total_prod'] ?? 0);
+        }
+        return 0.0;
+    }
+
+    $res = getMeetingProcessProduction($mysqli, $emp_username, $proc, $from_date, $to_date);
+    return $res !== null ? (float)$res : 0.0;
+}
+
+// Calculate metrics for each employee (Achieved from meeting helper, formulas matching XML report)
 $performance_data = [];
 $chart_labels = [];
 $chart_net_prod = [];
@@ -485,19 +534,26 @@ foreach ($employees_res as $emp) {
     $username = $emp['employee_username'];
     $emp_name = $emp['employee_name'];
 
-    // Process display
+    // Process list & display
+    $raw_processes = explode(',', (string)($emp['process'] ?? ''));
+    $mapped_names = [];
+    foreach ($raw_processes as $pid) {
+        $pid = trim($pid);
+        if (!empty($pid) && isset($process_map[$pid])) {
+            $mapped_names[] = $process_map[$pid];
+        }
+    }
+    $emp_proc_list = array_unique($mapped_names);
     if (!empty($emp['process_name'])) {
         $emp['process_display_name'] = $emp['process_name'];
-    } else {
-        $raw_processes = explode(',', (string)($emp['process'] ?? ''));
-        $mapped_names = [];
-        foreach ($raw_processes as $pid) {
-            $pid = trim($pid);
-            if (!empty($pid) && isset($process_map[$pid])) {
-                $mapped_names[] = $process_map[$pid];
-            }
+        if (empty($emp_proc_list)) {
+            $emp_proc_list[] = $emp['process_name'];
         }
-        $emp['process_display_name'] = !empty($mapped_names) ? implode(', ', array_unique($mapped_names)) : ($emp['designation_name'] ?: ($emp['designation_id'] ?: 'Unassigned'));
+    } else {
+        $emp['process_display_name'] = !empty($emp_proc_list) ? implode(', ', $emp_proc_list) : ($emp['designation_name'] ?: ($emp['designation_id'] ?: 'Unassigned'));
+        if (empty($emp_proc_list) && !empty($emp['designation_name'])) {
+            $emp_proc_list[] = $emp['designation_name'];
+        }
     }
 
     $wt_row = $wt_by_user[$username] ?? ($wt_by_user[(string)$emp['employee_id']] ?? null);
@@ -505,8 +561,12 @@ foreach ($employees_res as $emp) {
     if ($target_limit <= 0) {
         $target_limit = (float)($wt_latest_by_user[$username] ?? ($wt_latest_by_user[(string)$emp['employee_id']] ?? 0));
     }
-    $achieved_raw = (float)($wt_row['achieved_target'] ?? 0);
-    $achieved = $achieved_raw > 0 ? $achieved_raw : 0;
+
+    // Achieved from Meeting Page logic (process-wise sum across assigned processes)
+    $achieved = 0.0;
+    foreach ($emp_proc_list as $p_name) {
+        $achieved += getUqProcessAchieved($mysqli, $username, $p_name, $start_date, $end_date);
+    }
 
     // Match errors by username or name
     $int_err = 0;
@@ -524,18 +584,19 @@ foreach ($employees_res as $emp) {
     $emp['points'] = $achieved / 250;
     $emp['internal_errors'] = $int_err;
     $emp['external_errors'] = $ext_err;
-    $emp['internal_error_points'] = $int_err;
-    $emp['external_error_points'] = $ext_err;
+    $emp['internal_error_points'] = $int_err * 2;
+    $emp['external_error_points'] = $ext_err * 4;
+    $total_error_points = $emp['internal_error_points'] + $emp['external_error_points'];
 
-    // CE_report's own Production %, Accuracy %, and NET Prod % formulas
+    // Production %, NET Prod %, Accuracy % formulas matching XML report
     $emp['production_percentage'] = $target_limit > 0 ? ($achieved / $target_limit) * 100 : 0;
-    if ($achieved > 0) {
-        $emp['accuracy_percentage'] = (($achieved - ($total_err * 100)) / $achieved) * 100;
-        $emp['accuracy_percentage'] = max(0, min(100, $emp['accuracy_percentage']));
+    $emp['net_prod_percentage'] = $emp['production_percentage'] - $total_error_points;
+    if ($emp['production_percentage'] > 0) {
+        $calculated_accuracy = ($emp['net_prod_percentage'] / $emp['production_percentage']) * 100;
+        $emp['accuracy_percentage'] = $calculated_accuracy > 0 ? $calculated_accuracy : 0;
     } else {
         $emp['accuracy_percentage'] = 0;
     }
-    $emp['net_prod_percentage'] = ($emp['production_percentage'] * $emp['accuracy_percentage']) / 100;
     $emp['experience'] = calculateExperience($emp['joining_date']);
 
     $performance_data[] = $emp;
@@ -551,18 +612,18 @@ foreach ($employees_res as $emp) {
     $team_stats['total_external_errors'] += $ext_err;
     $team_stats['total_errors'] += $total_err;
     $team_stats['total_points'] += $emp['points'];
-    $team_stats['total_error_points'] += $total_err;
+    $team_stats['total_error_points'] += $total_error_points;
 }
 
 if ($team_stats['total_employees'] > 0) {
     $team_stats['avg_production'] = $team_stats['total_target'] > 0 ? ($team_stats['total_achieved'] / $team_stats['total_target']) * 100 : 0;
-    if ($team_stats['total_achieved'] > 0) {
-        $team_stats['avg_accuracy'] = (($team_stats['total_achieved'] - ($team_stats['total_errors'] * 100)) / $team_stats['total_achieved']) * 100;
-        $team_stats['avg_accuracy'] = max(0, min(100, $team_stats['avg_accuracy']));
+    $team_stats['avg_net_prod'] = $team_stats['avg_production'] - $team_stats['total_error_points'];
+    if ($team_stats['avg_production'] > 0) {
+        $team_calc_acc = ($team_stats['avg_net_prod'] / $team_stats['avg_production']) * 100;
+        $team_stats['avg_accuracy'] = $team_calc_acc > 0 ? $team_calc_acc : 0;
     } else {
         $team_stats['avg_accuracy'] = 0;
     }
-    $team_stats['avg_net_prod'] = ($team_stats['avg_production'] * $team_stats['avg_accuracy']) / 100;
 }
 
 // Compute Dynamic Header & Chart Period Label
@@ -979,9 +1040,9 @@ if (!empty($employee_id)) {
                                     <td><?= number_format($team_stats['total_achieved']) ?></td>
                                     <td><?= number_format($team_stats['avg_production'], 1) ?></td>
                                     <td><?= $team_stats['total_internal_errors'] ?></td>
-                                    <td><?= $team_stats['total_internal_errors'] ?></td>
+                                    <td><?= $team_stats['total_internal_errors'] * 2 ?></td>
                                     <td><?= $team_stats['total_external_errors'] ?></td>
-                                    <td><?= $team_stats['total_external_errors'] ?></td>
+                                    <td><?= $team_stats['total_external_errors'] * 4 ?></td>
                                     <td><?= number_format($team_stats['avg_net_prod'], 1) ?></td>
                                     <td><?= number_format($team_stats['avg_accuracy'], 2) ?>%</td>
                                     <td></td>
