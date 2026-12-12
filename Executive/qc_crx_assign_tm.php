@@ -1100,15 +1100,15 @@ require 'header.php';
                             <th>CE Status</th>
                             <th>LE Status</th>
                             <th>PAG</th>
+                            <th>Priority</th>
                             <th>QC</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
                             <th>IMG_TAB_Stage</th>
-                            <th>Path</th>
-                            <th>Priority</th>
                             <th>Dispatch Date</th>
                             <th>Upload By</th>
                             <th>Due Date</th>
+                            <th>Path</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
@@ -1233,6 +1233,15 @@ require 'header.php';
                                         <?php endif; ?>
                                     </td>
                                     
+                                    <!-- Priority Dropdown -->
+                                    <td>
+                                        <select class="form-select form-select-sm p-1" style="min-width: 110px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'priority', this.value)">
+                                            <option value="">Select</option>
+                                            <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
+                                            <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
+                                        </select>
+                                    </td>
+
                                     <!-- QC Column (Static Badge & TM from QC Assign) -->
                                     <?php 
                                         $qc_emp = !empty($row['assigned_to_qc']) ? $row['assigned_to_qc'] : ($row['orig_qc_tm'] ?? '');
@@ -1322,29 +1331,6 @@ require 'header.php';
                                         </select>
                                     </td>
 
-                                    <!-- Path (Dynamic Colors Logic) -->
-                                    <?php 
-                                        $path_val = $row['path'] ?? '';
-                                        $path_class = '';
-                                        if (strtoupper($path_val) === 'CRX') {
-                                            $path_class = 'bg-warning text-dark'; // ORANGE
-                                        } elseif (in_array($row['status'] ?? '', ['Completed', 'Done']) && !empty($path_val)) {
-                                            $path_class = 'bg-success text-white'; // GREEN
-                                        }
-                                    ?>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
-                                    </td>
-                                    
-                                    <!-- Priority Dropdown -->
-                                    <td>
-                                        <select class="form-select form-select-sm p-1" style="min-width: 110px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'priority', this.value)">
-                                            <option value="">Select</option>
-                                            <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
-                                            <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
-                                        </select>
-                                    </td>
-
                                     <!-- Dispatch Date -->
                                     <td>
                                         <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
@@ -1373,6 +1359,19 @@ require 'header.php';
                                         <?php else: ?>
                                             <span class="text-muted">—</span>
                                         <?php endif; ?>
+                                    </td>
+                                    <!-- Path (Dynamic Colors Logic) -->
+                                    <?php 
+                                        $path_val = $row['path'] ?? '';
+                                        $path_class = '';
+                                        if (strtoupper($path_val) === 'CRX') {
+                                            $path_class = 'bg-warning text-dark'; // ORANGE
+                                        } elseif (in_array($row['status'] ?? '', ['Completed', 'Done']) && !empty($path_val)) {
+                                            $path_class = 'bg-success text-white'; // GREEN
+                                        }
+                                    ?>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
                                     </td>
                                     <!-- Status Column with Move Button -->
                                     <td style="text-align: center; vertical-align: middle;">

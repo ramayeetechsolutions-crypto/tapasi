@@ -948,14 +948,14 @@ require 'header.php';
                             <th>CE Status</th>
                             <th>LE Status</th>
                             <th>PAG</th>
+                            <th>Priority</th>
                             <th style="width: 140px; min-width: 140px;">QC</th>
                             <th style="width: 140px; min-width: 140px;">QC_FQA</th>
                             <th>PAG_MOVE_DAT</th>
-                            <th>Path</th>
-                            <th>Priority</th>
                             <th>Dispatch Date</th>
                             <th>Upload By</th>
                             <th>Due Date</th>
+                            <th>Path</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
@@ -1080,6 +1080,15 @@ require 'header.php';
                                         <?php endif; ?>
                                     </td>
                                     
+                                    <!-- Priority Dropdown -->
+                                    <td>
+                                        <select class="form-select form-select-sm p-1" style="min-width: 110px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'priority', this.value)">
+                                            <option value="">Select</option>
+                                            <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
+                                            <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
+                                        </select>
+                                    </td>
+
                                     <!-- QC Assignment Column -->
                                     <?php 
                                         $qc_done = in_array($qc_stat, ['Completed']);
@@ -1198,29 +1207,6 @@ require 'header.php';
                                             : ((!empty($row['pag_last_updated']) && $row['pag_last_updated'] != '0000-00-00 00:00:00') ? $row['pag_last_updated'] : '');
                                     ?>
                                     <td><?= ($pag_done && !empty($pag_move_raw)) ? formatDate(substr($pag_move_raw, 0, 10)) : '—' ?></td>
-                                    
-                                    <!-- Path (Dynamic Colors Logic) -->
-                                    <?php 
-                                        $path_val = $row['path'] ?? '';
-                                        $path_class = '';
-                                        if (strtoupper($path_val) === 'CRX') {
-                                            $path_class = 'bg-warning text-dark'; // ORANGE
-                                        } elseif ($qc_curr_status === 'Completed' && !empty($path_val)) {
-                                            $path_class = 'bg-success text-white'; // GREEN
-                                        }
-                                    ?>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
-                                    </td>
-                                    
-                                    <!-- Priority Dropdown -->
-                                    <td>
-                                        <select class="form-select form-select-sm p-1" style="min-width: 110px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'priority', this.value)">
-                                            <option value="">Select</option>
-                                            <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
-                                            <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
-                                        </select>
-                                    </td>
 
                                     <!-- Dispatch Date -->
                                     <td>
@@ -1251,6 +1237,20 @@ require 'header.php';
                                         <?php else: ?>
                                             <span class="text-muted">—</span>
                                         <?php endif; ?>
+                                    </td>
+
+                                    <!-- Path (Dynamic Colors Logic) -->
+                                    <?php 
+                                        $path_val = $row['path'] ?? '';
+                                        $path_class = '';
+                                        if (strtoupper($path_val) === 'CRX') {
+                                            $path_class = 'bg-warning text-dark'; // ORANGE
+                                        } elseif ($qc_curr_status === 'Completed' && !empty($path_val)) {
+                                            $path_class = 'bg-success text-white'; // GREEN
+                                        }
+                                    ?>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
                                     </td>
 
                                     <!-- Status Column with Move Button -->
