@@ -273,19 +273,33 @@ html body .sys-kpi-card.kpi-amber {
 </style>
 
 <?php
-function getStatusBadge($status) {
+function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '') {
     $st = trim((string)$status);
+    $is_done = (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0);
     if (empty($st) || $st === 'Need to Assign') {
-        return '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+        $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+    } elseif ($is_done) {
+        $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
+    } elseif (strcasecmp($st, 'Pending') === 0) {
+        $badge = '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
+    } else {
+        $label = (strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0) ? 'In Progress' : h($st);
+        $badge = '<span class="badge cell-st-progress" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
     }
-    if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
-        return '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
+
+    if (!empty($username)) {
+        $name = $emp_map[$username] ?? '';
+        $display = $name ? h($name) : h($username);
+        if ($is_done) {
+            $d = formatDateOnly($comp_date, 'd/m');
+            if ($d !== '—' && $d !== '') {
+                $display .= ' ' . h($d);
+            }
+            return '<span class="cell-st-completed" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
+        }
+        return $badge . '<br><small class="fw-bold" style="color: #6c757d; font-size: 0.72rem !important;">' . $display . '</small>';
     }
-    if (strcasecmp($st, 'Pending') === 0) {
-        return '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
-    }
-    $label = (strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0) ? 'In Progress' : h($st);
-    return '<span class="badge cell-st-progress" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
+    return $badge;
 }
 ?>
 
@@ -439,22 +453,20 @@ function getStatusBadge($status) {
                             <td class="text-center"><?= !empty($row['article_count']) ? h($row['article_count']) : '0' ?></td>
                             <td><?=h($row['supplements'])?></td>
                             
+                            <?php $ap_comp_dt = !empty($row['dispatch_date']) ? $row['dispatch_date'] : ($row['date'] ?? ''); ?>
                             <!-- Process TM -->
                             <td>
-                                <?= getStatusBadge($row['process_status']) ?><br>
-                                <small class="text-success fw-bold"><?=h($p_display)?></small>
+                                <?= getStatusBadge($row['process_status'], $p_mem, $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <!-- Suppl TM 1 -->
                             <td>
-                                <?= getStatusBadge($row['supplements_status']) ?><br>
-                                <small class="text-success fw-bold"><?=h($s_display)?></small>
+                                <?= getStatusBadge($row['supplements_status'], $s_mem, $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <!-- Suppl TM 2 -->
                             <td>
-                                <?= getStatusBadge($row['supplements_status_2'] ?? 'Need to Assign') ?><br>
-                                <small class="text-success fw-bold"><?=h($s2_display)?></small>
+                                <?= getStatusBadge($row['supplements_status_2'] ?? 'Need to Assign', $s2_mem, $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <td><?=h($row['note'] ?? '—')?></td>
@@ -478,8 +490,12 @@ function getStatusBadge($status) {
                                 ?>
                             </td>
 
-                            <td><?= !empty($row['start_time']) ? date('H:i', strtotime($row['start_time'])) : '—' ?></td>
-                            <td><?= !empty($row['end_time']) ? date('H:i', strtotime($row['end_time'])) : '—' ?></td>
+                            <?php
+                                $ap_start_val = !empty($row['start_time']) ? $row['start_time'] : (!empty($row['process_start_time']) ? $row['process_start_time'] : (!empty($row['supplements_start_time']) ? $row['supplements_start_time'] : ($row['supplements_start_time_2'] ?? '')));
+                                $ap_end_val   = !empty($row['end_time']) ? $row['end_time'] : (!empty($row['process_end_time']) ? $row['process_end_time'] : (!empty($row['supplements_end_time']) ? $row['supplements_end_time'] : ($row['supplements_end_time_2'] ?? '')));
+                            ?>
+                            <td><?= (!empty($ap_start_val) && $ap_start_val !== '00:00:00') ? date('H:i', strtotime($ap_start_val)) : '—' ?></td>
+                            <td><?= (!empty($ap_end_val) && $ap_end_val !== '00:00:00') ? date('H:i', strtotime($ap_end_val)) : '—' ?></td>
                             
                             <td><span class="fw-bold"><?= !empty($row['total_hrs']) ? h($row['total_hrs']) : '—' ?></span></td>
 

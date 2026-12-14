@@ -861,11 +861,46 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
 
 
         
+        <?php
+        // Build period label matching the active Week / Month / Custom Date filter
+        $period_start_fmt = date('d-M-y', strtotime($start_date));
+        $period_end_fmt   = date('d-M-y', strtotime($end_date));
+        $period_badge_label = "{$period_start_fmt} to {$period_end_fmt}";
+
+        // Check if active range matches a Fiscal Week
+        $fy_year_for_badge = (int)date('Y', strtotime($start_date));
+        if ((int)date('n', strtotime($start_date)) < 4) {
+            $fy_year_for_badge--;
+        }
+        $matched_week = false;
+        foreach (getFiscalWeeks($fy_year_for_badge) as $fw_b) {
+            if ($fw_b['start'] === $start_date && $fw_b['end'] === $end_date) {
+                $period_badge_label = "Week {$fw_b['week']} ({$period_start_fmt} to {$period_end_fmt})";
+                $matched_week = true;
+                break;
+            }
+        }
+
+        // If not a week, check if active range matches a full calendar Month
+        if (!$matched_week) {
+            $m_first = date('Y-m-01', strtotime($start_date));
+            $m_last  = date('Y-m-t', strtotime($start_date));
+            if ($start_date === $m_first && $end_date === $m_last) {
+                $period_badge_label = date('F Y', strtotime($start_date)) . " ({$period_start_fmt} to {$period_end_fmt})";
+            }
+        }
+        ?>
+
         <!-- TABLE: Process-Wise Employee Performance -->
         <div class="card mt-4">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <div>
-                    <h5 class="mb-0">Process-Wise Performance per Employee</h5>
+                    <h5 class="mb-0 d-flex align-items-center flex-wrap gap-2">
+                        <span>Process-Wise Performance per Employee</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 12px;">
+                            <i class="fas fa-calendar-alt me-1"></i><?= h($period_badge_label) ?>
+                        </span>
+                    </h5>
                     <small class="text-muted">Formula logic: SUM(ARRAYFORMULA(Achieved / Target * 100))</small>
                 </div>
             </div>
@@ -1084,7 +1119,12 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
             <div class="col-12 mb-4">
                 <div class="card border-primary">
                     <div class="card-header bg-white border-primary">
-                        <h5 class="mb-0 text-primary"><i class="fas fa-bars me-2"></i>Employee Process Performance (Bar Chart)</h5>
+                        <h5 class="mb-0 text-primary d-flex align-items-center flex-wrap gap-2">
+                            <span><i class="fas fa-bars me-2"></i>Employee Process Performance (Bar Chart)</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 12px;">
+                                <i class="fas fa-calendar-alt me-1"></i><?= h($period_badge_label) ?>
+                            </span>
+                        </h5>
                         <small class="text-muted">Stacked bars representing individual process calculation: (Achieved / Target) * 100</small>
                     </div>
                     <div class="card-body chart-container" style="position: relative; height: 330px; width: 100%; padding: 15px;">
@@ -1103,7 +1143,12 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
             <div class="col-12 mb-4">
                 <div class="card border-primary">
                     <div class="card-header bg-white border-primary">
-                        <h5 class="mb-0 text-primary"><i class="fas fa-chart-line me-2"></i>Overall Employee Performance (Line Chart)</h5>
+                        <h5 class="mb-0 text-primary d-flex align-items-center flex-wrap gap-2">
+                            <span><i class="fas fa-chart-line me-2"></i>Overall Employee Performance (Line Chart)</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 12px;">
+                                <i class="fas fa-calendar-alt me-1"></i><?= h($period_badge_label) ?>
+                            </span>
+                        </h5>
                         <small class="text-muted">Summing the percentages: SUM(ARRAYFORMULA(Achieved / Target * 100))</small>
                     </div>
                     <div class="card-body chart-container" style="position: relative; height: 330px; width: 100%; padding: 15px;">

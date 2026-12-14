@@ -308,7 +308,7 @@ $sql = "SELECT
     jm.job_name AS process, j.file_path as jfile_path, j.assigned_to, j.due_date,
     j.assigned_ce, j.assigned_le, j.assigned_pag,
     
-    qc.status AS qc_status, qc.assigned_to_qc, qc.qc_start_time, qc.qc_end_time,
+    qc.status AS qc_status, qc.assigned_to_qc, qc.qc_start_time, qc.qc_end_time, qc.qc_date,
     qc.rtat, qc.atat, COALESCE(NULLIF(TRIM(qc_crx.path), ''), NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS path, qc.priority, qc.dispatch_date as qc_dispatch_date, qc.upload_by as qc_upload_by,
     
     ce.status as ce_status, ce.ce_date as ce_moved_date, ce.done_by as ce_done_by, ce.assigned_to_content as ce_assigned_to,
@@ -794,11 +794,12 @@ html body .sys-kpi-card.kpi-amber {
 }
 </style>
 <?php
-function getStatusBadge($status, $username = '', $emp_map = []) {
+function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '') {
     $st = trim((string)$status);
     if (empty($st)) $st = 'Pending';
     
-    if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0 || strcasecmp($st, 'LE Done') === 0 || strcasecmp($st, 'LE-QC Done') === 0 || strcasecmp($st, 'LE & LE-QC Done') === 0 || strcasecmp($st, 'PAG_CRX_Compelete') === 0) {
+    $is_done = (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0 || strcasecmp($st, 'LE Done') === 0 || strcasecmp($st, 'LE-QC Done') === 0 || strcasecmp($st, 'LE & LE-QC Done') === 0 || strcasecmp($st, 'PAG_CRX_Compelete') === 0);
+    if ($is_done) {
         $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
         $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
@@ -811,7 +812,14 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
-        $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
+        $display = $name ? h($name) : h($username);
+        if ($is_done) {
+            $d = formatDateOnly($comp_date, 'd/m');
+            if ($d !== '—' && $d !== '') {
+                $display .= ' ' . h($d);
+            }
+            return '<span class="cell-st-completed" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
+        }
         return $badge . '<br><small style="font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     return $badge;
@@ -987,17 +995,17 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <th>CE Status</th>
                             <th>LE Status</th>
                             <th>TS Status</th>
+                            <th>Priority</th>
                             <th>QC Assign</th>
                             <th class="time-col">QC Start</th>
                             <th class="time-col">QC End</th>
                             <th class="date-col">Due Date</th>
+                            <th>Path</th>
                             <th class="date-col">Dispatch Date</th>
                             <th>Upload By</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
                             <th>IMG_TAB_Stage</th>
-                            <th>Path</th>
-                            <th>Priority</th>
                             <th>Status</th>
                             <th class="num-col">TAT</th>
                         </tr>
@@ -1023,7 +1031,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 $tbl_disp = $tbl_done ? 'Completed' : $tbl_stat;
                                 $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
                             ?>
-                            <td><?= getStatusBadge($tbl_disp, $tbl_emp, $emp_map) ?></td>
+                            <td><?= getStatusBadge($tbl_disp, $tbl_emp, $emp_map, $row['pag_received_date'] ?? ($row['upload_date'] ?? '')) ?></td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <!-- CE Status (Green when Completed + Completed By Who) -->
                             <?php 
@@ -1031,7 +1039,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 $ce_disp = $ce_done ? 'Completed' : ($row['ce_status'] ?? 'Pending');
                                 $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
                             ?>
-                            <td><?= getStatusBadge($ce_disp, $ce_emp, $emp_map) ?></td>
+                            <td><?= getStatusBadge($ce_disp, $ce_emp, $emp_map, $row['ce_moved_date'] ?? '') ?></td>
 
                             <!-- LE Status (Green when Completed + Completed By Who) -->
                             <?php 
@@ -1039,7 +1047,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 $le_disp = $le_done ? 'Completed' : ($row['le_status'] ?? 'Pending');
                                 $le_emp = !empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? '')));
                             ?>
-                            <td><?= getStatusBadge($le_disp, $le_emp, $emp_map) ?></td>
+                            <td><?= getStatusBadge($le_disp, $le_emp, $emp_map, $row['le_moved_date'] ?? '') ?></td>
 
                             <!-- PAG Status (Green when Completed + Completed By Who) -->
                             <?php 
@@ -1052,14 +1060,36 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 }
                                 $pag_emp = !empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['pag_crx_assigned_to']) ? $row['pag_crx_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? '')));
                             ?>
-                            <td><?= getStatusBadge($pag_display_status, $pag_emp, $emp_map) ?></td>
+                            <td><?= getStatusBadge($pag_display_status, $pag_emp, $emp_map, $row['pag_received_date'] ?? ($row['upload_date'] ?? '')) ?></td>
+                            <!-- Priority -->
+                            <td>
+                                <?php if(!empty($row['priority'])): ?>
+                                    <span class="badge <?= ($row['priority'] === 'Urgent') ? 'bg-danger' : 'bg-warning text-dark' ?>" style="<?= ($row['priority'] === 'Urgent') ? 'background-color: #dc3545 !important; color: #ffffff !important;' : 'background-color: #ffc107 !important; color: #212529 !important;' ?> padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">
+                                        <?= h($row['priority']) ?>
+                                    </span>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
+                            </td>
                             <!-- QC Process & Times -->
-                            <td><?= getStatusBadge($row['qc_status'] ?? 'Need to Assign', $row['assigned_to_qc'] ?? '', $emp_map) ?></td>
+                            <?php $qc_comp_dt = !empty($row['qc_date']) ? $row['qc_date'] : (!empty($row['qc_dispatch_date']) ? $row['qc_dispatch_date'] : ($row['crx_dispatch_date'] ?? ($row['upload_date'] ?? ''))); ?>
+                            <td><?= getStatusBadge($row['qc_status'] ?? 'Need to Assign', $row['assigned_to_qc'] ?? '', $emp_map, $qc_comp_dt) ?></td>
                             <td><?= !empty($row['qc_start_time']) ? date('H:i', strtotime($row['qc_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '—' ?></td>
                             
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
                             
+                            <!-- Path -->
+                            <td>
+                                <?php if(!empty($row['path'])): ?>
+                                    <span class="badge <?= (strtoupper($row['path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;">
+                                        <?= h($row['path']) ?>
+                                    </span>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
+                            </td>
+
                             <!-- Dispatch & Upload -->
                             <?php 
                                 $final_dispatch = (!empty($row['crx_dispatch_date']) && $row['crx_dispatch_date'] != '0000-00-00' && $row['crx_dispatch_date'] != '0000-00-00 00:00:00')
@@ -1119,26 +1149,7 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                 ?>
                             </td>
 
-                            <!-- Path & Priority -->
-                            <td>
-                                <?php if(!empty($row['path'])): ?>
-                                    <span class="badge <?= (strtoupper($row['path']) === 'CRX') ? 'bg-warning text-dark' : 'bg-success text-white' ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;">
-                                        <?= h($row['path']) ?>
-                                    </span>
-                                <?php else: ?>
-                                    —
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?php if(!empty($row['priority'])): ?>
-                                    <span class="badge <?= ($row['priority'] === 'Urgent') ? 'bg-danger' : 'bg-warning text-dark' ?>" style="<?= ($row['priority'] === 'Urgent') ? 'background-color: #dc3545 !important; color: #ffffff !important;' : 'background-color: #ffc107 !important; color: #212529 !important;' ?> padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">
-                                        <?= h($row['priority']) ?>
-                                    </span>
-                                <?php else: ?>
-                                    —
-                                <?php endif; ?>
-                            </td>
-                                                        <!-- Status Column (Moved badge) -->
+                            <!-- Status Column (Moved badge) -->
                             <td class="text-center">
                                 <?php if ($is_crx_moved): ?>
                                     <span class="badge bg-success text-white px-2 py-1" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><i class="fas fa-paper-plane me-1"></i> Moved</span>

@@ -734,7 +734,7 @@ html body .sys-kpi-card.kpi-amber {
 }
 </style>
 <?php
-function getStatusBadge($status, $username = '', $emp_map = []) {
+function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '') {
     $st = trim((string)$status);
     if (empty($st)) $st = 'Need to Assign';
     
@@ -752,7 +752,14 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
-        $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
+        $display = $name ? h($name) : h($username);
+        if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
+            $d = formatDateOnly($comp_date, 'd/m');
+            if ($d !== '—' && $d !== '') {
+                $display .= ' ' . h($d);
+            }
+            return '<span class="cell-st-completed" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
+        }
         return $badge . '<br><small style="color: #6c757d; font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     return $badge;
@@ -1023,14 +1030,15 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             <td><?= h(!empty($row['tables_count']) ? $row['tables_count'] : ($row['ce_tables'] ?? '0')) ?></td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
-                            <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map) ?></td>
+                            <?php $le_comp_dt = !empty($row['le_date']) ? $row['le_date'] : ($row['last_updated'] ?? ''); ?>
+                            <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map, $row['ce_date'] ?? '') ?></td>
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '0' ?></td>
                             <td><?= h($row['wc_exref'] ?? '—') ?></td>
-                            <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map) ?></td>
+                            <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map, $row['ce_date'] ?? '') ?></td>
                             <td><?= h($row['ref'] ?? '0') ?></td>
-                            <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map) ?></td>
-                            <td><?= ($le_stat === 'N/A') ? '<span class="badge bg-secondary" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">N/A</span>' : getStatusBadge($le_stat, $row['assigned_to_le'] ?? '', $emp_map) ?></td>
-                            <td><?= getStatusBadge($leqc_stat, $row['assigned_to_le_qc'] ?? '', $emp_map) ?></td>
+                            <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map, $row['ce_date'] ?? '') ?></td>
+                            <td><?= ($le_stat === 'N/A') ? '<span class="badge bg-secondary" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">N/A</span>' : getStatusBadge($le_stat, $row['assigned_to_le'] ?? '', $emp_map, $le_comp_dt) ?></td>
+                            <td><?= getStatusBadge($leqc_stat, $row['assigned_to_le_qc'] ?? '', $emp_map, $le_comp_dt) ?></td>
                             <td><?= !empty($row['le_start_time']) ? date('H:i', strtotime($row['le_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_end_time']) ? date('H:i', strtotime($row['le_end_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_qc_start_time']) ? date('H:i', strtotime($row['le_qc_start_time'])) : '—' ?></td>

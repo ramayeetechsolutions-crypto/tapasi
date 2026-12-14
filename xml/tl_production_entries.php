@@ -100,8 +100,9 @@ if ($st_tm) {
     $st_tm->close();
 }
 
-$success_message = '';
-$error_message = '';
+$success_message = $_SESSION['tl_prod_success'] ?? '';
+$error_message = $_SESSION['tl_prod_error'] ?? '';
+unset($_SESSION['tl_prod_success'], $_SESSION['tl_prod_error']);
 
 // Handle POST Actions (Unlock, Lock, TL Edit)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -176,6 +177,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+
+    if ($success_message !== '') $_SESSION['tl_prod_success'] = $success_message;
+    if ($error_message !== '') $_SESSION['tl_prod_error'] = $error_message;
+    header("Location: " . ($_SERVER['REQUEST_URI'] ?? 'tl_production_entries.php'));
+    exit;
 }
 
 // Filters
@@ -219,7 +225,7 @@ if (!empty($tm_ids)) {
         list($eid, $dt) = explode('|', $k);
         $eid = (int)$eid;
         $rem_info = $remarks_by_day[$k] ?? null;
-        $is_locked = $rem_info ? ((int)$rem_info['is_locked'] === 1) : true;
+        $is_locked = $rem_info ? ((int)$rem_info['is_locked'] === 1 || ($dt < date('Y-m-d') && empty($rem_info['unlocked_by']))) : true;
         $unlock_req = $rem_info ? ((int)($rem_info['unlock_requested'] ?? 0) === 1) : false;
 
         if ($filter_status === 'Locked' && !$is_locked) continue;
@@ -251,6 +257,22 @@ if (!empty($tm_ids)) {
 $pageTitle = "Production Request";
 require 'header.php';
 ?>
+
+<style>
+@keyframes bellSwing {
+    0%, 100% { transform: rotate(0deg); }
+    15% { transform: rotate(15deg); }
+    30% { transform: rotate(-13deg); }
+    45% { transform: rotate(10deg); }
+    60% { transform: rotate(-8deg); }
+    75% { transform: rotate(4deg); }
+}
+.notif-bell-anim {
+    display: inline-block;
+    transform-origin: top center;
+    animation: bellSwing 1.8s ease-in-out infinite;
+}
+</style>
 
 <div class="container-fluid px-4 py-4">
     <div class="d-flex align-items-center justify-content-between bg-secondary text-white px-4 py-3 rounded-3 mb-3 shadow-sm">
@@ -320,7 +342,7 @@ require 'header.php';
                         <th style="width: 120px;">Date</th>
                         <th>Employee</th>
                         <th class="text-center" style="width: 140px;">Total Achieved</th>
-                        <th>Remarks</th>
+                        <th>Reason for Unlock</th>
                         <th class="text-center" style="width: 120px;">Status</th>
                         <th class="text-center" style="width: 190px;">Actions</th>
                     </tr>
@@ -336,18 +358,15 @@ require 'header.php';
                                 </td>
                                 <td class="text-center fw-bold text-primary"><?= (int)$ent['total'] ?></td>
                                 <td>
-                                    <?php if (trim($ent['remarks']) !== ''): ?>
-                                        <span><?= h($ent['remarks']) ?></span>
+                                    <?php if (trim((string)$ent['unlock_reason']) !== ''): ?>
+                                        <span><?= h($ent['unlock_reason']) ?></span>
                                     <?php else: ?>
                                         <span class="text-muted">—</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-center">
                                     <?php if ($ent['is_locked'] && !empty($ent['unlock_requested'])): ?>
-                                        <span class="badge bg-danger"><i class="fas fa-bell me-1"></i>Unlock Requested</span>
-                                        <?php if (!empty($ent['unlock_reason'])): ?>
-                                            <div class="small text-muted mt-1" style="font-size: 11px;">Reason: <?= h($ent['unlock_reason']) ?></div>
-                                        <?php endif; ?>
+                                        <span class="badge bg-danger"><i class="fas fa-bell notif-bell-anim me-1"></i>Unlock Requested</span>
                                     <?php elseif ($ent['is_locked']): ?>
                                         <span class="badge bg-success"><i class="fas fa-lock me-1"></i>Locked</span>
                                     <?php else: ?>

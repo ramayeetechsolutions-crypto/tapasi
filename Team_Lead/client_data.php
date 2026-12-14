@@ -349,14 +349,14 @@ if ($c_res) {
     $c_res->free();
 }
 
-// Load UQ Client Details entries and dropdown clients (UQ & Common only, matching xml_clients.php)
+// Load UQ Client Details entries and dropdown clients (UQ, Common & UQ & XML, matching xml_clients.php)
 $chk_ct_cd = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
 if ($chk_ct_cd && $chk_ct_cd->num_rows === 0) {
     $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
 }
 
 $uq_detail_clients = [];
-$udc_res = $mysqli->query("SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common') ORDER BY team_client_name, client_name");
+$udc_res = $mysqli->query("SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY team_client_name, client_name");
 if ($udc_res) {
     while ($r = $udc_res->fetch_assoc()) {
         $uq_detail_clients[] = $r;

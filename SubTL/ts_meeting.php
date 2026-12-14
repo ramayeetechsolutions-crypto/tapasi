@@ -24,6 +24,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 require_once 'db.php';
+require_once __DIR__ . '/../meeting_production_helper.php';
 
 // --- AUTO ENSURE COLUMNS EXIST IN weekly_targets ---
 $chk_cols = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'reason'");
@@ -696,24 +697,12 @@ if (!empty($user_employee_name)) {
                     $emp_legacy_leave = $leave_count;
                 }
 
-                // Get Production for this specific Process
-                $production = 0;
-                if ($proc_name === 'TAB/IMG' && $stmt_tables_prod) {
-                    $stmt_tables_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                    $stmt_tables_prod->execute();
-                    $res_tbl = $stmt_tables_prod->get_result()->fetch_assoc();
-                    $production = (int)($res_tbl['total_prod'] ?? 0);
-                } elseif ($proc_name === 'PRE-PAG' && $stmt_wp_prod) {
-                    $stmt_wp_prod->bind_param("sss", $emp_username, $w1_from, $w1_to);
-                    $stmt_wp_prod->execute();
-                    $res_wp = $stmt_wp_prod->get_result()->fetch_assoc();
-                    $production = (int)($res_wp['total_prod'] ?? 0);
-                } elseif (in_array($proc_name, ['PAG', 'TS', 'Paginator-TS'], true) && $stmt_ts_prod) {
-                    $stmt_ts_prod->bind_param("sssss", $emp_username, $emp_username, $emp_username, $w1_from, $w1_to);
-                    $stmt_ts_prod->execute();
-                    $res_ts = $stmt_ts_prod->get_result()->fetch_assoc();
-                    $production = (int)($res_ts['total_prod'] ?? 0);
+                // Get Production for this specific Process (supports all processes: TS, QC, AP, CE, LE)
+                $mapped_prod = getMeetingProcessProduction($mysqli, $emp_username, $proc_name, $w1_from, $w1_to);
+                if ($mapped_prod !== null) {
+                    $production = $mapped_prod;
                 } else {
+                    $production = 0;
                     if ($stmt_ts_prod) {
                         $stmt_ts_prod->bind_param("sssss", $emp_username, $emp_username, $emp_username, $w1_from, $w1_to);
                         $stmt_ts_prod->execute();
@@ -746,27 +735,19 @@ if (!empty($user_employee_name)) {
                     }
                 }
 
-                // Prod Points = Production / (Target / 100)
-                if ($target > 0) {
-                    $production_points = round($production / ($target / 100), 2);
-                } else {
-                    $production_points = round($production, 2);
-                }
-
-                // Extra Points (editable multiplier in Main Box, default 1) & Total Points = Points * Extra Points
+                // Extra Points (editable multiplier in Main Box, default 1) & Points = Production * Extra Points
                 $extra_points = isset($saved_extra_points[$emp_username][$proc_name])
                     ? (float)$saved_extra_points[$emp_username][$proc_name]
                     : 1.0;
-                $row_total_points = round($production_points * $extra_points, 2);
-                $sum_main_total_points += $row_total_points;
+                $row_points = round($production * $extra_points, 2);
+                $sum_main_total_points += $row_points;
 
                 $emp_processes[] = [
                     'process' => $proc_name,
                     'target' => $target,
                     'production' => $production,
-                    'prod_points' => $production_points,
                     'extra_points' => $extra_points,
-                    'total_points' => $row_total_points
+                    'points' => $row_points
                 ];
             }
 
@@ -777,20 +758,19 @@ if (!empty($user_employee_name)) {
                 $emp_legacy_leave = (int)($res_tl_chk['total_leave'] ?? 0);
             }
 
-            // 2nd Small Box values (Target read-only from weekly_targets; Daily Points, Days, Leave, Total Points editable)
+            // 2nd Small Box values (Target read-only from weekly_targets; Days, Leave, Total Points = Target * Days)
             $sb_target = $emp_first_target;
             $sb_saved = $saved_small_box[$emp_username] ?? null;
             if ($sb_saved !== null) {
-                $sb_daily_points = (float)$sb_saved['daily_points'];
                 $sb_days = (float)$sb_saved['working_days'];
                 $sb_leave = (int)$sb_saved['leave_count'];
                 $sb_total_points = (float)$sb_saved['total_points'];
             } else {
-                $sb_daily_points = ($sb_target > 0) ? 100.0 : 0.0;
                 $sb_days = (float)$default_working_days;
                 $sb_leave = $emp_legacy_leave;
-                $sb_total_points = round($sb_daily_points * $sb_days, 2);
+                $sb_total_points = round($sb_target * $sb_days, 2);
             }
+            $sb_daily_points = $sb_target;
 
             // Summary Metrics using Main Total Points, 2nd Box Total Points & 2-type Error Points
             $prod_pct = ($sb_total_points > 0) ? round(($sum_main_total_points / $sb_total_points) * 100, 2) : 0;
@@ -1625,8 +1605,8 @@ if (!empty($team_data)) {
                         <th>Process</th>
                         <th>Target</th>
                         <th>Production</th>
-                        <th>Points</th>
                         <th>Extra Points</th>
+                        <th>Points</th>
                         <th>Total Points</th>
                         <th>Internal Error</th>
                         <th>Error Points</th>
@@ -1663,24 +1643,24 @@ if (!empty($team_data)) {
                                     <td><span class="badge bg-light text-dark border"><?= h($proc['process']) ?></span></td>
                                     <td class="text-danger-fw"><?= h($proc['target']) ?></td>
                                     <td><?= h($proc['production']) ?></td>
-                                    <td class="fw-bold text-success"><?= number_format((float)$proc['prod_points'], 2, '.', '') ?></td>
                                     <td>
                                         <input type="number" step="0.01" min="0"
                                                class="inline-edit-input main-extra-points-input"
                                                data-emp-id="<?= $emp_id_safe ?>"
                                                data-process="<?= h($proc['process']) ?>"
-                                               data-prod-points="<?= (float)$proc['prod_points'] ?>"
+                                               data-production="<?= (float)$proc['production'] ?>"
                                                value="<?= h($proc['extra_points']) ?>"
                                                onchange="onExtraPointsChange(this)"
                                                oninput="onExtraPointsInput(this)">
                                     </td>
-                                    <td class="fw-bold text-dark main-row-total-points"
+                                    <td class="fw-bold text-success main-row-points"
                                         data-emp-id="<?= $emp_id_safe ?>"
                                         data-process="<?= h($proc['process']) ?>">
-                                        <?= number_format((float)$proc['total_points'], 2, '.', '') ?>
+                                        <?= number_format((float)$proc['points'], 2, '.', '') ?>
                                     </td>
 
                                     <?php if ($p_idx === 0): ?>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-dark" id="main_total_points_<?= $emp_id_safe ?>"><?= number_format((float)$emp['sum_main_total_points'], 2, '.', '') ?></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= (int)$emp['internal_errors'] ?></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-danger"><?= (int)$emp['internal_err_points'] ?></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= (int)$emp['external_errors'] ?></td>
@@ -1739,7 +1719,7 @@ if (!empty($team_data)) {
         </div>
 
         <div class="tab-pane fade <?= $active_tab === '#pointsTargetPane' ? 'show active' : '' ?>" id="pointsTargetPane" role="tabpanel">
-    <!-- 2ND SMALL BOX: TARGET, DAILY POINTS, DAYS, LEAVE, TOTAL POINTS -->
+    <!-- 2ND SMALL BOX: TARGET, DAYS, LEAVE, TOTAL POINTS -->
     <h5 class="section-title"><i class="fas fa-calculator text-primary"></i> Points Target Summary (Week <?= $w1 ?>)</h5>
     <div class="table-container small-box-wrapper">
         <div class="table-responsive">
@@ -1747,14 +1727,13 @@ if (!empty($team_data)) {
                 <thead>
                     <tr>
                         <th colspan="2" style="background-color: #475569 !important;">Week <?= $w1 ?></th>
-                        <th colspan="3" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_from)) ?></th>
+                        <th colspan="2" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_from)) ?></th>
                         <th colspan="2" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_to)) ?></th>
                     </tr>
                     <tr>
                         <th>ID</th>
                         <th>Members</th>
                         <th>Target</th>
-                        <th>Daily Points</th>
                         <th>Days</th>
                         <th>Leave</th>
                         <th>Total Points</th>
@@ -1770,15 +1749,6 @@ if (!empty($team_data)) {
                                 <td class="fw-500"><?= $sb_id ?></td>
                                 <td class="text-start fw-500"><?= h($sb['name']) ?></td>
                                 <td class="text-danger-fw" id="sb_target_<?= $sb_id ?>"><?= h($sb['target']) ?></td>
-                                <td>
-                                    <input type="number" step="0.01" min="0"
-                                           class="inline-edit-input sb-input sb-daily"
-                                           id="sb_daily_<?= $sb_id ?>"
-                                           data-emp-id="<?= $sb_id ?>"
-                                           value="<?= h($sb['daily_points']) ?>"
-                                           oninput="onSmallBoxFieldInput('<?= $sb_id ?>', 'daily')"
-                                           onchange="onSmallBoxFieldChange('<?= $sb_id ?>', 'daily')">
-                                </td>
                                 <td>
                                     <input type="number" step="0.5" min="0"
                                            class="inline-edit-input sb-input sb-days"
@@ -1978,17 +1948,19 @@ if (!empty($team_data)) {
 
         let sumMainTotalPoints = 0;
         document.querySelectorAll('.main-extra-points-input[data-emp-id="' + CSS.escape(empId) + '"]').forEach(inp => {
-            const prodPts = parseFloat(inp.getAttribute('data-prod-points')) || 0;
+            const production = parseFloat(inp.getAttribute('data-production')) || 0;
             const extraPts = parseFloat(inp.value);
             const mult = isNaN(extraPts) ? 0 : extraPts;
-            const rowTotal = round2(prodPts * mult);
-            sumMainTotalPoints += rowTotal;
+            const rowPoints = round2(production * mult);
+            sumMainTotalPoints += rowPoints;
 
             const proc = inp.getAttribute('data-process');
-            const totalCell = document.querySelector('.main-row-total-points[data-emp-id="' + CSS.escape(empId) + '"][data-process="' + CSS.escape(proc) + '"]');
-            if (totalCell) totalCell.textContent = rowTotal.toFixed(2);
+            const ptsCell = document.querySelector('.main-row-points[data-emp-id="' + CSS.escape(empId) + '"][data-process="' + CSS.escape(proc) + '"]');
+            if (ptsCell) ptsCell.textContent = rowPoints.toFixed(2);
         });
         sumMainTotalPoints = round2(sumMainTotalPoints);
+        const mainTotalEl = document.getElementById('main_total_points_' + empId);
+        if (mainTotalEl) mainTotalEl.textContent = sumMainTotalPoints.toFixed(2);
 
         const sbTotalInput = document.getElementById('sb_total_' + empId);
         const sbTotalPoints = sbTotalInput ? (parseFloat(sbTotalInput.value) || 0) : (parseFloat(empObj.small_box_total_points) || 0);
@@ -2081,15 +2053,15 @@ if (!empty($team_data)) {
     }
 
     function onSmallBoxFieldInput(empId, field) {
-        const dailyEl = document.getElementById('sb_daily_' + empId);
+        const targetEl = document.getElementById('sb_target_' + empId);
         const daysEl = document.getElementById('sb_days_' + empId);
         const totalEl = document.getElementById('sb_total_' + empId);
         const leaveEl = document.getElementById('sb_leave_' + empId);
 
-        if (field === 'daily' || field === 'days') {
-            const dPts = parseFloat(dailyEl ? dailyEl.value : 0) || 0;
+        if (field === 'days') {
+            const tVal = parseFloat(targetEl ? targetEl.textContent : 0) || 0;
             const days = parseFloat(daysEl ? daysEl.value : 0) || 0;
-            if (totalEl) totalEl.value = round2(dPts * days);
+            if (totalEl) totalEl.value = round2(tVal * days);
         }
         if (field === 'leave' && leaveEl) {
             syncSmallBoxLeaveToMain(empId, leaveEl.value);
@@ -2101,13 +2073,12 @@ if (!empty($team_data)) {
         onSmallBoxFieldInput(empId, field);
 
         const targetEl = document.getElementById('sb_target_' + empId);
-        const dailyEl = document.getElementById('sb_daily_' + empId);
         const daysEl = document.getElementById('sb_days_' + empId);
         const leaveEl = document.getElementById('sb_leave_' + empId);
         const totalEl = document.getElementById('sb_total_' + empId);
 
         const targetVal = parseFloat(targetEl ? targetEl.textContent : 0) || 0;
-        const dailyVal = parseFloat(dailyEl ? dailyEl.value : 0) || 0;
+        const dailyVal = targetVal;
         const daysVal = parseFloat(daysEl ? daysEl.value : 0) || 0;
         const leaveVal = Math.max(0, parseInt(leaveEl ? leaveEl.value : 0, 10) || 0);
         const totalVal = parseFloat(totalEl ? totalEl.value : 0) || 0;

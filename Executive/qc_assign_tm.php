@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -68,7 +68,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $new_status = trim($_POST['status']);
 
     if ($type === 'qc_fqa') {
-        $stmt = $mysqli->prepare("UPDATE qc SET qc_fqa_status = ?, last_updated = NOW() WHERE id = ?");
+        if (in_array($new_status, ['Completed', 'FQA completed', 'FQA Completed'])) {
+            $stmt = $mysqli->prepare("UPDATE qc SET qc_fqa_status = ?, qc_fqa_start_time = COALESCE(NULLIF(qc_fqa_start_time, '00:00:00'), CURTIME()), qc_fqa_end_time = CURTIME(), last_updated = NOW() WHERE id = ?");
+        } elseif (in_array($new_status, ['In Progress', 'FQA in progress', 'FQA In Progress'])) {
+            $stmt = $mysqli->prepare("UPDATE qc SET qc_fqa_status = ?, qc_fqa_start_time = COALESCE(NULLIF(qc_fqa_start_time, '00:00:00'), CURTIME()), qc_fqa_end_time = NULL, last_updated = NOW() WHERE id = ?");
+        } else {
+            $stmt = $mysqli->prepare("UPDATE qc SET qc_fqa_status = ?, qc_fqa_start_time = NULL, qc_fqa_end_time = NULL, last_updated = NOW() WHERE id = ?");
+        }
         $stmt->bind_param("si", $new_status, $qc_id);
         if ($stmt->execute()) {
             echo json_encode(['success' => true, 'status' => $new_status]);
@@ -78,24 +84,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         exit;
     }
 
-    // Fetch current times
-    $get_stat = $mysqli->prepare("SELECT job_id, assigned_to_qc, qc_start_time, qc_end_time FROM qc WHERE id = ?");
-    $get_stat->bind_param("i", $qc_id);
-    $get_stat->execute();
-    $curr_data = $get_stat->get_result()->fetch_assoc();
-    $get_stat->close();
-
-    // Mandatory Time Validation
+    // Auto-record Start/End times on status change (manual timing boxes removed)
     if ($new_status === 'Completed') {
-        if (empty($curr_data['qc_start_time']) || empty($curr_data['qc_end_time'])) {
-            echo json_encode(['success' => false, 'message' => 'Please fill both QC Start and End Time before marking as Completed.']);
-            exit;
-        }
+        $update_query = "UPDATE qc SET status = ?, qc_date = NOW(), qc_start_time = COALESCE(NULLIF(qc_start_time, '00:00:00'), CURTIME()), qc_end_time = CURTIME(), last_updated = NOW() WHERE id = ?";
+    } elseif ($new_status === 'In Progress') {
+        $update_query = "UPDATE qc SET status = ?, qc_start_time = COALESCE(NULLIF(qc_start_time, '00:00:00'), CURTIME()), qc_end_time = NULL, last_updated = NOW() WHERE id = ?";
+    } else {
+        $update_query = "UPDATE qc SET status = ?, qc_start_time = NULL, qc_end_time = NULL, last_updated = NOW() WHERE id = ?";
     }
-
-    $update_query = ($new_status === 'Completed') 
-    ? "UPDATE qc SET status = ?, qc_date = NOW(), last_updated = NOW() WHERE id = ?"
-    : "UPDATE qc SET status = ?, last_updated = NOW() WHERE id = ?";
         $stmt = $mysqli->prepare($update_query);
         $stmt->bind_param("si", $new_status, $qc_id);
     
@@ -343,10 +339,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         }
         $check_stmt->close();
         
-        // Update qc table
+        // Update qc table (keep status as Need to Assign until In Progress checkbox is ticked)
         $update_qc = "UPDATE qc SET 
                       $field = ?,
-                      $status_col = '$new_substatus',
+                      $status_col = COALESCE(NULLIF($status_col, ''), 'Need to Assign'),
                       last_updated = NOW()
                       WHERE id = ?";
         
@@ -766,6 +762,10 @@ require 'header.php';
             background-color: #ecfdf5 !important;
         }
     </style>
+<?php
+require_once __DIR__ . '/../uq_assign_cell_helper.php';
+renderUqAssignAssets();
+?>
 </head>
 <body>
 <!-- Loading Overlay -->
@@ -948,14 +948,14 @@ require 'header.php';
                             <th>CE Status</th>
                             <th>LE Status</th>
                             <th>PAG</th>
+                            <th>Priority</th>
                             <th style="width: 140px; min-width: 140px;">QC</th>
                             <th style="width: 140px; min-width: 140px;">QC_FQA</th>
                             <th>PAG_MOVE_DAT</th>
-                            <th>Path</th>
-                            <th>Priority</th>
                             <th>Dispatch Date</th>
                             <th>Upload By</th>
                             <th>Due Date</th>
+                            <th>Path</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
                         </tr>
@@ -1017,7 +1017,7 @@ require 'header.php';
                                         $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
                                     ?>
                                     <td>
-                                        <span class="badge <?= $tbl_cls ?>"><?= h($tbl_stat) ?></span>
+                                        <?= uqStatusBadgeHtml($tbl_stat, $tbl_done) ?>
                                         <?php if (!empty($tbl_emp)): 
                                             $tbl_name = $emp_map[$tbl_emp] ?? '';
                                             $tbl_display = $tbl_name ? h($tbl_name) . " (" . h($tbl_emp) . ")" : h($tbl_emp);
@@ -1035,7 +1035,7 @@ require 'header.php';
                                         $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
                                     ?>
                                     <td>
-                                        <span class="badge <?= $ce_cls ?>"><?= h($row['ce_status'] ?? 'Pending') ?></span>
+                                        <?= uqStatusBadgeHtml($row['ce_status'] ?? 'Pending', $ce_done) ?>
                                         <?php if (!empty($ce_emp)): 
                                             $ce_name = $emp_map[$ce_emp] ?? '';
                                             $ce_display = $ce_name ? h($ce_name) . " (" . h($ce_emp) . ")" : h($ce_emp);
@@ -1052,7 +1052,7 @@ require 'header.php';
                                         $le_emp = !empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? '')));
                                     ?>
                                     <td>
-                                        <span class="badge <?= $le_cls ?>"><?= h($row['le_status'] ?? 'Pending') ?></span>
+                                        <?= uqStatusBadgeHtml($row['le_status'] ?? 'Pending', $le_done) ?>
                                         <?php if (!empty($le_emp)): 
                                             $le_name = $emp_map[$le_emp] ?? '';
                                             $le_display = $le_name ? h($le_name) . " (" . h($le_emp) . ")" : h($le_emp);
@@ -1069,7 +1069,7 @@ require 'header.php';
                                         $pag_emp = !empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''));
                                     ?>
                                     <td>
-                                        <span class="badge <?= $pag_cls ?>"><?= h($row['pag_status'] ?? 'Pending') ?></span>
+                                        <?= uqStatusBadgeHtml($row['pag_status'] ?? 'Pending', $pag_done) ?>
                                         <?php if (!empty($pag_emp)): 
                                             $pag_name = $emp_map[$pag_emp] ?? '';
                                             $pag_display = $pag_name ? h($pag_name) . " (" . h($pag_emp) . ")" : h($pag_emp);
@@ -1080,114 +1080,60 @@ require 'header.php';
                                         <?php endif; ?>
                                     </td>
                                     
+                                    <!-- Priority Dropdown -->
+                                    <td>
+                                        <select class="form-select form-select-sm p-1" style="min-width: 110px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'priority', this.value)">
+                                            <option value="">Select</option>
+                                            <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
+                                            <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
+                                        </select>
+                                    </td>
+
                                     <!-- QC Assignment Column -->
                                     <?php 
+                                        $assigned_qc = trim($row['assigned_to_qc'] ?? '');
                                         $qc_done = in_array($qc_stat, ['Completed']);
-                                        $qc_inprogress = (!$qc_done && !empty($row['assigned_to_qc']));
-                                        $qc_curr_status = 'Need to Assign';
-                                        $qc_badge_cls = 'pending';
-                                        
-                                        if ($qc_done) { 
-                                            $qc_curr_status = 'Completed'; 
-                                            $qc_badge_cls = 'completed'; 
-                                        } elseif ($qc_inprogress) { 
-                                            $qc_curr_status = 'In Progress'; 
-                                            $qc_badge_cls = 'in-progress'; 
-                                        }
+                                        $qc_inprogress = (!$qc_done && ($qc_stat === 'In Progress'));
+                                        $qc_curr_status = $qc_done ? 'Completed' : ($qc_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $qc_state_cls = getUqAssignCellStateClass($assigned_qc, $qc_curr_status);
                                     ?>
-                                    <td class="assignment-cell" style="width: 140px; min-width: 140px; padding: 4px 6px; vertical-align: top;">
-                                        <div class="mb-1">
-                                            <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px; width: 100%; height: 22px; border-color: #ccc; background-color: #f9f9f9;" onchange="updateStatus(<?= $row['id'] ?>, this.value)">
-                                                <option value="Need to Assign" <?= ($qc_curr_status == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                                <option value="In Progress" <?= ($qc_curr_status == 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                                <option value="Completed" <?= ($qc_curr_status == 'Completed') ? 'selected' : '' ?>>Completed</option>
-                                            </select>
-                                        </div>
-
-                                        <?php if (!empty($row['assigned_to_qc'])): ?>
-                                            <div class="tm-badge <?= $qc_badge_cls ?> mb-1" title="Assigned for QC">
-                                                <i class="fas fa-search"></i> <?= h($row['assigned_to_qc']) ?>
-                                            </div>
-                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
-                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
-                                                <?php 
-                                                $found_name = '';
-                                                foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_qc']) { $found_name = $tm['employee_name']; break; } }
-                                                echo h($found_name ?: $row['assigned_to_qc']);
-                                                ?>
-                                            </small>
-                                        <?php endif; ?>
-
-                                        <select class="assign-select mt-1 qc-select-<?= $row['id'] ?>" 
-                                                data-assigned="<?= h($row['assigned_to_qc'] ?? '') ?>"
-                                                data-previous="<?= h($row['assigned_to_qc'] ?? '') ?>"
-                                                onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, this)">
-                                            <option value=""><?= !empty($row['assigned_to_qc']) ? 'Change QC TM' : 'Assign LE-QC' ?></option>
-                                            <?php foreach ($ts_filter_tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= ($row['assigned_to_qc'] == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                        
-                                        <div class="d-flex gap-1 mt-2">
-                                            <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_start_time']) ? date('H:i', strtotime($row['qc_start_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_start_time', t, this);">
-                                            <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_end_time', t, this);">
-                                        </div>
+                                    <td class="assignment-cell uq-assign-cell <?= $qc_state_cls ?>" data-stage="qc" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $assigned_qc,
+                                            'status'           => $qc_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $ts_filter_tms,
+                                            'select_class'     => 'assign-select qc-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", this, 'qc')",
+                                            'ip_onchange'      => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc', 'In Progress')",
+                                            'done_onchange'    => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc', 'Completed')",
+                                            'placeholder'      => 'Select QC TM',
+                                        ]) ?>
                                     </td>
 
                                     <!-- QC_FQA Assignment Column -->
                                     <?php 
+                                        $assigned_qc_fqa = trim($row['assigned_to_qc_fqa'] ?? '');
                                         $qc_fqa_stat = $row['qc_fqa_status'] ?? 'Need to Assign';
                                         $qc_fqa_done = in_array($qc_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed']);
-                                        $qc_fqa_inprogress = (!$qc_fqa_done && !empty($row['assigned_to_qc_fqa']));
-                                        $qc_fqa_badge_cls = 'pending';
-                                        
-                                        if ($qc_fqa_done) { 
-                                            $qc_fqa_badge_cls = 'completed'; 
-                                        } elseif ($qc_fqa_inprogress) { 
-                                            $qc_fqa_badge_cls = 'in-progress'; 
-                                        }
+                                        $qc_fqa_inprogress = (!$qc_fqa_done && in_array($qc_fqa_stat, ['FQA in progress', 'FQA In Progress', 'In Progress']));
+                                        $qc_fqa_curr_status = $qc_fqa_done ? 'Completed' : ($qc_fqa_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $qc_fqa_state_cls = getUqAssignCellStateClass($assigned_qc_fqa, $qc_fqa_curr_status);
                                     ?>
-                                    <td class="assignment-cell" style="width: 140px; min-width: 140px; padding: 4px 6px; vertical-align: top;">
-                                        <div class="mb-1">
-                                            <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px; width: 100%; height: 22px; border-color: #ccc; background-color: #f9f9f9;" onchange="updateStatus(<?= $row['id'] ?>, this.value, 'qc_fqa')">
-                                                <option value="Need to Assign" <?= ($qc_fqa_stat == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                                <option value="FQA in progress" <?= ($qc_fqa_stat == 'FQA in progress' || $qc_fqa_stat == 'FQA In Progress' || $qc_fqa_stat == 'In Progress') ? 'selected' : '' ?>>FQA in progress</option>
-                                                <option value="FQA completed" <?= ($qc_fqa_stat == 'FQA completed' || $qc_fqa_stat == 'FQA Completed' || $qc_fqa_stat == 'Completed') ? 'selected' : '' ?>>FQA completed</option>
-                                            </select>
-                                        </div>
-
-                                        <?php if (!empty($row['assigned_to_qc_fqa'])): ?>
-                                            <div class="tm-badge <?= $qc_fqa_badge_cls ?> mb-1" title="Assigned for QC_FQA">
-                                                <i class="fas fa-search"></i> <?= h($row['assigned_to_qc_fqa']) ?>
-                                            </div>
-                                            <small class="d-block mb-1" style="color: #198754 !important; font-weight: 600;">
-                                                <i class="fas fa-user" style="color: #198754 !important;"></i>
-                                                <?php 
-                                                $found_name = '';
-                                                foreach ($tms as $tm) { if ($tm['employee_username'] == $row['assigned_to_qc_fqa']) { $found_name = $tm['employee_name']; break; } }
-                                                echo h($found_name ?: $row['assigned_to_qc_fqa']);
-                                                ?>
-                                            </small>
-                                        <?php endif; ?>
-
-                                        <select class="assign-select mt-1" 
-                                                data-assigned="<?= h($row['assigned_to_qc_fqa'] ?? '') ?>"
-                                                data-previous="<?= h($row['assigned_to_qc_fqa'] ?? '') ?>"
-                                                onchange="quickAssign(<?= $row['id'] ?>, <?= $row['job_id'] ?>, this, 'qc_fqa')">
-                                            <option value=""><?= !empty($row['assigned_to_qc_fqa']) ? 'Change TM' : 'Assign TM' ?></option>
-                                            <?php foreach ($ts_filter_tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" data-name="<?= h($tm['employee_name']) ?>" <?= (($row['assigned_to_qc_fqa'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                        
-                                        <div class="d-flex gap-1 mt-2">
-                                            <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_fqa_start_time']) ? date('H:i', strtotime($row['qc_fqa_start_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_fqa_start_time', t, this);">
-                                            <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" title="Click to fill current time" value="<?= !empty($row['qc_fqa_end_time']) ? date('H:i', strtotime($row['qc_fqa_end_time'])) : '' ?>" onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'qc_fqa_end_time', t, this);">
-                                        </div>
+                                    <td class="assignment-cell uq-assign-cell <?= $qc_fqa_state_cls ?>" data-stage="qc_fqa" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $assigned_qc_fqa,
+                                            'status'           => $qc_fqa_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $ts_filter_tms,
+                                            'select_class'     => 'assign-select qc-fqa-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", this, 'qc_fqa')",
+                                            'ip_onchange'      => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc_fqa', 'FQA in progress')",
+                                            'done_onchange'    => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc_fqa', 'FQA completed')",
+                                            'placeholder'      => 'Select QC_FQA TM',
+                                        ]) ?>
                                     </td>
                                     
                                     <!-- Tail Columns -->
@@ -1198,29 +1144,6 @@ require 'header.php';
                                             : ((!empty($row['pag_last_updated']) && $row['pag_last_updated'] != '0000-00-00 00:00:00') ? $row['pag_last_updated'] : '');
                                     ?>
                                     <td><?= ($pag_done && !empty($pag_move_raw)) ? formatDate(substr($pag_move_raw, 0, 10)) : '—' ?></td>
-                                    
-                                    <!-- Path (Dynamic Colors Logic) -->
-                                    <?php 
-                                        $path_val = $row['path'] ?? '';
-                                        $path_class = '';
-                                        if (strtoupper($path_val) === 'CRX') {
-                                            $path_class = 'bg-warning text-dark'; // ORANGE
-                                        } elseif ($qc_curr_status === 'Completed' && !empty($path_val)) {
-                                            $path_class = 'bg-success text-white'; // GREEN
-                                        }
-                                    ?>
-                                    <td>
-                                        <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
-                                    </td>
-                                    
-                                    <!-- Priority Dropdown -->
-                                    <td>
-                                        <select class="form-select form-select-sm p-1" style="min-width: 110px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'priority', this.value)">
-                                            <option value="">Select</option>
-                                            <option value="Client Priority" <?= (($row['priority'] ?? '') == 'Client Priority') ? 'selected' : '' ?>>Client Priority</option>
-                                            <option value="Urgent" <?= (($row['priority'] ?? '') == 'Urgent') ? 'selected' : '' ?>>Urgent</option>
-                                        </select>
-                                    </td>
 
                                     <!-- Dispatch Date -->
                                     <td>
@@ -1251,6 +1174,20 @@ require 'header.php';
                                         <?php else: ?>
                                             <span class="text-muted">—</span>
                                         <?php endif; ?>
+                                    </td>
+
+                                    <!-- Path (Dynamic Colors Logic) -->
+                                    <?php 
+                                        $path_val = $row['path'] ?? '';
+                                        $path_class = '';
+                                        if (strtoupper($path_val) === 'CRX') {
+                                            $path_class = 'bg-warning text-dark'; // ORANGE
+                                        } elseif ($qc_curr_status === 'Completed' && !empty($path_val)) {
+                                            $path_class = 'bg-success text-white'; // GREEN
+                                        }
+                                    ?>
+                                    <td>
+                                        <input type="text" class="form-control form-control-sm p-1 <?= $path_class ?>" style="min-width: 130px; font-size: 11px;" placeholder="Enter Path" value="<?= h($path_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value); setTimeout(() => window.location.reload(), 500);">
                                     </td>
 
                                     <!-- Status Column with Move Button -->
@@ -1366,6 +1303,59 @@ require 'header.php';
             }
         });
         window.addEventListener('beforeunload', saveScrollPositions);
+
+        function uqQcToggleStatus(chk, qcId, type, targetStatus) {
+            const cell = chk.closest('td.uq-assign-cell');
+            const prevState = uqGetCellPrevState(cell);
+            let newStatus = targetStatus;
+            let uiState = 'Assigned';
+
+            if (targetStatus === 'In Progress' || targetStatus === 'FQA in progress') {
+                if (chk.checked) {
+                    newStatus = targetStatus;
+                    uiState = 'In Progress';
+                } else {
+                    newStatus = 'Need to Assign';
+                    uiState = 'Assigned';
+                }
+            } else {
+                if (chk.checked) {
+                    newStatus = targetStatus;
+                    uiState = 'Completed';
+                } else {
+                    newStatus = (type === 'qc_fqa') ? 'FQA in progress' : 'In Progress';
+                    uiState = 'In Progress';
+                }
+            }
+
+            uqSyncCheckboxesFromState(cell, uiState);
+            const ipChk = cell ? cell.querySelector('.uq-chk-ip') : null;
+            const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+            if (ipChk) ipChk.disabled = true;
+            if (doneChk) doneChk.disabled = true;
+
+            fetch('qc_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=update_status&qc_id=' + qcId + '&type=' + encodeURIComponent(type) + '&status=' + encodeURIComponent(newStatus)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                if (data.success) {
+                    showNotification('success', 'Status updated successfully!');
+                } else {
+                    uqSyncCheckboxesFromState(cell, prevState);
+                    showNotification('danger', 'Error updating status: ' + (data.message || ''));
+                }
+            }).catch(error => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                uqSyncCheckboxesFromState(cell, prevState);
+                console.error('Error:', error);
+            });
+        }
 
         // Status Update Function
         function updateStatus(qcId, newStatus, type = 'qc') {
@@ -1484,7 +1474,22 @@ require 'header.php';
                     selectElement.setAttribute('data-assigned', selectedValue);
                     selectElement.setAttribute('data-previous', selectedValue);
                     document.getElementById('row-' + qcId).classList.add('assigned');
-                    setTimeout(() => { window.location.reload(); }, 500); // Reloads to apply Purple Color & In Progress status
+                    const cell = selectElement.closest('td.uq-assign-cell');
+                    if (cell) {
+                        const currSt = uqGetCellPrevState(cell);
+                        const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
+                        const ipVal = (type === 'qc_fqa') ? 'FQA in progress' : 'In Progress';
+                        const doneVal = (type === 'qc_fqa') ? 'FQA completed' : 'Completed';
+                        uqOnMemberAssigned(
+                            cell,
+                            selectedValue,
+                            tmName,
+                            isTlOrSubtl,
+                            nextSt,
+                            `uqQcToggleStatus(this, ${qcId}, '${type}', '${ipVal}')`,
+                            `uqQcToggleStatus(this, ${qcId}, '${type}', '${doneVal}')`
+                        );
+                    }
                 } else {
                     showNotification('danger', data.message || 'Assignment failed');
                     selectElement.value = assignedVal || '';
@@ -1574,5 +1579,135 @@ require 'header.php';
     setInterval(updatePurpleCells, 30000);
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Assign TM UI Enhancement: Hide ID/Name badge & color In Progress (Orange) / Completed (Green) -->
+<style>
+    html body .table-sticky-assign .tm-badge,
+    html body .table-sticky-assign .tm-badge ~ small,
+    html body .table-sticky-assign td.assignment-cell > small,
+    html body .table-sticky-assign td.assignment-cell small.text-muted,
+    html body .table-sticky-assign .le-badge,
+    html body .table-sticky-assign .le-badge ~ small,
+    html body .table-sticky-assign .member-info-container,
+    html body table .tm-badge,
+    html body table .tm-badge ~ small,
+    html body table td.assignment-cell > small,
+    html body table td.assignment-cell small.text-muted,
+    html body table .le-badge,
+    html body table .le-badge ~ small,
+    html body table .member-info-container {
+        display: none !important;
+    }
+    html body table tbody td select.status-select-inprogress {
+        background-color: #fd7e14 !important;
+        color: #ffffff !important;
+        border-color: #e8590c !important;
+        font-weight: 600 !important;
+    }
+    html body table tbody td select.status-select-completed {
+        background-color: #198754 !important;
+        color: #ffffff !important;
+        border-color: #146c43 !important;
+        font-weight: 600 !important;
+    }
+    html body table tbody td select.status-select-inprogress option,
+    html body table tbody td select.status-select-completed option {
+        background-color: #ffffff !important;
+        color: #212529 !important;
+        font-weight: 500 !important;
+    }
+</style>
+<script>
+(function() {
+    function styleClientColumnBlue() {
+        document.querySelectorAll('table').forEach(function(tbl) {
+            var ths = tbl.querySelectorAll('thead tr th');
+            var clientIdx = -1;
+            ths.forEach(function(th, idx) {
+                var txt = (th.textContent || '').trim().toUpperCase();
+                if (txt === 'CLIENT' || txt === 'CLIENT NAME') {
+                    clientIdx = idx;
+                }
+            });
+            if (clientIdx < 0) return;
+            tbl.querySelectorAll('tbody tr').forEach(function(tr) {
+                var td = tr.children[clientIdx];
+                if (!td) return;
+                td.style.setProperty('color', '#0d6efd', 'important');
+                td.style.setProperty('font-weight', '600', 'important');
+                td.querySelectorAll('span, div, strong, a, small').forEach(function(el) {
+                    el.style.setProperty('color', '#0d6efd', 'important');
+                    el.style.setProperty('font-weight', '600', 'important');
+                });
+            });
+        });
+    }
+    function isStatusSelect(sel) {
+        return Array.prototype.some.call(sel.options, function(opt) {
+            return opt.value === 'In Progress' || opt.value === 'Completed';
+        });
+    }
+    function syncAssignStatusColors() {
+        styleClientColumnBlue();
+        document.querySelectorAll('table tbody select').forEach(function(sel) {
+            if (!isStatusSelect(sel)) return;
+            var td = sel.closest('td');
+            if (td) {
+                td.querySelectorAll('.tm-badge, .le-badge, .member-info-container, small').forEach(function(el) {
+                    el.style.setProperty('display', 'none', 'important');
+                });
+            }
+            sel.classList.remove('status-select-inprogress', 'status-select-completed');
+            if (sel.value === 'In Progress') {
+                sel.classList.add('status-select-inprogress');
+                sel.style.setProperty('background-color', '#fd7e14', 'important');
+                sel.style.setProperty('color', '#ffffff', 'important');
+                sel.style.setProperty('border-color', '#e8590c', 'important');
+            } else if (sel.value === 'Completed') {
+                sel.classList.add('status-select-completed');
+                sel.style.setProperty('background-color', '#198754', 'important');
+                sel.style.setProperty('color', '#ffffff', 'important');
+                sel.style.setProperty('border-color', '#146c43', 'important');
+            } else {
+                sel.style.setProperty('background-color', '#f9f9f9', 'important');
+                sel.style.setProperty('color', '#212529', 'important');
+                sel.style.setProperty('border-color', '#ccc', 'important');
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncAssignStatusColors);
+    } else {
+        syncAssignStatusColors();
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        syncAssignStatusColors();
+        var observer = new MutationObserver(function() {
+            syncAssignStatusColors();
+        });
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['data-prev', 'data-previous', 'disabled']
+        });
+    });
+    document.addEventListener('change', function(e) {
+        var target = e.target;
+        if (target && target.tagName === 'SELECT' && !isStatusSelect(target) && target.value) {
+            var td = target.closest('td');
+            if (td) {
+                td.querySelectorAll('select').forEach(function(s) {
+                    if (isStatusSelect(s) && s.value === 'Need to Assign') {
+                        s.value = 'In Progress';
+                    }
+                });
+            }
+        }
+        syncAssignStatusColors();
+        setTimeout(syncAssignStatusColors, 250);
+        setTimeout(syncAssignStatusColors, 750);
+    });
+})();
+</script>
 </body>
 </html>

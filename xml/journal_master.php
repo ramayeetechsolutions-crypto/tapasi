@@ -712,8 +712,9 @@ $months = getMonths();
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="month" class="form-label">Date / Month</label>
+                                <?php $defaultDateVal = !empty($editEntry['month']) ? $editEntry['month'] : date('Y-m-d'); ?>
                                 <input type="date" class="form-control" id="month" name="month" 
-                                       value="<?= isset($editEntry['month']) ? h($editEntry['month']) : '' ?>">
+                                       value="<?= h($defaultDateVal) ?>">
                             </div>
                         </div>
 
@@ -723,9 +724,18 @@ $months = getMonths();
                                 <input type="file" class="form-control" id="misc_file" name="misc_file"
                                        accept=".msg,.eml,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.zip">
                                 <?php if(!empty($editEntry['misc'])): ?>
-                                    <small class="text-muted d-block mt-1">
-                                        Current: <a href="<?= h($editEntry['misc']) ?>" target="_blank"><?= h(basename($editEntry['misc'])) ?></a>
-                                    </small>
+                                    <div class="d-inline-flex align-items-center gap-1 mt-1">
+                                        <small class="text-muted me-1">Current:</small>
+                                        <button type="button" class="btn btn-sm btn-outline-primary preview-misc-btn py-0 px-2"
+                                                data-file="<?= h($editEntry['misc']) ?>"
+                                                data-name="<?= h(basename($editEntry['misc'])) ?>">
+                                            <i class="fas fa-eye me-1"></i> <?= h(basename($editEntry['misc'])) ?>
+                                        </button>
+                                        <a href="<?= h($editEntry['misc']) ?>" download="<?= h(basename($editEntry['misc'])) ?>"
+                                           class="btn btn-sm btn-outline-success py-0 px-2" title="Download">
+                                            <i class="fas fa-download"></i>
+                                        </a>
+                                    </div>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -871,9 +881,18 @@ $months = getMonths();
             <td>
                 <?php if(!empty($row['misc'])): ?>
                     <?php if(strpos($row['misc'], 'uploads/journal_misc/') === 0): ?>
-                        <a href="<?= h($row['misc']) ?>" target="_blank" class="btn btn-sm btn-outline-primary" title="<?= h(basename($row['misc'])) ?>">
-                            <i class="fas fa-paperclip me-1"></i> <?= h(basename($row['misc'])) ?>
-                        </a>
+                        <div class="d-inline-flex align-items-center gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary preview-misc-btn"
+                                    data-file="<?= h($row['misc']) ?>"
+                                    data-name="<?= h(basename($row['misc'])) ?>"
+                                    title="Preview <?= h(basename($row['misc'])) ?>">
+                                <i class="fas fa-eye me-1"></i> <?= h(basename($row['misc'])) ?>
+                            </button>
+                            <a href="<?= h($row['misc']) ?>" download="<?= h(basename($row['misc'])) ?>"
+                               class="btn btn-sm btn-outline-success" title="Download <?= h(basename($row['misc'])) ?>">
+                                <i class="fas fa-download"></i>
+                            </a>
+                        </div>
                     <?php else: ?>
                         <?= h($row['misc']) ?>
                     <?php endif; ?>
@@ -1182,6 +1201,215 @@ $months = getMonths();
             document.body.removeChild(a);
             window.URL.revokeObjectURL(url);
         }
+
+        // MISC File Preview Modal Handler
+        document.addEventListener('click', async function(e) {
+            const btn = e.target.closest('.preview-misc-btn');
+            if (!btn) return;
+
+            const fileUrl = btn.getAttribute('data-file');
+            const fileName = btn.getAttribute('data-name') || 'File Preview';
+            const ext = fileName.split('.').pop().toLowerCase();
+
+            const titleEl = document.getElementById('miscPreviewTitle');
+            const bodyEl = document.getElementById('miscPreviewBody');
+            const dlBtn = document.getElementById('miscPreviewDownloadBtn');
+
+            titleEl.textContent = fileName;
+            dlBtn.href = fileUrl;
+            dlBtn.setAttribute('download', fileName);
+            bodyEl.innerHTML = '<div class="text-center py-5 text-muted"><i class="fas fa-spinner fa-spin fa-2x mb-2"></i><div>Loading preview...</div></div>';
+
+            const modalEl = document.getElementById('miscPreviewModal');
+            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            modal.show();
+
+            try {
+                const isLocalHost = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
+                const fullFileUrl = new URL(fileUrl, window.location.href).href;
+
+                if (!isLocalHost && ['xlsx', 'xls', 'docx', 'doc', 'pptx', 'ppt'].includes(ext)) {
+                    // Live public server: use Microsoft Office Online Viewer for exact native look
+                    const officeUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullFileUrl);
+                    bodyEl.innerHTML = `<iframe src="${officeUrl}" style="width: 100%; height: 75vh; border: none;"></iframe>`;
+                } else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) {
+                    bodyEl.innerHTML = `<div class="text-center"><img src="${fileUrl}" alt="${fileName}" class="img-fluid rounded shadow-sm" style="max-height: 75vh;"></div>`;
+                } else if (ext === 'pdf') {
+                    bodyEl.innerHTML = `<iframe src="${fileUrl}" style="width: 100%; height: 75vh; border: none;"></iframe>`;
+                } else if (['txt', 'eml', 'log', 'json', 'xml'].includes(ext)) {
+                    const resp = await fetch(fileUrl);
+                    if (!resp.ok) throw new Error(resp.status === 404 ? 'File not found on server (404)' : `HTTP ${resp.status}`);
+                    const text = await resp.text();
+                    const pre = document.createElement('pre');
+                    pre.className = 'p-3 bg-light border rounded mb-0';
+                    pre.style.maxHeight = '70vh';
+                    pre.style.overflow = 'auto';
+                    pre.style.whiteSpace = 'pre-wrap';
+                    pre.textContent = text;
+                    bodyEl.innerHTML = '';
+                    bodyEl.appendChild(pre);
+                } else if (ext === 'xlsx' && typeof ExcelJS !== 'undefined') {
+                    const resp = await fetch(fileUrl);
+                    if (!resp.ok) throw new Error(resp.status === 404 ? 'File not found on server (404)' : `HTTP ${resp.status}`);
+                    const buf = await resp.arrayBuffer();
+                    const wb = new ExcelJS.Workbook();
+                    await wb.xlsx.load(buf);
+                    if (!wb.worksheets.length) throw new Error('Empty workbook');
+
+                    const escHtml = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                    const argbToHex = (argb) => {
+                        if (!argb || typeof argb !== 'string') return '';
+                        if (argb.length === 8 && argb !== '00000000') return '#' + argb.slice(2);
+                        if (argb.length === 6) return '#' + argb;
+                        return '';
+                    };
+                    const colLetter = (n) => {
+                        let s = '';
+                        while (n > 0) {
+                            let m = (n - 1) % 26;
+                            s = String.fromCharCode(65 + m) + s;
+                            n = Math.floor((n - m) / 26);
+                        }
+                        return s;
+                    };
+
+                    let html = '';
+                    if (wb.worksheets.length > 1) {
+                        html += '<ul class="nav nav-tabs mb-2" role="tablist">';
+                        wb.worksheets.forEach((ws, idx) => {
+                            html += `<li class="nav-item"><button type="button" class="nav-link py-1 px-3 ${idx === 0 ? 'active' : ''}" data-bs-toggle="tab" data-bs-target="#sheet-tab-${idx}">${escHtml(ws.name)}</button></li>`;
+                        });
+                        html += '</ul>';
+                    }
+
+                    html += '<div class="tab-content">';
+                    wb.worksheets.forEach((ws, idx) => {
+                        const maxCols = Math.max(ws.actualColumnCount || ws.columnCount || 1, 10);
+                        const maxRows = Math.max(ws.actualRowCount || ws.rowCount || 1, 1);
+
+                        let tbl = '<table class="excel-grid-table" style="border-collapse: collapse; width: 100%; background: #fff; font-family: Calibri, Arial, sans-serif; font-size: 12px;">';
+                        tbl += '<thead><tr><th style="background:#f3f4f6; border:1px solid #d1d5db; width:40px; min-width:40px; text-align:center; color:#4b5563; padding:3px;"></th>';
+                        for (let c = 1; c <= maxCols; c++) {
+                            tbl += `<th style="background:#f3f4f6; border:1px solid #d1d5db; text-align:center; color:#4b5563; font-weight:600; padding:3px 6px; min-width:65px;">${colLetter(c)}</th>`;
+                        }
+                        tbl += '</tr></thead><tbody>';
+
+                        for (let r = 1; r <= maxRows; r++) {
+                            const row = ws.getRow(r);
+                            tbl += `<tr><td style="background:#f3f4f6; border:1px solid #d1d5db; text-align:center; color:#4b5563; font-weight:600; padding:2px 4px;">${r}</td>`;
+                            for (let c = 1; c <= maxCols; c++) {
+                                const cell = row.getCell(c);
+                                let val = '';
+                                if (cell.value !== null && cell.value !== undefined) {
+                                    if (typeof cell.value === 'object') {
+                                        if (cell.value.richText) val = cell.value.richText.map(rt => rt.text).join('');
+                                        else if (cell.value.result !== undefined) val = cell.value.result;
+                                        else if (cell.value.text !== undefined) val = cell.value.text;
+                                        else if (cell.value instanceof Date) val = cell.value.toLocaleDateString();
+                                        else val = cell.text || '';
+                                    } else {
+                                        val = String(cell.value);
+                                    }
+                                }
+
+                                const styles = ['border:1px solid #d1d5db', 'padding:3px 6px', 'white-space:nowrap'];
+                                if (cell.fill && cell.fill.type === 'pattern' && cell.fill.fgColor) {
+                                    const bg = argbToHex(cell.fill.fgColor.argb);
+                                    if (bg) styles.push('background-color:' + bg);
+                                }
+                                if (cell.font) {
+                                    if (cell.font.color) {
+                                        const fc = argbToHex(cell.font.color.argb);
+                                        if (fc) styles.push('color:' + fc);
+                                    }
+                                    if (cell.font.bold) styles.push('font-weight:700');
+                                    if (cell.font.italic) styles.push('font-style:italic');
+                                }
+                                if (cell.alignment && cell.alignment.horizontal) {
+                                    styles.push('text-align:' + cell.alignment.horizontal);
+                                }
+
+                                tbl += `<td style="${styles.join(';')}">${escHtml(val)}</td>`;
+                            }
+                            tbl += '</tr>';
+                        }
+                        tbl += '</tbody></table>';
+                        html += `<div class="tab-pane fade ${idx === 0 ? 'show active' : ''}" id="sheet-tab-${idx}"><div class="table-responsive border bg-white" style="max-height: 68vh;">${tbl}</div></div>`;
+                    });
+                    html += '</div>';
+                    bodyEl.innerHTML = html;
+                } else if (['xlsx', 'xls', 'csv'].includes(ext)) {
+                    if (typeof XLSX === 'undefined') {
+                        throw new Error('Excel preview library not loaded');
+                    }
+                    const resp = await fetch(fileUrl);
+                    if (!resp.ok) throw new Error(resp.status === 404 ? 'File not found on server (404)' : `HTTP ${resp.status}`);
+                    const buf = await resp.arrayBuffer();
+                    const wb = XLSX.read(buf, { type: 'array' });
+                    if (!wb.SheetNames.length) throw new Error('Empty workbook');
+
+                    let html = '';
+                    if (wb.SheetNames.length > 1) {
+                        html += '<ul class="nav nav-tabs mb-3" role="tablist">';
+                        wb.SheetNames.forEach((sName, idx) => {
+                            html += `<li class="nav-item"><button type="button" class="nav-link ${idx === 0 ? 'active' : ''}" data-bs-toggle="tab" data-bs-target="#sheet-tab-${idx}">${sName}</button></li>`;
+                        });
+                        html += '</ul>';
+                    }
+                    html += '<div class="tab-content">';
+                    wb.SheetNames.forEach((sName, idx) => {
+                        const tableHtml = XLSX.utils.sheet_to_html(wb.Sheets[sName], { id: `excel-preview-tbl-${idx}`, editable: false });
+                        html += `<div class="tab-pane fade ${idx === 0 ? 'show active' : ''}" id="sheet-tab-${idx}"><div class="table-responsive" style="max-height: 68vh;">${tableHtml}</div></div>`;
+                    });
+                    html += '</div>';
+                    bodyEl.innerHTML = html;
+                    bodyEl.querySelectorAll('table').forEach(t => t.className = 'table table-bordered table-sm table-striped mb-0');
+                } else if (ext === 'docx') {
+                    if (typeof mammoth === 'undefined') {
+                        throw new Error('Word preview library not loaded');
+                    }
+                    const resp = await fetch(fileUrl);
+                    if (!resp.ok) throw new Error(resp.status === 404 ? 'File not found on server (404)' : `HTTP ${resp.status}`);
+                    const buf = await resp.arrayBuffer();
+                    const result = await mammoth.convertToHtml({ arrayBuffer: buf });
+                    bodyEl.innerHTML = `<div class="p-4 bg-white border rounded" style="max-height: 70vh; overflow: auto;">${result.value || '<p class="text-muted mb-0">Document is empty.</p>'}</div>`;
+                } else {
+                    bodyEl.innerHTML = `<div class="text-center py-5">
+                        <i class="fas fa-file-alt fa-3x text-secondary mb-3"></i>
+                        <p class="mb-3">In-browser preview is not supported for <strong>.${ext}</strong> files.</p>
+                        <a href="${fileUrl}" download="${fileName}" class="btn btn-success"><i class="fas fa-download me-1"></i> Download File</a>
+                    </div>`;
+                }
+            } catch (err) {
+                bodyEl.innerHTML = `<div class="text-center py-5">
+                    <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+                    <p class="mb-3">Could not preview this file (${err.message}).</p>
+                    <a href="${fileUrl}" download="${fileName}" class="btn btn-success"><i class="fas fa-download me-1"></i> Download File</a>
+                </div>`;
+            }
+        });
     </script>
+
+    <!-- MISC File Preview Modal -->
+    <div class="modal fade" id="miscPreviewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white py-2">
+                    <h6 class="modal-title mb-0"><i class="fas fa-file-alt me-2"></i><span id="miscPreviewTitle">File Preview</span></h6>
+                    <div class="d-flex align-items-center gap-2">
+                        <a id="miscPreviewDownloadBtn" href="#" download class="btn btn-sm btn-success">
+                            <i class="fas fa-download me-1"></i> Download
+                        </a>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                </div>
+                <div class="modal-body bg-light" id="miscPreviewBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
 </body>
 </html>

@@ -118,8 +118,8 @@ if ($chk_ct && $chk_ct->num_rows === 0) {
     $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
 }
 
-// Get UQ & Common clients
-$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common') ORDER BY client_name");
+// Get UQ, Common & UQ & XML clients
+$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY client_name");
 if (!$clients_res) die('Error fetching clients: ' . $mysqli->error);
 
 // Load all active employees

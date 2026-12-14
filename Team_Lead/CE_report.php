@@ -3,6 +3,7 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 require 'db.php';
+require_once __DIR__ . '/../meeting_production_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -262,13 +263,19 @@ if ($teams_res) {
     }
 }
 
-// Fetch Employees for Filter Dropdown (scoped to TL's team)
+// Fetch Employees for Filter Dropdown (all active team members, excluding TL)
 $all_emp_filter_list = [];
-$emp_filter_sql = "SELECT employee_id, employee_name, employee_username FROM employee_master WHERE status = 'Active'";
-if (!empty($team_leader_team)) {
-    $emp_filter_sql .= " AND team_id = " . (int)$team_leader_team;
-}
-$emp_filter_sql .= " ORDER BY employee_name ASC";
+$safe_tl_uname = $mysqli->real_escape_string($current_username);
+$team_scope_cond = "(
+    em.reporting_manager LIKE '%Bragadeeshwaran%'
+    OR em.reporting_manager LIKE '%Jayachandran%'
+    OR em.employee_username IN ('TPS005', 'TPS032')
+    OR em.employee_name LIKE '%Dhanalakshmi%'
+    OR em.employee_name LIKE '%Manjuparkavi%'
+    " . (!empty($team_leader_team) ? "OR em.team_id = " . (int)$team_leader_team : "") . "
+) AND em.employee_username != '{$safe_tl_uname}' AND em.employee_username != 'TPS002' AND em.employee_name NOT LIKE '%Bragadeeshwaran%'";
+
+$emp_filter_sql = "SELECT employee_id, employee_name, employee_username FROM employee_master em WHERE em.status = 'Active' AND {$team_scope_cond} ORDER BY em.employee_name ASC";
 $all_emp_filter_res = $mysqli->query($emp_filter_sql);
 if ($all_emp_filter_res) {
     while ($e = $all_emp_filter_res->fetch_assoc()) {
@@ -299,10 +306,50 @@ if ($pm_result) {
 $emp_conds = ["em.status = 'Active'"];
 if (!empty($employee_id)) {
     $emp_conds[] = "em.employee_id = " . (int)$employee_id;
-} elseif (!empty($team_id)) {
-    $emp_conds[] = "em.team_id = " . (int)$team_id;
-} elseif (!empty($team_leader_team)) {
-    $emp_conds[] = "em.team_id = " . (int)$team_leader_team;
+} else {
+    $emp_conds[] = $team_scope_cond;
+    $norm_proc_expr = "REPLACE(REPLACE(COALESCE(em.process, ''), ', ', ','), ' ,', ',')";
+    if ($team_id === 'CE') {
+        $emp_conds[] = "em.employee_username != 'TPS026' AND (
+            FIND_IN_SET('1', {$norm_proc_expr})
+            OR FIND_IN_SET('11', {$norm_proc_expr})
+            OR FIND_IN_SET('12', {$norm_proc_expr})
+            OR EXISTS (SELECT 1 FROM process_master pm2 WHERE FIND_IN_SET(pm2.process_id, {$norm_proc_expr}) AND pm2.process_name LIKE '%CE%')
+            OR pm.process_name LIKE '%CE%'
+        )";
+    } elseif ($team_id === 'LE') {
+        $emp_conds[] = "(
+            FIND_IN_SET('2', {$norm_proc_expr})
+            OR em.process = 'LE'
+            OR em.team_id = 10
+            OR EXISTS (SELECT 1 FROM process_master pm2 WHERE FIND_IN_SET(pm2.process_id, {$norm_proc_expr}) AND (pm2.process_name LIKE '%LE%' OR pm2.process_name LIKE '%Language%'))
+            OR pm.process_name LIKE '%LE%'
+            OR pm.process_name LIKE '%Language%'
+        )";
+    } elseif ($team_id === 'TS') {
+        $emp_conds[] = "(
+            FIND_IN_SET('3', {$norm_proc_expr})
+            OR FIND_IN_SET('20', {$norm_proc_expr})
+            OR FIND_IN_SET('68', {$norm_proc_expr})
+            OR FIND_IN_SET('67', {$norm_proc_expr})
+            OR FIND_IN_SET('9', {$norm_proc_expr})
+            OR em.process = 'TS'
+            OR em.team_id = 5
+            OR EXISTS (SELECT 1 FROM process_master pm2 WHERE FIND_IN_SET(pm2.process_id, {$norm_proc_expr}) AND (pm2.process_name LIKE '%TS%' OR pm2.process_name LIKE '%PAG%'))
+        )";
+    } elseif ($team_id === 'QC') {
+        $emp_conds[] = "(
+            EXISTS (SELECT 1 FROM process_master pm2 WHERE FIND_IN_SET(pm2.process_id, {$norm_proc_expr}) AND pm2.process_name LIKE '%QC%')
+            OR pm.process_name LIKE '%QC%'
+        )";
+    } elseif ($team_id === 'AP') {
+        $emp_conds[] = "(
+            EXISTS (SELECT 1 FROM process_master pm2 WHERE FIND_IN_SET(pm2.process_id, {$norm_proc_expr}) AND pm2.process_name LIKE '%AP%')
+            OR pm.process_name LIKE '%AP%'
+        )";
+    } elseif (!empty($team_id) && is_numeric($team_id)) {
+        $emp_conds[] = "em.team_id = " . (int)$team_id;
+    }
 }
 
 if (!empty($process)) {
@@ -331,7 +378,7 @@ $employees_res = $mysqli->query($employees_sql)->fetch_all(MYSQLI_ASSOC);
 // Fetch Target & Achieved from weekly_targets (CE_report's own calculation source)
 $wt_by_user = [];
 if (!empty($start_date_param) && !empty($end_date_param) && empty($_GET['week'])) {
-    // Custom date range / month / year: sum weekly_targets for matching fiscal weeks in range
+    // Custom date range / month / year: sum weekly_targets for matching fiscal weeks or overlapping dates
     $s_dt = new DateTime($start_date);
     $e_dt = new DateTime($end_date);
     $fy_start = (int)$s_dt->format('Y');
@@ -347,28 +394,50 @@ if (!empty($start_date_param) && !empty($end_date_param) && empty($_GET['week'])
             }
         }
     }
-    if (!empty($week_pairs)) {
-        $wt_sql = "SELECT tm_id, SUM(target_limit) as target_limit, SUM(achieved_target) as achieved_target
-                   FROM weekly_targets
-                   WHERE " . implode(" OR ", $week_pairs) . "
-                   GROUP BY tm_id";
-        $wt_res = $mysqli->query($wt_sql);
-        if ($wt_res) {
-            while ($r = $wt_res->fetch_assoc()) {
-                $wt_by_user[$r['tm_id']] = $r;
-            }
+    $s_esc = $mysqli->real_escape_string($start_date);
+    $e_esc = $mysqli->real_escape_string($end_date);
+    $date_cond = "(from_date <= '{$e_esc}' AND to_date >= '{$s_esc}')";
+    $range_cond = !empty($week_pairs) ? "(" . implode(" OR ", $week_pairs) . " OR {$date_cond})" : $date_cond;
+
+    $wt_sql = "SELECT tm_id, SUM(target_limit) as target_limit, SUM(achieved_target) as achieved_target
+               FROM weekly_targets
+               WHERE week_number > 0 AND {$range_cond}
+               GROUP BY tm_id";
+    $wt_res = $mysqli->query($wt_sql);
+    if ($wt_res) {
+        while ($r = $wt_res->fetch_assoc()) {
+            $wt_by_user[(string)$r['tm_id']] = $r;
         }
     }
 } else {
-    $wt_stmt = $mysqli->prepare("SELECT tm_id, SUM(target_limit) as target_limit, SUM(achieved_target) as achieved_target FROM weekly_targets WHERE week_number = ? AND year = ? GROUP BY tm_id");
+    $wt_stmt = $mysqli->prepare("SELECT tm_id, SUM(target_limit) as target_limit, SUM(achieved_target) as achieved_target FROM weekly_targets WHERE week_number > 0 AND ((week_number = ? AND year = ?) OR (from_date <= ? AND to_date >= ?)) GROUP BY tm_id");
     if ($wt_stmt) {
-        $wt_stmt->bind_param("ii", $week, $year);
+        $wt_stmt->bind_param("iiss", $week, $year, $end_date, $start_date);
         $wt_stmt->execute();
         $wt_res = $wt_stmt->get_result();
         while ($r = $wt_res->fetch_assoc()) {
-            $wt_by_user[$r['tm_id']] = $r;
+            $wt_by_user[(string)$r['tm_id']] = $r;
         }
         $wt_stmt->close();
+    }
+}
+
+// Fallback: latest assigned weekly target per TM (for TMs whose target was assigned in an earlier week and carried forward)
+$wt_latest_by_user = [];
+$wt_latest_sql = "SELECT wt.tm_id, SUM(wt.target_limit) as target_limit
+                  FROM weekly_targets wt
+                  INNER JOIN (
+                      SELECT tm_id, MAX(CONCAT(LPAD(year, 4, '0'), LPAD(week_number, 2, '0'))) as max_yw
+                      FROM weekly_targets
+                      WHERE week_number > 0 AND (status IS NULL OR status = 'Active')
+                      GROUP BY tm_id
+                  ) latest ON wt.tm_id = latest.tm_id AND CONCAT(LPAD(wt.year, 4, '0'), LPAD(wt.week_number, 2, '0')) = latest.max_yw
+                  WHERE wt.week_number > 0 AND (wt.status IS NULL OR wt.status = 'Active')
+                  GROUP BY wt.tm_id";
+$wt_latest_res = $mysqli->query($wt_latest_sql);
+if ($wt_latest_res) {
+    while ($lr = $wt_latest_res->fetch_assoc()) {
+        $wt_latest_by_user[(string)$lr['tm_id']] = (float)$lr['target_limit'];
     }
 }
 
@@ -394,7 +463,55 @@ if ($err_res) {
     }
 }
 
-// Calculate metrics for each employee using CE_report's formulas
+// Helper: Fetch process-wise achieved count using meeting_production_helper.php (plus LE wc_exref & Table FQA)
+function getUqProcessAchieved($mysqli, $emp_username, $proc_name, $from_date, $to_date) {
+    $proc = strtoupper(trim((string)$proc_name));
+    if ($proc === '' || $proc === 'UNASSIGNED') return 0.0;
+    if ($proc === 'LANGUAGE EDITOR') $proc = 'LE';
+
+    if ($proc === 'LE') {
+        $stmt = $mysqli->prepare(
+            "SELECT COALESCE(SUM(COALESCE(NULLIF(CAST(l.wc_exref AS UNSIGNED), 0), NULLIF(l.word_count, 0), NULLIF(c.word_count, 0), NULLIF(j.word_count, 0), 0)), 0) AS total_prod
+             FROM jobs j
+             LEFT JOIN le l ON j.job_id = l.job_id
+             LEFT JOIN ce c ON j.job_id = c.job_id
+             WHERE (l.assigned_to_le = ? OR j.assigned_le = ?)
+               AND (l.status IN ('Completed', 'Done', 'LE Done', 'LE & LE-QC Done') OR l.le_comp_date IS NOT NULL)
+               AND DATE(COALESCE(l.le_comp_date, l.le_date, l.date, j.job_date)) BETWEEN ? AND ?"
+        );
+        if ($stmt) {
+            $stmt->bind_param("ssss", $emp_username, $emp_username, $from_date, $to_date);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            return (float)($row['total_prod'] ?? 0);
+        }
+        return 0.0;
+    }
+
+    if (in_array($proc, ['TABLE_FQA', 'TABLE FQA', 'TAB_FQA'], true)) {
+        $stmt = $mysqli->prepare(
+            "SELECT COALESCE(SUM(CAST(p.table_fqa_count AS UNSIGNED)), 0) AS total_prod
+             FROM pag p
+             WHERE p.assigned_to_table_fqa = ?
+               AND p.table_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
+               AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?"
+        );
+        if ($stmt) {
+            $stmt->bind_param("sss", $emp_username, $from_date, $to_date);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            return (float)($row['total_prod'] ?? 0);
+        }
+        return 0.0;
+    }
+
+    $res = getMeetingProcessProduction($mysqli, $emp_username, $proc, $from_date, $to_date);
+    return $res !== null ? (float)$res : 0.0;
+}
+
+// Calculate metrics for each employee (Achieved from meeting helper, formulas matching XML report)
 $performance_data = [];
 $chart_labels = [];
 $chart_net_prod = [];
@@ -417,24 +534,39 @@ foreach ($employees_res as $emp) {
     $username = $emp['employee_username'];
     $emp_name = $emp['employee_name'];
 
-    // Process display
+    // Process list & display
+    $raw_processes = explode(',', (string)($emp['process'] ?? ''));
+    $mapped_names = [];
+    foreach ($raw_processes as $pid) {
+        $pid = trim($pid);
+        if (!empty($pid) && isset($process_map[$pid])) {
+            $mapped_names[] = $process_map[$pid];
+        }
+    }
+    $emp_proc_list = array_unique($mapped_names);
     if (!empty($emp['process_name'])) {
         $emp['process_display_name'] = $emp['process_name'];
-    } else {
-        $raw_processes = explode(',', (string)($emp['process'] ?? ''));
-        $mapped_names = [];
-        foreach ($raw_processes as $pid) {
-            $pid = trim($pid);
-            if (!empty($pid) && isset($process_map[$pid])) {
-                $mapped_names[] = $process_map[$pid];
-            }
+        if (empty($emp_proc_list)) {
+            $emp_proc_list[] = $emp['process_name'];
         }
-        $emp['process_display_name'] = !empty($mapped_names) ? implode(', ', array_unique($mapped_names)) : ($emp['designation_name'] ?: ($emp['designation_id'] ?: 'Unassigned'));
+    } else {
+        $emp['process_display_name'] = !empty($emp_proc_list) ? implode(', ', $emp_proc_list) : ($emp['designation_name'] ?: ($emp['designation_id'] ?: 'Unassigned'));
+        if (empty($emp_proc_list) && !empty($emp['designation_name'])) {
+            $emp_proc_list[] = $emp['designation_name'];
+        }
     }
 
-    $target_limit = (float)($wt_by_user[$username]['target_limit'] ?? 0);
-    $achieved_raw = (float)($wt_by_user[$username]['achieved_target'] ?? 0);
-    $achieved = $achieved_raw > 0 ? $achieved_raw : 0;
+    $wt_row = $wt_by_user[$username] ?? ($wt_by_user[(string)$emp['employee_id']] ?? null);
+    $target_limit = (float)($wt_row['target_limit'] ?? 0);
+    if ($target_limit <= 0) {
+        $target_limit = (float)($wt_latest_by_user[$username] ?? ($wt_latest_by_user[(string)$emp['employee_id']] ?? 0));
+    }
+
+    // Achieved from Meeting Page logic (process-wise sum across assigned processes)
+    $achieved = 0.0;
+    foreach ($emp_proc_list as $p_name) {
+        $achieved += getUqProcessAchieved($mysqli, $username, $p_name, $start_date, $end_date);
+    }
 
     // Match errors by username or name
     $int_err = 0;
@@ -452,18 +584,19 @@ foreach ($employees_res as $emp) {
     $emp['points'] = $achieved / 250;
     $emp['internal_errors'] = $int_err;
     $emp['external_errors'] = $ext_err;
-    $emp['internal_error_points'] = $int_err;
-    $emp['external_error_points'] = $ext_err;
+    $emp['internal_error_points'] = $int_err * 2;
+    $emp['external_error_points'] = $ext_err * 4;
+    $total_error_points = $emp['internal_error_points'] + $emp['external_error_points'];
 
-    // CE_report's own Production %, Accuracy %, and NET Prod % formulas
+    // Production %, NET Prod %, Accuracy % formulas matching XML report
     $emp['production_percentage'] = $target_limit > 0 ? ($achieved / $target_limit) * 100 : 0;
-    if ($achieved > 0) {
-        $emp['accuracy_percentage'] = (($achieved - ($total_err * 100)) / $achieved) * 100;
-        $emp['accuracy_percentage'] = max(0, min(100, $emp['accuracy_percentage']));
+    $emp['net_prod_percentage'] = $emp['production_percentage'] - $total_error_points;
+    if ($emp['production_percentage'] > 0) {
+        $calculated_accuracy = ($emp['net_prod_percentage'] / $emp['production_percentage']) * 100;
+        $emp['accuracy_percentage'] = $calculated_accuracy > 0 ? $calculated_accuracy : 0;
     } else {
         $emp['accuracy_percentage'] = 0;
     }
-    $emp['net_prod_percentage'] = ($emp['production_percentage'] * $emp['accuracy_percentage']) / 100;
     $emp['experience'] = calculateExperience($emp['joining_date']);
 
     $performance_data[] = $emp;
@@ -479,18 +612,18 @@ foreach ($employees_res as $emp) {
     $team_stats['total_external_errors'] += $ext_err;
     $team_stats['total_errors'] += $total_err;
     $team_stats['total_points'] += $emp['points'];
-    $team_stats['total_error_points'] += $total_err;
+    $team_stats['total_error_points'] += $total_error_points;
 }
 
 if ($team_stats['total_employees'] > 0) {
     $team_stats['avg_production'] = $team_stats['total_target'] > 0 ? ($team_stats['total_achieved'] / $team_stats['total_target']) * 100 : 0;
-    if ($team_stats['total_achieved'] > 0) {
-        $team_stats['avg_accuracy'] = (($team_stats['total_achieved'] - ($team_stats['total_errors'] * 100)) / $team_stats['total_achieved']) * 100;
-        $team_stats['avg_accuracy'] = max(0, min(100, $team_stats['avg_accuracy']));
+    $team_stats['avg_net_prod'] = $team_stats['avg_production'] - $team_stats['total_error_points'];
+    if ($team_stats['avg_production'] > 0) {
+        $team_calc_acc = ($team_stats['avg_net_prod'] / $team_stats['avg_production']) * 100;
+        $team_stats['avg_accuracy'] = $team_calc_acc > 0 ? $team_calc_acc : 0;
     } else {
         $team_stats['avg_accuracy'] = 0;
     }
-    $team_stats['avg_net_prod'] = ($team_stats['avg_production'] * $team_stats['avg_accuracy']) / 100;
 }
 
 // Compute Dynamic Header & Chart Period Label
@@ -569,9 +702,18 @@ if (!empty($employee_id)) {
             gap: 10px;
         }
         .filter-box { background-color: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); }
+        .table-container {
+            width: 100%;
+            position: relative;
+            background: #ffffff;
+        }
         .table-responsive {
-            max-height: 65vh;
-            overflow-y: auto;
+            width: 100%;
+            max-height: 70vh !important;
+            overflow-y: auto !important;
+            overflow-x: auto !important;
+            position: relative !important;
+            -webkit-overflow-scrolling: touch;
         }
         .table {
             border-collapse: separate !important;
@@ -579,25 +721,27 @@ if (!empty($employee_id)) {
             width: 100% !important;
             margin-bottom: 0 !important;
         }
+        .table thead {
+            position: static !important;
+        }
         .table th,
         .table thead th,
         .table-responsive .table thead th {
-            background-color: var(--ash, #5e6b77) !important;
-            font-weight: bold !important;
-            font-size: 0.68rem !important;
-            text-transform: uppercase !important;
-            letter-spacing: 0.01em !important;
-            color: white !important;
-            padding: 0.4rem 0.2rem !important;
-            border-bottom: 1px solid #dee2e6 !important;
-            border-top: 1px solid #dee2e6 !important;
-            white-space: normal !important;
-            line-height: 1.15 !important;
-            text-align: center !important;
-            vertical-align: middle !important;
+            background-color: #5e6b77 !important;
+            color: #ffffff !important;
             position: sticky !important;
             top: 0 !important;
-            z-index: 10 !important;
+            z-index: 100 !important;
+            border: 1px solid #4f5a64 !important;
+            vertical-align: middle !important;
+            text-align: center !important;
+            padding: 8px 6px !important;
+            font-size: 0.8rem !important;
+            font-weight: 600 !important;
+            line-height: 1.2 !important;
+            text-transform: uppercase !important;
+            white-space: normal !important;
+            box-sizing: border-box !important;
         }
         .table td,
         .table tbody td {
@@ -793,9 +937,9 @@ if (!empty($employee_id)) {
                     <label class="form-label fw-semibold">Team</label>
                     <select name="team_id" class="form-select form-select-sm">
                         <option value="">All Teams</option>
-                        <?php foreach($teams_filter_list as $team_opt): ?>
-                            <option value="<?= $team_opt['team_id'] ?>" <?= (string)$team_id === (string)$team_opt['team_id'] ? 'selected' : '' ?>>
-                                <?= h($team_opt['team_name']) ?>
+                        <?php foreach(['CE', 'LE', 'TS', 'QC', 'AP'] as $stage_team): ?>
+                            <option value="<?= $stage_team ?>" <?= (string)$team_id === $stage_team ? 'selected' : '' ?>>
+                                <?= $stage_team ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -823,11 +967,12 @@ if (!empty($employee_id)) {
         <!-- Weekly Report Table -->
         <div class="card mb-4">
             <div class="card-header bg-secondary text-white">
-                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Production Details</h5>
+                <h5 class="mb-0"><i class="fas fa-table me-2"></i>Production Details - <?= h($period_label . $selected_employee_label) ?></h5>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
+                <div class="table-container">
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover">
+                    <table class="table table-bordered table-striped align-middle mb-0">
                         <thead>
                             <tr>
                                 <th class="sticky-col-1">S.No</th>
@@ -895,9 +1040,9 @@ if (!empty($employee_id)) {
                                     <td><?= number_format($team_stats['total_achieved']) ?></td>
                                     <td><?= number_format($team_stats['avg_production'], 1) ?></td>
                                     <td><?= $team_stats['total_internal_errors'] ?></td>
-                                    <td><?= $team_stats['total_internal_errors'] ?></td>
+                                    <td><?= $team_stats['total_internal_errors'] * 2 ?></td>
                                     <td><?= $team_stats['total_external_errors'] ?></td>
-                                    <td><?= $team_stats['total_external_errors'] ?></td>
+                                    <td><?= $team_stats['total_external_errors'] * 4 ?></td>
                                     <td><?= number_format($team_stats['avg_net_prod'], 1) ?></td>
                                     <td><?= number_format($team_stats['avg_accuracy'], 2) ?>%</td>
                                     <td></td>
@@ -916,6 +1061,7 @@ if (!empty($employee_id)) {
                             <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
                 </div>
             </div>
         </div>
