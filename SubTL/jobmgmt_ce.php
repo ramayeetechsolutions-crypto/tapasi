@@ -259,6 +259,7 @@ $sql = "SELECT
     COALESCE(ce.eq, j.equations, 0) as ce_eq, 
     COALESCE(ce.ref, j.ref, 0) as ce_ref, 
     COALESCE(ce.fqa_count, 0) as fqa_count,
+    ce.rework_assigned_to, ce.rework_status, COALESCE(ce.rework_count, 0) as rework_count, ce.rework_start_time, ce.rework_end_time, ce.rework_comp_date,
     COALESCE(ce.images, j.images, 0) as ce_images, 
     COALESCE(ce.tables_count, j.tables, 0) as ce_tables,
     COALESCE(ce.ce_comp_date, ce.ce_date) as ce_date, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time, ce.done_by AS ce_done_by, ce.status AS ce_status,
@@ -823,6 +824,9 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
             }
             return '<span class="cell-st-completed" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
         }
+        if (strpos($badge, 'cell-st-progress') !== false) {
+            return '<span class="cell-st-progress" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
+        }
         return $badge . '<br><small style="color: #6c757d; font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     
@@ -995,12 +999,16 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="num-col">REF Count</th>
                             <th>FQA Status</th>
                             <th class="num-col">FQA Count</th>
+                            <th>Rework Status</th>
+                            <th class="num-col">Rework Count</th>
                             <th class="time-col">CE Start</th>
                             <th class="time-col">CE End</th>
                             <th class="time-col">REF Start</th>
                             <th class="time-col">REF End</th>
                             <th class="time-col">FQA Start</th>
                             <th class="time-col">FQA End</th>
+                            <th class="time-col">Rework Start</th>
+                            <th class="time-col">Rework End</th>
                             <th>Priority</th>
                             <th>Status</th>
                             <th class="num-col">TAT</th>
@@ -1138,6 +1146,16 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <!-- FQA Count -->
                             <td><?= h($row['fqa_count'] ?? '0') ?></td>
 
+                            <!-- Rework Status & Count -->
+                            <?php
+                                $rw_user = trim((string)($row['rework_assigned_to'] ?? ''));
+                                $rw_raw = trim((string)($row['rework_status'] ?? ''));
+                                $rw_stat = ($rw_raw === 'Completed') ? 'Completed' : (($rw_raw === 'In Progress') ? 'In Progress' : (!empty($rw_user) ? 'In Progress' : 'Need to Assign'));
+                                $rw_comp_dt = !empty($row['rework_comp_date']) ? $row['rework_comp_date'] : ($row['ce_date'] ?? '');
+                            ?>
+                            <td><?= getStatusBadge($rw_stat, $rw_user, $emp_map, $rw_comp_dt) ?></td>
+                            <td><?= h($row['rework_count'] ?? '0') ?></td>
+
                             <!-- CE Times -->
                             <td><?= !empty($row['ce_start_time']) ? date('H:i', strtotime($row['ce_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['ce_end_time']) ? date('H:i', strtotime($row['ce_end_time'])) : '—' ?></td>
@@ -1149,6 +1167,10 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <!-- FQA Times -->
                             <td><?= !empty($row['fqa_start_time']) ? date('H:i', strtotime($row['fqa_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['fqa_end_time']) ? date('H:i', strtotime($row['fqa_end_time'])) : '—' ?></td>
+
+                            <!-- Rework Times -->
+                            <td><?= !empty($row['rework_start_time']) ? date('H:i', strtotime($row['rework_start_time'])) : '—' ?></td>
+                            <td><?= !empty($row['rework_end_time']) ? date('H:i', strtotime($row['rework_end_time'])) : '—' ?></td>
 
                             <!-- Priority -->
                             <td>

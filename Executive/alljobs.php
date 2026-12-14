@@ -219,8 +219,9 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     // ADDED: eq, images, and tables_count to allowed fields for inline editing
     $allowed_fields = ['eq', 'images', 'tables_count', 'le_start_time', 'le_end_time', 'le_qc_start_time', 'le_qc_end_time', 'word_count', 'wc_exref', 'status_button', 'remarks', 'priority'];
     if (in_array($field, $allowed_fields)) {
+        $prev_sb_rem = '';
         if ($field === 'status_button' && $val === 'Moved') {
-            $chk_stmt = $mysqli->prepare("SELECT status FROM le WHERE id = ?");
+            $chk_stmt = $mysqli->prepare("SELECT le.status, le.status_button, le.remarks, ce.remarks AS ce_remarks FROM le LEFT JOIN ce ON ce.job_id = le.job_id WHERE le.id = ?");
             $chk_stmt->bind_param("i", $le_id);
             $chk_stmt->execute();
             $chk_res = $chk_stmt->get_result()->fetch_assoc();
@@ -232,6 +233,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
                 echo json_encode(['success' => false, 'message' => 'Cannot move! Please complete LE-QC Assignment first.']);
                 exit;
             }
+            $prev_sb_rem = trim((string)($chk_res['status_button'] ?? ''));
+            if (in_array($prev_sb_rem, ['', 'Moved', 'Yet to move'], true)) {
+                $prev_sb_rem = trim((string)($chk_res['remarks'] ?? ''));
+            }
+            if (in_array($prev_sb_rem, ['', 'Moved', 'Yet to move'], true)) {
+                $prev_sb_rem = trim((string)($chk_res['ce_remarks'] ?? ''));
+            }
+            if (in_array($prev_sb_rem, ['Moved', 'Yet to move'], true)) $prev_sb_rem = '';
         }
         // Safe binding for time columns to avoid MySQL errors
         if ($val === '') {
@@ -272,7 +281,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
                     $le_carry->close();
                     $jid = (int)($lc['job_id'] ?? 0);
                     $c_pri = trim((string)($lc['priority'] ?: ($lc['ce_priority'] ?? '')));
-                    $c_rem = trim((string)($lc['ce_remarks'] ?? ''));
+                    $c_rem = ($prev_sb_rem !== '') ? $prev_sb_rem : trim((string)($lc['ce_remarks'] ?? ''));
                     if ($c_rem === 'Moved') $c_rem = '';
                     if ($jid > 0 && ($c_pri !== '' || $c_rem !== '')) {
                         $u_pag = $mysqli->prepare("UPDATE pag SET remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
@@ -519,6 +528,7 @@ $le_query = "SELECT le.*,
                     ce.remarks as ce_remarks,
                     ce.assigned_to_img,
                     ce.ref as ref_count,
+                    ce.fqa_count as ce_fqa_count,
                     ce.eq as ce_eq,
                     ce.images as ce_images,
                     ce.tables_count as ce_tables,
@@ -1184,7 +1194,6 @@ renderUqAssignAssets();
                             <th>Images</th>
                             <th>Tables</th>
                             <th>Process</th>
-                            <th>Remarks</th>
                             <th>CE Status</th>
                             <th>Word Count</th>
                             <th>WC-ExRef</th>
@@ -1194,7 +1203,7 @@ renderUqAssignAssets();
                             <th>LE Assignment</th>
                             <th>LE-QC Assignment</th>
                             <th>Due Date</th>
-                            <th>Status</th>
+                            <th>Remarks</th>
                             <th>Moved</th>
                             <th>Priority</th>
                             <th>TAT</th>
@@ -1273,20 +1282,6 @@ renderUqAssignAssets();
                                     <td>
                                         <span class="badge bg-secondary"><?= h($row['process'] ?? 'N/A') ?></span>
                                     </td>
-                                    <!-- Remarks Dropdown (Synced with CE Remarks) -->
-                                    <td>
-                                        <?php
-                                            $le_rem_val = !empty($row['remarks']) ? $row['remarks'] : ($row['ce_remarks'] ?? '');
-                                            if ($le_rem_val === 'Moved') $le_rem_val = '';
-                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
-                                        ?>
-                                        <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 115px;" data-previous="<?= h($le_rem_val) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value, this)">
-                                            <option value="">Select</option>
-                                            <?php foreach ($remarks_options as $opt): ?>
-                                                <option value="<?= h($opt) ?>" <?= ($le_rem_val === $opt) ? 'selected' : '' ?>><?= h($opt) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </td>
                                     <!-- CE Status -->
                                     <!-- CE Status -->
                                     <td>
@@ -1308,7 +1303,7 @@ renderUqAssignAssets();
                                     <!-- Word Count -->
                                     <td>
                                          <?php 
-                                         $word_count = (!empty($row['word_count']) && (int)$row['word_count'] > 0) ? (int)$row['word_count'] : ((!empty($row['job_word_count']) && (int)$row['job_word_count'] > 0) ? (int)$row['job_word_count'] : 0);
+                                         $word_count = (!empty($row['word_count']) && (int)$row['word_count'] > 0) ? (int)$row['word_count'] : ((isset($row['ce_fqa_count']) && $row['ce_fqa_count'] !== '' && $row['ce_fqa_count'] !== null) ? (int)$row['ce_fqa_count'] : ((!empty($row['job_word_count']) && (int)$row['job_word_count'] > 0) ? (int)$row['job_word_count'] : 0));
                                          ?>
                                          <input type="number" class="form-control form-control-sm p-1 text-center fw-bold text-primary mx-auto d-block" style="width: 52px; font-size: 10px; height: 20px; padding: 1px 2px; border: 1px solid #667eea;" value="<?= h($word_count) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'word_count', this.value)">
                                     </td>
@@ -1439,11 +1434,17 @@ renderUqAssignAssets();
 
                                     <!-- Status Button Column -->
                                     <td>
-                                        <?php $sb_val = $row['status_button'] ?? ''; ?>
+                                        <?php
+                                            $sb_val = trim((string)($row['status_button'] ?? ''));
+                                            if ($sb_val === '' || $sb_val === 'Moved') {
+                                                $sb_val = trim((string)($row['remarks'] ?: ($row['ce_remarks'] ?? '')));
+                                                if ($sb_val === 'Moved') $sb_val = '';
+                                            }
+                                        ?>
                                         <select class="form-select form-select-sm p-1" style="font-size: 10px; width: 95px; height: 22px; padding: 0 2px;" data-previous="<?= h($sb_val) ?>" onfocus="this.setAttribute('data-previous', this.value)" onchange="updateInlineField(<?= $row['id'] ?>, 'status_button', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $sb_options = ['Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'Not in server', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction'];
+                                            $sb_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'Urgent', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction'];
                                             foreach($sb_options as $opt) {
                                                 $selected = ($sb_val === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";

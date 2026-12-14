@@ -277,7 +277,7 @@ $qc_crx_path_expr = $has_qc_crx
     : "NULL";
 
 $where[] = "(
-    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML') AND le.status_button = 'Moved')
+    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML') AND (le.status_button = 'Moved' OR le.status IN ('Completed', 'Done', 'LE & LE-QC Done')))
     OR (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML') AND $qc_crx_moved_cond)
     OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML'))
 )";
@@ -286,8 +286,8 @@ $where[] = "(
 $available_clients = [];
 $client_dropdown_sql = "SELECT DISTINCT COALESCE(NULLIF(TRIM(c.team_client_name), ''), c.client_name) AS client_label
     FROM jobs j
-    JOIN client_master c ON j.client_id = c.client_id
-    JOIN job_master jm ON j.process_id = jm.job_id
+    LEFT JOIN client_master c ON j.client_id = c.client_id
+    LEFT JOIN job_master jm ON j.process_id = jm.job_id
     LEFT JOIN ce ON ce.job_id = j.job_id
     LEFT JOIN le ON le.job_id = j.job_id
     WHERE " . implode(" AND ", $where) . "
@@ -379,7 +379,8 @@ $sql = "SELECT
     ce.ce_date, ce.done_by AS ce_done_by, ce.status AS ce_status, ce.assigned_to_content, ce.last_updated AS ce_last_updated,
     le.le_date, le.done_by AS le_done_by, le.status AS le_status,
     le.last_updated AS le_moved_date, le.assigned_to_le, le.assigned_to_le_qc, le.status_button AS le_status_button,
-    le.eq AS le_eq, le.images AS le_images, le.tables_count AS le_tables,
+    le.eq AS le_eq, le.images AS le_images, le.tables_count AS le_tables, le.word_count AS le_word_count,
+    ce.fqa_count AS ce_fqa_count, ce.word_count AS ce_word_count, j.word_count AS job_word_count,
     pag.pag_date, pag.done_by AS pag_done_by, pag.status AS pag_status, pag.assigned_to_pag, pag.last_updated AS pag_last_updated,
     $qc_crx_date_expr AS qc_date, qc.done_by AS qc_done_by, $qc_crx_status_expr AS qc_status, $qc_crx_assigned_expr AS assigned_to_qc, $qc_crx_upload_expr AS qc_upload_by, $qc_crx_last_upd_expr AS qc_last_updated,
     pag.eq AS pag_eq, pag.pages, pag.images, pag.tables_count, j.due_date, qc.rtat, qc.atat,
@@ -387,8 +388,8 @@ $sql = "SELECT
     COALESCE($qc_crx_path_expr, NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS display_path
 
 FROM jobs j
-JOIN client_master c ON j.client_id=c.client_id
-JOIN job_master jm ON j.process_id=jm.job_id
+LEFT JOIN client_master c ON j.client_id=c.client_id
+LEFT JOIN job_master jm ON j.process_id=jm.job_id
 
 LEFT JOIN ce  ON ce.job_id=j.job_id
 LEFT JOIN le  ON le.job_id=j.job_id
@@ -1045,6 +1046,7 @@ html body .mini-kpi.card-ts-pages {
                         <th class="eqn-col">EQN</th>
                         <th>Images</th>
                         <th>Tables</th>
+                        <th>Word Count</th>
                         <th>Process</th>
                         <th>CE</th>
                         <th>LE</th>
@@ -1101,6 +1103,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <td class="eqn-cell"><?= h(pickVal($row['pag_eq'], $row['le_eq'], $row['ce_eq'])) ?></td>
                             <td><?= h(pickVal($row['images'], $row['le_images'], $row['ce_images'])) ?></td>
                             <td><?= h(pickVal($row['tables_count'], $row['le_tables'], $row['ce_tables'])) ?></td>
+                            <td><?= h(pickVal($row['le_word_count'], $row['ce_fqa_count'], $row['ce_word_count'], $row['job_word_count']) ?: '0') ?></td>
 
                             <!-- Process Column -->
                             <td><span class="badge bg-secondary"><?= h($row['process'] ?? '—') ?></span></td>

@@ -51,18 +51,23 @@ if ($check_fqa_count_col && $check_fqa_count_col->num_rows == 0) {
 }
 
 // Auto-add completion date columns for independent stage points
-foreach (['ce_comp_date', 'ref_comp_date', 'fqa_comp_date'] as $col) {
+foreach (['ce_comp_date', 'ref_comp_date', 'fqa_comp_date', 'rework_comp_date'] as $col) {
     $chk = $mysqli->query("SHOW COLUMNS FROM ce LIKE '$col'");
     if ($chk && $chk->num_rows == 0) {
         $mysqli->query("ALTER TABLE ce ADD COLUMN $col DATE NULL DEFAULT NULL");
     }
 }
 
-// Auto-add independent stage status columns to ce table if not exists
+// Auto-add independent stage status & rework columns to ce table if not exists
 $check_stage_cols = [
     'ce_status' => "VARCHAR(50) DEFAULT 'Need to Assign'",
     'ref_status' => "VARCHAR(50) DEFAULT 'Need to Assign'",
-    'fqa_status' => "VARCHAR(50) DEFAULT 'Need to Assign'"
+    'fqa_status' => "VARCHAR(50) DEFAULT 'Need to Assign'",
+    'rework_assigned_to' => "VARCHAR(100) NULL DEFAULT NULL",
+    'rework_status' => "VARCHAR(50) DEFAULT 'Need to Assign'",
+    'rework_count' => "VARCHAR(50) NULL DEFAULT '0'",
+    'rework_start_time' => "TIME NULL DEFAULT NULL",
+    'rework_end_time' => "TIME NULL DEFAULT NULL"
 ];
 foreach ($check_stage_cols as $sc => $sdef) {
     $chk_sc = $mysqli->query("SHOW COLUMNS FROM ce LIKE '$sc'");
@@ -118,6 +123,36 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $ce_id = (int)$_POST['ce_id'];
     $target_type = $_POST['type'] ?? 'ce';
     $new_status = trim($_POST['status']);
+
+    // Handle Rework status independently without altering composite ce.status
+    if ($target_type === 'rework') {
+        $rw_chk = $mysqli->prepare("SELECT rework_assigned_to FROM ce WHERE id = ?");
+        $rw_chk->bind_param("i", $ce_id);
+        $rw_chk->execute();
+        $rw_row = $rw_chk->get_result()->fetch_assoc();
+        $rw_chk->close();
+        if ($new_status === 'Completed' && empty(trim($rw_row['rework_assigned_to'] ?? ''))) {
+            echo json_encode(['success' => false, 'message' => 'Please assign a Rework TM before marking Rework Assignment as Completed.']);
+            exit;
+        }
+        $rw_date_sql = ($new_status === 'Completed') ? "rework_comp_date = CURDATE(), " : "rework_comp_date = NULL, ";
+        if ($new_status === 'In Progress') {
+            $rw_time_sql = "rework_start_time = COALESCE(NULLIF(rework_start_time, '00:00:00'), CURTIME()), rework_end_time = NULL, ";
+        } elseif ($new_status === 'Completed') {
+            $rw_time_sql = "rework_start_time = COALESCE(NULLIF(rework_start_time, '00:00:00'), CURTIME()), rework_end_time = CURTIME(), ";
+        } else {
+            $rw_time_sql = "rework_start_time = NULL, rework_end_time = NULL, ";
+        }
+        $rw_upd = $mysqli->prepare("UPDATE ce SET rework_status = ?, {$rw_date_sql} {$rw_time_sql} last_updated = NOW() WHERE id = ?");
+        $rw_upd->bind_param("si", $new_status, $ce_id);
+        if ($rw_upd->execute()) {
+            echo json_encode(['success' => true, 'new_status' => $new_status, 'type' => 'rework', 'stats' => getCeStats($mysqli)]);
+        } else {
+            echo json_encode(['success' => false, 'message' => $mysqli->error]);
+        }
+        $rw_upd->close();
+        exit;
+    }
 
     // Fetch current status, stage statuses, assigned TMs, and times
     $get_stat = $mysqli->prepare("SELECT ce.status, ce.ce_status, ce.ref_status, ce.fqa_status, ce.assigned_to_content, ce.assigned_to_img, j.assigned_to AS fqa_tm, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
@@ -283,7 +318,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $val = trim($_POST['value']);
     
     // Allowed fields for security
-    $allowed_fields = ['eq', 'images', 'tables_count', 'ref', 'fqa_count', 'ce_start_time', 'ce_end_time', 'ref_start_time', 'ref_end_time', 'fqa_start_time', 'fqa_end_time', 'word_count', 'remarks', 'priority'];
+    $allowed_fields = ['eq', 'images', 'tables_count', 'ref', 'fqa_count', 'rework_count', 'ce_start_time', 'ce_end_time', 'ref_start_time', 'ref_end_time', 'fqa_start_time', 'fqa_end_time', 'word_count', 'remarks', 'priority'];
     if (in_array($field, $allowed_fields)) {
         // Validation for 'Moved': FQA must be Completed, and either CE or REF must be Completed before moving!
         if ($field === 'remarks' && $val === 'Moved') {
@@ -437,8 +472,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
     $stmt = $mysqli->prepare("UPDATE ce SET is_moved = 1, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("i", $ce_id);
     if ($stmt->execute()) {
-        // Carry forward CE remarks & priority to the next stage in this job's workflow
-        $ce_info_stmt = $mysqli->prepare("SELECT job_id, remarks, priority FROM ce WHERE id = ?");
+        // Carry forward CE remarks, priority & FQA count (to LE word_count) on move
+        $ce_info_stmt = $mysqli->prepare("SELECT job_id, remarks, priority, fqa_count FROM ce WHERE id = ?");
         if ($ce_info_stmt) {
             $ce_info_stmt->bind_param("i", $ce_id);
             $ce_info_stmt->execute();
@@ -448,12 +483,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
             $ce_rem = trim((string)($ce_info['remarks'] ?? ''));
             if ($ce_rem === 'Moved') $ce_rem = '';
             $ce_pri = trim((string)($ce_info['priority'] ?? ''));
-            if ($jid > 0 && ($ce_rem !== '' || $ce_pri !== '')) {
+            $ce_fqa_cnt = (int)($ce_info['fqa_count'] ?? 0);
+            if ($jid > 0) {
                 $le_chk = $mysqli->query("SELECT id FROM le WHERE job_id = $jid LIMIT 1");
                 if ($le_chk && $le_chk->num_rows > 0) {
-                    $u_le = $mysqli->prepare("UPDATE le SET status_button = COALESCE(NULLIF(?, ''), status_button), remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
-                    if ($u_le) { $u_le->bind_param("sssi", $ce_rem, $ce_rem, $ce_pri, $jid); $u_le->execute(); $u_le->close(); }
-                } else {
+                    $u_le = $mysqli->prepare("UPDATE le SET status_button = COALESCE(NULLIF(?, ''), status_button), remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority), word_count = ? WHERE job_id = ?");
+                    if ($u_le) { $u_le->bind_param("sssii", $ce_rem, $ce_rem, $ce_pri, $ce_fqa_cnt, $jid); $u_le->execute(); $u_le->close(); }
+                } elseif ($ce_rem !== '' || $ce_pri !== '') {
                     $pag_chk = $mysqli->query("SELECT id FROM pag WHERE job_id = $jid LIMIT 1");
                     if ($pag_chk && $pag_chk->num_rows > 0) {
                         $u_pag = $mysqli->prepare("UPDATE pag SET remarks = COALESCE(NULLIF(?, ''), remarks), priority = COALESCE(NULLIF(?, ''), priority) WHERE job_id = ?");
@@ -485,14 +521,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     $response = ['success' => false, 'message' => ''];
     
     try {
-        if (!in_array($type, ['content', 'images', 'fqa'])) { throw new Exception('Invalid assignment type'); }
+        if (!in_array($type, ['content', 'images', 'fqa', 'rework'])) { throw new Exception('Invalid assignment type'); }
         if ($assigned_to === '' && !$is_tl_or_subtl) {
             echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to unassign members.']);
             exit;
         }
         
         // Fetch CE record, real job_id, and current assignments
-        $get_ce = $mysqli->prepare("SELECT ce.id, ce.job_id, ce.status, ce.assigned_to_content, ce.assigned_to_img, j.assigned_to AS fqa_tm FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
+        $get_ce = $mysqli->prepare("SELECT ce.id, ce.job_id, ce.status, ce.assigned_to_content, ce.assigned_to_img, ce.rework_assigned_to, j.assigned_to AS fqa_tm FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
         $get_ce->bind_param("i", $ce_id);
         $get_ce->execute();
         $res = $get_ce->get_result();
@@ -508,6 +544,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $already_assigned = trim($ce_row['assigned_to_content'] ?? '');
         } elseif ($type === 'images') {
             $already_assigned = trim($ce_row['assigned_to_img'] ?? '');
+        } elseif ($type === 'rework') {
+            $already_assigned = trim($ce_row['rework_assigned_to'] ?? '');
         } elseif ($type === 'fqa') {
             $raw_fqa = trim($ce_row['fqa_tm'] ?? '');
             if (!in_array($raw_fqa, ['T.G. Bragadeeshwaran', 'TL- TPS004', 'TL- TPS032', 'TL- TPS002', 'TL- TPS005', 'TL'])) {
@@ -535,6 +573,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
                 $update_ce = "UPDATE ce SET assigned_to_content = NULL, ce_status = 'Need to Assign', ce_start_time = NULL, ce_end_time = NULL, ce_comp_date = NULL, last_updated = NOW() WHERE id = ?";
             } elseif ($type == 'images') {
                 $update_ce = "UPDATE ce SET assigned_to_img = NULL, ref_status = 'Need to Assign', ref_start_time = NULL, ref_end_time = NULL, ref_comp_date = NULL, last_updated = NOW() WHERE id = ?";
+            } elseif ($type == 'rework') {
+                $update_ce = "UPDATE ce SET rework_assigned_to = NULL, rework_status = 'Need to Assign', rework_start_time = NULL, rework_end_time = NULL, rework_comp_date = NULL, last_updated = NOW() WHERE id = ?";
             } else {
                 $update_ce = "UPDATE ce SET fqa_status = 'Need to Assign', fqa_start_time = NULL, fqa_end_time = NULL, fqa_comp_date = NULL, last_updated = NOW() WHERE id = ?";
             }
@@ -546,6 +586,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $stmt->bind_param("si", $assigned_to, $ce_id);
         } elseif ($type == 'images') {
             $update_ce = "UPDATE ce SET assigned_to_img = ?, ref_status = COALESCE(NULLIF(ref_status, ''), 'Need to Assign'), last_updated = NOW() WHERE id = ?";
+            $stmt = $mysqli->prepare($update_ce);
+            $stmt->bind_param("si", $assigned_to, $ce_id);
+        } elseif ($type == 'rework') {
+            $update_ce = "UPDATE ce SET rework_assigned_to = ?, rework_status = COALESCE(NULLIF(rework_status, ''), 'Need to Assign'), last_updated = NOW() WHERE id = ?";
             $stmt = $mysqli->prepare($update_ce);
             $stmt->bind_param("si", $assigned_to, $ce_id);
         } elseif ($type == 'fqa') {
@@ -1645,9 +1689,9 @@ renderUqAssignAssets();
                         <tr>
                             <th>S.No</th>
                             <th style="width: 58px; min-width: 58px; max-width: 58px; white-space: normal; line-height: 1.15;">Rec. Date</th>
-                            <th>Client</th>
-                            <th>Journal</th>
-                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
+                            <th style="min-width: 110px; white-space: nowrap;">Client</th>
+                            <th style="min-width: 185px; white-space: nowrap;">Journal</th>
+                            <th style="min-width: 270px !important; white-space: nowrap;">Articles</th>
                             <th>EQ</th>
                             <th>Images</th>
                             <th>Tables</th>
@@ -1659,6 +1703,8 @@ renderUqAssignAssets();
                             <th>REF Count</th>
                             <th>FQA Assignment</th>
                             <th>FQA Count</th>
+                            <th>Rework Assignment</th>
+                            <th>Rework Count</th>
                             <th>Priority</th>
                             <th>Due Date</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
@@ -1692,14 +1738,14 @@ renderUqAssignAssets();
                                     </td>
 
                                     <!-- 1. Client -->
-                                    <td>
+                                    <td style="min-width: 110px; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important;">
                                         <span class="fw-500">
                                             <?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : ($row['client_name'] ?? 'N/A')) ?>
                                         </span>
                                     </td>
 
                                     <!-- Journal -->
-                                    <td>
+                                    <td style="min-width: 185px; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important;">
                                         <?php 
                                         $j_val = trim($row['job_journal'] ?? '');
                                         $i_val = trim(!empty($row['job_issue']) ? $row['job_issue'] : ($row['issue'] ?? ''));
@@ -1715,14 +1761,14 @@ renderUqAssignAssets();
                                             $display_journal = 'N/A';
                                         }
                                         ?>
-                                        <span class="text-truncate d-block" title="<?= h($display_journal) ?>">
+                                        <span title="<?= h($display_journal) ?>">
                                             <?= h($display_journal) ?>
                                         </span>
                                     </td>
 
                                     <!-- 3. Articles -->
-                                    <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">
-                                        <span class="text-truncate d-block" title="<?= h($row['articles'] ?? '') ?>">
+                                    <td style="min-width: 270px !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important;">
+                                        <span title="<?= h($row['articles'] ?? '') ?>">
                                             <?= h($row['articles'] ?? 'N/A') ?>
                                         </span>
                                     </td>
@@ -1752,7 +1798,7 @@ renderUqAssignAssets();
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 110px;" data-prev="<?= h($row['remarks'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
                                             foreach($remarks_options as $opt) {
                                                 $selected = (isset($row['remarks']) && $row['remarks'] === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";
@@ -1862,6 +1908,37 @@ renderUqAssignAssets();
                                     <!-- 14. FQA Count (Editable) -->
                                     <td>
                                         <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px; font-size:11px;" value="<?= h($row['fqa_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'fqa_count', this.value)">
+                                    </td>
+
+                                    <!-- 15. Rework Assignment -->
+                                    <?php
+                                        $rework_user = trim($row['rework_assigned_to'] ?? '');
+                                        $rework_done = (($row['rework_status'] ?? '') === 'Completed');
+                                        $rework_inprogress = (!$rework_done && (($row['rework_status'] ?? '') === 'In Progress'));
+                                        $rework_curr_status = $rework_done ? 'Completed' : ($rework_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $rework_state_cls = getUqAssignCellStateClass($rework_user, $rework_curr_status);
+                                        $rework_comp_dm = !empty($row['rework_comp_date']) ? date('d-m', strtotime($row['rework_comp_date'])) : '';
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $rework_state_cls ?>" style="<?= getUqAssignCellInlineStyle($rework_user, $rework_curr_status) ?>" data-stage="rework" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $rework_user,
+                                            'status'           => $rework_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $ce_filter_tms,
+                                            'select_class'     => 'assign-select rework-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'rework', this)",
+                                            'ip_onchange'      => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'rework', 'In Progress')",
+                                            'done_onchange'    => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'rework', 'Completed')",
+                                            'placeholder'      => 'Select Rework TM',
+                                            'completed_clean'  => true,
+                                            'completed_date'   => $rework_comp_dm,
+                                        ]) ?>
+                                    </td>
+
+                                    <!-- 16. Rework Count (Editable) -->
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px; font-size:11px;" value="<?= h($row['rework_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'rework_count', this.value)">
                                     </td>
 
                                     <!-- Priority -->
@@ -2360,6 +2437,7 @@ renderUqAssignAssets();
             let typeLabel = 'Content';
             if(type === 'images') typeLabel = 'Images';
             if(type === 'fqa') typeLabel = 'FQA';
+            if(type === 'rework') typeLabel = 'Rework';
             
             showLoading();
             selectElement.disabled = true;
@@ -2390,7 +2468,7 @@ renderUqAssignAssets();
                         if (!selectedValue) {
                             uqResetCellToUnassigned(cell);
                         } else {
-                            const stageName = (type === 'content') ? 'ce' : ((type === 'images') ? 'ref' : 'fqa');
+                            const stageName = (type === 'content') ? 'ce' : ((type === 'images') ? 'ref' : ((type === 'rework') ? 'rework' : 'fqa'));
                             const currSt = uqGetCellPrevState(cell);
                             const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
                             uqOnMemberAssigned(
