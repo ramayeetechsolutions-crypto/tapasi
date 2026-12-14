@@ -618,6 +618,8 @@ foreach ($clients as $c) {
             margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
         }
         .client-table th, .client-table td { font-size: 12px; padding: 6px 10px; vertical-align: middle; }
+        #clientStatusTable th.col-clients,
+        #clientStatusTable td:first-child { width: 300px; min-width: 260px; max-width: 320px; white-space: normal; word-break: break-word; }
         .row-total { background-color: #eef2ff !important; font-weight: 700; }
         #prodTabs.nav-pills {
             background: #f1f5f9;
@@ -745,7 +747,7 @@ foreach ($clients as $c) {
                         <table id="clientStatusTable" class="table table-bordered table-hover client-table mb-0">
                             <thead class="table-dark sticky-top">
                                 <tr>
-                                    <th>Clients</th>
+                                    <th class="col-clients">Clients</th>
                                     <th class="text-center">Completed</th>
                                     <th class="text-center">In CE</th>
                                     <th class="text-center">In LE</th>

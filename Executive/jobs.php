@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Start a session if one is not already active
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -1161,10 +1161,34 @@ require 'header.php';
             color: #0d6efd !important;
             font-weight: 600;
             white-space: normal !important;
+            word-break: normal;
+            overflow-wrap: break-word;
+            min-width: 220px;
+            width: 220px;
+            max-width: 260px;
+            line-height: 1.3;
+        }
+        .table-container .table thead th.col-client {
+            min-width: 220px;
+            width: 220px;
+        }
+        .table-container .table thead th.col-journal,
+        .table-container .table tbody td.journal-cell {
+            min-width: 150px;
+            width: 190px;
+            max-width: 210px;
+            white-space: normal !important;
             word-break: break-word;
-            overflow-wrap: anywhere;
-            max-width: 150px;
-            line-height: 1.25;
+            line-height: 1.3;
+        }
+        .table-container .table thead th.col-article,
+        .table-container .table tbody td.article-cell {
+            min-width: 140px;
+            width: 170px;
+            max-width: 190px;
+            white-space: normal !important;
+            word-break: break-word;
+            line-height: 1.3;
         }
     </style>
 </head>
@@ -1513,9 +1537,9 @@ require 'header.php';
                             <tr>
                                 <th>S.No</th>
                                 <th>Date</th>
-                                <th>Client</th>
-                                <th>Journal/Issue</th>
-                                <th>Article</th>
+                                <th class="col-client">Client</th>
+                                <th class="col-journal">Journal/Issue</th>
+                                <th class="col-article">Article</th>
                                 <th>Process</th>
                                 <th>Job Assign</th>
                                 <th>Status</th>
@@ -1536,8 +1560,8 @@ require 'header.php';
                                     <td><?= $i; ?></td>
                                     <td><?= formatDate($job['job_date']) ?></td>
                                     <td class="client-name-cell"><?= h($job['team_client_name'] ?: $job['client_name']) ?></td>
-                                    <td><?= h(!empty($job['journal_issue']) ? $job['journal_issue'] : trim(($job['journal'] ?? '') . ' ' . ($job['issue'] ?? ''))) ?></td>
-                                    <td><?= h($job['article']) ?></td>
+                                    <td class="journal-cell"><?= h(!empty($job['journal_issue']) ? $job['journal_issue'] : trim(($job['journal'] ?? '') . ' ' . ($job['issue'] ?? ''))) ?></td>
+                                    <td class="article-cell"><?= h($job['article']) ?></td>
                                     <td><?= h($job['job_name']) ?></td>
                                     
                                     <td>
