@@ -933,6 +933,26 @@ function fetchData() {
         .table-scroll-container::-webkit-scrollbar-thumb:hover {
             background: #5a6268 !important;
         }
+        /* Section Nav Tabs (UQ Summary Style) */
+        .nav-pills-unassigned .nav-link {
+            border-radius: 8px;
+            color: #64748b;
+            font-weight: 600;
+            padding: 7px 16px;
+            margin-right: 6px;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            background: transparent;
+        }
+        .nav-pills-unassigned .nav-link:hover {
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .nav-pills-unassigned .nav-link.active {
+            background: #0d6efd !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 8px rgba(13, 110, 253, 0.3);
+        }
     </style>
 
 </head>
@@ -943,13 +963,36 @@ function fetchData() {
     <div id="notificationContainer" class="notification"></div>
     
     <div class="container-fluid mt-4 px-4 pb-5">
-        <div class="card mb-4">
+        <!-- SECTION TABS (Matching UQ Summary) -->
+        <div class="mb-3">
+            <ul class="nav nav-pills nav-pills-unassigned" id="unassignedTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="tab-uq-unassigned-btn" data-bs-toggle="pill" data-bs-target="#tab-uq-unassigned" type="button" role="tab">
+                        <i class="bi bi-table me-1"></i> Unassigned Jobs
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-wk-jats-btn" data-bs-toggle="pill" data-bs-target="#tab-wk-jats" type="button" role="tab">
+                        <i class="fas fa-sitemap me-1"></i> WK JATS Unassigned Jobs
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-wk-pmc-btn" data-bs-toggle="pill" data-bs-target="#tab-wk-pmc" type="button" role="tab">
+                        <i class="fas fa-project-diagram me-1"></i> WK PMC JATS Unassigned Jobs
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="tab-content" id="unassignedTabsContent">
+            <div class="tab-pane fade show active" id="tab-uq-unassigned" role="tabpanel">
+                <div class="card mb-4">
             <!-- Header -->
             <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: #5e6b77; border-bottom: 2px solid #475569;">
                 <h5 class="mb-0 fw-bold text-white"><i class="bi bi-table me-2 text-white"></i>Unassigned Jobs</h5>
                 <div class="d-flex align-items-center gap-3">
                     <span class="badge bg-light text-dark border px-3 py-2 fw-medium rounded-pill">
-                        <i class="bi bi-person-circle text-muted me-1"></i> <?php echo h($username); ?>
+                        <i class="bi bi-person-circle me-1" style="color: #5e6b77 !important;"></i> <?php echo h($username); ?>
                     </span>
                     <div class="form-check form-switch mb-0">
                         <input class="form-check-input" type="checkbox" id="showCompleted" <?php echo $show_completed ? 'checked' : ''; ?> onchange="toggleShowCompleted()" style="cursor: pointer;">
@@ -1159,6 +1202,14 @@ function fetchData() {
                     </thead>
 
                 </table>
+            </div>
+        </div>
+            </div>
+            <div class="tab-pane fade" id="tab-wk-jats" role="tabpanel">
+                <?php require_once __DIR__ . '/wk_jats_unassigned_panel.php'; ?>
+            </div>
+            <div class="tab-pane fade" id="tab-wk-pmc" role="tabpanel">
+                <?php require_once __DIR__ . '/wk_pmc_jats_unassigned_panel.php'; ?>
             </div>
         </div>
     </div>
