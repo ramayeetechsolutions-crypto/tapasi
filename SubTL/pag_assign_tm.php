@@ -1276,7 +1276,7 @@ renderUqAssignAssets();
                                         <?php
                                             $pag_rem_val = !empty($row['remarks']) ? $row['remarks'] : ($row['ce_remarks'] ?? '');
                                             if ($pag_rem_val === 'Moved') $pag_rem_val = '';
-                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
                                         ?>
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 115px;" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value)">
                                             <option value="">Select</option>

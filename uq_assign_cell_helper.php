@@ -185,6 +185,12 @@ if (!function_exists('renderUqAssignAssets')) {
             .uq-chk-done {
                 accent-color: #198754;
             }
+            html body table tbody td select.uq-remark-colored option,
+            select.uq-remark-colored option {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                font-weight: 500 !important;
+            }
         </style>
         <script>
             function uqOpenAssignDropdown(btn) {
@@ -426,6 +432,67 @@ if (!function_exists('renderUqAssignAssets')) {
                     if (doneChk) doneChk.checked = false;
                     uqSetCellState(cell, 'Assigned');
                 }
+            }
+
+            function uqApplyRemarkColor(sel) {
+                if (!sel) return;
+                sel.classList.add('uq-remark-colored');
+                sel.querySelectorAll('option').forEach(function(opt) {
+                    opt.style.setProperty('background-color', '#ffffff', 'important');
+                    opt.style.setProperty('color', '#000000', 'important');
+                });
+                const val = (sel.value || '').trim().toLowerCase();
+                let bg = '', fg = '', bd = '';
+                if (val === 'hold') {
+                    bg = '#0d6efd'; fg = '#ffffff'; bd = '#0a58ca';
+                } else if (val === 'query') {
+                    bg = '#ffc107'; fg = '#212529'; bd = '#e0a800';
+                } else if (val === 'query received' || val === 'query recieved') {
+                    bg = '#198754'; fg = '#ffffff'; bd = '#146c43';
+                } else if (val === 'urgent') {
+                    bg = '#dc3545'; fg = '#ffffff'; bd = '#b02a37';
+                }
+                if (bg) {
+                    sel.style.setProperty('background-color', bg, 'important');
+                    sel.style.setProperty('color', fg, 'important');
+                    sel.style.setProperty('border-color', bd, 'important');
+                    sel.style.setProperty('font-weight', '600', 'important');
+                } else {
+                    sel.style.removeProperty('background-color');
+                    sel.style.removeProperty('color');
+                    sel.style.removeProperty('border-color');
+                    sel.style.removeProperty('font-weight');
+                }
+            }
+
+            function uqInitRemarkColors() {
+                document.querySelectorAll('table').forEach(function(tbl) {
+                    const ths = tbl.querySelectorAll('thead tr th');
+                    const remIdxs = [];
+                    ths.forEach(function(th, idx) {
+                        const txt = (th.textContent || '').trim().toUpperCase();
+                        if (txt === 'REMARKS' || txt === 'REMARK') remIdxs.push(idx);
+                    });
+                    if (!remIdxs.length) return;
+                    tbl.querySelectorAll('tbody tr').forEach(function(tr) {
+                        remIdxs.forEach(function(idx) {
+                            const td = tr.children[idx];
+                            if (!td) return;
+                            td.querySelectorAll('select').forEach(function(sel) {
+                                uqApplyRemarkColor(sel);
+                                if (!sel.dataset.uqRemarkBound) {
+                                    sel.dataset.uqRemarkBound = '1';
+                                    sel.addEventListener('change', function() { uqApplyRemarkColor(sel); });
+                                }
+                            });
+                        });
+                    });
+                });
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', uqInitRemarkColors);
+            } else {
+                uqInitRemarkColors();
             }
         </script>
         <?php
