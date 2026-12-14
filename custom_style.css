@@ -7458,3 +7458,80 @@ html.tl-portal body .mini-kpi.card-ts-completed { --card-accent: #10b981; }
 html.tl-portal body .mini-kpi.card-ce-pending,
 html.tl-portal body .mini-kpi.card-ts-pending { --card-accent: #ef4444; }
 html.tl-portal body .mini-kpi.card-ts-pages { --card-accent: #8b5cf6; }
+
+/* =========================================================================
+   SUPER ADMIN LOGIN - HOVER SPRING BOUNCE ANIMATION ON ALL CARDS
+   ========================================================================= */
+html.super-admin-portal body .usr-kpi-card,
+html.super-admin-portal body .pm-kpi-card,
+html.super-admin-portal body .tds-kpi-card,
+html.super-admin-portal body .sys-kpi-card,
+html.super-admin-portal body .mini-kpi,
+html.super-admin-portal body .stat-card,
+html.super-admin-portal body .stats-card,
+html.super-admin-portal body .kpi-card,
+html.super-admin-portal body .summary-card,
+html.super-admin-portal body .job-status-card,
+html.super-admin-portal body .today-stat-item,
+html.super-admin-portal body .team-item {
+    transition: transform 0.25s ease-out, box-shadow 0.25s ease-out !important;
+    will-change: transform, box-shadow;
+    cursor: pointer;
+}
+
+html.super-admin-portal body .usr-kpi-card:hover,
+html.super-admin-portal body .pm-kpi-card:hover,
+html.super-admin-portal body .tds-kpi-card:hover,
+html.super-admin-portal body .sys-kpi-card:hover,
+html.super-admin-portal body .mini-kpi:hover,
+html.super-admin-portal body .stat-card:hover,
+html.super-admin-portal body .stats-card:hover,
+html.super-admin-portal body .kpi-card:hover,
+html.super-admin-portal body .summary-card:hover,
+html.super-admin-portal body .job-status-card:hover,
+html.super-admin-portal body .today-stat-item:hover,
+html.super-admin-portal body .team-item:hover {
+    animation: salesCardBounce 0.45s ease-in-out forwards !important;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Super Admin - Icon Zoom on Hover */
+html.super-admin-portal body .usr-kpi-icon,
+html.super-admin-portal body .pm-kpi-icon,
+html.super-admin-portal body .tds-kpi-icon,
+html.super-admin-portal body .sys-kpi-icon,
+html.super-admin-portal body .mini-kpi .kpi-icon,
+html.super-admin-portal body .stat-icon,
+html.super-admin-portal body .kpi-icon,
+html.super-admin-portal body .job-status-icon,
+html.super-admin-portal body .today-stat-item i,
+html.super-admin-portal body .team-item i,
+html.super-admin-portal body .btn i,
+html.super-admin-portal body .btn-action-edit i,
+html.super-admin-portal body .btn-action-delete i,
+html.super-admin-portal header .nav-menu a i {
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    will-change: transform;
+}
+
+html.super-admin-portal body .usr-kpi-card:hover .usr-kpi-icon,
+html.super-admin-portal body .pm-kpi-card:hover .pm-kpi-icon,
+html.super-admin-portal body .tds-kpi-card:hover .tds-kpi-icon,
+html.super-admin-portal body .sys-kpi-card:hover .sys-kpi-icon,
+html.super-admin-portal body .mini-kpi:hover .kpi-icon,
+html.super-admin-portal body .stat-card:hover .stat-icon,
+html.super-admin-portal body .stats-card:hover .stat-icon,
+html.super-admin-portal body .kpi-card:hover .kpi-icon,
+html.super-admin-portal body .job-status-card:hover .job-status-icon,
+html.super-admin-portal body .today-stat-item:hover i,
+html.super-admin-portal body .team-item:hover i,
+html.super-admin-portal body .btn:hover i,
+html.super-admin-portal body .btn-action-edit:hover i,
+html.super-admin-portal body .btn-action-delete:hover i,
+html.super-admin-portal header .nav-menu a:hover i,
+html.super-admin-portal body i.fa-solid:hover,
+html.super-admin-portal body i.fas:hover,
+html.super-admin-portal body i.fa-regular:hover,
+html.super-admin-portal body i.bi:hover {
+    transform: scale(1.2) !important;
+}
