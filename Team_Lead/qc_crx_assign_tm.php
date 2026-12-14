@@ -154,7 +154,17 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             if ($field === 'qc_crx_stage' && $val === 'Moved') {
                 $mysqli->query("UPDATE qc_crx SET is_moved = 1 WHERE id = $qc_id");
             }
-            $stmt = $mysqli->prepare("UPDATE qc_crx SET $field = ?, last_updated = NOW() WHERE id = ?");
+            if ($field === 'pag_crx_stage') {
+                if (in_array($val, ['PAG_CRX_Compelete', 'Completed', 'Done'])) {
+                    $stmt = $mysqli->prepare("UPDATE qc_crx SET pag_crx_stage = ?, pag_crx_start_time = COALESCE(NULLIF(pag_crx_start_time, '00:00:00'), CURTIME()), pag_crx_end_time = CURTIME(), last_updated = NOW() WHERE id = ?");
+                } elseif ($val === 'PAG_CRX' || $val === 'In Progress') {
+                    $stmt = $mysqli->prepare("UPDATE qc_crx SET pag_crx_stage = ?, pag_crx_start_time = COALESCE(NULLIF(pag_crx_start_time, '00:00:00'), CURTIME()), pag_crx_end_time = NULL, last_updated = NOW() WHERE id = ?");
+                } else {
+                    $stmt = $mysqli->prepare("UPDATE qc_crx SET pag_crx_stage = ?, pag_crx_start_time = NULL, pag_crx_end_time = NULL, last_updated = NOW() WHERE id = ?");
+                }
+            } else {
+                $stmt = $mysqli->prepare("UPDATE qc_crx SET $field = ?, last_updated = NOW() WHERE id = ?");
+            }
             $stmt->bind_param("si", $val, $qc_id);
         }
         if ($stmt->execute()) {
@@ -923,6 +933,10 @@ require 'header.php';
             background-color: #ecfdf5 !important;
         }
     </style>
+<?php
+require_once __DIR__ . '/../uq_assign_cell_helper.php';
+renderUqAssignAssets();
+?>
 </head>
 <body>
 <!-- Loading Overlay -->
@@ -1170,7 +1184,7 @@ require 'header.php';
                                         $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
                                     ?>
                                     <td>
-                                        <span class="badge <?= $tbl_cls ?>"><?= h($tbl_stat) ?></span>
+                                        <?= uqStatusBadgeHtml($tbl_stat, $tbl_done) ?>
                                         <?php if (!empty($tbl_emp)): 
                                             $tbl_name = $emp_map[$tbl_emp] ?? '';
                                             $tbl_display = $tbl_name ? h($tbl_name) . " (" . h($tbl_emp) . ")" : h($tbl_emp);
@@ -1188,7 +1202,7 @@ require 'header.php';
                                         $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
                                     ?>
                                     <td>
-                                        <span class="badge <?= $ce_cls ?>"><?= h($row['ce_status'] ?? 'Pending') ?></span>
+                                        <?= uqStatusBadgeHtml($row['ce_status'] ?? 'Pending', $ce_done) ?>
                                         <?php if (!empty($ce_emp)): 
                                             $ce_name = $emp_map[$ce_emp] ?? '';
                                             $ce_display = $ce_name ? h($ce_name) . " (" . h($ce_emp) . ")" : h($ce_emp);
@@ -1205,7 +1219,7 @@ require 'header.php';
                                         $le_emp = !empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? '')));
                                     ?>
                                     <td>
-                                        <span class="badge <?= $le_cls ?>"><?= h($row['le_status'] ?? 'Pending') ?></span>
+                                        <?= uqStatusBadgeHtml($row['le_status'] ?? 'Pending', $le_done) ?>
                                         <?php if (!empty($le_emp)): 
                                             $le_name = $emp_map[$le_emp] ?? '';
                                             $le_display = $le_name ? h($le_name) . " (" . h($le_emp) . ")" : h($le_emp);
@@ -1222,7 +1236,7 @@ require 'header.php';
                                         $pag_emp = !empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''));
                                     ?>
                                     <td>
-                                        <span class="badge <?= $pag_cls ?>"><?= h($row['pag_status'] ?? 'Pending') ?></span>
+                                        <?= uqStatusBadgeHtml($row['pag_status'] ?? 'Pending', $pag_done) ?>
                                         <?php if (!empty($pag_emp)): 
                                             $pag_name = $emp_map[$pag_emp] ?? '';
                                             $pag_display = $pag_name ? h($pag_name) . " (" . h($pag_emp) . ")" : h($pag_emp);
@@ -1249,7 +1263,7 @@ require 'header.php';
                                         $qc_badge_cls = in_array($qc_display_status, ['Completed', 'Done']) ? 'bg-success' : 'bg-info';
                                     ?>
                                     <td>
-                                        <span class="badge <?= $qc_badge_cls ?>"><?= h($qc_display_status) ?></span>
+                                        <?= uqStatusBadgeHtml($qc_display_status, in_array($qc_display_status, ['Completed', 'Done'])) ?>
                                         <?php if (!empty($qc_emp)): 
                                             $qc_name = $emp_map[$qc_emp] ?? '';
                                             $qc_display = $qc_name ? h($qc_name) . " (" . h($qc_emp) . ")" : h($qc_emp);
@@ -1275,48 +1289,31 @@ require 'header.php';
                                     </td>
 
                                     <!-- PAG_CRX_Stage Column -->
-                                    <td style="min-width: 180px; vertical-align: top; padding: 6px;">
-                                        <div class="space-y-1">
-                                            <!-- Count Input -->
-                                            <div class="mb-1">
-                                                <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['pag_crx_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pag_crx_count', this.value)">
-                                            </div>
-
-                                            <!-- Stage Dropdown -->
-                                            <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; width: 100%; height: 22px; <?= getStageSelectStyle($row['pag_crx_stage'] ?? '') ?>" 
-                                                    onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'pag_crx_stage', this.value)">
-                                                <option value="">Select Stage</option>
-                                                <option value="PAG_CRX" <?= (($row['pag_crx_stage'] ?? '') == 'PAG_CRX') ? 'selected' : '' ?>>PAG_CRX</option>
-                                                <option value="PAG_CRX_Compelete" <?= (($row['pag_crx_stage'] ?? '') == 'PAG_CRX_Compelete') ? 'selected' : '' ?>>PAG_CRX_Compelete</option>
-                                            </select>
-
-                                            <!-- Member Name Dropdown -->
-                                            <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; width: 100%; height: 22px;" 
-                                                    data-assigned="<?= h($row['pag_crx_assigned_to'] ?? '') ?>"
-                                                    data-previous="<?= h($row['pag_crx_assigned_to'] ?? '') ?>"
-                                                    onchange="updateInlineField(<?= $row['id'] ?>, 'pag_crx_assigned_to', this.value, this)">
-                                                <option value="">Assign PAG-CRX</option>
-                                                <?php foreach ($ts_filter_tms as $tm): ?>
-                                                    <option value="<?= h($tm['employee_username']) ?>" <?= (($row['pag_crx_assigned_to'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                        <?= h($tm['employee_name']) ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-
-                                            <!-- Start and End Time with 1-click auto fill -->
-                                            <div class="d-flex gap-1">
-                                                <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" 
-                                                       style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" 
-                                                       title="Click to fill current time" 
-                                                       value="<?= !empty($row['pag_crx_start_time']) ? date('H:i', strtotime($row['pag_crx_start_time'])) : '' ?>" 
-                                                       onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'pag_crx_start_time', t, this);">
-                                                <input type="text" readonly placeholder="--:--" class="form-control form-control-sm p-1 text-center" 
-                                                       style="font-size:10px; width:50%; cursor:pointer; font-weight:600;" 
-                                                       title="Click to fill current time" 
-                                                       value="<?= !empty($row['pag_crx_end_time']) ? date('H:i', strtotime($row['pag_crx_end_time'])) : '' ?>" 
-                                                       onclick="const t = new Date().toTimeString().slice(0,5); this.value=t; updateInlineField(<?= $row['id'] ?>, 'pag_crx_end_time', t, this);">
-                                            </div>
+                                    <?php
+                                        $assigned_pag_crx = trim($row['pag_crx_assigned_to'] ?? '');
+                                        $pag_crx_stg = trim($row['pag_crx_stage'] ?? '');
+                                        $pag_crx_done = in_array($pag_crx_stg, ['PAG_CRX_Compelete', 'Completed', 'Done']);
+                                        $pag_crx_ip = (!$pag_crx_done && ($pag_crx_stg === 'PAG_CRX' || $pag_crx_stg === 'In Progress'));
+                                        $pag_crx_curr_status = $pag_crx_done ? 'Completed' : ($pag_crx_ip ? 'In Progress' : 'Need to Assign');
+                                        $pag_crx_state_cls = getUqAssignCellStateClass($assigned_pag_crx, $pag_crx_curr_status);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $pag_crx_state_cls ?>" data-stage="pag_crx" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>" style="<?= getUqAssignCellInlineStyle($assigned_pag_crx, $pag_crx_curr_status) ?> min-width: 180px;">
+                                        <div class="mb-1">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['pag_crx_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pag_crx_count', this.value)">
                                         </div>
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $assigned_pag_crx,
+                                            'status'           => $pag_crx_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $ts_filter_tms,
+                                            'select_class'     => 'assign-select pag-crx-select-' . $row['id'],
+                                            'assign_onchange'  => "updateInlineField(" . $row['id'] . ", 'pag_crx_assigned_to', this.value, this)",
+                                            'ip_onchange'      => "uqQcCrxTogglePagStage(this, " . $row['id'] . ", 'PAG_CRX')",
+                                            'done_onchange'    => "uqQcCrxTogglePagStage(this, " . $row['id'] . ", 'PAG_CRX_Compelete')",
+                                            'placeholder'      => 'Select PAG-CRX TM',
+                                            'completed_clean'  => true,
+                                        ]) ?>
                                     </td>
 
                                     <!-- IMG_TAB_Stage Column -->
@@ -1579,6 +1576,66 @@ require 'header.php';
             });
         }
 
+        function uqQcCrxTogglePagStage(chk, qcId, targetStage) {
+            const cell = chk.closest('td.uq-assign-cell');
+            const prevState = uqGetCellPrevState(cell);
+            let newStage = targetStage;
+            let uiState = 'Assigned';
+
+            if (targetStage === 'PAG_CRX') {
+                if (chk.checked) {
+                    newStage = 'PAG_CRX';
+                    uiState = 'In Progress';
+                } else {
+                    newStage = '';
+                    uiState = 'Assigned';
+                }
+            } else {
+                if (chk.checked) {
+                    newStage = 'PAG_CRX_Compelete';
+                    uiState = 'Completed';
+                } else {
+                    newStage = 'PAG_CRX';
+                    uiState = 'In Progress';
+                }
+            }
+
+            uqSyncCheckboxesFromState(cell, uiState);
+            const ipChk = cell ? cell.querySelector('.uq-chk-ip') : null;
+            const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+            if (ipChk) ipChk.disabled = true;
+            if (doneChk) doneChk.disabled = true;
+
+            fetch('qc_crx_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=inline_edit&qc_id=' + qcId + '&field=pag_crx_stage&value=' + encodeURIComponent(newStage)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                if (data.success) {
+                    showNotification('success', 'Updated successfully!');
+                    if (uiState === 'Completed' && cell) {
+                        const sel = cell.querySelector('select.assign-select');
+                        const assignedId = sel ? (sel.getAttribute('data-assigned') || '') : '';
+                        const nameEl = cell.querySelector('.uq-tm-name');
+                        const dispName = nameEl ? nameEl.textContent.trim() : assignedId;
+                        uqSetCompletedCleanView(cell, dispName, assignedId, <?= $is_tl_or_subtl ? 'true' : 'false' ?>);
+                    }
+                } else {
+                    uqSyncCheckboxesFromState(cell, prevState);
+                    showNotification('danger', 'Update failed: ' + (data.message || 'Unknown error'));
+                }
+            }).catch(error => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                uqSyncCheckboxesFromState(cell, prevState);
+                console.error('Error:', error);
+            });
+        }
+
         // Inline Field Editor (For Time)
         function updateInlineField(qcId, field, value, element = null) {
             if (field === 'pag_crx_assigned_to') {
@@ -1622,6 +1679,23 @@ require 'header.php';
                     if (field === 'pag_crx_assigned_to' && element) {
                         element.setAttribute('data-assigned', value);
                         element.setAttribute('data-previous', value);
+                        const cell = element.closest('td.uq-assign-cell');
+                        const selectedOpt = element.options[element.selectedIndex];
+                        const tmName = selectedOpt ? (selectedOpt.textContent || value).trim() : value;
+                        const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
+                        if (cell && value) {
+                            const currSt = uqGetCellPrevState(cell);
+                            const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
+                            uqOnMemberAssigned(
+                                cell,
+                                value,
+                                tmName,
+                                isTlOrSubtl,
+                                nextSt,
+                                `uqQcCrxTogglePagStage(this, ${qcId}, 'PAG_CRX')`,
+                                `uqQcCrxTogglePagStage(this, ${qcId}, 'PAG_CRX_Compelete')`
+                            );
+                        }
                     }
                 } else { 
                     showNotification('danger', 'Update failed: ' + (data.message || 'Unknown error')); 

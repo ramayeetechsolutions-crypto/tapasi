@@ -7,6 +7,13 @@ error_reporting(E_ALL);
 
 require 'db.php';
 
+$current_username = trim((string)($_SESSION['username'] ?? ''));
+$current_folder = basename(__DIR__);
+$is_tl_or_subtl = ($current_folder === 'Team_Lead' || $current_folder === 'SubTL');
+if (isset($_SESSION['role']) && stripos((string)$_SESSION['role'], 'executive') !== false && stripos((string)$_SESSION['role'], 'subtl') === false) {
+    $is_tl_or_subtl = false;
+}
+
 // Auto-create table if not already created
 $mysqli->query("CREATE TABLE IF NOT EXISTS `ap_assign` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -285,31 +292,16 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
         $col_end    = 'supplements_end_time';
     }
 
-    // Mandatory check for Completed
+    // Auto-record Start/End times on status change (and populate start_time/end_time if empty)
     if ($status === 'Completed') {
-        $chk = $mysqli->query("SELECT $col_start, $col_end FROM ap_assign WHERE id = $id")->fetch_assoc();
-        if (empty($chk[$col_start]) || empty($chk[$col_end])) {
-            echo json_encode(['success' => false, 'message' => "Please fill both Start Time and End Time before marking as Completed."]);
-            exit;
-        }
+        $stmt = $mysqli->prepare("UPDATE ap_assign SET $col_status = ?, $col_start = COALESCE(NULLIF($col_start, '00:00:00'), CURTIME()), $col_end = CURTIME(), start_time = COALESCE(NULLIF(start_time, '00:00:00'), CURTIME()), end_time = COALESCE(NULLIF(end_time, '00:00:00'), CURTIME()), last_updated = NOW() WHERE id = ?");
+    } elseif ($status === 'In Progress') {
+        $stmt = $mysqli->prepare("UPDATE ap_assign SET $col_status = ?, $col_start = COALESCE(NULLIF($col_start, '00:00:00'), CURTIME()), $col_end = NULL, start_time = COALESCE(NULLIF(start_time, '00:00:00'), CURTIME()), last_updated = NOW() WHERE id = ?");
+    } else {
+        $stmt = $mysqli->prepare("UPDATE ap_assign SET $col_status = ?, $col_start = NULL, $col_end = NULL, last_updated = NOW() WHERE id = ?");
     }
-
-    $stmt = $mysqli->prepare("UPDATE ap_assign SET $col_status = ?, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("si", $status, $id);
     if ($stmt->execute()) {
-        if ($field === 'remarks' && in_array(strtolower($value), ['query', 'query sent', 'query received'], true)) {
-            require_once __DIR__ . '/../query_sync_helper.php';
-            $q_ap = $mysqli->query("SELECT date, client, mail_subject, articles FROM ap_assign WHERE id = $id")->fetch_assoc();
-            syncUqRemarkToQueries(
-                $mysqli,
-                'ap:' . $id,
-                $value,
-                (string)($q_ap['date'] ?? ''),
-                (string)($q_ap['client'] ?? ''),
-                (string)($q_ap['mail_subject'] ?? ''),
-                (string)($q_ap['articles'] ?? '')
-            );
-        }
         echo json_encode(['success' => true]);
     } else {
         echo json_encode(['success' => false, 'message' => $stmt->error]);
@@ -407,28 +399,36 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
         $col_status = 'supplements_status';
     }
 
-    // Auto promote to 'In Progress' if status was 'Need to Assign'
-    $query = "UPDATE ap_assign SET 
-              `$col_member` = ?, 
-              `$col_status` = CASE WHEN `$col_status` = 'Need to Assign' THEN 'In Progress' ELSE `$col_status` END,
-              last_updated = NOW() 
-              WHERE id = ?";
-    $stmt = $mysqli->prepare($query);
-    $stmt->bind_param("si", $assigned_to, $id);
-    if ($stmt->execute()) {
-        if ($field === 'remarks' && in_array(strtolower($value), ['query', 'query sent', 'query received'], true)) {
-            require_once __DIR__ . '/../query_sync_helper.php';
-            $q_ap = $mysqli->query("SELECT date, client, mail_subject, articles FROM ap_assign WHERE id = $id")->fetch_assoc();
-            syncUqRemarkToQueries(
-                $mysqli,
-                'ap:' . $id,
-                $value,
-                (string)($q_ap['date'] ?? ''),
-                (string)($q_ap['client'] ?? ''),
-                (string)($q_ap['mail_subject'] ?? ''),
-                (string)($q_ap['articles'] ?? '')
-            );
+    // Permission check: only TL and SubTL can assign/reassign members
+    if (!$is_tl_or_subtl) {
+        $chk_res = $mysqli->query("SELECT `$col_member` FROM ap_assign WHERE id = $id")->fetch_assoc();
+        $existing_assigned = trim((string)($chk_res[$col_member] ?? ''));
+        if ($existing_assigned !== '') {
+            echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to reassign members.']);
+            exit;
         }
+        if ($assigned_to !== $current_username) {
+            echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to assign to other members.']);
+            exit;
+        }
+    }
+
+    if ($assigned_to === '' || $assigned_to === '__UNASSIGN__') {
+        $col_start = ($type === 'process') ? 'process_start_time' : (($type === 'supplements_2') ? 'supplements_start_time_2' : 'supplements_start_time');
+        $col_end   = ($type === 'process') ? 'process_end_time'   : (($type === 'supplements_2') ? 'supplements_end_time_2'   : 'supplements_end_time');
+        $stmt = $mysqli->prepare("UPDATE ap_assign SET `$col_member` = NULL, `$col_status` = 'Need to Assign', `$col_start` = NULL, `$col_end` = NULL, last_updated = NOW() WHERE id = ?");
+        $stmt->bind_param("i", $id);
+    } else {
+        // Keep status as Need to Assign until In Progress checkbox is ticked
+        $query = "UPDATE ap_assign SET 
+                  `$col_member` = ?, 
+                  `$col_status` = COALESCE(NULLIF(`$col_status`, ''), 'Need to Assign'),
+                  last_updated = NOW() 
+                  WHERE id = ?";
+        $stmt = $mysqli->prepare($query);
+        $stmt->bind_param("si", $assigned_to, $id);
+    }
+    if ($stmt->execute()) {
         echo json_encode(['success' => true]);
     } else {
         echo json_encode(['success' => false, 'message' => $stmt->error]);
@@ -674,6 +674,10 @@ require 'header.php';
             background-color: #fdf2f8 !important;
         }
     </style>
+<?php
+require_once __DIR__ . '/../uq_assign_cell_helper.php';
+renderUqAssignAssets();
+?>
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay">
@@ -909,45 +913,25 @@ require 'header.php';
                                     </td>
 
                                     <!-- 6. Process Member (Assign Cell) -->
-                                    <td>
-                                        <?php 
-                                            $p_st = $row['process_status'] ?? 'Need to Assign';
-                                            $p_badge_cls = ($p_st === 'Completed') ? 'completed' : (($p_st === 'In Progress') ? 'in-progress' : '');
-                                        ?>
-                                        <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; height: 22px;"
-                                                onchange="updateStageStatus(<?= $row['id'] ?>, 'process', this.value)">
-                                            <option value="Need to Assign" <?= ($p_st === 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                            <option value="In Progress" <?= ($p_st === 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                            <option value="Completed" <?= ($p_st === 'Completed') ? 'selected' : '' ?>>Completed</option>
-                                        </select>
-
-                                        <?php if (!empty($row['process_member'])): ?>
-                                            <div class="tm-badge <?= $p_badge_cls ?> mb-1">
-                                                <i class="fas fa-user"></i> <?= h($row['process_member']) ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
-                                                onchange="assignTM(<?= $row['id'] ?>, 'process', this.value)">
-                                            <option value=""><?= !empty($row['process_member']) ? 'Change Process TM' : 'Assign Process TM' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= ($row['process_member'] == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <!-- One-Click Time Stamp (No dropdown popup) -->
-                                        <div class="d-flex gap-1 mt-1">
-                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
-                                                   value="<?= !empty($row['process_start_time']) ? date('H:i', strtotime($row['process_start_time'])) : '' ?>" 
-                                                   placeholder="--:--" readonly 
-                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'process_start_time', this)">
-                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
-                                                   value="<?= !empty($row['process_end_time']) ? date('H:i', strtotime($row['process_end_time'])) : '' ?>" 
-                                                   placeholder="--:--" readonly 
-                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'process_end_time', this)">
-                                        </div>
+                                    <?php 
+                                        $p_member = trim($row['process_member'] ?? '');
+                                        $p_st = $row['process_status'] ?? 'Need to Assign';
+                                        $p_state_cls = getUqAssignCellStateClass($p_member, $p_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $p_state_cls ?>" data-stage="process" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $p_member,
+                                            'status'           => $p_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select process-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'process', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'process', 'In Progress')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'process', 'Completed')",
+                                            'placeholder'      => 'Select Process TM',
+                                            'completed_clean'  => true,
+                                        ]) ?>
                                     </td>
 
                                     <!-- 7. Supplements (Hardcoded Dropdown) -->
@@ -964,87 +948,47 @@ require 'header.php';
                                     </td>
 
                                     <!-- 8. Suppl. Member (Assign Cell) -->
-                                    <td>
-                                        <?php 
-                                            $s_st = $row['supplements_status'] ?? 'Need to Assign';
-                                            $s_badge_cls = ($s_st === 'Completed') ? 'completed' : (($s_st === 'In Progress') ? 'in-progress' : '');
-                                        ?>
-                                        <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; height: 22px;"
-                                                onchange="updateStageStatus(<?= $row['id'] ?>, 'supplements', this.value)">
-                                            <option value="Need to Assign" <?= ($s_st === 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                            <option value="In Progress" <?= ($s_st === 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                            <option value="Completed" <?= ($s_st === 'Completed') ? 'selected' : '' ?>>Completed</option>
-                                        </select>
-
-                                        <?php if (!empty($row['supplements_member'])): ?>
-                                            <div class="tm-badge <?= $s_badge_cls ?> mb-1">
-                                                <i class="fas fa-check-circle"></i> <?= h($row['supplements_member']) ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
-                                                onchange="assignTM(<?= $row['id'] ?>, 'supplements', this.value)">
-                                            <option value=""><?= !empty($row['supplements_member']) ? 'Change Suppl. TM' : 'Assign Suppl. TM' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= ($row['supplements_member'] == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <!-- One-Click Time Stamp (No dropdown popup) -->
-                                        <div class="d-flex gap-1 mt-1">
-                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
-                                                   value="<?= !empty($row['supplements_start_time']) ? date('H:i', strtotime($row['supplements_start_time'])) : '' ?>" 
-                                                   placeholder="--:--" readonly 
-                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'supplements_start_time', this)">
-                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
-                                                   value="<?= !empty($row['supplements_end_time']) ? date('H:i', strtotime($row['supplements_end_time'])) : '' ?>" 
-                                                   placeholder="--:--" readonly 
-                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'supplements_end_time', this)">
-                                        </div>
+                                    <?php 
+                                        $s_member = trim($row['supplements_member'] ?? '');
+                                        $s_st = $row['supplements_status'] ?? 'Need to Assign';
+                                        $s_state_cls = getUqAssignCellStateClass($s_member, $s_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $s_state_cls ?>" data-stage="supplements" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $s_member,
+                                            'status'           => $s_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select suppl-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'supplements', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements', 'In Progress')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements', 'Completed')",
+                                            'placeholder'      => 'Select Suppl. TM',
+                                            'completed_clean'  => true,
+                                        ]) ?>
                                     </td>
 
                                     <!-- 8b. Suppl. Member 2 (Assign Cell) -->
-                                    <td>
-                                        <?php 
-                                            $s2_st = $row['supplements_status_2'] ?? 'Need to Assign';
-                                            $s2_badge_cls = ($s2_st === 'Completed') ? 'completed' : (($s2_st === 'In Progress') ? 'in-progress' : '');
-                                        ?>
-                                        <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; height: 22px;"
-                                                onchange="updateStageStatus(<?= $row['id'] ?>, 'supplements_2', this.value)">
-                                            <option value="Need to Assign" <?= ($s2_st === 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                            <option value="In Progress" <?= ($s2_st === 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                            <option value="Completed" <?= ($s2_st === 'Completed') ? 'selected' : '' ?>>Completed</option>
-                                        </select>
-
-                                        <?php if (!empty($row['supplements_member_2'])): ?>
-                                            <div class="tm-badge <?= $s2_badge_cls ?> mb-1">
-                                                <i class="fas fa-check-circle"></i> <?= h($row['supplements_member_2']) ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
-                                                onchange="assignTM(<?= $row['id'] ?>, 'supplements_2', this.value)">
-                                            <option value=""><?= !empty($row['supplements_member_2']) ? 'Change Suppl. TM' : 'Assign Suppl. TM' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= (($row['supplements_member_2'] ?? '') == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <!-- One-Click Time Stamp (No dropdown popup) -->
-                                        <div class="d-flex gap-1 mt-1">
-                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
-                                                   value="<?= !empty($row['supplements_start_time_2']) ? date('H:i', strtotime($row['supplements_start_time_2'])) : '' ?>" 
-                                                   placeholder="--:--" readonly 
-                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'supplements_start_time_2', this)">
-                                            <input type="text" class="form-control form-control-sm p-1 time-click-input" title="Click to fill current time" 
-                                                   value="<?= !empty($row['supplements_end_time_2']) ? date('H:i', strtotime($row['supplements_end_time_2'])) : '' ?>" 
-                                                   placeholder="--:--" readonly 
-                                                   onclick="stampCurrentTime(<?= $row['id'] ?>, 'supplements_end_time_2', this)">
-                                        </div>
+                                    <?php 
+                                        $s2_member = trim($row['supplements_member_2'] ?? '');
+                                        $s2_st = $row['supplements_status_2'] ?? 'Need to Assign';
+                                        $s2_state_cls = getUqAssignCellStateClass($s2_member, $s2_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $s2_state_cls ?>" data-stage="supplements_2" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $s2_member,
+                                            'status'           => $s2_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select suppl2-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'supplements_2', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements_2', 'In Progress')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements_2', 'Completed')",
+                                            'placeholder'      => 'Select Suppl. TM',
+                                            'completed_clean'  => true,
+                                        ]) ?>
                                     </td>
 
                                     <!-- 9. Note (Editable) -->
@@ -1211,22 +1155,107 @@ require 'header.php';
             .catch(() => { hideLoading(); });
         }
 
+        // Checkbox Status Toggle for AP Assign
+        function uqApToggleStatus(chk, id, stage, targetStatus) {
+            const cell = chk.closest('td.uq-assign-cell');
+            const prevState = uqGetCellPrevState(cell);
+            let newStatus = targetStatus;
+            if (targetStatus === 'In Progress') {
+                newStatus = chk.checked ? 'In Progress' : 'Need to Assign';
+            } else if (targetStatus === 'Completed') {
+                newStatus = chk.checked ? 'Completed' : 'In Progress';
+            }
+
+            uqSyncCheckboxesFromState(cell, newStatus);
+            const ipChk = cell ? cell.querySelector('.uq-chk-ip') : null;
+            const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+            if (ipChk) ipChk.disabled = true;
+            if (doneChk) doneChk.disabled = true;
+
+            fetch('ap_assign.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `ajax=update_status&id=${id}&stage=${encodeURIComponent(stage)}&status=${encodeURIComponent(newStatus)}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                if (data.success) {
+                    if (typeof showNotification === 'function') showNotification('success', 'Status updated successfully!');
+                    if (newStatus === 'Completed' && cell) {
+                        const sel = cell.querySelector('select.assign-select');
+                        const assignedId = sel ? (sel.getAttribute('data-assigned') || '') : '';
+                        const nameEl = cell.querySelector('.uq-tm-name');
+                        const dispName = nameEl ? nameEl.textContent.trim() : assignedId;
+                        uqSetCompletedCleanView(cell, dispName, assignedId, <?= $is_tl_or_subtl ? 'true' : 'false' ?>);
+                    }
+                } else {
+                    uqSyncCheckboxesFromState(cell, prevState);
+                    if (typeof showNotification === 'function') showNotification('danger', data.message || 'Error updating status');
+                }
+            }).catch(() => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                uqSyncCheckboxesFromState(cell, prevState);
+            });
+        }
+
         // TM Assignment via AJAX
-        function assignTM(id, type, assignedTo) {
-            if (!assignedTo) return;
+        function assignTM(id, type, assignedTo, selectElement = null) {
+            const isUnassign = (assignedTo === '__UNASSIGN__');
+            if (!isUnassign && !assignedTo) return;
+            const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
+            if (isUnassign && !isTlOrSubtl) {
+                if (typeof showNotification === 'function') showNotification('warning', 'Only SubTL and Team Lead have access to unassign members.');
+                if (selectElement) {
+                    selectElement.value = selectElement.getAttribute('data-assigned') || '';
+                    uqCloseAssignDropdown(selectElement);
+                }
+                return;
+            }
+            const sendVal = isUnassign ? '' : assignedTo;
             showLoading();
             fetch('ap_assign.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: `ajax=quick_assign&id=${id}&type=${type}&assigned_to=${encodeURIComponent(assignedTo)}`
+                body: `ajax=quick_assign&id=${id}&type=${type}&assigned_to=${encodeURIComponent(sendVal)}`
             })
             .then(res => res.json())
             .then(data => {
                 hideLoading();
                 if (data.success) {
-                    location.reload();
+                    if (isUnassign) {
+                        if (typeof showNotification === 'function') showNotification('success', 'Member unassigned successfully!');
+                        if (selectElement) {
+                            const cell = selectElement.closest('td.uq-assign-cell');
+                            if (cell) uqResetCellToUnassigned(cell);
+                        }
+                        return;
+                    }
+                    if (selectElement) {
+                        const cell = selectElement.closest('td.uq-assign-cell');
+                        const selectedOpt = selectElement.options[selectElement.selectedIndex];
+                        const tmName = selectedOpt ? (selectedOpt.getAttribute('data-name') || selectedOpt.textContent || assignedTo).trim() : assignedTo;
+                        if (cell) {
+                            const currSt = uqGetCellPrevState(cell);
+                            const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
+                            uqOnMemberAssigned(
+                                cell,
+                                assignedTo,
+                                tmName,
+                                isTlOrSubtl,
+                                nextSt,
+                                `uqApToggleStatus(this, ${id}, '${type}', 'In Progress')`,
+                                `uqApToggleStatus(this, ${id}, '${type}', 'Completed')`
+                            );
+                        }
+                    } else {
+                        location.reload();
+                    }
                 } else {
-                    alert('Error: ' + data.message);
+                    if (typeof showNotification === 'function') showNotification('danger', data.message || 'Assignment failed');
+                    else alert('Error: ' + data.message);
                 }
             })
             .catch(() => { hideLoading(); });
