@@ -100,16 +100,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Hash password using MD5
         $password_hash = md5($password);
+        $added_by = trim((string)(($_SESSION['ename'] ?? '') ?: ($_SESSION['username'] ?? 'Sub TL')));
 
         // INSERT new employee matching the database columns
         $sql = "INSERT INTO employee_master 
             (employee_name, employee_username, password_hash, email, phone, 
              date_of_birth, joining_date, team_id, designation_id, shift, process, 
-             reporting_manager, user_role_id, status, emp_confirm, tl_confirm) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active', 0, 0)";
+             reporting_manager, user_role_id, created_by, created_date, status, emp_confirm, tl_confirm) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'Active', 0, 0)";
         
         $stmt = $mysqli->prepare($sql);
-        $stmt->bind_param("sssssssiisssi", 
+        $stmt->bind_param("sssssssiisssis", 
             $employee_name, 
             $employee_username, 
             $password_hash, 
@@ -122,7 +123,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $shift,
             $selected_processes,
             $reporting_manager, 
-            $user_role_id
+            $user_role_id,
+            $added_by
         );
 
         if ($stmt->execute()) {

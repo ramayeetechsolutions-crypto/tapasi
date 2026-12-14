@@ -963,12 +963,47 @@ $currentPage = $currentPage ?? basename($_SERVER['PHP_SELF'] ?? '');
     </script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            var path = window.location.pathname || '';
+            var isPersonalPage = /change_password\.php|employee_leave\.php|ticketmanagementexecutive\.php/i.test(path);
+
+            // Always hide Edit / Delete controls across all HR login pages
+            document.querySelectorAll('a[href*="mode=edit"], form:has(input[name="action"][value="delete"]), form:has(input[name="action"][value="edit"]), button:has(.fa-edit), button:has(.fa-trash), a:has(.fa-edit), a:has(.fa-trash), .action-edit, .action-delete').forEach(function(el) {
+                el.style.display = 'none';
+            });
+
+            if (!isPersonalPage) {
+                // Hide Add buttons & forms (View-only for HR login)
+                document.querySelectorAll('a[href*="mode=add"], a.btn:has(.fa-plus), button.btn:has(.fa-plus)').forEach(function(el) {
+                    el.style.display = 'none';
+                });
+                // Disable status toggle buttons (read-only display)
+                document.querySelectorAll('form:has(input[name="action"][value="toggle"])').forEach(function(frm) {
+                    frm.addEventListener('submit', function(e) { e.preventDefault(); });
+                    frm.querySelectorAll('button').forEach(function(btn) {
+                        btn.type = 'button';
+                        btn.style.pointerEvents = 'none';
+                        btn.style.cursor = 'default';
+                    });
+                });
+            }
+
             document.querySelectorAll('table').forEach(function(tbl) {
                 var ths = tbl.querySelectorAll('thead th');
                 if (!ths.length) return;
-                var lastText = (ths[ths.length - 1].textContent || '').trim().toLowerCase();
+                var lastIdx = ths.length - 1;
+                var lastText = (ths[lastIdx].textContent || '').trim().toLowerCase();
                 if (lastText === 'actions' || lastText === 'action') {
-                    tbl.classList.add('sticky-actions-table');
+                    if (!isPersonalPage) {
+                        // Hide Actions column completely in view-only mode
+                        ths[lastIdx].style.display = 'none';
+                        tbl.querySelectorAll('tbody tr').forEach(function(tr) {
+                            if (tr.children.length > lastIdx && !tr.children[lastIdx].hasAttribute('colspan')) {
+                                tr.children[lastIdx].style.display = 'none';
+                            }
+                        });
+                    } else {
+                        tbl.classList.add('sticky-actions-table');
+                    }
                 }
             });
         });

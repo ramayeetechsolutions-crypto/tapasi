@@ -3,7 +3,9 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
 // Start session and require DB connection FIRST
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require 'db.php'; // Assume this file provides $mysqli connection
 
 // --- Handle Delete Action ---

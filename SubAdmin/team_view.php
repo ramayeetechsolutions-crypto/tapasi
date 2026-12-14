@@ -22,9 +22,15 @@ $sql = "
 
 $result = $mysqli->query($sql);
 $data = [];
+$total_members = 0;
 while($row = $result->fetch_assoc()){
     $data[] = $row;
+    if (!empty($row['executives'])) {
+        $total_members += count(array_filter(explode('|||', $row['executives'])));
+    }
 }
+$total_leaders = count($data);
+$avg_team_size = $total_leaders > 0 ? round($total_members / $total_leaders, 1) : 0;
 $json_data = json_encode($data); 
 $mysqli->close();
 ?>
@@ -40,34 +46,182 @@ $mysqli->close();
         <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
         
         <style>
+            body {
+                background-color: #f4f6f9;
+            }
             .job-master-container {
-                padding: 20px;
-                background-color: #fff;
-                border-radius: 8px;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+                padding: 18px 24px 32px;
+                background-color: transparent;
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            /* KPI Summary Cards (scoped prefix to avoid custom_style.css overrides) */
+            .tv-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 16px;
+                margin-bottom: 18px;
+            }
+            .tv-kpi-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-left: 4px solid var(--accent, #4361ee);
+                border-radius: 12px;
+                padding: 14px 18px;
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+                transition: transform 0.18s ease, box-shadow 0.18s ease;
+            }
+            .tv-kpi-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+            }
+            .tv-kpi-icon {
+                width: 44px;
+                height: 44px;
+                border-radius: 10px;
+                background: var(--icon-bg, #eef2ff);
+                color: var(--accent, #4361ee);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.15rem;
+                flex-shrink: 0;
+            }
+            .tv-kpi-label {
+                font-size: 0.73rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: #64748b;
+                margin-bottom: 2px;
+            }
+            .tv-kpi-value {
+                font-size: 1.4rem;
+                font-weight: 700;
+                color: #1e293b;
+                line-height: 1.15;
+            }
+
+            /* Main Table Card */
+            .tv-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+                overflow: hidden;
+            }
+            .tv-card-header {
+                background: #5c646c;
+                color: #ffffff !important;
+                padding: 12px 20px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .tv-card-header h5,
+            .tv-card-header > h5 > i {
+                color: #ffffff !important;
+            }
+            .tv-card-body {
+                padding: 18px 20px;
             }
             
             #teamTable thead th {
-                /* background-color: #495057;  */
-                background-color: #707981 !important;
-                color: white;
-                font-weight: bold;
-                border-bottom: 2px solid #495057;
+                background-color: #495057 !important;
+                color: #ffffff !important;
+                font-size: 0.76rem;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                padding: 12px 14px;
+                border-bottom: 2px solid #343a40;
             }
             
             #teamTable > tbody > tr.team-leader-row {
-                transition: background-color 0.2s ease;
+                background-color: #ffffff;
+                font-weight: 600;
+                transition: background-color 0.16s ease;
             }
             #teamTable > tbody > tr.team-leader-row:hover > td,
             .team-leader-row:hover > td {
-                background-color: #c4cbd3 !important;
+                background-color: #f1f5f9 !important;
                 cursor: pointer;
             }
+            #teamTable > tbody > tr.team-leader-row.shown > td {
+                background-color: #f8fafc !important;
+            }
 
-            /* Team Leader Row Styling */
-            .team-leader-row {
-                background-color: #f8f9fa;
-                font-weight: 600;
+            /* Leader Avatar & Size Pill */
+            .tv-leader-cell {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .tv-leader-badge {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                background: #fef3c7;
+                color: #b45309;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.85rem;
+                flex-shrink: 0;
+            }
+            .tv-size-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 12px;
+                border-radius: 999px;
+                font-size: 0.78rem;
+                font-weight: 700;
+                background: #dcfce7;
+                color: #166534;
+                border: 1px solid #bbf7d0;
+            }
+            .tv-size-pill.empty {
+                background: #f1f5f9;
+                color: #64748b;
+                border-color: #cbd5e1;
+            }
+
+            /* Expand/Collapse Button */
+            td.dt-control {
+                cursor: pointer;
+                text-align: center;
+                vertical-align: middle;
+                width: 48px;
+            }
+            td.dt-control::before {
+                display: none !important;
+                content: none !important;
+            }
+            .tv-expand-btn {
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: #eef2ff;
+                color: #4361ee;
+                border: 1px solid #c7d2fe;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.75rem;
+                transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+            }
+            tr.shown .tv-expand-btn {
+                transform: rotate(90deg);
+                background: #4361ee;
+                color: #ffffff;
+                border-color: #4361ee;
             }
 
             /* Child Row Styling - prevent entire expanded row from turning blue/grey on hover */
@@ -171,82 +325,154 @@ $mysqli->close();
                 cursor: pointer !important;
             }
 
-            /* Expand/Collapse Icon */
-            .dt-control {
-                cursor: pointer;
-                text-align: center;
-                width: 30px;
-            }
-
-            /* Child Row Styling */
+            /* Child Row & Responsive Member Grid */
             .executives-list {
-                padding: 15px 20px;
-                background-color: #f8f9fa;
-                border-left: 4px solid #495057;
-                margin: 5px 0;
+                padding: 16px 22px;
+                background: #f8fafc;
+                border-left: 4px solid #4361ee;
+                border-radius: 0 8px 8px 0;
+                margin: 4px 8px;
             }
-            
-            .executive-item {
+            .tv-members-header {
                 display: flex;
                 align-items: center;
-                padding: 8px 12px;
-                margin: 5px 0;
-                background-color: white;
-                border-radius: 6px;
-                border-left: 3px solid #28a745;
-                box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+                justify-content: space-between;
+                margin-bottom: 12px;
+                font-size: 0.85rem;
+                font-weight: 700;
+                color: #334155;
             }
-            
-            .executive-item:hover {
-                background-color: #c4cbd3 !important;
-                transform: translateX(4px);
+            .tv-members-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+                gap: 10px;
             }
-            
-            .executive-icon {
-                color: #28a745;
-                margin-right: 10px;
-                font-size: 14px;
+            .tv-member-card {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 12px;
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+                transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
             }
-            
-            .executive-info {
+            .tv-member-card:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+                border-color: #cbd5e1;
+            }
+            .tv-member-avatar {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                background: #dcfce7;
+                color: #15803d;
+                font-size: 0.75rem;
+                font-weight: 700;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .tv-member-meta {
+                min-width: 0;
                 flex: 1;
             }
-            
-            .team-badge {
-                background-color: #495057;
-                color: white;
-                padding: 3px 8px;
-                border-radius: 4px;
-                font-size: 12px;
-                margin-left: 10px;
+            .tv-member-name {
+                font-size: 0.85rem;
+                font-weight: 600;
+                color: #1e293b;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
-            
+            .tv-emp-chip {
+                display: inline-block;
+                margin-top: 2px;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                font-size: 0.72rem;
+                font-weight: 600;
+                background: #f1f5f9;
+                color: #475569;
+                border: 1px solid #cbd5e1;
+                padding: 1px 7px;
+                border-radius: 5px;
+            }
             .no-executives {
-                color: #6c757d;
+                color: #64748b;
                 font-style: italic;
                 padding: 10px;
             }
+            @media (max-width: 768px) {
+                .tv-kpi-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
         </style>
     
-        <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
-            <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;"><i class="fas fa-sitemap me-2" style="color: #ffffff !important;"></i>Team Leader and Executives Hierarchy</h2>
-            <div class="text-white opacity-75">
-                <small style="color: rgba(255,255,255,0.85) !important;">Click <i class="fas fa-plus-circle text-white"></i> to expand team details</small>
+        <div class="page-title-container" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important; color: #ffffff !important; padding: 14px 22px !important; border-radius: 12px !important; margin-bottom: 18px !important; display: flex !important; justify-content: space-between !important; align-items: center !important; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+            <div>
+                <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; font-weight: 600 !important; margin: 0 !important;"><i class="fas fa-sitemap me-2" style="color: #ffffff !important;"></i>Team Leader and Executives Hierarchy</h2>
+                <small style="color: rgba(255,255,255,0.85) !important;">Click any team row to expand and view assigned team members</small>
             </div>
         </div>
-        
-        <table id="teamTable" class="table table-striped table-hover">
-            <thead>
-                <tr>
-                    <th class="text-center" style="width: 5%;"></th> 
-                    <th style="width: 35%;" title="Click to sort by Team Leader">Team Leader</th>
-                    <th style="width: 25%;" title="Click to sort by Team Size">Team Size</th>
-                    <th style="width: 35%;" title="Team Details (Non-sortable)">Team Details</th>
-                </tr>
-            </thead>
-            <tbody>
-            </tbody>
-        </table>
+
+        <!-- KPI Summary Strip -->
+        <div class="tv-kpi-grid">
+            <div class="tv-kpi-card" style="--accent: #f59e0b; --icon-bg: #fef3c7;">
+                <div class="tv-kpi-icon"><i class="fas fa-crown"></i></div>
+                <div>
+                    <div class="tv-kpi-label">Team Leaders</div>
+                    <div class="tv-kpi-value"><?= number_format($total_leaders) ?></div>
+                </div>
+            </div>
+            <div class="tv-kpi-card" style="--accent: #10b981; --icon-bg: #dcfce7;">
+                <div class="tv-kpi-icon"><i class="fas fa-users"></i></div>
+                <div>
+                    <div class="tv-kpi-label">Total Executives</div>
+                    <div class="tv-kpi-value"><?= number_format($total_members) ?></div>
+                </div>
+            </div>
+            <div class="tv-kpi-card" style="--accent: #4361ee; --icon-bg: #eef2ff;">
+                <div class="tv-kpi-icon"><i class="fas fa-layer-group"></i></div>
+                <div>
+                    <div class="tv-kpi-label">Avg. Team Size</div>
+                    <div class="tv-kpi-value"><?= $avg_team_size ?></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tv-card">
+            <div class="tv-card-header">
+                <h5 class="mb-0 fw-semibold d-flex align-items-center gap-2 text-white" style="font-size: 1rem; color: #ffffff !important;">
+                    <i class="fas fa-network-wired" style="color: #ffffff !important;"></i> Team Hierarchy Directory
+                </h5>
+                <div class="d-flex gap-2">
+                    <button type="button" id="expandAllTeamsBtn" class="btn btn-light btn-sm fw-semibold px-3">
+                        <i class="fas fa-expand-alt me-1"></i> Expand All
+                    </button>
+                    <button type="button" id="collapseAllTeamsBtn" class="btn btn-outline-light btn-sm fw-semibold px-3">
+                        <i class="fas fa-compress-alt me-1"></i> Collapse All
+                    </button>
+                </div>
+            </div>
+            <div class="tv-card-body">
+                <table id="teamTable" class="table table-hover w-100">
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width: 5%;"></th> 
+                            <th style="width: 35%;" title="Click to sort by Team Leader">Team Leader</th>
+                            <th style="width: 25%;" title="Click to sort by Team Size">Team Size</th>
+                            <th style="width: 35%;" title="Team Details (Non-sortable)">Team Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
     </div>
 </div>
@@ -258,37 +484,51 @@ $mysqli->close();
 <script>
     var teamData = <?= $json_data ?>;
 
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function(ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
+    function getInitials(name) {
+        var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return '?';
+        var first = parts[0].charAt(0);
+        var second = parts.length > 1 ? parts[1].charAt(0) : '';
+        return (first + second).toUpperCase();
+    }
+
     /**
-     * Renders the detailed list of executives for a team.
+     * Renders the detailed grid of executives for a team.
      * Parses data formatted as "Name::ID|||Name::ID..."
      */
     function formatTeamDetails(d) {
-        // 1. Split the main list using the '|||' separator
-        var executivesArray = d.executives.split('|||').filter(Boolean);
+        var executivesArray = d.executives ? d.executives.split('|||').filter(Boolean) : [];
         var teamSize = executivesArray.length;
         
         var listHtml = '<div class="executives-list">';
         
         if (teamSize > 0) {
-            listHtml += '<div class="mb-3"><strong>Team Members (' + teamSize + '):</strong></div>';
+            listHtml += '<div class="tv-members-header">' +
+                '<span><i class="fas fa-users text-primary me-2"></i>Team Members (' + teamSize + ')</span>' +
+            '</div>';
+            listHtml += '<div class="tv-members-grid">';
             
-            executivesArray.forEach(function(executive, index) {
-                // 2. Split the individual executive record using the '::' detail separator
+            executivesArray.forEach(function(executive) {
                 var execParts = executive.split('::'); 
                 var execName = execParts[0] || 'Unknown Executive';
-                var execDetail = execParts[1] || 'No ID/Detail'; 
+                var execDetail = execParts[1] || 'N/A'; 
                 
-                listHtml += '<div class="executive-item">' +
-                    '<div class="executive-icon">' +
-                        '<i class="fas fa-user-tie"></i>' +
-                    '</div>' +
-                    '<div class="executive-info">' +
-                        '<strong>' + execName + '</strong>' +
-                        // Display the detail/ID in a badge
-                        '<span class="team-badge">Emp ID: ' + execDetail + '</span>' + 
+                listHtml += '<div class="tv-member-card">' +
+                    '<div class="tv-member-avatar">' + escapeHtml(getInitials(execName)) + '</div>' +
+                    '<div class="tv-member-meta">' +
+                        '<div class="tv-member-name" title="' + escapeHtml(execName) + '">' + escapeHtml(execName) + '</div>' +
+                        '<span class="tv-emp-chip">Emp ID: ' + escapeHtml(execDetail) + '</span>' +
                     '</div>' +
                 '</div>';
             });
+
+            listHtml += '</div>';
         } else {
             listHtml += '<div class="no-executives">' +
                 '<i class="fas fa-users me-2"></i>No executives reported to this team leader' +
@@ -303,22 +543,25 @@ $mysqli->close();
     $(document).ready(function(){
         var table = $('#teamTable').DataTable({
             data: teamData,
+            createdRow: function(row) {
+                $(row).addClass('team-leader-row');
+            },
             columns: [
                 {
                     className: 'dt-control text-center',
                     orderable: false,
                     data: null,
-                    defaultContent: '',
+                    defaultContent: '<span class="tv-expand-btn" title="Expand / Collapse"><i class="fas fa-chevron-right"></i></span>',
                     width: '5%'
                 },
                 { 
                     data: 'team_leader',
                     width: '35%',
-                    render: function(data, type, row) {
+                    render: function(data, type) {
                         if (type === 'sort' || type === 'type') {
                             return data ? data.toLowerCase() : '';
                         }
-                        return '<div class="team-leader-name"><i class="fas fa-crown text-warning me-2"></i>' + data + '</div>';
+                        return '<div class="tv-leader-cell"><span class="tv-leader-badge"><i class="fas fa-crown"></i></span><span class="fw-semibold text-dark">' + escapeHtml(data) + '</span></div>';
                     }
                 },
                 { 
@@ -331,18 +574,18 @@ $mysqli->close();
                         if (type === 'sort' || type === 'type') {
                             return teamSize;
                         }
-                        var badgeClass = teamSize > 0 ? 'bg-success' : 'bg-secondary';
-                        return '<span class="badge ' + badgeClass + '">' + teamSize + ' member(s)</span>';
+                        var pillClass = teamSize > 0 ? 'tv-size-pill' : 'tv-size-pill empty';
+                        return '<span class="' + pillClass + '"><i class="fas fa-user-friends"></i> ' + teamSize + ' member(s)</span>';
                     }
                 },
                 { 
                     data: 'executives',
                     width: '35%',
                     orderable: false,
-                    render: function(data, type, row) {
+                    render: function(data) {
                         var executivesArray = data ? data.split('|||').filter(Boolean) : [];
                         if (executivesArray.length > 0) {
-                            return '<small class="text-muted">Click expand icon to view team details</small>';
+                            return '<small class="text-muted"><i class="fas fa-mouse-pointer me-1"></i>Click row to view ' + executivesArray.length + ' member(s)</small>';
                         } else {
                             return '<small class="text-muted">No team members assigned</small>';
                         }
@@ -358,9 +601,9 @@ $mysqli->close();
             }
         });
 
-        // Add click event for expand/collapse
-        $('#teamTable tbody').on('click', 'td.dt-control', function () {
-            var tr = $(this).closest('tr');
+        // Click anywhere on a team leader row to expand/collapse
+        $('#teamTable tbody').on('click', 'tr.team-leader-row', function () {
+            var tr = $(this);
             var row = table.row(tr);
 
             if (row.child.isShown()) {
@@ -371,14 +614,24 @@ $mysqli->close();
                 tr.addClass('shown');
             }
         });
-        
-        // Custom CSS for expand/collapse icons
-        $('head').append('<style>' +
-            'td.dt-control::before { ' +
-                'content: "\\f055"; font-family: "Font Awesome 5 Free"; font-weight: 900; color: #28a745; font-size: 16px; }' +
-            'tr.shown td.dt-control::before { ' +
-                'content: "\\f056"; color: #dc3545; }' +
-        '</style>');
+
+        $('#expandAllTeamsBtn').on('click', function() {
+            table.rows({ page: 'current' }).every(function() {
+                if (!this.child.isShown()) {
+                    this.child(formatTeamDetails(this.data()), 'child').show();
+                    $(this.node()).addClass('shown');
+                }
+            });
+        });
+
+        $('#collapseAllTeamsBtn').on('click', function() {
+            table.rows({ page: 'current' }).every(function() {
+                if (this.child.isShown()) {
+                    this.child.hide();
+                    $(this.node()).removeClass('shown');
+                }
+            });
+        });
 
     });
 </script>

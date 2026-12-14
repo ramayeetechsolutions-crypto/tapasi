@@ -184,9 +184,6 @@ table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; fon
 
     <!-- Search Form -->
     <div class="card mb-3">
-        <div class="card-header">
-            <h6 class="mb-0">Search Filters</h6>
-        </div>
         <div class="card-body">
             <form method="GET" class="row g-2 search-form">
                 <div class="col-md-3">

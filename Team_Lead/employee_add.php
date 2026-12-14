@@ -67,14 +67,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Hash password using MD5 (as in your code)
         $password_hash = md5($password);
+        $added_by = trim((string)(($_SESSION['ename'] ?? '') ?: ($_SESSION['username'] ?? 'Team Lead')));
 
         // INSERT new employee
         $stmt = $mysqli->prepare("INSERT INTO employee_master 
             (employee_name, employee_username, password_hash, email, phone, 
-             date_of_birth, joining_date, reporting_manager, user_role_id, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')");
+             date_of_birth, joining_date, reporting_manager, user_role_id, created_by, created_date, status) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'Active')");
         
-        $stmt->bind_param("ssssssssi", 
+        $stmt->bind_param("ssssssssis", 
             $employee_name, 
             $employee_username, 
             $password_hash, 
@@ -83,7 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $date_of_birth, 
             $joining_date, 
             $reporting_manager, 
-            $user_role_id
+            $user_role_id,
+            $added_by
         );
 
         if ($stmt->execute()) {

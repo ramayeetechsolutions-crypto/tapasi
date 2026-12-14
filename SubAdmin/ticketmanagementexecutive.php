@@ -85,7 +85,11 @@ function redirect_with($params = []) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
-    if ($action === 'add' || $action === 'edit') {
+    if ($action === 'edit' || $action === 'delete') {
+        redirect_with(['msg' => 'View-only access: Edit and Delete operations are restricted.', 'type' => 'warning']);
+    }
+
+    if ($action === 'add') {
         $complaint_date = trim($_POST['complaint_date'] ?? date('Y-m-d'));
         $created_by = trim($_POST['created_by'] ?? '');
         $department = trim($_POST['department'] ?? '');
@@ -179,21 +183,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect_with();
 }
 
-// Get mode
+// Get mode (edit disabled for Admin view)
 $mode = $_GET['mode'] ?? 'view';
-$editTicket = null;
-
 if ($mode === 'edit') {
-    $id = (int)($_GET['id'] ?? 0);
-    if ($id > 0) {
-        $stmt = $mysqli->prepare("SELECT * FROM tbl_complaints WHERE id = ?");
-        $stmt->bind_param("i", $id);
-        $stmt->execute();
-        $editTicket = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-    }
-    if (!$editTicket) $mode = 'view';
+    $mode = 'view';
 }
+$editTicket = null;
 
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
@@ -801,7 +796,6 @@ if ($current_user_name) {
                                 <th>Severity</th>
                                 <th>Assigned To</th>
                                 <th>Status</th>
-                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -850,25 +844,11 @@ if ($current_user_name) {
                                             <span class="ui-pill st-pending">Pending</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td>
-                                        <div class="btn-group btn-group-sm">
-                                            <a href="ticketmanagementexecutive.php?mode=edit&id=<?= $row['id'] ?>" class="btn btn-outline-primary" title="Edit">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <form method="post" style="display:inline;">
-                                                <input type="hidden" name="action" value="delete">
-                                                <input type="hidden" name="id" value="<?= $row['id'] ?>">
-                                                <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to delete this ticket?');" title="Delete">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
                                 </tr>
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="13" class="text-center py-5">
+                                    <td colspan="12" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-ticket-alt fa-3x mb-3"></i>
                                             <h5>No tickets found</h5>

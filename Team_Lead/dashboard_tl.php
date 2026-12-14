@@ -181,14 +181,30 @@ $total_pag_pages = 0;
 $total_ap_articles = 0; 
 $total_xml_articles = 0;
 
-$ename = $_SESSION["ename"];
+$ename = trim((string)($_SESSION['ename'] ?? ''));
+if ($ename === '' && !empty($current_user)) {
+    $emp_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE employee_username = ? LIMIT 1");
+    if ($emp_stmt) {
+        $emp_stmt->bind_param("s", $current_user);
+        $emp_stmt->execute();
+        $emp_res = $emp_stmt->get_result()->fetch_assoc();
+        $emp_stmt->close();
+        if (!empty($emp_res['employee_name'])) {
+            $ename = trim($emp_res['employee_name']);
+        }
+    }
+}
+if ($ename === '') {
+    $ename = (string)$current_user;
+}
+$ename_esc = $mysqli->real_escape_string($ename);
 
 // Fetch all jobs to calculate statuses and production sums
 $jobs_res = $mysqli->query("SELECT j.*, jm.job_name AS process, ce.status AS ce_status, le.status AS le_status, pag.status AS pag_status, qc.status AS qc_status 
                              FROM jobs j JOIN job_master jm ON j.process_id = jm.job_id 
                              LEFT JOIN ce ON ce.job_id = j.job_id LEFT JOIN le ON le.job_id = j.job_id 
                              LEFT JOIN pag ON pag.job_id = j.job_id LEFT JOIN qc ON qc.job_id = j.job_id 
-                             WHERE j.assigned_to='$ename'");
+                             WHERE j.assigned_to='$ename_esc'");
 
 while ($row = $jobs_res->fetch_assoc()) {
     $pname = strtoupper(str_replace(' ', '', $row['process']));
@@ -225,11 +241,10 @@ $c_per = $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 
 
 // --- 4. TODAY'S OVERVIEW & PROCESS COUNTS (CORRECTED) ---
 $today = date('Y-m-d');
-$ename = $_SESSION["ename"]; 
 
 // Input/Output Logic (Keeping TL filter for these)
-$today_input_count = $mysqli->query("SELECT COUNT(*) FROM jobs WHERE DATE(job_date) = '$today' AND assigned_to = '$ename'")->fetch_row()[0];
-$today_output_count = $mysqli->query("SELECT COUNT(q.id) FROM qc q JOIN jobs j ON q.job_id = j.job_id WHERE q.status = 'Completed' AND DATE(q.last_updated) = '$today' AND j.assigned_to = '$ename'")->fetch_row()[0];
+$today_input_count = $mysqli->query("SELECT COUNT(*) FROM jobs WHERE DATE(job_date) = '$today' AND assigned_to = '$ename_esc'")->fetch_row()[0];
+$today_output_count = $mysqli->query("SELECT COUNT(q.id) FROM qc q JOIN jobs j ON q.job_id = j.job_id WHERE q.status = 'Completed' AND DATE(q.last_updated) = '$today' AND j.assigned_to = '$ename_esc'")->fetch_row()[0];
 
 // --- 5. DIRECT PROCESS COUNTS (To match your tables exactly) ---
 // CE In-Progress (Ippo ithu 10-nu correct-ah varum)
@@ -264,7 +279,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
         <div class="d-flex justify-content-between align-items-center w-100" style="width: 100% !important;">
             <div>
                 <h1 class="dashboard-title mb-1 text-white" style="color: #ffffff !important; font-size: 1.5rem !important; font-weight: 600 !important;"><i class="fas fa-chart-line me-2" style="color: #ffffff !important;"></i>Dashboard</h1>
-                <p class="dashboard-subtitle mb-0" style="color: rgba(255,255,255,0.88) !important; font-size: 0.9rem !important;">Welcome back, <strong><?php echo htmlspecialchars($ename); ?></strong></p>
+                <p class="dashboard-subtitle mb-0" style="color: rgba(255,255,255,0.88) !important; font-size: 0.9rem !important;">Welcome back, <strong><?php echo htmlspecialchars((string)$ename); ?></strong></p>
             </div>
             <div class="d-flex align-items-center gap-2 ms-auto" style="margin-left: auto !important;">
                 <span class="date-badge bg-white text-dark" style="background-color: #ffffff !important; color: #212529 !important; padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">
