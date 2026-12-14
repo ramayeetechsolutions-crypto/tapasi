@@ -7,6 +7,13 @@ error_reporting(E_ALL);
 
 require 'db.php';
 
+$current_username = trim((string)($_SESSION['username'] ?? ''));
+$current_folder = basename(__DIR__);
+$is_tl_or_subtl = ($current_folder === 'Team_Lead' || $current_folder === 'SubTL');
+if (isset($_SESSION['role']) && stripos((string)$_SESSION['role'], 'executive') !== false && stripos((string)$_SESSION['role'], 'subtl') === false) {
+    $is_tl_or_subtl = false;
+}
+
 // Auto-create table if not already created
 $mysqli->query("CREATE TABLE IF NOT EXISTS `wk_cs` (
   `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -83,16 +90,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $col_start  = ($stage === 'ce') ? 'ce_start_time' : 'fqa_start_time';
     $col_end    = ($stage === 'ce') ? 'ce_end_time' : 'fqa_end_time';
 
-    // Mandatory check for Completed
+    // Auto-record Start/End times on status change (manual timing boxes removed)
     if ($status === 'Completed') {
-        $chk = $mysqli->query("SELECT $col_start, $col_end FROM wk_cs WHERE id = $id")->fetch_assoc();
-        if (empty($chk[$col_start]) || empty($chk[$col_end])) {
-            echo json_encode(['success' => false, 'message' => "Please fill both Start Time and End Time before marking as Completed."]);
-            exit;
-        }
+        $stmt = $mysqli->prepare("UPDATE wk_cs SET $col_status = ?, $col_start = COALESCE(NULLIF($col_start, '00:00:00'), CURTIME()), $col_end = CURTIME(), last_updated = NOW() WHERE id = ?");
+    } elseif ($status === 'In Progress') {
+        $stmt = $mysqli->prepare("UPDATE wk_cs SET $col_status = ?, $col_start = COALESCE(NULLIF($col_start, '00:00:00'), CURTIME()), $col_end = NULL, last_updated = NOW() WHERE id = ?");
+    } else {
+        $stmt = $mysqli->prepare("UPDATE wk_cs SET $col_status = ?, $col_start = NULL, $col_end = NULL, last_updated = NOW() WHERE id = ?");
     }
-
-    $stmt = $mysqli->prepare("UPDATE wk_cs SET $col_status = ?, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("si", $status, $id);
     if ($stmt->execute()) {
         echo json_encode(['success' => true]);
@@ -152,7 +157,20 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     $col_tm = ($type === 'ce') ? 'assigned_ce' : 'assigned_fqa';
     $col_st = ($type === 'ce') ? 'ce_status' : 'fqa_status';
 
-    $stmt = $mysqli->prepare("UPDATE wk_cs SET $col_tm = ?, $col_st = CASE WHEN $col_st = 'Need to Assign' THEN 'In Progress' ELSE $col_st END, last_updated = NOW() WHERE id = ?");
+    if (!$is_tl_or_subtl) {
+        $chk_res = $mysqli->query("SELECT `$col_tm` FROM wk_cs WHERE id = $id")->fetch_assoc();
+        $existing_assigned = trim((string)($chk_res[$col_tm] ?? ''));
+        if ($existing_assigned !== '') {
+            echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to reassign members.']);
+            exit;
+        }
+        if ($assigned_to !== $current_username) {
+            echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to assign to other members.']);
+            exit;
+        }
+    }
+
+    $stmt = $mysqli->prepare("UPDATE wk_cs SET $col_tm = ?, $col_st = COALESCE(NULLIF($col_st, ''), 'Need to Assign'), last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("si", $assigned_to, $id);
     if ($stmt->execute()) {
         echo json_encode(['success' => true]);
@@ -342,6 +360,10 @@ require 'header.php';
             background-color: #fdf2f8 !important;
         }
     </style>
+<?php
+require_once __DIR__ . '/../uq_assign_cell_helper.php';
+renderUqAssignAssets();
+?>
 </head>
 <body>
 <div class="loading-overlay" id="loadingOverlay">
@@ -528,81 +550,45 @@ require 'header.php';
                                     </td>
 
                                     <!-- 7. CE Assignment (AS per CE Assignment) -->
-                                    <td>
-                                        <?php 
-                                            $ce_st = $row['ce_status'] ?? 'Need to Assign';
-                                            $ce_badge_cls = ($ce_st === 'Completed') ? 'completed' : (($ce_st === 'In Progress') ? 'in-progress' : '');
-                                        ?>
-                                        <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; height: 22px;"
-                                                onchange="updateStageStatus(<?= $row['id'] ?>, 'ce', this.value)">
-                                            <option value="Need to Assign" <?= ($ce_st == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                            <option value="In Progress" <?= ($ce_st == 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                            <option value="Completed" <?= ($ce_st == 'Completed') ? 'selected' : '' ?>>Completed</option>
-                                        </select>
-
-                                        <?php if (!empty($row['assigned_ce'])): ?>
-                                            <div class="tm-badge <?= $ce_badge_cls ?> mb-1">
-                                                <i class="fas fa-file-alt"></i> <?= h($row['assigned_ce']) ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
-                                                onchange="assignTM(<?= $row['id'] ?>, 'ce', this.value)">
-                                            <option value=""><?= !empty($row['assigned_ce']) ? 'Change CE TM' : 'Assign CE' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= ($row['assigned_ce'] == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <div class="d-flex gap-1 mt-1">
-                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="CE Start" 
-                                                   value="<?= !empty($row['ce_start_time']) ? date('H:i', strtotime($row['ce_start_time'])) : '' ?>" 
-                                                   readonly onclick="const t=new Date().toTimeString().slice(0,5); this.value=t; updateField(<?= $row['id'] ?>, 'ce_start_time', t);">
-                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="CE End" 
-                                                   value="<?= !empty($row['ce_end_time']) ? date('H:i', strtotime($row['ce_end_time'])) : '' ?>" 
-                                                   readonly onclick="const t=new Date().toTimeString().slice(0,5); this.value=t; updateField(<?= $row['id'] ?>, 'ce_end_time', t);">
-                                        </div>
+                                    <?php 
+                                        $ce_tm = trim($row['assigned_ce'] ?? '');
+                                        $ce_st = $row['ce_status'] ?? 'Need to Assign';
+                                        $ce_state_cls = getUqAssignCellStateClass($ce_tm, $ce_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $ce_state_cls ?>" data-stage="ce" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $ce_tm,
+                                            'status'           => $ce_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select ce-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'ce', this.value, this)",
+                                            'ip_onchange'      => "uqWkCsToggleStatus(this, " . $row['id'] . ", 'ce', 'In Progress')",
+                                            'done_onchange'    => "uqWkCsToggleStatus(this, " . $row['id'] . ", 'ce', 'Completed')",
+                                            'placeholder'      => 'Select CE TM',
+                                        ]) ?>
                                     </td>
 
                                     <!-- 8. FQA Assignment (AS per CE Assignment) -->
-                                    <td>
-                                        <?php 
-                                            $fqa_st = $row['fqa_status'] ?? 'Need to Assign';
-                                            $fqa_badge_cls = ($fqa_st === 'Completed') ? 'completed' : (($fqa_st === 'In Progress') ? 'in-progress' : '');
-                                        ?>
-                                        <select class="form-select form-select-sm p-0 px-1 mb-1" style="font-size: 11px; height: 22px;"
-                                                onchange="updateStageStatus(<?= $row['id'] ?>, 'fqa', this.value)">
-                                            <option value="Need to Assign" <?= ($fqa_st == 'Need to Assign') ? 'selected' : '' ?>>Need to Assign</option>
-                                            <option value="In Progress" <?= ($fqa_st == 'In Progress') ? 'selected' : '' ?>>In Progress</option>
-                                            <option value="Completed" <?= ($fqa_st == 'Completed') ? 'selected' : '' ?>>Completed</option>
-                                        </select>
-
-                                        <?php if (!empty($row['assigned_fqa'])): ?>
-                                            <div class="tm-badge <?= $fqa_badge_cls ?> mb-1">
-                                                <i class="fas fa-search"></i> <?= h($row['assigned_fqa']) ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <select class="form-select form-select-sm p-0 px-1" style="font-size: 11px;" 
-                                                onchange="assignTM(<?= $row['id'] ?>, 'fqa', this.value)">
-                                            <option value=""><?= !empty($row['assigned_fqa']) ? 'Change FQA TM' : 'Assign FQA' ?></option>
-                                            <?php foreach ($tms as $tm): ?>
-                                                <option value="<?= h($tm['employee_username']) ?>" <?= ($row['assigned_fqa'] == $tm['employee_username']) ? 'selected' : '' ?>>
-                                                    <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <div class="d-flex gap-1 mt-1">
-                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="FQA Start" 
-                                                   value="<?= !empty($row['fqa_start_time']) ? date('H:i', strtotime($row['fqa_start_time'])) : '' ?>" 
-                                                   readonly onclick="const t=new Date().toTimeString().slice(0,5); this.value=t; updateField(<?= $row['id'] ?>, 'fqa_start_time', t);">
-                                            <input type="time" class="form-control form-control-sm p-1" style="font-size:10px; cursor:pointer;" title="FQA End" 
-                                                   value="<?= !empty($row['fqa_end_time']) ? date('H:i', strtotime($row['fqa_end_time'])) : '' ?>" 
-                                                   readonly onclick="const t=new Date().toTimeString().slice(0,5); this.value=t; updateField(<?= $row['id'] ?>, 'fqa_end_time', t);">
-                                        </div>
+                                    <?php 
+                                        $fqa_tm = trim($row['assigned_fqa'] ?? '');
+                                        $fqa_st = $row['fqa_status'] ?? 'Need to Assign';
+                                        $fqa_state_cls = getUqAssignCellStateClass($fqa_tm, $fqa_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $fqa_state_cls ?>" data-stage="fqa" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $fqa_tm,
+                                            'status'           => $fqa_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select fqa-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'fqa', this.value, this)",
+                                            'ip_onchange'      => "uqWkCsToggleStatus(this, " . $row['id'] . ", 'fqa', 'In Progress')",
+                                            'done_onchange'    => "uqWkCsToggleStatus(this, " . $row['id'] . ", 'fqa', 'Completed')",
+                                            'placeholder'      => 'Select FQA TM',
+                                        ]) ?>
                                     </td>
 
                                     <!-- 9. Status [Dropdown Option] (Editable) -->
@@ -732,9 +718,48 @@ require 'header.php';
             .catch(() => { hideLoading(); });
         }
 
+        function uqWkCsToggleStatus(chk, id, stage, targetStatus) {
+            const cell = chk.closest('td.uq-assign-cell');
+            const prevState = uqGetCellPrevState(cell);
+            let newStatus = targetStatus;
+            if (targetStatus === 'In Progress') {
+                newStatus = chk.checked ? 'In Progress' : 'Need to Assign';
+            } else if (targetStatus === 'Completed') {
+                newStatus = chk.checked ? 'Completed' : 'In Progress';
+            }
+
+            uqSyncCheckboxesFromState(cell, newStatus);
+            const ipChk = cell ? cell.querySelector('.uq-chk-ip') : null;
+            const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+            if (ipChk) ipChk.disabled = true;
+            if (doneChk) doneChk.disabled = true;
+
+            fetch('wk_cs_assign.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `ajax=update_status&id=${id}&stage=${encodeURIComponent(stage)}&status=${encodeURIComponent(newStatus)}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                if (data.success) {
+                    if (typeof showNotification === 'function') showNotification('success', 'Status updated successfully!');
+                } else {
+                    uqSyncCheckboxesFromState(cell, prevState);
+                    if (typeof showNotification === 'function') showNotification('danger', data.message || 'Error updating status');
+                }
+            }).catch(() => {
+                if (ipChk) ipChk.disabled = false;
+                if (doneChk) doneChk.disabled = false;
+                uqSyncCheckboxesFromState(cell, prevState);
+            });
+        }
+
         // TM Assignment via AJAX
-        function assignTM(id, type, assignedTo) {
+        function assignTM(id, type, assignedTo, selectElement = null) {
             if (!assignedTo) return;
+            const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
             showLoading();
             fetch('wk_cs_assign.php', {
                 method: 'POST',
@@ -745,9 +770,29 @@ require 'header.php';
             .then(data => {
                 hideLoading();
                 if (data.success) {
-                    location.reload();
+                    if (selectElement) {
+                        const cell = selectElement.closest('td.uq-assign-cell');
+                        const selectedOpt = selectElement.options[selectElement.selectedIndex];
+                        const tmName = selectedOpt ? (selectedOpt.textContent || assignedTo).trim() : assignedTo;
+                        if (cell) {
+                            const currSt = uqGetCellPrevState(cell);
+                            const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
+                            uqOnMemberAssigned(
+                                cell,
+                                assignedTo,
+                                tmName,
+                                isTlOrSubtl,
+                                nextSt,
+                                `uqWkCsToggleStatus(this, ${id}, '${type}', 'In Progress')`,
+                                `uqWkCsToggleStatus(this, ${id}, '${type}', 'Completed')`
+                            );
+                        }
+                    } else {
+                        location.reload();
+                    }
                 } else {
-                    alert('Error: ' + data.message);
+                    if (typeof showNotification === 'function') showNotification('danger', data.message || 'Assignment failed');
+                    else alert('Error: ' + data.message);
                 }
             })
             .catch(() => { hideLoading(); });

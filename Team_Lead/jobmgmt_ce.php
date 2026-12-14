@@ -796,7 +796,7 @@ html body .sys-kpi-card.kpi-amber {
 }
 </style>
 <?php
-function getStatusBadge($status, $username = '', $emp_map = []) {
+function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '') {
     $st = trim((string)$status);
     if (empty($st)) $st = 'Need to Assign';
     
@@ -812,10 +812,17 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
         $badge = '<span class="badge cell-st-progress" style="background-color: #fd7e14 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">' . $label . '</span>';
     }
     
-    // Add user name below the badge if assigned
+    // Add user name (and completed date d/m when completed) below the badge if assigned
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
-        $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
+        $display = $name ? h($name) : h($username);
+        if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
+            $d = formatDateOnly($comp_date, 'd/m');
+            if ($d !== '—' && $d !== '') {
+                $display .= ' ' . h($d);
+            }
+            return '<span class="cell-st-completed" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
+        }
         return $badge . '<br><small style="color: #6c757d; font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     
@@ -1109,19 +1116,24 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                             </td>
 
                             <!-- 9. CE Status -->
-                            <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map) ?></td>
+                            <?php
+                                $ce_comp_dt = (!empty($row['ce_end_time']) && strpos((string)$row['ce_end_time'], '-') !== false) ? $row['ce_end_time'] : ($row['ce_date'] ?? '');
+                                $ref_comp_dt = (!empty($row['ref_end_time']) && strpos((string)$row['ref_end_time'], '-') !== false) ? $row['ref_end_time'] : ($row['ce_date'] ?? '');
+                                $fqa_comp_dt = (!empty($row['fqa_end_time']) && strpos((string)$row['fqa_end_time'], '-') !== false) ? $row['fqa_end_time'] : ($row['ce_date'] ?? '');
+                            ?>
+                            <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map, $ce_comp_dt) ?></td>
 
                             <!-- 10. Word Count -->
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '—' ?></td>
 
                             <!-- 11. REF Status (Orange: WIP / Green: Completed) -->
-                            <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map) ?></td>
+                            <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map, $ref_comp_dt) ?></td>
 
                             <!-- 12. REF Count -->
                             <td><?=h($row['ce_ref'] ?? '0')?></td>
 
                             <!-- 13. FQA Status -->
-                            <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map) ?></td>
+                            <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map, $fqa_comp_dt) ?></td>
 
                             <!-- FQA Count -->
                             <td><?= h($row['fqa_count'] ?? '0') ?></td>

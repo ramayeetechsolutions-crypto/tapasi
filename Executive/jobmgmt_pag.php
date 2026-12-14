@@ -780,11 +780,12 @@ html body .sys-kpi-card.kpi-amber {
 }
 </style>
 <?php
-function getStatusBadge($status, $username = '', $emp_map = []) {
+function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '') {
     $st = trim((string)$status);
     if (empty($st) || $st === 'Need to Assign') $st = 'Need to Assign';
     
-    if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'W-Complete') === 0 || strcasecmp($st, 'ID_Complete') === 0 || strcasecmp($st, 'Done') === 0) {
+    $is_done = (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'W-Complete') === 0 || strcasecmp($st, 'ID_Complete') === 0 || strcasecmp($st, 'Done') === 0);
+    if ($is_done) {
         $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
         $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
@@ -797,7 +798,14 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
     
     if (!empty($username)) {
         $name = $emp_map[$username] ?? '';
-        $display = $name ? h($name) . " (" . h($username) . ")" : h($username);
+        $display = $name ? h($name) : h($username);
+        if ($is_done) {
+            $d = formatDateOnly($comp_date, 'd/m');
+            if ($d !== '—' && $d !== '') {
+                $display .= ' ' . h($d);
+            }
+            return '<span class="cell-st-completed" style="color: #ffffff !important; font-size: 0.75rem !important; font-weight: 600 !important; white-space: normal;">' . $display . '</span>';
+        }
         return $badge . '<br><small style="color: #6c757d; font-size: 0.72rem !important; font-weight: 600; display: block; margin-top: 2px !important; white-space: nowrap;">' . $display . '</small>';
     }
     return $badge;
@@ -1019,13 +1027,14 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                         $table_badge_stat = '';
                                     }
                                     if ($table_badge_stat !== '') {
-                                        echo '<div class="mt-1">' . getStatusBadge($table_badge_stat, $table_emp, $emp_map) . '</div>';
+                                        $tbl_comp_dt = !empty($row['pag_date']) ? $row['pag_date'] : ($row['created_at'] ?? '');
+                                        echo '<div class="mt-1">' . getStatusBadge($table_badge_stat, $table_emp, $emp_map, $tbl_comp_dt) . '</div>';
                                     }
                                 ?>
                             </td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
-                            <td><?= getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map) ?></td>
+                            <td><?= getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map, $row['le_moved_date'] ?? '') ?></td>
                             
                             <!-- Word Process & Times -->
                             <?php
@@ -1085,12 +1094,13 @@ function getStatusBadge($status, $username = '', $emp_map = []) {
                                     $ts_end = date('H:i', strtotime($row['pag_crx_end_time']));
                                 }
                             ?>
-                            <td><?= getStatusBadge($word_stat, $word_emp, $emp_map) ?></td>
+                            <?php $pag_comp_dt = !empty($row['pag_date']) ? $row['pag_date'] : (!empty($row['dispatch_date']) ? $row['dispatch_date'] : ($row['created_at'] ?? '')); ?>
+                            <td><?= getStatusBadge($word_stat, $word_emp, $emp_map, $pag_comp_dt) ?></td>
                             <td><?= $word_start ?></td>
                             <td><?= $word_end ?></td>
                             
                             <!-- TS Process & Times -->
-                            <td><?= getStatusBadge($ts_stat, $ts_emp, $emp_map) ?></td>
+                            <td><?= getStatusBadge($ts_stat, $ts_emp, $emp_map, $pag_comp_dt) ?></td>
                             <td><?= $ts_start ?></td>
                             <td><?= $ts_end ?></td>
                             
