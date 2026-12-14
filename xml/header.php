@@ -748,12 +748,12 @@ if ($row = $result->fetch_assoc()) {
                                         </a>
                                     </li>
                                     <li>
-                                        <a href="#">
+                                        <a href="wk_upload.php" class="<?= $currentPage === 'wk_upload.php' ? 'active' : '' ?>">
                                             <i class="fas fa-upload"></i> WK Upload
                                         </a>
                                     </li>
                                     <li>
-                                        <a href="#">
+                                        <a href="wk_pmc_jats_process.php" class="<?= $currentPage === 'wk_pmc_jats_process.php' ? 'active' : '' ?>">
                                             <i class="fas fa-project-diagram"></i> WK PMC JATS Process
                                         </a>
                                     </li>
