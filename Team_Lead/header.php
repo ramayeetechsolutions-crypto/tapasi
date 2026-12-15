@@ -871,7 +871,7 @@ if ($row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php'];
+                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'production_report.php'];
                 $jobsPages = ['client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
@@ -882,7 +882,7 @@ if ($row = $result->fetch_assoc()) {
                      <!--li>
                         <a href="#"><i class="fas fa-star"></i> Team Lead</a>
                         <ul class="nav-dropdown">
-                            <!--li><a href="change_password.php"><i class="fas fa-list"></i> Change Password</a></li>
+                       
                             <li><a href="../logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
                             
                         </ul>
@@ -945,6 +945,11 @@ if ($row = $result->fetch_assoc()) {
     </li>
 
         <?php if (!empty($is_image_team)): ?>
+        <li class="nav-item">
+            <a class="nav-link <?= $currentPage === 'production_report.php' ? 'active' : '' ?>" href="production_report.php">
+                <i class="fas fa-chart-bar"></i> Production Report
+            </a>
+        </li>
         <li class="nav-item">
             <a class="nav-link <?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>" href="error_entry_wk.php">
                 <i class="fa fa-calculator"></i> Error Log (WK)
