@@ -390,7 +390,10 @@ $filteredCount = $data ? $data->num_rows : 0;
             border-collapse: separate;
             border-spacing: 0;
         }
-        .inventory-table thead th {
+        html body table.inventory-table thead {
+            position: static !important;
+        }
+        html body table.inventory-table thead th {
             background-color: #6c757d !important;
             color: #fff !important;
             white-space: nowrap;
@@ -400,9 +403,9 @@ $filteredCount = $data ? $data->num_rows : 0;
             letter-spacing: 0.4px;
             padding: 10px 8px;
             border-bottom: 1px solid #5a6268;
-            position: sticky;
-            top: 0;
-            z-index: 3;
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 100 !important;
         }
         .inventory-table tbody td {
             padding: 8px 8px;
@@ -430,41 +433,41 @@ $filteredCount = $data ? $data->num_rows : 0;
         }
 
         /* Sticky Left ID Column */
-        .inventory-table thead th.sticky-id {
-            position: sticky;
-            left: 0;
-            top: 0;
-            z-index: 5;
-            box-shadow: 4px 0 8px rgba(0, 0, 0, 0.08);
+        html body table.inventory-table thead th.sticky-id {
+            position: sticky !important;
+            left: 0 !important;
+            top: 0 !important;
+            z-index: 120 !important;
+            box-shadow: 4px 0 8px rgba(0, 0, 0, 0.12) !important;
         }
-        .inventory-table tbody td.sticky-id {
-            position: sticky;
-            left: 0;
-            z-index: 2;
-            background: #fff;
-            box-shadow: 4px 0 8px rgba(15, 23, 42, 0.05);
+        html body table.inventory-table tbody td.sticky-id {
+            position: sticky !important;
+            left: 0 !important;
+            z-index: 10 !important;
+            background: #fff !important;
+            box-shadow: 4px 0 8px rgba(15, 23, 42, 0.05) !important;
         }
-        .inventory-table tbody tr:hover td.sticky-id {
-            background: #f8fafc;
+        html body table.inventory-table tbody tr:hover td.sticky-id {
+            background: #f8fafc !important;
         }
 
         /* Sticky Right Actions Column */
-        .inventory-table thead th.sticky-actions {
-            position: sticky;
-            right: 0;
-            top: 0;
-            z-index: 5;
-            box-shadow: -4px 0 8px rgba(0, 0, 0, 0.08);
+        html body table.inventory-table thead th.sticky-actions {
+            position: sticky !important;
+            right: 0 !important;
+            top: 0 !important;
+            z-index: 120 !important;
+            box-shadow: -4px 0 8px rgba(0, 0, 0, 0.12) !important;
         }
-        .inventory-table tbody td.sticky-actions {
-            position: sticky;
-            right: 0;
-            z-index: 2;
-            background: #fff;
-            box-shadow: -4px 0 8px rgba(15, 23, 42, 0.05);
+        html body table.inventory-table tbody td.sticky-actions {
+            position: sticky !important;
+            right: 0 !important;
+            z-index: 10 !important;
+            background: #fff !important;
+            box-shadow: -4px 0 8px rgba(15, 23, 42, 0.05) !important;
         }
-        .inventory-table tbody tr:hover td.sticky-actions {
-            background: #f8fafc;
+        html body table.inventory-table tbody tr:hover td.sticky-actions {
+            background: #f8fafc !important;
         }
 
         /* Data Badges */

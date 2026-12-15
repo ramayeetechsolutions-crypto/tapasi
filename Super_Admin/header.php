@@ -776,7 +776,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                 $employeePages = ['employee_master.php', 'employee_logs.php', 'employee_performance.php', 'ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'system_inventory.php', 'ticketmanagementexecutive.php'];
                 $jobsPages = ['jobs.php', 'job_management.php', 'ap_progress.php'];
-                $clientPages = ['client_templates.php', 'client_invoices.php'];
+                $clientPages = ['client_data.php', 'client_templates.php', 'client_invoices.php'];
                 $uploadPages = ['bankstatement.php', 'paypalstatement.php'];
                 $transactionPages = ['expenses.php', 'commission.php', 'invoices1.php', 'payment.php', 'tds.php'];
                 $messagingPages = ['birthday_templates.php', 'team_message.php', 'client_message.php'];
@@ -847,6 +847,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $clientPages) ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Client</a>
                         <ul class="nav-dropdown">
+                            <li><a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>"><i class="fas fa-address-book"></i> Client Data</a></li>
                             <li><a href="client_templates.php" class="<?= $currentPage === 'client_templates.php' ? 'active' : '' ?>"><i class="fas fa-file-contract"></i> Client Templates</a></li>
                             <li><a href="client_invoices.php" class="<?= $currentPage === 'client_invoices.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Client Invoices</a></li>
                         </ul>
