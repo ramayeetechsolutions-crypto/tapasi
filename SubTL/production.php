@@ -23,6 +23,40 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `summary_resources` (
     UNIQUE KEY `uniq_month_dept` (`month_key`, `dept`)
 )");
 
+$mysqli->query("CREATE TABLE IF NOT EXISTS `production_daily_leaves` (
+    `employee_username` VARCHAR(50) NOT NULL,
+    `leave_date` DATE NOT NULL,
+    `leave_code` VARCHAR(20) NOT NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`employee_username`, `leave_date`)
+)");
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_daily_leave') {
+    header('Content-Type: application/json');
+    $uname = trim((string)($_POST['username'] ?? ''));
+    $ldate = trim((string)($_POST['leave_date'] ?? ''));
+    $lcode = trim((string)($_POST['leave_code'] ?? ''));
+    $allowed_codes = ['', 'L', 'CL', 'SL', '1/2-CL'];
+    if ($uname === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ldate) || !in_array($lcode, $allowed_codes, true)) {
+        http_response_code(400);
+        echo json_encode(['success' => false]);
+        exit;
+    }
+    if ($lcode === '') {
+        $stmt_dl = $mysqli->prepare("DELETE FROM production_daily_leaves WHERE employee_username = ? AND leave_date = ?");
+        $stmt_dl->bind_param("ss", $uname, $ldate);
+        $ok = $stmt_dl->execute();
+        $stmt_dl->close();
+    } else {
+        $stmt_dl = $mysqli->prepare("INSERT INTO production_daily_leaves (employee_username, leave_date, leave_code) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE leave_code = VALUES(leave_code)");
+        $stmt_dl->bind_param("sss", $uname, $ldate, $lcode);
+        $ok = $stmt_dl->execute();
+        $stmt_dl->close();
+    }
+    echo json_encode(['success' => (bool)$ok]);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_resource') {
     header('Content-Type: application/json');
     $month_key = trim((string)($_POST['month_key'] ?? ''));
@@ -513,6 +547,20 @@ if ($leave_stmt) {
     $leave_stmt->close();
 }
 
+// Merge manual daily leaves from production_daily_leaves
+$dl_stmt = $mysqli->prepare("SELECT employee_username, leave_date, leave_code FROM production_daily_leaves WHERE leave_date BETWEEN ? AND ?");
+if ($dl_stmt) {
+    $dl_stmt->bind_param("ss", $range_start, $range_end);
+    $dl_stmt->execute();
+    $dl_res = $dl_stmt->get_result();
+    while ($dl_row = $dl_res->fetch_assoc()) {
+        $u = trim((string)$dl_row['employee_username']);
+        if (!isset($members[$u])) continue;
+        $members[$u]['leaves'][$dl_row['leave_date']] = $dl_row['leave_code'];
+    }
+    $dl_stmt->close();
+}
+
 // Attach daily & weekly totals to members
 foreach ($members as $u => &$m) {
     $m['weekly'] = [];
@@ -557,8 +605,15 @@ unset($m);
         #productionTable tbody tr td.td-week { background-color: #eef2ff !important; --bs-table-bg: #eef2ff !important; --bs-table-accent-bg: transparent !important; font-weight: 700 !important; color: #1e3a8a !important; text-align: right; }
         .td-total-p { background-color: #eef2ff !important; font-weight: 700; color: #1e3a8a; text-align: right; }
         .td-leave-cnt { background-color: #fef2f2 !important; font-weight: 700; color: #991b1b; text-align: center; }
-        .cell-leave { background-color: #fed7aa !important; color: #9a3412 !important; font-weight: 700; text-align: center; }
-        .cell-leave-cl { background-color: #bbf7d0 !important; color: #166534 !important; font-weight: 700; text-align: center; }
+        #productionTable tbody tr td.cell-leave,
+        #productionTable tbody tr:hover td.cell-leave { background-color: #ff0000 !important; --bs-table-bg: #ff0000 !important; --bs-table-accent-bg: #ff0000 !important; box-shadow: inset 0 0 0 9999px #ff0000 !important; color: #ffffff !important; font-weight: 700 !important; text-align: center; }
+        #productionTable tbody tr td.cell-leave-cl,
+        #productionTable tbody tr:hover td.cell-leave-cl { background-color: #bbf7d0 !important; --bs-table-bg: #bbf7d0 !important; --bs-table-accent-bg: #bbf7d0 !important; box-shadow: inset 0 0 0 9999px #bbf7d0 !important; color: #166534 !important; font-weight: 700 !important; text-align: center; }
+        #productionTable tbody tr td.cell-leave-sl,
+        #productionTable tbody tr:hover td.cell-leave-sl { background-color: #fde68a !important; --bs-table-bg: #fde68a !important; --bs-table-accent-bg: #fde68a !important; box-shadow: inset 0 0 0 9999px #fde68a !important; color: #92400e !important; font-weight: 700 !important; text-align: center; }
+        .prod-day-cell { cursor: pointer; }
+        .prod-day-cell:hover { outline: 1.5px solid #2563eb; outline-offset: -1.5px; }
+        #dailyLeaveMenu { position: fixed; z-index: 9999; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.18); padding: 6px; display: none; gap: 4px; flex-wrap: wrap; max-width: 240px; }
         .cell-val { text-align: right; font-weight: 400 !important; color: #0f172a; }
         .cell-zero { text-align: center; color: #cbd5e1; }
         #productionTable tbody tr:nth-child(even) { background-color: #f8fafc; }
@@ -863,8 +918,7 @@ unset($m);
                             <th rowspan="2" class="sticky-col" data-sticky-idx="3" style="min-width:84px;">DOJ</th>
                             <th rowspan="2" class="sticky-col" data-sticky-idx="4">Process</th>
                             <th rowspan="2" class="sticky-col" data-sticky-idx="5">EXP</th>
-                            <th rowspan="2" class="sticky-col th-leave" data-sticky-idx="6">Leave</th>
-                            <th rowspan="2" class="sticky-col th-total-p" data-sticky-idx="7">Total P</th>
+                            <th rowspan="2" class="sticky-col th-total-p" data-sticky-idx="6">Total P</th>
                             <?php foreach ($columns as $col): ?>
                                 <?php if ($col['type'] === 'day'): ?>
                                     <th><?= h($col['day_name']) ?></th>
@@ -884,7 +938,7 @@ unset($m);
                     <tbody>
                         <?php if (empty($members)): ?>
                         <tr>
-                            <td colspan="<?= 8 + count($columns) ?>" class="text-center py-4 text-muted">No active team members found.</td>
+                            <td colspan="<?= 7 + count($columns) ?>" class="text-center py-4 text-muted">No active team members found.</td>
                         </tr>
                         <?php else: ?>
                             <?php foreach ($members as $m):
@@ -904,21 +958,20 @@ unset($m);
                                 <td class="text-center sticky-col" data-sticky-idx="3" style="<?= $team_cell_style ?>"><?= h($m['doj']) ?></td>
                                 <td class="sticky-col" data-sticky-idx="4" style="<?= $team_cell_style ?>"><span title="<?= h($m['process']) ?>"><?= h(strlen($m['process']) > 26 ? substr($m['process'], 0, 24) . '...' : $m['process']) ?></span></td>
                                 <td class="text-center sticky-col" data-sticky-idx="5" style="<?= $team_cell_style ?>"><?= h($m['exp']) ?></td>
-                                <td class="td-leave-cnt sticky-col" data-sticky-idx="6"><?= $m['leave_count'] ?></td>
-                                <td class="td-total-p sticky-col" data-sticky-idx="7"><?= number_format($m['total_p']) ?></td>
+                                <td class="td-total-p sticky-col" data-sticky-idx="6"><?= number_format($m['total_p']) ?></td>
                                 <?php foreach ($columns as $col): ?>
                                     <?php if ($col['type'] === 'day'):
                                         $dstr = $col['date'];
                                         $lv = $m['leaves'][$dstr] ?? null;
                                         $pts = $m['daily'][$dstr] ?? 0;
                                         if ($lv !== null && $pts == 0):
-                                            $lvClass = ($lv === 'CL') ? 'cell-leave-cl' : 'cell-leave';
+                                            $lvClass = (stripos($lv, 'CL') !== false) ? 'cell-leave-cl' : (($lv === 'SL') ? 'cell-leave-sl' : 'cell-leave');
                                     ?>
-                                        <td class="<?= $lvClass ?>"><?= h($lv) ?></td>
+                                        <td class="prod-day-cell <?= $lvClass ?>" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" onclick="openDailyLeavePicker(this, event)"><?= h($lv) ?></td>
                                     <?php elseif ($pts > 0): ?>
-                                        <td class="cell-val"><?= number_format($pts) ?></td>
+                                        <td class="prod-day-cell cell-val" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" onclick="openDailyLeavePicker(this, event)"><?= number_format($pts) ?></td>
                                     <?php else: ?>
-                                        <td class="cell-zero">0</td>
+                                        <td class="prod-day-cell cell-zero" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="0" onclick="openDailyLeavePicker(this, event)">0</td>
                                     <?php endif; ?>
                                     <?php else:
                                         $wpts = $m['weekly'][$col['week_key']] ?? 0;
@@ -1112,6 +1165,65 @@ function exportProductionExcel() {
     a.click();
     document.body.removeChild(a);
 }
+</script>
+<div id="dailyLeaveMenu">
+    <button type="button" class="btn btn-sm fw-bold" style="background:#ff0000;color:#fff;" onclick="applyDailyLeave('L')">L</button>
+    <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('CL')">CL</button>
+    <button type="button" class="btn btn-sm fw-bold" style="background:#fde68a;color:#92400e;" onclick="applyDailyLeave('SL')">SL</button>
+    <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('1/2-CL')">1/2-CL</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyDailyLeave('')">Clear</button>
+</div>
+<script>
+let activeLeaveCell = null;
+function openDailyLeavePicker(cell, ev) {
+    ev.stopPropagation();
+    activeLeaveCell = cell;
+    const menu = document.getElementById('dailyLeaveMenu');
+    const rect = cell.getBoundingClientRect();
+    menu.style.display = 'flex';
+    const left = Math.min(window.innerWidth - 250, Math.max(8, rect.left));
+    const top = Math.min(window.innerHeight - 60, rect.bottom + 4);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+}
+function applyDailyLeave(code) {
+    const menu = document.getElementById('dailyLeaveMenu');
+    menu.style.display = 'none';
+    if (!activeLeaveCell) return;
+    const cell = activeLeaveCell;
+    const uname = cell.getAttribute('data-user');
+    const dt = cell.getAttribute('data-date');
+    const pts = parseInt(cell.getAttribute('data-pts') || '0', 10);
+
+    const fd = new FormData();
+    fd.append('action', 'save_daily_leave');
+    fd.append('username', uname);
+    fd.append('leave_date', dt);
+    fd.append('leave_code', code);
+
+    fetch(window.location.href, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            if (!d.success) return;
+            cell.classList.remove('cell-leave', 'cell-leave-cl', 'cell-leave-sl', 'cell-val', 'cell-zero');
+            if (code !== '' && pts === 0) {
+                cell.classList.add(code.includes('CL') ? 'cell-leave-cl' : (code === 'SL' ? 'cell-leave-sl' : 'cell-leave'));
+                cell.textContent = code;
+            } else if (pts > 0) {
+                cell.classList.add('cell-val');
+                cell.textContent = pts.toLocaleString();
+            } else {
+                cell.classList.add('cell-zero');
+                cell.textContent = '0';
+            }
+        });
+}
+document.addEventListener('click', function(e) {
+    const menu = document.getElementById('dailyLeaveMenu');
+    if (menu && !menu.contains(e.target)) {
+        menu.style.display = 'none';
+    }
+});
 </script>
 </body>
 </html>

@@ -32,12 +32,17 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `summary_opening` (
     `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-// Ensure le_opening column exists for existing installations
+// Ensure le_opening & overall_target columns exist for existing installations
 $le_col_chk = $mysqli->query("SHOW COLUMNS FROM `summary_opening` LIKE 'le_opening'");
 if ($le_col_chk && $le_col_chk->num_rows === 0) {
     $mysqli->query("ALTER TABLE `summary_opening` ADD COLUMN `le_opening` INT NOT NULL DEFAULT 0 AFTER `ce_opening`");
 }
 if ($le_col_chk) $le_col_chk->free();
+$ot_col_chk = $mysqli->query("SHOW COLUMNS FROM `summary_opening` LIKE 'overall_target'");
+if ($ot_col_chk && $ot_col_chk->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `summary_opening` ADD COLUMN `overall_target` INT NOT NULL DEFAULT 0 AFTER `ap_opening`");
+}
+if ($ot_col_chk) $ot_col_chk->free();
 
 // CE Meeting-style filter parameters
 $start_date   = trim($_GET['start_date'] ?? '');
@@ -85,7 +90,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     $action = $_POST['action'];
     $month_key = trim((string)($_POST['month_key'] ?? ''));
     if (!preg_match('/^\d{4}-\d{2}$/', $month_key)) {
-        http_response_code(400);
+        if ($action === 'save_overall_target') {
+        $overall_t = max(0, (int)($_POST['overall_target'] ?? 0));
+        $stmt = $mysqli->prepare("INSERT INTO summary_opening (month_key, overall_target)
+            VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE overall_target = VALUES(overall_target)");
+        $stmt->bind_param("si", $month_key, $overall_t);
+        $ok = $stmt->execute();
+        $stmt->close();
+        echo json_encode(['success' => (bool)$ok]);
+        exit;
+    }
+
+    http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Invalid period']);
         exit;
     }
@@ -94,7 +111,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $dept = trim((string)($_POST['dept'] ?? ''));
         $allowed_depts = ['CE', 'LE', 'Pagination + QC', 'AP'];
         if (!in_array($dept, $allowed_depts, true)) {
-            http_response_code(400);
+            if ($action === 'save_overall_target') {
+        $overall_t = max(0, (int)($_POST['overall_target'] ?? 0));
+        $stmt = $mysqli->prepare("INSERT INTO summary_opening (month_key, overall_target)
+            VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE overall_target = VALUES(overall_target)");
+        $stmt->bind_param("si", $month_key, $overall_t);
+        $ok = $stmt->execute();
+        $stmt->close();
+        echo json_encode(['success' => (bool)$ok]);
+        exit;
+    }
+
+    http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Invalid department']);
             exit;
         }
@@ -121,6 +150,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             VALUES (?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE ce_opening = VALUES(ce_opening), le_opening = VALUES(le_opening), pag_opening = VALUES(pag_opening), ap_opening = VALUES(ap_opening)");
         $stmt->bind_param("siiii", $month_key, $ce_op, $le_op, $pag_op, $ap_op);
+        $ok = $stmt->execute();
+        $stmt->close();
+        echo json_encode(['success' => (bool)$ok]);
+        exit;
+    }
+
+    if ($action === 'save_overall_target') {
+        $overall_t = max(0, (int)($_POST['overall_target'] ?? 0));
+        $stmt = $mysqli->prepare("INSERT INTO summary_opening (month_key, overall_target)
+            VALUES (?, ?)
+            ON DUPLICATE KEY UPDATE overall_target = VALUES(overall_target)");
+        $stmt->bind_param("si", $month_key, $overall_t);
         $ok = $stmt->execute();
         $stmt->close();
         echo json_encode(['success' => (bool)$ok]);
@@ -315,19 +356,20 @@ foreach ($ap_upld_map as $dt => $r) {
     }
 }
 
-// Load Opening Pending
-$ce_opening = 0; $le_opening = 0; $pag_opening = 0; $ap_opening = 0;
-$op_stmt = $mysqli->prepare("SELECT ce_opening, le_opening, pag_opening, ap_opening FROM summary_opening WHERE month_key = ?");
+// Load Opening Pending & Overall Target
+$ce_opening = 0; $le_opening = 0; $pag_opening = 0; $ap_opening = 0; $overall_target = 0;
+$op_stmt = $mysqli->prepare("SELECT ce_opening, le_opening, pag_opening, ap_opening, overall_target FROM summary_opening WHERE month_key = ?");
 $op_stmt->bind_param("s", $period_key);
 $op_stmt->execute();
 $op_res = $op_stmt->get_result()->fetch_assoc();
 $op_stmt->close();
 
 if ($op_res) {
-    $ce_opening  = (int)$op_res['ce_opening'];
-    $le_opening  = (int)$op_res['le_opening'];
-    $pag_opening = (int)$op_res['pag_opening'];
-    $ap_opening  = (int)$op_res['ap_opening'];
+    $ce_opening     = (int)$op_res['ce_opening'];
+    $le_opening     = (int)$op_res['le_opening'];
+    $pag_opening    = (int)$op_res['pag_opening'];
+    $ap_opening     = (int)$op_res['ap_opening'];
+    $overall_target = (int)($op_res['overall_target'] ?? 0);
 } else {
     $r1 = $mysqli->prepare("SELECT COUNT(*) AS c FROM ce c JOIN jobs j ON j.job_id=c.job_id WHERE DATE(j.job_date) < ? AND LOWER(TRIM(COALESCE(c.status,''))) NOT LIKE '%completed%'");
     if ($r1) { $r1->bind_param("s", $range_start); $r1->execute(); $ce_opening = (int)($r1->get_result()->fetch_assoc()['c'] ?? 0); $r1->close(); }
@@ -398,6 +440,12 @@ $gt['ce_pending']  = $ce_run;
 $gt['le_pending']  = $le_run;
 $gt['pag_pending'] = $pag_run;
 $gt['ap_pending']  = $ap_run;
+
+$uq_monthly_achievement = (int)($gt['ce_upld'] + $gt['pag_upld'] + $gt['ap_upld']);
+$uq_opening_backlog     = (int)($ce_opening + $le_opening + $pag_opening + $ap_opening);
+$uq_total_input         = (int)($gt['ce_rcd'] + $gt['pag_rcd'] + $gt['ap_rcd']);
+$uq_closing_backlog     = (int)($gt['ce_pending'] + $gt['le_pending'] + $gt['pag_pending'] + $gt['ap_pending']);
+$uq_period_label        = date('M Y', strtotime($range_start));
 
 function initTatWeeks($weeks) {
     $arr = [];
@@ -645,8 +693,16 @@ for ($w = 1; $w <= 53; $w++) {
         .sticky-col-table tbody tr:not(.row-week):not(.row-gt):hover td:first-child { background-color: #eff6ff !important; }
         .sticky-col-table tbody tr.row-week td:first-child { background-color: #eef2ff !important; }
         .sticky-col-table tbody tr.row-gt td,
-        .sticky-col-table tbody tr.row-gt:hover td,
-        .sticky-col-table tbody tr.row-gt td:first-child { background-color: #000000 !important; color: #ffffff !important; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: none !important; }
+        .sticky-col-table tbody tr.row-gt:hover td {
+            position: sticky;
+            bottom: 0;
+            z-index: 4;
+            background-color: #000000 !important; color: #ffffff !important; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.25) !important;
+        }
+        .sticky-col-table tbody tr.row-gt td:first-child {
+            left: 0;
+            z-index: 6;
+        }
         html body .sys-kpi-card.kpi-blue {
             background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
             background-color: #eef2ff !important;
@@ -744,6 +800,60 @@ for ($w = 1; $w <= 53; $w++) {
         </div>
     </div>
 
+    <!-- 5 UQ-Style Summary Cards -->
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
+        <div class="col">
+            <div class="sys-kpi-card summary-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-bullseye"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Overall Target</div>
+                    <div class="sys-kpi-value" id="overallTargetCardVal"><?= number_format($overall_target) ?></div>
+                    <div class="sys-kpi-sub"><?= h($uq_period_label) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="sys-kpi-card summary-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-trophy"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Monthly Achievement</div>
+                    <div class="sys-kpi-value"><?= number_format($uq_monthly_achievement) ?></div>
+                    <div class="sys-kpi-sub">Completed</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="sys-kpi-card summary-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Opening Backlog</div>
+                    <div class="sys-kpi-value"><?= number_format($uq_opening_backlog) ?></div>
+                    <div class="sys-kpi-sub">Prior Month</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="sys-kpi-card summary-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-inbox"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Input</div>
+                    <div class="sys-kpi-value"><?= number_format($uq_total_input) ?></div>
+                    <div class="sys-kpi-sub"><?= h($uq_period_label) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="sys-kpi-card summary-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-flag"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Closing Backlog</div>
+                    <div class="sys-kpi-value"><?= number_format($uq_closing_backlog) ?></div>
+                    <div class="sys-kpi-sub">Current Balance</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 5 KPI Cards (CE, LE, Pagination, AP, Client TAT) -->
     <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
         <div class="col">
@@ -812,13 +922,6 @@ for ($w = 1; $w <= 53; $w++) {
                             <button class="nav-link py-1 px-3" data-bs-toggle="tab" data-bs-target="#weeklyPane" type="button">Weekly Summary</button>
                         </li>
                     </ul>
-                    <div class="d-flex flex-wrap align-items-center gap-2" style="font-size: 13px; font-weight: 700;">
-                        <span style="color: #0f172a; font-size: 14px;">Files in Hand:</span>
-                        <span style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; padding:3px 10px; border-radius:6px;">CE <span id="opCe" style="margin-left:4px; font-size:14px;"><?= $ce_opening ?></span></span>
-                        <span style="background:#f5f3ff; border:1px solid #ddd6fe; color:#6d28d9; padding:3px 10px; border-radius:6px;">LE <span id="opLe" style="margin-left:4px; font-size:14px;"><?= $le_opening ?></span></span>
-                        <span style="background:#f0fdfa; border:1px solid #99f6e4; color:#0f766e; padding:3px 10px; border-radius:6px;">PAG <span id="opPag" style="margin-left:4px; font-size:14px;"><?= $pag_opening ?></span></span>
-                        <span style="background:#fffbeb; border:1px solid #fde68a; color:#b45309; padding:3px 10px; border-radius:6px;">AP <span id="opAp" style="margin-left:4px; font-size:14px;"><?= $ap_opening ?></span></span>
-                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="tab-content">
@@ -828,11 +931,22 @@ for ($w = 1; $w <= 53; $w++) {
                                 <table id="summaryProdTable" class="table table-bordered table-hover summary-table sticky-col-table mb-0">
                                     <thead class="sticky-top bg-light">
                                         <tr>
-                                            <th rowspan="2" class="bg-dark text-white">Date</th>
-                                            <th colspan="5" class="th-ce">CE-Team</th>
-                                            <th colspan="3" class="th-le">LE-Team</th>
-                                            <th colspan="4" class="th-pag">PAGINATION</th>
-                                            <th colspan="3" class="th-ap">AP-Team</th>
+                                            <th rowspan="2" class="bg-dark text-white" style="min-width: 82px; vertical-align: middle;">
+                                                <div class="d-flex flex-column align-items-center justify-content-center gap-1">
+                                                    <input type="number" min="0" step="1" id="overallTargetInput"
+                                                           class="form-control form-control-sm text-center fw-bold"
+                                                           style="width: 72px; height: 26px; padding: 1px 4px; font-size: 12px; background: #fff; color: #0f172a; border: 1px solid #94a3b8;"
+                                                           value="<?= (int)$overall_target ?>"
+                                                           title="Overall Target"
+                                                           oninput="updateOverallTargetCard(this.value)"
+                                                           onchange="saveOverallTarget(this.value)">
+                                                    <span style="font-size: 11px; letter-spacing: 0.4px;">DATE</span>
+                                                </div>
+                                            </th>
+                                            <th colspan="5" class="th-ce">CE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#1d4ed8 !important;">Files in Hand: <span id="opCe"><?= $ce_opening ?></span></span></th>
+                                            <th colspan="3" class="th-le">LE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#6d28d9 !important;">Files in Hand: <span id="opLe"><?= $le_opening ?></span></span></th>
+                                            <th colspan="4" class="th-pag">PAGINATION <span class="badge bg-light ms-2" style="font-size:11px; color:#0f766e !important;">Files in Hand: <span id="opPag"><?= $pag_opening ?></span></span></th>
+                                            <th colspan="3" class="th-ap">AP-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#b45309 !important;">Files in Hand: <span id="opAp"><?= $ap_opening ?></span></span></th>
                                         </tr>
                                         <tr>
                                             <th class="th-ce">Rcd (CE)</th>
@@ -924,10 +1038,10 @@ for ($w = 1; $w <= 53; $w++) {
                                     <thead>
                                         <tr>
                                             <th rowspan="2" class="bg-dark text-white">Week</th>
-                                            <th colspan="5" class="th-ce">CE-Team</th>
-                                            <th colspan="3" class="th-le">LE-Team</th>
-                                            <th colspan="4" class="th-pag">PAGINATION</th>
-                                            <th colspan="3" class="th-ap">AP-Team</th>
+                                            <th colspan="5" class="th-ce">CE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#1d4ed8 !important;">Files in Hand: <?= $ce_opening ?></span></th>
+                                            <th colspan="3" class="th-le">LE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#6d28d9 !important;">Files in Hand: <?= $le_opening ?></span></th>
+                                            <th colspan="4" class="th-pag">PAGINATION <span class="badge bg-light ms-2" style="font-size:11px; color:#0f766e !important;">Files in Hand: <?= $pag_opening ?></span></th>
+                                            <th colspan="3" class="th-ap">AP-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#b45309 !important;">Files in Hand: <?= $ap_opening ?></span></th>
                                         </tr>
                                         <tr>
                                             <th class="th-ce">Rcd</th><th class="th-ce">WC (I)</th><th class="th-ce">Upld</th><th class="th-ce">WC (O)</th><th class="th-ce">Pending</th>
@@ -1032,54 +1146,45 @@ for ($w = 1; $w <= 53; $w++) {
             <!-- Individual Stage TAT Report -->
             <div class="card tat-panel-card">
                 <div class="card-header bg-white">
-                    <div class="fw-bold mb-1"><i class="fas fa-layer-group me-1 text-info"></i> Individual TAT Report</div>
-                    <ul class="nav nav-tabs indiv-tat-tabs" role="tablist">
-                        <?php $first = true; foreach (array_keys($stage_tats) as $st_name): ?>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link py-1 px-2 <?= $first ? 'active' : '' ?>" data-bs-toggle="tab" data-bs-target="#tat-<?= $st_name ?>" type="button"><?= $st_name ?></button>
-                        </li>
-                        <?php $first = false; endforeach; ?>
-                    </ul>
+                    <div class="fw-bold"><i class="fas fa-layer-group me-1 text-info"></i> Individual TAT Report</div>
                 </div>
-                <div class="card-body p-0">
-                    <div class="tab-content">
-                        <?php $first = true; foreach ($stage_tats as $st_name => $st_data): ?>
-                        <div class="tab-pane fade <?= $first ? 'show active' : '' ?>" id="tat-<?= $st_name ?>">
-                            <div class="table-responsive">
-                                <table class="table table-bordered summary-table mb-0 indiv-tat-table" data-stage="<?= h($st_name) ?>">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th><?= $st_name ?></th>
-                                            <?php foreach ($weeks_in_range as $wk): ?><th><?= h($wk) ?></th><?php endforeach; ?>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td class="fw-semibold">TOTAL</td>
-                                            <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['total'] ?></td><?php endforeach; ?>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold text-success">ON TAT</td>
-                                            <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['on'] ?></td><?php endforeach; ?>
-                                        </tr>
-                                        <tr>
-                                            <td class="fw-semibold text-danger">MISSED</td>
-                                            <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['missed'] ?></td><?php endforeach; ?>
-                                        </tr>
-                                        <tr class="row-tat-green">
-                                            <td class="fw-semibold">TAT (%)</td>
-                                            <?php foreach ($weeks_in_range as $wk):
-                                                $t = $st_data[$wk]['total'];
-                                                $pct = $t > 0 ? round(($st_data[$wk]['on'] / $t) * 100, 2) : null;
-                                            ?>
-                                                <td><?= $pct !== null ? $pct . '%' : '—' ?></td>
-                                            <?php endforeach; ?>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
+                <div class="card-body p-2">
+                    <div class="d-flex flex-column gap-3">
+                        <?php foreach ($stage_tats as $st_name => $st_data): ?>
+                        <div class="table-responsive border rounded">
+                            <table class="table table-bordered summary-table mb-0 indiv-tat-table" data-stage="<?= h($st_name) ?>">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th><?= $st_name ?></th>
+                                        <?php foreach ($weeks_in_range as $wk): ?><th><?= h($wk) ?></th><?php endforeach; ?>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="fw-semibold">TOTAL</td>
+                                        <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['total'] ?></td><?php endforeach; ?>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-success">ON TAT</td>
+                                        <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['on'] ?></td><?php endforeach; ?>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-semibold text-danger">MISSED</td>
+                                        <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['missed'] ?></td><?php endforeach; ?>
+                                    </tr>
+                                    <tr class="row-tat-green">
+                                        <td class="fw-semibold">TAT (%)</td>
+                                        <?php foreach ($weeks_in_range as $wk):
+                                            $t = $st_data[$wk]['total'];
+                                            $pct = $t > 0 ? round(($st_data[$wk]['on'] / $t) * 100, 2) : null;
+                                        ?>
+                                            <td><?= $pct !== null ? $pct . '%' : '—' ?></td>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
-                        <?php $first = false; endforeach; ?>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </div>
@@ -1090,6 +1195,22 @@ for ($w = 1; $w <= 53; $w++) {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const PERIOD_KEY = <?= json_encode($period_key) ?>;
+
+function updateOverallTargetCard(val) {
+    const num = Math.max(0, parseInt(val || '0', 10) || 0);
+    const el = document.getElementById('overallTargetCardVal');
+    if (el) el.textContent = num.toLocaleString();
+}
+
+function saveOverallTarget(val) {
+    const num = Math.max(0, parseInt(val || '0', 10) || 0);
+    updateOverallTargetCard(num);
+    const fd = new FormData();
+    fd.append('action', 'save_overall_target');
+    fd.append('month_key', PERIOD_KEY);
+    fd.append('overall_target', num);
+    fetch(window.location.href, { method: 'POST', body: fd });
+}
 
 function saveOpening() {
     const fd = new FormData();
