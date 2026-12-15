@@ -651,7 +651,7 @@ include 'header.php';
     <div class="card border-0 shadow-sm rounded-3">
         <div class="card-header text-white py-3" style="background-color: var(--ash, #6c757d) !important;">
             <h6 class="mb-0 fw-bold">
-                OT Approvals - TL & Admins 
+                Leave, Permission &amp; OT Approvals 
                 <span class="float-end">
                     <?php
                     $showing_parts = [ucfirst($status_filter)];

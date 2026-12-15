@@ -774,7 +774,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                 $masterPages = ['company_master.php', 'language_master.php', 'currency_master.php', 'user_role_master.php', 'team_master.php', 'designation_master.php', 'client_master.php', 'job_master.php', 'process_master.php', 'users.php', 'tds_master.php', 'expenses_master.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'employee_logs.php', 'employee_performance.php', 'ot_approval.php'];
-                $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
+                $systemPages = ['my_system_details.php', 'system_inventory.php', 'ticketmanagementexecutive.php'];
                 $jobsPages = ['jobs.php', 'job_management.php', 'ap_progress.php'];
                 $clientPages = ['client_templates.php', 'client_invoices.php'];
                 $uploadPages = ['bankstatement.php', 'paypalstatement.php'];
@@ -819,6 +819,11 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                             <li>
                                 <a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>">
                                     <i class="fas fa-desktop"></i>System Details
+                                </a>
+                            </li>
+                            <li>
+                                <a href="system_inventory.php" class="<?= $currentPage === 'system_inventory.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-boxes"></i> System Inventory
                                 </a>
                             </li>
                             <li>
