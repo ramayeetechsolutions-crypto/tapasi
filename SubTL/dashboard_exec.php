@@ -241,7 +241,7 @@ $current_ip_count = $ce_ip;
 
 <main class="main-content">
     
-    <div class="page-title-container">
+    <div class="page-title-container" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important; border-radius: 14px !important; padding: 18px 24px !important; margin-bottom: 22px !important; box-shadow: 0 4px 14px rgba(0,0,0,0.08) !important;">
         <div>
             <h1><i class="fas fa-chart-line"></i>Dashboard</h1>
             <p class="mb-0 mt-1" style="color: rgba(255,255,255,0.88); font-size: 0.85rem;">Welcome back! <?php echo htmlspecialchars($current_user_name); ?></p>
@@ -253,27 +253,123 @@ $current_ip_count = $ce_ip;
 
     
     <!-- ROW 1: CLIENTS -->
-    <div class="row mb-3 g-2">
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #4a69bd;"><div class="stat-icon" style="background:#4a69bd"><i class="fas fa-users"></i></div><div class="stat-info"><h3><?= $total_client_count ?></h3><p>Total Clients</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #0984e3;"><div class="stat-icon" style="background:#0984e3"><i class="fas fa-user-check"></i></div><div class="stat-info"><h3><?= $active_client_count ?></h3><p>Active Clients</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #f39c12;"><div class="stat-icon" style="background:#f39c12"><i class="fas fa-user-clock"></i></div><div class="stat-info"><h3><?= $passive_client_count ?></h3><p>Passive Clients</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #d63031;"><div class="stat-icon" style="background:#d63031"><i class="fas fa-user-slash"></i></div><div class="stat-info"><h3><?= $inactive_client_count ?></h3><p>Inactive Clients</p></div></div></div>
+    <div class="row mb-3 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Clients</div>
+                    <div class="sys-kpi-value"><?= number_format($total_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-user-check"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active Clients</div>
+                    <div class="sys-kpi-value"><?= number_format($active_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-user-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Passive Clients</div>
+                    <div class="sys-kpi-value"><?= number_format($passive_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-user-slash"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Inactive Clients</div>
+                    <div class="sys-kpi-value"><?= number_format($inactive_client_count) ?></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ROW 2: PRODUCTION METRICS -->
-    <div class="row mb-3 g-2">
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #6c5ce7;"><div class="stat-icon" style="background:#6c5ce7"><i class="fas fa-file-word"></i></div><div class="stat-info"><h3><?= number_format($total_ce_words) ?></h3><p>CE Words</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #00d2d3;"><div class="stat-icon" style="background:#00d2d3"><i class="fas fa-file-alt"></i></div><div class="stat-info"><h3><?= $total_pag_pages ?></h3><p>TS Pages</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #ff7675;"><div class="stat-icon" style="background:#ff7675"><i class="fas fa-exclamation-circle"></i></div><div class="stat-info"><h3><?= $total_ap_articles ?></h3><p>AP Articles</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #d63031;"><div class="stat-icon" style="background:#d63031"><i class="fas fa-code"></i></div><div class="stat-info"><h3><?= $total_xml_articles ?></h3><p>XML Articles</p></div></div></div>
+    <div class="row mb-3 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon"><i class="fas fa-file-word"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">CE Words</div>
+                    <div class="sys-kpi-value"><?= number_format($total_ce_words) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-file-alt"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">TS Pages</div>
+                    <div class="sys-kpi-value"><?= number_format($total_pag_pages) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-exclamation-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">AP Articles</div>
+                    <div class="sys-kpi-value"><?= number_format($total_ap_articles) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-slate">
+                <div class="sys-kpi-icon"><i class="fas fa-code"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">XML Articles</div>
+                    <div class="sys-kpi-value"><?= number_format($total_xml_articles) ?></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ROW 3: JOB STATUS -->
-    <div class="row mb-4 g-2">
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #f39c12;"><div class="stat-icon" style="background:#f39c12"><i class="fas fa-clock"></i></div><div class="stat-info"><h3><?= $need_to_assign_count ?> <small class="text-dark fw-bold">(<?= $nta_per ?>%)</small></h3><p>Need to Assign</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #0984e3;"><div class="stat-icon" style="background:#0984e3"><i class="fas fa-spinner"></i></div><div class="stat-info"><h3><?= $in_progress_count ?> <small class="text-dark fw-bold">(<?= $ip_per ?>%)</small></h3><p>In Progress</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #27ae60;"><div class="stat-icon" style="background:#27ae60"><i class="fas fa-check-circle"></i></div><div class="stat-info"><h3><?= $completed_count ?> <small class="text-dark fw-bold">(<?= $c_per ?>%)</small></h3><p>Completed</p></div></div></div>
-        <div class="col-md-3"><div class="stat-card compact-card" style="border-left-color: #00cec9;"><div class="stat-icon" style="background:#00cec9"><i class="fas fa-tasks"></i></div><div class="stat-info"><h3><?= $total_jobs_count ?> <small class="text-dark fw-bold">(100%)</small></h3><p>Total Jobs</p></div></div></div>
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Need to Assign</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $need_to_assign_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #b45309;"><?= $nta_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-indigo">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Progress</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $in_progress_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8;"><?= $ip_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Completed</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $completed_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #d1fae5; color: #047857;"><?= $c_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Jobs</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $total_jobs_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e;">100%</span></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- <div class="stats-cards">
@@ -354,22 +450,22 @@ $current_ip_count = $ce_ip;
                         <div class="today-stat-item">
                             <i class="fas fa-file-import text-primary"></i>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_input_count) ?></h4>
-                                <p>Input Article</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_input_count) ?></h4>
+                                <p style="color: #64748b !important;">Input Article</p>
                             </div>
                         </div>
                         <div class="today-stat-item">
                             <i class="fas fa-file-export text-success"></i>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_output_count) ?></h4>
-                                <p>Output Article</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_output_count) ?></h4>
+                                <p style="color: #64748b !important;">Output Article</p>
                             </div>
                         </div>
                         <div class="today-stat-item">
                             <i class="fas fa-spinner fa-spin text-warning"></i>
                             <div class="today-stat-info">
-                                <h4><?= number_format($current_ip_count) ?></h4>
-                                <p>In Progress Articles</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($current_ip_count) ?></h4>
+                                <p style="color: #64748b !important;">In Progress Articles</p>
                             </div>
                         </div>
                     </div>
@@ -673,7 +769,8 @@ $current_ip_count = $ce_ip;
 }  */
 
  /* --- Dashboard Layout Styling --- */
-.main-content { padding: 20px; background-color: #f8f9fa; }
+.main-content { padding: 15px 5% !important; background-color: #f8f9fa; }
+.sys-kpi-card { height: 100%; }
 
 /* Grid Card Styling (Matched to Super Admin Card UI & Bounce Animation) */
 .stat-card {

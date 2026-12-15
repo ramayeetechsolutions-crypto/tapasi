@@ -199,146 +199,68 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         </span>
     </div>
     
-    <!-- Weekly Target Section -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card weekly-target-card">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-lg-8 col-md-7 mb-3 mb-md-0">
-                            <h5 class="card-title mb-3 text-white" style="color: #ffffff !important;"><i class="fas fa-bullseye me-2 text-white" style="color: #ffffff !important;"></i>Weekly Target Progress</h5>
-                            <div class="d-flex flex-wrap align-items-center gap-4">
-                                <div class="target-stat">
-                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Target</div>
-                                    <div class="target-stat-value text-white" style="color: #ffffff !important;"><?= number_format($weekly_target_data['target_limit']) ?></div>
-                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">words</div>
-                                </div>
-                                <div class="target-stat">
-                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Achieved</div>
-                                    <div class="target-stat-value text-white" style="color: #ffffff !important;">
-                                        <?= number_format($weekly_target_data['achieved_target']) ?>
-                                    </div>
-                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">words</div>
-                                </div>
-                                <div class="target-stat">
-                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Remaining</div>
-                                    <div class="target-stat-value text-white" style="color: #ffffff !important;">
-                                        <?= number_format($weekly_target_data['remaining']) ?>
-                                    </div>
-                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">words</div>
-                                </div>
-                                <div class="target-stat">
-                                    <div class="target-stat-label text-white" style="color: #ffffff !important;">Progress</div>
-                                    <div class="target-stat-value text-white" style="color: #ffffff !important;">
-                                        <?= $weekly_target_data['percentage'] ?>%
-                                    </div>
-                                    <div class="target-stat-unit text-white" style="color: #ffffff !important;">complete</div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-lg-4 col-md-5">
-                            <div class="progress-container">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="progress-label text-white" style="color: #ffffff !important;">Week <?= $weekly_target_data['week_number'] ?>, <?= $weekly_target_data['year'] ?></span>
-                                    <span class="badge status-badge text-white bg-<?= $weekly_target_data['status'] === 'Completed' ? 'success' : ($weekly_target_data['status'] === 'Active' ? 'primary' : 'secondary') ?>" style="color: #ffffff !important;">
-                                        <?= $weekly_target_data['status'] ?>
-                                    </span>
-                                </div>
-                                <div class="progress weekly-progress" style="height: 12px;">
-                                    <div class="progress-bar <?= $weekly_target_data['percentage'] >= 100 ? 'bg-success' : ($weekly_target_data['percentage'] >= 70 ? 'bg-warning' : 'bg-danger') ?>" 
-                                         role="progressbar" 
-                                         style="width: <?= min($weekly_target_data['percentage'], 100) ?>%"
-                                         aria-valuenow="<?= $weekly_target_data['percentage'] ?>" 
-                                         aria-valuemin="0" 
-                                         aria-valuemax="100">
-                                    </div>
-                                </div>
-                                <div class="progress-info mt-2">
-                                    <small class="text-white" style="color: rgba(255, 255, 255, 0.92) !important;">
-                                        <i class="fas fa-info-circle me-1 text-white" style="color: #ffffff !important;"></i>
-                                        <?php if($weekly_target_data['target_limit'] > 0): ?>
-                                            <?= $weekly_target_data['percentage'] >= 100 ? 'Target completed!' : ($weekly_target_data['percentage'] >= 70 ? 'Good progress!' : 'Keep going!') ?>
-                                        <?php else: ?>
-                                            No target set for this week
-                                        <?php endif; ?>
-                                    </small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Clients</div>
+                    <div class="sys-kpi-value"><?= number_format($client_count) ?></div>
                 </div>
             </div>
         </div>
-    </div>
-    
-    <div class="stats-cards">
-        <div class="stat-card card-clients">
-            <div class="stat-icon clients">
-                <i class="fas fa-users"></i>
-            </div>
-            <div class="stat-info">
-                <h3><?= number_format($client_count) ?></h3>
-                <p>Total Clients</p>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-user-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Passive Clients</div>
+                    <div class="sys-kpi-value"><?= number_format($passive_client_count) ?></div>
+                </div>
             </div>
         </div>
-        
-        <div class="stat-card card-passive">
-            <div class="stat-icon passive">
-                <i class="fas fa-user-clock"></i>
-            </div>
-            <div class="stat-info">
-                <h3><?= number_format($passive_client_count) ?></h3>
-                <p>Passive Clients</p>
-            </div>
-        </div>
-        
-        <div class="stat-card card-pending">
-            <div class="stat-icon pending">
-                <i class="fas fa-clock"></i>
-            </div>
-            <div class="stat-info">
-                <h3><?= number_format($need_to_assign_count) ?></h3>
-                <p>Need to Assign</p>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Need to Assign</div>
+                    <div class="sys-kpi-value"><?= number_format($need_to_assign_count) ?></div>
+                </div>
             </div>
         </div>
-        
-        <div class="stat-card card-progress">
-            <div class="stat-icon in-progress">
-                <i class="fas fa-spinner"></i>
-            </div>
-            <div class="stat-info">
-                <h3><?= number_format($in_progress_count) ?></h3>
-                <p>In Progress</p>
-            </div>
-        </div>
-        
-        <div class="stat-card card-completed">
-            <div class="stat-icon completed">
-                <i class="fas fa-check-circle"></i>
-            </div>
-            <div class="stat-info">
-                <h3><?= number_format($completed_count) ?></h3>
-                <p>Completed</p>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-indigo h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Progress</div>
+                    <div class="sys-kpi-value"><?= number_format($in_progress_count) ?></div>
+                </div>
             </div>
         </div>
-        
-        <div class="stat-card card-today">
-            <div class="stat-icon today">
-                <i class="fas fa-calendar-day"></i>
-            </div>
-            <div class="stat-info">
-                <h3><?= number_format($today_jobs_count) ?></h3>
-                <p>Today's Jobs</p>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Completed</div>
+                    <div class="sys-kpi-value"><?= number_format($completed_count) ?></div>
+                </div>
             </div>
         </div>
-        
-        <div class="stat-card card-total">
-            <div class="stat-icon total">
-                <i class="fas fa-tasks"></i>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-rose h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-calendar-day"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Today's Jobs</div>
+                    <div class="sys-kpi-value"><?= number_format($today_jobs_count) ?></div>
+                </div>
             </div>
-            <div class="stat-info">
-                <h3><?= number_format($total_jobs_count) ?></h3>
-                <p>Total Jobs</p>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Jobs</div>
+                    <div class="sys-kpi-value"><?= number_format($total_jobs_count) ?></div>
+                </div>
             </div>
         </div>
     </div>
@@ -357,8 +279,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                                 <i class="fas fa-plus-circle"></i>
                             </div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_jobs_count) ?></h4>
-                                <p>Today's Jobs</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_jobs_count) ?></h4>
+                                <p style="color: #64748b !important;">Today's Jobs</p>
                             </div>
                         </div>
                         <div class="today-stat-item">
@@ -366,8 +288,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                                 <i class="fas fa-building"></i>
                             </div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($client_count) ?></h4>
-                                <p>Active Clients</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($client_count) ?></h4>
+                                <p style="color: #64748b !important;">Active Clients</p>
                             </div>
                         </div>
                         <div class="today-stat-item">
@@ -375,8 +297,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                                 <i class="fas fa-chart-line"></i>
                             </div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($total_jobs_count) ?></h4>
-                                <p>Total Jobs</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($total_jobs_count) ?></h4>
+                                <p style="color: #64748b !important;">Total Jobs</p>
                             </div>
                         </div>
                     </div>
@@ -486,7 +408,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 <style>
 /* Page wrapper (same spacing as TL dashboard) */
 .main-content {
-    padding: 100px 5% 40px 5% !important;
+    padding: 15px 5% 40px 5% !important;
     margin: 0 auto !important;
     max-width: 100% !important;
     box-sizing: border-box;
@@ -494,12 +416,12 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 
 /* Weekly Target Card */
 .weekly-target-card {
-    /* background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); */
-    background: var(--ash, #6c757d) !important;
+    background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important;
     color: white;
     border: none;
-    border-radius: 12px;
+    border-radius: 14px;
     overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 
 .weekly-target-card .card-body {

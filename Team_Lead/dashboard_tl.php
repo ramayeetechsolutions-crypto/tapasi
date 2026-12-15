@@ -275,7 +275,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
 <main class="main-content">
     
     <!-- Dashboard Header (Matched to Super Admin) -->
-    <div class="dashboard-header" style="background: #6c757d !important; background-color: #6c757d !important; color: #ffffff !important; padding: 16px 24px !important; border-radius: 12px !important; margin-bottom: 24px !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important; width: 100% !important;">
+    <div class="dashboard-header" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important; color: #ffffff !important; padding: 18px 24px !important; border-radius: 14px !important; margin-bottom: 22px !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important; width: 100% !important;">
         <div class="d-flex justify-content-between align-items-center w-100" style="width: 100% !important;">
             <div>
                 <h1 class="dashboard-title mb-1 text-white" style="color: #ffffff !important; font-size: 1.5rem !important; font-weight: 600 !important;"><i class="fas fa-chart-line me-2" style="color: #ffffff !important;"></i>Dashboard</h1>
@@ -471,7 +471,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Need to Assign</div>
-                    <div class="sys-kpi-value"><?= $need_to_assign_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $need_to_assign_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #b45309;"><?= $nta_per ?>%</span></div>
                 </div>
             </div>
         </div>
@@ -480,7 +480,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">In Progress</div>
-                    <div class="sys-kpi-value"><?= $in_progress_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $in_progress_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8;"><?= $ip_per ?>%</span></div>
                 </div>
             </div>
         </div>
@@ -489,7 +489,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Completed</div>
-                    <div class="sys-kpi-value"><?= $completed_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $completed_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #d1fae5; color: #047857;"><?= $c_per ?>%</span></div>
                 </div>
             </div>
         </div>
@@ -498,7 +498,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Total Jobs</div>
-                    <div class="sys-kpi-value"><?= $total_jobs_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $total_jobs_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e;">100%</span></div>
                 </div>
             </div>
         </div>
@@ -518,22 +518,22 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                         <div class="today-stat-item" style="border-left-color: #0d6efd;">
                             <div class="mini-stat-icon bg-primary"><i class="fas fa-file-import"></i></div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_input_count) ?></h4>
-                                <p>Input Article</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_input_count) ?></h4>
+                                <p style="color: #64748b !important;">Input Article</p>
                             </div>
                         </div>
                         <div class="today-stat-item" style="border-left-color: #198754;">
                             <div class="mini-stat-icon bg-success"><i class="fas fa-file-export"></i></div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_output_count) ?></h4>
-                                <p>Output Article</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_output_count) ?></h4>
+                                <p style="color: #64748b !important;">Output Article</p>
                             </div>
                         </div>
                         <div class="today-stat-item" style="border-left-color: #f59e0b;">
                             <div class="mini-stat-icon bg-warning text-white"><i class="fas fa-spinner fa-spin"></i></div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($current_ip_count) ?></h4>
-                                <p>In Progress Articles</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($current_ip_count) ?></h4>
+                                <p style="color: #64748b !important;">In Progress Articles</p>
                             </div>
                         </div>
                     </div>
@@ -558,7 +558,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </span>
                             <div class="progress" style="height: 22px; border-radius: 12px; background-color: #f0f0f0;">
                                 <div class="progress-bar bg-primary progress-bar-striped progress-bar-animated" 
-                                     style="width: <?= $ce_per ?>%; font-size: 11px; font-weight: 800; line-height: 22px;">
+                                     style="width: <?= $ce_per ?>%; min-width: <?= $ce_per > 0 ? '34px' : '0' ?>; font-size: 11px; font-weight: 800; line-height: 22px;">
                                      <?= $ce_per ?>%
                                 </div>
                             </div>
@@ -572,7 +572,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </span>
                             <div class="progress" style="height: 22px; border-radius: 12px; background-color: #f0f0f0;">
                                 <div class="progress-bar bg-info progress-bar-striped progress-bar-animated" 
-                                     style="width: <?= $le_per ?>%; font-size: 11px; font-weight: 800; line-height: 22px;">
+                                     style="width: <?= $le_per ?>%; min-width: <?= $le_per > 0 ? '34px' : '0' ?>; font-size: 11px; font-weight: 800; line-height: 22px;">
                                      <?= $le_per ?>%
                                 </div>
                             </div>
@@ -586,7 +586,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </span>
                             <div class="progress" style="height: 22px; border-radius: 12px; background-color: #f0f0f0;">
                                 <div class="progress-bar bg-warning text-dark progress-bar-striped progress-bar-animated" 
-                                     style="width: <?= $pag_per ?>%; font-size: 11px; font-weight: 800; line-height: 22px;">
+                                     style="width: <?= $pag_per ?>%; min-width: <?= $pag_per > 0 ? '34px' : '0' ?>; font-size: 11px; font-weight: 800; line-height: 22px;">
                                      <?= $pag_per ?>%
                                 </div>
                             </div>
