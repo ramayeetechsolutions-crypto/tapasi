@@ -392,10 +392,12 @@ if (!$performances) {
         .score-input {
             max-width: 100px;
         }
-        .grade-A { background-color: #d4edda; color: #155724; }
-        .grade-B { background-color: #fff3cd; color: #856404; }
-        .grade-C { background-color: #f8d7da; color: #721c24; }
-        .grade-D { background-color: #d1ecf1; color: #0c5460; }
+        .grade-badge { background-color: #e2e8f0 !important; color: #334155 !important; font-weight: 700; min-width: 28px; display: inline-block; text-align: center; }
+        .grade-A { background-color: #d4edda !important; color: #155724 !important; }
+        .grade-B { background-color: #fff3cd !important; color: #856404 !important; }
+        .grade-C { background-color: #f8d7da !important; color: #721c24 !important; }
+        .grade-D { background-color: #d1ecf1 !important; color: #0c5460 !important; }
+        .grade-F, .grade-E, .grade-0 { background-color: #e2e8f0 !important; color: #334155 !important; }
         .category-section {
             border-left: 4px solid #007bff;
             padding-left: 15px;
@@ -740,7 +742,8 @@ if (!$performances) {
                                     <td><?= h(number_format($attitude_total, 1)) ?>/5</td>
                                     <td class="fw-bold"><?= h($row['total_score']) ?>/20</td>
                                     <td>
-                                        <span class="badge grade-<?= $row['grade'] ?> p-2"><?= h($row['grade']) ?></span>
+                                        <?php $gradeVal = trim((string)($row['grade'] ?? '')); ?>
+                                        <span class="badge grade-badge grade-<?= h($gradeVal) ?> p-2"><?= $gradeVal !== '' ? h($gradeVal) : '—' ?></span>
                                     </td>
                                     <td>
                                         <small class="text-muted"><?= h(formatDate($row['review_date'])) ?></small>
