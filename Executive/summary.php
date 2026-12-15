@@ -1083,47 +1083,6 @@ for ($w = 1; $w <= 53; $w++) {
                     </div>
                 </div>
             </div>
-
-            <!-- Resources Required -->
-            <div class="card tat-panel-card">
-                <div class="card-header bg-white fw-bold">
-                    <i class="fas fa-users me-1 text-warning"></i> Resources Required
-                </div>
-                <div class="card-body p-0">
-                    <table id="resourcesTable" class="table table-bordered summary-table mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Dept</th>
-                                <th>Requirement</th>
-                                <th>Recruited</th>
-                                <th>Balance</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($resources as $dname => $vals):
-                                $bal = $vals['requirement'] - $vals['recruited'];
-                            ?>
-                            <tr>
-                                <td class="fw-semibold text-start ps-2"><?= h($dname) ?></td>
-                                <td>
-                                    <input type="number" min="0" class="form-control form-control-sm res-input bg-warning-subtle"
-                                           value="<?= $vals['requirement'] ?>"
-                                           data-dept="<?= h($dname) ?>"
-                                           onchange="saveResource(this)">
-                                </td>
-                                <td>
-                                    <input type="number" min="0" class="form-control form-control-sm res-input"
-                                           value="<?= $vals['recruited'] ?>"
-                                           data-dept="<?= h($dname) ?>"
-                                           onchange="saveResource(this)">
-                                </td>
-                                <td class="fw-bold text-danger bal-cell"><?= $bal ?></td>
-                            </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
         </div>
     </div>
 </div>
@@ -1131,26 +1090,6 @@ for ($w = 1; $w <= 53; $w++) {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const PERIOD_KEY = <?= json_encode($period_key) ?>;
-
-function saveResource(inputEl) {
-    const tr = inputEl.closest('tr');
-    const dept = inputEl.getAttribute('data-dept');
-    const inputs = tr.querySelectorAll('input[type="number"]');
-    const req = Math.max(0, parseInt(inputs[0].value, 10) || 0);
-    const rec = Math.max(0, parseInt(inputs[1].value, 10) || 0);
-    inputs[0].value = req;
-    inputs[1].value = rec;
-    tr.querySelector('.bal-cell').textContent = req - rec;
-
-    const fd = new FormData();
-    fd.append('action', 'save_resource');
-    fd.append('month_key', PERIOD_KEY);
-    fd.append('dept', dept);
-    fd.append('requirement', req);
-    fd.append('recruited', rec);
-
-    fetch(window.location.href, { method: 'POST', body: fd });
-}
 
 function saveOpening() {
     const fd = new FormData();
@@ -1223,17 +1162,6 @@ function exportSummaryExcel() {
         rightRows.push(`<td style="${tdStyle}color:#15803d;font-weight:bold;">ON TAT</td>` + weeks.map(w => `<td style="${tdStyle}">${d[w].on}</td>`).join(''));
         rightRows.push(`<td style="${tdStyle}color:#b91c1c;font-weight:bold;">MISSED TAT</td>` + weeks.map(w => `<td style="${tdStyle}">${d[w].missed}</td>`).join(''));
         rightRows.push(`<td style="${tdStyle}font-weight:bold;">TAT (%)</td>` + weeks.map(w => pctCell(d[w].on, d[w].total)).join(''));
-    });
-
-    rightRows.push(`<td colspan="${2 + weeks.length}"></td>`);
-    rightRows.push(`<td colspan="4" style="${tdStyle}background:#e2e8f0;font-weight:bold;">Resources Required</td>`);
-    rightRows.push(`<td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Dept</td><td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Requirement</td><td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Recruited</td><td style="${tdStyle}background:#f1f5f9;font-weight:bold;">Balance</td>`);
-    document.querySelectorAll('#resourcesTable tbody tr').forEach(tr => {
-        const dept = tr.cells[0].textContent.trim();
-        const inps = tr.querySelectorAll('input');
-        const req = parseInt(inps[0].value, 10) || 0;
-        const rec = parseInt(inps[1].value, 10) || 0;
-        rightRows.push(`<td style="${tdStyle}text-align:left;font-weight:bold;">${dept}</td><td style="${tdStyle}background:#fef08a;color:#b91c1c;font-weight:bold;">${req}</td><td style="${tdStyle}color:#b91c1c;font-weight:bold;">${rec}</td><td style="${tdStyle}color:#b91c1c;font-weight:bold;">${req - rec}</td>`);
     });
 
     // Build Left-Side rows (Opening + Header + Daily + Weekly + GT)

@@ -14,6 +14,37 @@ if (!$current_user) {
     exit;
 }
 
+$mysqli->query("CREATE TABLE IF NOT EXISTS `summary_resources` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `month_key` VARCHAR(7) NOT NULL,
+    `dept` VARCHAR(50) NOT NULL,
+    `requirement` INT NOT NULL DEFAULT 0,
+    `recruited` INT NOT NULL DEFAULT 0,
+    UNIQUE KEY `uniq_month_dept` (`month_key`, `dept`)
+)");
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_resource') {
+    header('Content-Type: application/json');
+    $month_key = trim((string)($_POST['month_key'] ?? ''));
+    $dept = trim((string)($_POST['dept'] ?? ''));
+    $allowed_depts = ['CE', 'LE', 'Pagination + QC', 'AP'];
+    if (!preg_match('/^\d{4}-\d{2}$/', $month_key) || !in_array($dept, $allowed_depts, true)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Invalid input']);
+        exit;
+    }
+    $req = max(0, (int)($_POST['requirement'] ?? 0));
+    $rec = max(0, (int)($_POST['recruited'] ?? 0));
+    $stmt = $mysqli->prepare("INSERT INTO summary_resources (month_key, dept, requirement, recruited)
+        VALUES (?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE requirement = VALUES(requirement), recruited = VALUES(recruited)");
+    $stmt->bind_param("ssii", $month_key, $dept, $req, $rec);
+    $ok = $stmt->execute();
+    $stmt->close();
+    echo json_encode(['success' => (bool)$ok, 'balance' => $req - $rec]);
+    exit;
+}
+
 // Date Range Filters (same style as summary.php, defaulting to current month)
 $start_date   = trim($_GET['start_date'] ?? '');
 $end_date     = trim($_GET['end_date'] ?? '');
@@ -413,16 +444,40 @@ addProd($prod_points, $mysqli,
     $range_start, $range_end, $dept_points, 'QC'
 );
 
-// 5. AP Production (from ap_meeting.php)
+// 5. AP Production (from ap_meeting.php: Process Member, Suppl. Member 1, Suppl. Member 2)
 addProd($prod_points, $mysqli,
     "SELECT a.process_member AS uname,
-            DATE(a.date) AS dt,
-            COALESCE(SUM(j.word_count), 0) AS pts
+            DATE(COALESCE(a.last_updated, a.date, j.job_date)) AS dt,
+            COALESCE(SUM(COALESCE(NULLIF(j.word_count, 0), 0)), 0) AS pts
      FROM ap_assign a
      JOIN jobs j ON a.job_id = j.job_id
      WHERE COALESCE(a.process_member, '') != ''
        AND a.process_status = 'Completed'
-       AND DATE(a.date) BETWEEN ? AND ?
+       AND DATE(COALESCE(a.last_updated, a.date, j.job_date)) BETWEEN ? AND ?
+     GROUP BY uname, dt",
+    $range_start, $range_end, $dept_points, 'AP'
+);
+addProd($prod_points, $mysqli,
+    "SELECT a.supplements_member AS uname,
+            DATE(COALESCE(a.last_updated, a.date, j.job_date)) AS dt,
+            COALESCE(SUM(COALESCE(NULLIF(j.word_count, 0), 0)), 0) AS pts
+     FROM ap_assign a
+     JOIN jobs j ON a.job_id = j.job_id
+     WHERE COALESCE(a.supplements_member, '') != ''
+       AND a.supplements_status = 'Completed'
+       AND DATE(COALESCE(a.last_updated, a.date, j.job_date)) BETWEEN ? AND ?
+     GROUP BY uname, dt",
+    $range_start, $range_end, $dept_points, 'AP'
+);
+addProd($prod_points, $mysqli,
+    "SELECT a.supplements_member_2 AS uname,
+            DATE(COALESCE(a.last_updated, a.date, j.job_date)) AS dt,
+            COALESCE(SUM(COALESCE(NULLIF(j.word_count, 0), 0)), 0) AS pts
+     FROM ap_assign a
+     JOIN jobs j ON a.job_id = j.job_id
+     WHERE COALESCE(a.supplements_member_2, '') != ''
+       AND a.supplements_status_2 = 'Completed'
+       AND DATE(COALESCE(a.last_updated, a.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
     $range_start, $range_end, $dept_points, 'AP'
 );
@@ -558,6 +613,33 @@ unset($m);
         #productionTable tbody tr:hover td:not(.sticky-col):not(.td-week):not(.cell-leave):not(.cell-leave-cl) {
             background-color: #f1f5f9 !important;
         }
+        .team-summary-box {
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
+            padding: 8px 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+            height: 100%;
+        }
+        .team-summary-title {
+            font-size: 0.74rem; font-weight: 700; margin-bottom: 6px;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .prod-mini-kpi {
+            border-radius: 7px; padding: 6px 6px; text-align: center;
+            border: none;
+            border-left: 3px solid transparent;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .prod-mini-kpi:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1);
+        }
+        .prod-mini-kpi .pm-icon {
+            width: 24px; height: 24px; border-radius: 6px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 11px; margin-bottom: 3px;
+        }
+        .prod-mini-kpi .pm-label { font-size: 0.60rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; opacity: 0.9; }
+        .prod-mini-kpi .pm-val { font-size: 0.95rem; font-weight: 700; color: #0f172a; line-height: 1.15; }
+        .prod-mini-kpi .pm-name { font-size: 0.66rem; font-weight: 600; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
     </style>
 </head>
 <body>
@@ -576,21 +658,41 @@ unset($m);
     <?php
     $kpi_members = count($members);
     $kpi_total_points = 0;
-    $kpi_total_leaves = 0;
     foreach ($members as $km) {
         $kpi_total_points += (int)($km['total_p'] ?? 0);
-        $kpi_total_leaves += (int)($km['leave_count'] ?? 0);
+    }
+
+    $period_key = substr($range_start, 0, 7);
+    $resource_depts = ['CE', 'LE', 'Pagination + QC', 'AP'];
+    $resources = [];
+    foreach ($resource_depts as $dname) {
+        $resources[$dname] = ['requirement' => 0, 'recruited' => 0];
+    }
+    $res_stmt = $mysqli->prepare("SELECT dept, requirement, recruited FROM summary_resources WHERE month_key = ?");
+    if ($res_stmt) {
+        $res_stmt->bind_param("s", $period_key);
+        $res_stmt->execute();
+        $res_rows = $res_stmt->get_result();
+        while ($rr = $res_rows->fetch_assoc()) {
+            if (isset($resources[$rr['dept']])) {
+                $resources[$rr['dept']] = [
+                    'requirement' => (int)$rr['requirement'],
+                    'recruited'   => (int)$rr['recruited'],
+                ];
+            }
+        }
+        $res_stmt->close();
     }
 
     $dept_card_meta = [
-        'CE'     => ['accent' => '#16a34a', 'bg' => '#f0fdf4', 'border' => '#bbf7d0'],
-        'CE Ref' => ['accent' => '#059669', 'bg' => '#ecfdf5', 'border' => '#a7f3d0'],
-        'CE FQA' => ['accent' => '#0d9488', 'bg' => '#f0fdfa', 'border' => '#99f6e4'],
-        'LE'     => ['accent' => '#d97706', 'bg' => '#fffbeb', 'border' => '#fde68a'],
-        'PAG'    => ['accent' => '#0284c7', 'bg' => '#f0f9ff', 'border' => '#bae6fd'],
-        'TAB'    => ['accent' => '#0891b2', 'bg' => '#ecfeff', 'border' => '#a5f3fc'],
-        'QC'     => ['accent' => '#2563eb', 'bg' => '#eff6ff', 'border' => '#bfdbfe'],
-        'AP'     => ['accent' => '#7c3aed', 'bg' => '#f5f3ff', 'border' => '#ddd6fe'],
+        'CE'     => ['accent' => '#4361ee', 'bg' => 'linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%)', 'icon_bg' => '#c7d2fe'],
+        'CE Ref' => ['accent' => '#f59e0b', 'bg' => 'linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%)', 'icon_bg' => '#fde68a'],
+        'CE FQA' => ['accent' => '#10b981', 'bg' => 'linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%)', 'icon_bg' => '#a7f3d0'],
+        'LE'     => ['accent' => '#f59e0b', 'bg' => 'linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%)', 'icon_bg' => '#fde68a'],
+        'PAG'    => ['accent' => '#4361ee', 'bg' => 'linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%)', 'icon_bg' => '#c7d2fe'],
+        'TAB'    => ['accent' => '#10b981', 'bg' => 'linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%)', 'icon_bg' => '#a7f3d0'],
+        'QC'     => ['accent' => '#8b5cf6', 'bg' => 'linear-gradient(135deg,#f5f3ff 0%,#ede9fe 100%)', 'icon_bg' => '#ddd6fe'],
+        'AP'     => ['accent' => '#ef4444', 'bg' => 'linear-gradient(135deg,#fef2f2 0%,#fee2e2 100%)', 'icon_bg' => '#fecaca'],
     ];
     $dept_tops = [];
     foreach ($dept_card_meta as $dk => $dmeta) {
@@ -609,48 +711,67 @@ unset($m);
     }
     ?>
     <div class="row g-2 mb-2">
-        <div class="col-4">
-            <div class="prod-kpi-card kpi-blue" style="--kpi-accent:#4361ee;">
-                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#4361ee,#3f37c9);"><i class="fas fa-users"></i></div>
-                <div>
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.65rem;">Active Members</div>
-                    <div class="fs-6 fw-bold text-dark"><?= number_format($kpi_members) ?></div>
+        <div class="col-12 col-lg-2">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-success"><i class="fas fa-chart-line"></i> Production</div>
+                <div class="prod-mini-kpi" style="background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%); border-left-color:#10b981;">
+                    <div class="pm-icon" style="background:#a7f3d0; color:#059669;"><i class="fas fa-chart-line"></i></div>
+                    <div class="pm-val"><?= number_format($kpi_total_points) ?></div>
+                    <div class="pm-label" style="color:#059669;">Total Points</div>
                 </div>
             </div>
         </div>
-        <div class="col-4">
-            <div class="prod-kpi-card kpi-emerald" style="--kpi-accent:#10b981;">
-                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i class="fas fa-chart-line"></i></div>
-                <div>
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.65rem;">Total Points</div>
-                    <div class="fs-6 fw-bold text-dark"><?= number_format($kpi_total_points) ?></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-4">
-            <div class="prod-kpi-card kpi-rose" style="--kpi-accent:#ef4444;">
-                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);"><i class="fas fa-calendar-minus"></i></div>
-                <div>
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.65rem;">Leave Days</div>
-                    <div class="fs-6 fw-bold text-dark"><?= number_format($kpi_total_leaves) ?></div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="row g-2 mb-2">
-        <?php foreach ($dept_tops as $dk => $dt): ?>
-        <div class="col-6 col-sm-3 col-xl">
-            <div class="prod-kpi-card" style="background:<?= $dt['meta']['bg'] ?>; border-color:<?= $dt['meta']['border'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>; padding:6px 10px;">
-                <div class="min-w-0 w-100">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-uppercase fw-bold" style="font-size:0.65rem; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy me-1"></i><?= h($dk) ?></span>
-                        <span class="fw-bold text-dark" style="font-size:0.68rem;"><?= number_format($dt['pts']) ?></span>
+        <div class="col-12 col-lg-4">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-primary"><i class="fas fa-trophy"></i> CE Team Top</div>
+                <div class="row g-1">
+                    <?php foreach (['CE', 'CE Ref', 'CE FQA'] as $dk): $dt = $dept_tops[$dk]; ?>
+                    <div class="col-4">
+                        <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
+                            <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
+                            <div class="pm-val"><?= number_format($dt['pts']) ?></div>
+                            <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
+                            <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                        </div>
                     </div>
-                    <div class="fw-semibold text-dark text-truncate" style="font-size:0.78rem;" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                    <?php endforeach; ?>
                 </div>
             </div>
         </div>
-        <?php endforeach; ?>
+        <div class="col-12 col-lg-4">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-info"><i class="fas fa-trophy"></i> TS &amp; QC Top</div>
+                <div class="row g-1">
+                    <?php foreach (['PAG', 'TAB', 'QC'] as $dk): $dt = $dept_tops[$dk]; ?>
+                    <div class="col-4">
+                        <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
+                            <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
+                            <div class="pm-val"><?= number_format($dt['pts']) ?></div>
+                            <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
+                            <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-2">
+            <div class="team-summary-box">
+                <div class="team-summary-title text-warning"><i class="fas fa-trophy"></i> LE &amp; AP Top</div>
+                <div class="row g-1">
+                    <?php foreach (['LE', 'AP'] as $dk): $dt = $dept_tops[$dk]; ?>
+                    <div class="col-6">
+                        <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
+                            <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
+                            <div class="pm-val"><?= number_format($dt['pts']) ?></div>
+                            <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
+                            <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Filter Card -->
@@ -709,6 +830,22 @@ unset($m);
         </div>
     </div>
 
+    <!-- Section Tabs -->
+    <ul class="nav nav-tabs mb-2" id="prodTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-semibold py-1 px-3" id="tab-metrics-btn" data-bs-toggle="tab" data-bs-target="#tab-metrics" type="button" role="tab" onclick="setTimeout(applyStickyOffsets, 50)">
+                <i class="fas fa-table me-1 text-primary"></i> Team Production Metrics
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold py-1 px-3" id="tab-res-btn" data-bs-toggle="tab" data-bs-target="#tab-res" type="button" role="tab">
+                <i class="fas fa-users me-1 text-warning"></i> Resources required
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="prodTabsContent">
+        <div class="tab-pane fade show active" id="tab-metrics" role="tabpanel">
     <!-- Production Grid -->
     <div class="card shadow-sm">
         <div class="card-header bg-white fw-bold py-2 d-flex justify-content-between align-items-center">
@@ -797,9 +934,127 @@ unset($m);
             </div>
         </div>
     </div>
+        </div>
+
+        <!-- Tab 2: Resources required (cards on top, full-width table below) -->
+        <?php
+            $res_total_req = 0;
+            $res_total_rec = 0;
+            foreach ($resources as $vals) {
+                $res_total_req += (int)$vals['requirement'];
+                $res_total_rec += (int)$vals['recruited'];
+            }
+            $res_total_bal = $res_total_req - $res_total_rec;
+        ?>
+        <div class="tab-pane fade" id="tab-res" role="tabpanel">
+            <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <div class="prod-kpi-card kpi-blue" style="--kpi-accent:#4361ee;">
+                        <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#4361ee,#3f37c9);"><i class="fas fa-users"></i></div>
+                        <div>
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Active Members</div>
+                            <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_members) ?></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="prod-kpi-card kpi-amber" style="--kpi-accent:#f59e0b;">
+                        <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fas fa-user-plus"></i></div>
+                        <div>
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Total Requirement</div>
+                            <div class="fs-5 fw-bold text-dark" id="resTotalReq"><?= number_format($res_total_req) ?></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="prod-kpi-card kpi-rose" style="--kpi-accent:#ef4444;">
+                        <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);"><i class="fas fa-balance-scale"></i></div>
+                        <div>
+                            <div class="text-muted text-uppercase fw-semibold" style="font-size:0.68rem;">Total Balance (Recruited: <span id="resTotalRec"><?= number_format($res_total_rec) ?></span>)</div>
+                            <div class="fs-5 fw-bold text-dark" id="resTotalBal"><?= number_format($res_total_bal) ?></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-bold py-2">
+                    <i class="fas fa-users me-1 text-warning"></i> Resources Required (<?= h($period_key) ?>)
+                </div>
+                <div class="card-body p-0">
+                    <table id="resourcesTable" class="table table-bordered prod-table mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Dept</th>
+                                <th class="text-center">Requirement</th>
+                                <th class="text-center">Recruited</th>
+                                <th class="text-center">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($resources as $dname => $vals):
+                                $bal = $vals['requirement'] - $vals['recruited'];
+                            ?>
+                            <tr>
+                                <td class="fw-semibold ps-3"><?= h($dname) ?></td>
+                                <td>
+                                    <input type="number" min="0" class="form-control form-control-sm text-center bg-warning-subtle"
+                                           value="<?= $vals['requirement'] ?>"
+                                           data-dept="<?= h($dname) ?>"
+                                           onchange="saveResource(this)">
+                                </td>
+                                <td>
+                                    <input type="number" min="0" class="form-control form-control-sm text-center"
+                                           value="<?= $vals['recruited'] ?>"
+                                           data-dept="<?= h($dname) ?>"
+                                           onchange="saveResource(this)">
+                                </td>
+                                <td class="text-center fw-bold text-danger bal-cell"><?= $bal ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
+const PERIOD_KEY = <?= json_encode($period_key) ?>;
+function saveResource(inputEl) {
+    const tr = inputEl.closest('tr');
+    const dept = inputEl.getAttribute('data-dept');
+    const inputs = tr.querySelectorAll('input[type="number"]');
+    const req = Math.max(0, parseInt(inputs[0].value, 10) || 0);
+    const rec = Math.max(0, parseInt(inputs[1].value, 10) || 0);
+    inputs[0].value = req;
+    inputs[1].value = rec;
+    tr.querySelector('.bal-cell').textContent = req - rec;
+
+    let totReq = 0, totRec = 0;
+    document.querySelectorAll('#resourcesTable tbody tr').forEach(r => {
+        const ins = r.querySelectorAll('input[type="number"]');
+        if (ins.length >= 2) {
+            totReq += parseInt(ins[0].value, 10) || 0;
+            totRec += parseInt(ins[1].value, 10) || 0;
+        }
+    });
+    const elReq = document.getElementById('resTotalReq');
+    const elRec = document.getElementById('resTotalRec');
+    const elBal = document.getElementById('resTotalBal');
+    if (elReq) elReq.textContent = totReq.toLocaleString();
+    if (elRec) elRec.textContent = totRec.toLocaleString();
+    if (elBal) elBal.textContent = (totReq - totRec).toLocaleString();
+
+    const fd = new FormData();
+    fd.append('action', 'save_resource');
+    fd.append('month_key', PERIOD_KEY);
+    fd.append('dept', dept);
+    fd.append('requirement', req);
+    fd.append('recruited', rec);
+
+    fetch(window.location.href, { method: 'POST', body: fd });
+}
 function applyStickyOffsets() {
     const tbl = document.getElementById('productionTable');
     if (!tbl) return;

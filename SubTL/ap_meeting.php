@@ -587,11 +587,42 @@ if (!empty($user_employee_name)) {
                 $production_points = round($production, 2);
             }
 
-            // Extra Points (editable multiplier in Main Box, default 1) & Total Points = Points * Extra Points
-            $extra_points = isset($saved_extra_points[$emp_username][$process_name_final])
-                ? (float)$saved_extra_points[$emp_username][$process_name_final]
-                : 1.0;
-            $main_total_points = round($production_points * $extra_points, 2);
+            // Build per-process rows for grouped table display while keeping AP calculation intact
+            $process_list = !empty($process_names_array) ? $process_names_array : ['AP'];
+            $primary_ap_idx = 0;
+            foreach ($process_list as $p_i => $p_nm) {
+                if (strcasecmp(trim($p_nm), 'AP') === 0) {
+                    $primary_ap_idx = $p_i;
+                    break;
+                }
+            }
+            $emp_processes = [];
+            $main_total_points = 0.0;
+            foreach ($process_list as $p_i => $p_nm) {
+                $is_primary_ap = ($p_i === $primary_ap_idx);
+                $p_target = $is_primary_ap ? $target : 0;
+                $p_prod = $is_primary_ap ? $production : 0;
+                $p_prod_points = $is_primary_ap ? $production_points : 0.0;
+                if (isset($saved_extra_points[$emp_username][$p_nm])) {
+                    $p_extra = (float)$saved_extra_points[$emp_username][$p_nm];
+                } elseif ($is_primary_ap && isset($saved_extra_points[$emp_username][$process_name_final])) {
+                    $p_extra = (float)$saved_extra_points[$emp_username][$process_name_final];
+                } else {
+                    $p_extra = 1.0;
+                }
+                $p_total = round($p_prod_points * $p_extra, 2);
+                $main_total_points += $p_total;
+                $emp_processes[] = [
+                    'process' => $p_nm,
+                    'target' => $p_target,
+                    'production' => $p_prod,
+                    'prod_points' => $p_prod_points,
+                    'extra_points' => $p_extra,
+                    'total_points' => $p_total
+                ];
+            }
+            $main_total_points = round($main_total_points, 2);
+            $extra_points = $emp_processes[$primary_ap_idx]['extra_points'] ?? 1.0;
 
             // 2nd Small Box values (Target read-only from weekly_targets; Daily Points, Days, Leave, Total Points editable)
             $sb_target = (float)$target;
@@ -626,6 +657,7 @@ if (!empty($user_employee_name)) {
                 'id' => $emp_username,
                 'name' => $emp_name,
                 'process' => $process_name_final,
+                'processes' => $emp_processes,
                 'exp' => $exp_str,
                 'target' => $target,
                 'production' => $production,
@@ -811,6 +843,20 @@ if (!empty($team_data)) {
             text-align: center;
         }
         .table tbody tr:hover { background-color: #f8fafc; }
+        #apMainTable tbody tr.emp-row-odd td {
+            background-color: #ffffff !important;
+        }
+        #apMainTable tbody tr.emp-row-even td {
+            background-color: #f2f4f6 !important;
+        }
+        #apMainTable tbody tr:hover td {
+            background-color: #c4cbd3 !important;
+            transition: background-color 0.1s ease;
+        }
+        #apMainTable tbody tr.emp-block-end td,
+        #apMainTable tbody td.emp-span-cell {
+            border-bottom: 1px solid #dee2e6 !important;
+        }
         .ce-report-banner {
             background-color: #475569;
             color: #ffffff;
@@ -1384,75 +1430,91 @@ if (!empty($team_data)) {
                 </thead>
                 <tbody>
                     <?php if (!empty($team_data)): ?>
-                        <?php foreach ($team_data as $emp):
+                        <?php foreach ($team_data as $emp_idx => $emp):
                             $emp_id_safe = h($emp['id']);
+                            $emp_processes = !empty($emp['processes']) ? $emp['processes'] : [[
+                                'process' => $emp['process'],
+                                'target' => $emp['target'],
+                                'production' => $emp['production'],
+                                'prod_points' => $emp['prod_points'],
+                                'extra_points' => $emp['extra_points'],
+                                'total_points' => $emp['total_points']
+                            ]];
+                            $row_span = count($emp_processes);
+                            $row_cls = ($emp_idx % 2 === 0) ? 'emp-row-odd' : 'emp-row-even';
+                            foreach ($emp_processes as $p_idx => $proc):
+                                $is_first = ($p_idx === 0);
+                                $end_cls = ($p_idx === $row_span - 1) ? ' emp-block-end' : '';
                         ?>
-                            <tr>
-                                <td class="fw-500"><?= $emp_id_safe ?></td>
-                                <td class="text-start fw-500" style="white-space: nowrap;"><?= h($emp['name']) ?></td>
-                                <td style="white-space: nowrap;"><?= h($emp['exp']) ?></td>
-                                <td><span class="badge bg-light text-dark border"><?= h($emp['process']) ?></span></td>
-                                <td class="text-danger-fw"><?= h($emp['target']) ?></td>
-                                <td><?= h($emp['production']) ?></td>
-                                <td class="fw-bold text-success"><?= number_format((float)$emp['prod_points'], 2, '.', '') ?></td>
+                            <tr class="<?= $row_cls . $end_cls ?>" data-emp-row="<?= $emp_id_safe ?>">
+                                <?php if ($is_first): ?>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-500"><?= $emp_id_safe ?></td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell text-start fw-500" style="white-space: nowrap;"><?= h($emp['name']) ?></td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell" style="white-space: nowrap;"><?= h($emp['exp']) ?></td>
+                                <?php endif; ?>
+                                <td><span class="badge bg-light text-dark border"><?= h($proc['process']) ?></span></td>
+                                <td class="text-danger-fw"><?= h($proc['target']) ?></td>
+                                <td><?= h($proc['production']) ?></td>
+                                <td class="fw-bold text-success"><?= number_format((float)$proc['prod_points'], 2, '.', '') ?></td>
                                 <td>
                                     <input type="number" step="0.01" min="0"
                                            class="inline-edit-input main-extra-points-input"
                                            data-emp-id="<?= $emp_id_safe ?>"
-                                           data-process="<?= h($emp['process']) ?>"
-                                           data-prod-points="<?= (float)$emp['prod_points'] ?>"
-                                           value="<?= h($emp['extra_points']) ?>"
+                                           data-process="<?= h($proc['process']) ?>"
+                                           data-prod-points="<?= (float)$proc['prod_points'] ?>"
+                                           value="<?= h($proc['extra_points']) ?>"
                                            onchange="onExtraPointsChange(this)"
                                            oninput="onExtraPointsInput(this)">
                                 </td>
-                                <td class="fw-bold text-dark main-row-total-points"
-                                    data-emp-id="<?= $emp_id_safe ?>"
-                                    data-process="<?= h($emp['process']) ?>">
-                                    <?= number_format((float)$emp['total_points'], 2, '.', '') ?>
-                                </td>
-                                <td class="fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= (int)$emp['internal_errors'] ?></td>
-                                <td class="fw-bold text-danger"><?= (int)$emp['internal_err_points'] ?></td>
-                                <td class="fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= (int)$emp['external_errors'] ?></td>
-                                <td class="fw-bold text-danger"><?= (int)$emp['external_err_points'] ?></td>
-                                <td class="text-primary-fw" id="main_prod_pct_<?= $emp_id_safe ?>"><?= number_format((float)$emp['prod_pct'], 2, '.', '') ?>%</td>
-                                <td class="text-primary-fw" id="main_accuracy_<?= $emp_id_safe ?>"><?= number_format((float)$emp['accuracy'], 2, '.', '') ?>%</td>
-                                <td class="text-primary-fw fw-bold" id="main_net_prod_<?= $emp_id_safe ?>"><?= number_format((float)$emp['net_prod_pct'], 2, '.', '') ?>%</td>
-                                <td>
-                                    <span id="main_leave_<?= $emp_id_safe ?>"
-                                          class="fw-bold <?= ((int)$emp['leave'] > 0) ? 'text-danger' : 'text-primary' ?>">
-                                        <?= (int)$emp['leave'] ?>
-                                    </span>
-                                </td>
-                                <?php foreach ([$w1, $w2, $w3, $w4] as $wn): 
-                                    $r_txt = trim($weekly_reasons[$emp['id']][$wn] ?? '');
-                                ?>
-                                    <td>
-                                        <?php if ($r_txt !== ''): ?>
-                                            <a href="javascript:void(0);" 
-                                               class="reason-cell-btn" 
-                                               data-emp-id="<?= $emp_id_safe ?>" 
-                                               data-emp-name="<?= h($emp['name']) ?>" 
-                                               data-week-num="<?= $wn ?>" 
-                                               data-reason="<?= h($r_txt) ?>" 
-                                               onclick="openEditModalFromEl(this)" 
-                                               title="<?= h($r_txt) ?> (Click to edit)">
-                                                <span class="reason-text"><?= h($r_txt) ?></span>
-                                                <i class="fas fa-edit text-primary"></i>
-                                            </a>
-                                        <?php else: ?>
-                                            <a href="javascript:void(0);" 
-                                               class="btn-edit" 
-                                               data-emp-id="<?= $emp_id_safe ?>" 
-                                               data-emp-name="<?= h($emp['name']) ?>" 
-                                               data-week-num="<?= $wn ?>" 
-                                               data-reason="" 
-                                               onclick="openEditModalFromEl(this)">
-                                                <i class="fas fa-edit"></i> Edit
-                                            </a>
-                                        <?php endif; ?>
+                                <?php if ($is_first): ?>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-dark" id="main_total_points_<?= $emp_id_safe ?>">
+                                        <?= number_format((float)$emp['total_points'], 2, '.', '') ?>
                                     </td>
-                                <?php endforeach; ?>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= (int)$emp['internal_errors'] ?></td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-danger"><?= (int)$emp['internal_err_points'] ?></td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= (int)$emp['external_errors'] ?></td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-danger"><?= (int)$emp['external_err_points'] ?></td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell text-primary-fw" id="main_prod_pct_<?= $emp_id_safe ?>"><?= number_format((float)$emp['prod_pct'], 2, '.', '') ?>%</td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell text-primary-fw" id="main_accuracy_<?= $emp_id_safe ?>"><?= number_format((float)$emp['accuracy'], 2, '.', '') ?>%</td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell text-primary-fw fw-bold" id="main_net_prod_<?= $emp_id_safe ?>"><?= number_format((float)$emp['net_prod_pct'], 2, '.', '') ?>%</td>
+                                    <td rowspan="<?= $row_span ?>" class="emp-span-cell">
+                                        <span id="main_leave_<?= $emp_id_safe ?>"
+                                              class="fw-bold <?= ((int)$emp['leave'] > 0) ? 'text-danger' : 'text-primary' ?>">
+                                            <?= (int)$emp['leave'] ?>
+                                        </span>
+                                    </td>
+                                    <?php foreach ([$w1, $w2, $w3, $w4] as $wn): 
+                                        $r_txt = trim($weekly_reasons[$emp['id']][$wn] ?? '');
+                                    ?>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell">
+                                            <?php if ($r_txt !== ''): ?>
+                                                <a href="javascript:void(0);" 
+                                                   class="reason-cell-btn" 
+                                                   data-emp-id="<?= $emp_id_safe ?>" 
+                                                   data-emp-name="<?= h($emp['name']) ?>" 
+                                                   data-week-num="<?= $wn ?>" 
+                                                   data-reason="<?= h($r_txt) ?>" 
+                                                   onclick="openEditModalFromEl(this)" 
+                                                   title="<?= h($r_txt) ?> (Click to edit)">
+                                                    <span class="reason-text"><?= h($r_txt) ?></span>
+                                                    <i class="fas fa-edit text-primary"></i>
+                                                </a>
+                                            <?php else: ?>
+                                                <a href="javascript:void(0);" 
+                                                   class="btn-edit" 
+                                                   data-emp-id="<?= $emp_id_safe ?>" 
+                                                   data-emp-name="<?= h($emp['name']) ?>" 
+                                                   data-week-num="<?= $wn ?>" 
+                                                   data-reason="" 
+                                                   onclick="openEditModalFromEl(this)">
+                                                    <i class="fas fa-edit"></i> Edit
+                                                </a>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </tr>
+                        <?php endforeach; ?>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
@@ -1693,6 +1755,9 @@ if (!empty($team_data)) {
             if (totalCell) totalCell.textContent = rowTotal.toFixed(2);
         });
         sumMainTotalPoints = round2(sumMainTotalPoints);
+        const mainTotalEl = document.getElementById('main_total_points_' + empId);
+        if (mainTotalEl) mainTotalEl.textContent = sumMainTotalPoints.toFixed(2);
+        empObj.total_points = sumMainTotalPoints;
 
         const sbTotalInput = document.getElementById('sb_total_' + empId);
         const sbTotalPoints = sbTotalInput ? (parseFloat(sbTotalInput.value) || 0) : (parseFloat(empObj.small_box_total_points) || 0);
