@@ -76,6 +76,101 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     $action = $_POST['action'];
     $job_id = (int)($_POST['job_id'] ?? 0);
 
+    if ($action === 'assign_to_me' || $action === 'complete_task') {
+        header('Content-Type: application/json');
+        $valid_fields = ['Image_user', 'Table_user', 'WPContent_user'];
+
+        if ($action === 'assign_to_me') {
+            $field = $_POST['field'] ?? '';
+            if ($job_id <= 0 || $current_user === '' || !in_array($field, $valid_fields, true)) {
+                echo json_encode(['success' => false, 'error' => 'Invalid request.']);
+                exit;
+            }
+            $cur_res = $mysqli->query("SELECT `$field`, instruction_to_image FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
+            if (!$cur_res || !($cur_row = $cur_res->fetch_assoc())) {
+                echo json_encode(['success' => false, 'error' => 'Job record not found.']);
+                exit;
+            }
+            if ($field === 'Image_user') {
+                $inst = strtolower(trim((string)($cur_row['instruction_to_image'] ?? '')));
+                if ($inst === '' || $inst === '-' || $inst === 'no images') {
+                    echo json_encode(['success' => false, 'error' => 'Image task is N/A for this job.']);
+                    exit;
+                }
+            }
+            $cur_val = trim((string)($cur_row[$field] ?? ''));
+            if ($cur_val !== '' && $cur_val !== '-') {
+                $msg = (strcasecmp($cur_val, 'N/A') === 0 || strcasecmp($cur_val, 'NA') === 0)
+                    ? 'This task is N/A.'
+                    : 'Task is already assigned.';
+                echo json_encode(['success' => false, 'error' => $msg]);
+                exit;
+            }
+            $assign_value = $current_user . '/' . date('d-m');
+            $upd = $mysqli->prepare("UPDATE unique_xml_jobs SET `$field`=?, updated_at=NOW(), updated_by=? WHERE job_id=?");
+            if ($upd) {
+                $upd->bind_param("ssi", $assign_value, $current_user, $job_id);
+                if ($upd->execute()) {
+                    echo json_encode(['success' => true, 'message' => 'Task assigned successfully.']);
+                } else {
+                    echo json_encode(['success' => false, 'error' => 'Database update failed.']);
+                }
+                $upd->close();
+            } else {
+                echo json_encode(['success' => false, 'error' => 'Failed to prepare statement.']);
+            }
+            exit;
+        }
+
+        if ($action === 'complete_task') {
+            $field = $_POST['field'] ?? '';
+            $seq_number = trim((string)($_POST['seq_number'] ?? ''));
+            if ($job_id <= 0 || $current_user === '' || !in_array($field, $valid_fields, true)) {
+                echo json_encode(['success' => false, 'error' => 'Invalid request.']);
+                exit;
+            }
+            if ($seq_number === '') {
+                echo json_encode(['success' => false, 'error' => 'Please enter a value.']);
+                exit;
+            }
+            $cur_res = $mysqli->query("SELECT `$field` FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
+            if (!$cur_res || !($cur_row = $cur_res->fetch_assoc())) {
+                echo json_encode(['success' => false, 'error' => 'Job record not found.']);
+                exit;
+            }
+            $tokens = array_values(array_filter(array_map('trim', explode(',', (string)$cur_row[$field])), fn($t) => $t !== '' && $t !== '-'));
+            $match_idx = -1;
+            $matched_uname = $current_user;
+            foreach ($tokens as $idx => $tok) {
+                $uname = trim(explode('/', $tok)[0]);
+                if (strcasecmp($uname, $current_user) === 0) {
+                    $match_idx = $idx;
+                    $matched_uname = $uname;
+                    break;
+                }
+            }
+            if ($match_idx === -1) {
+                echo json_encode(['success' => false, 'error' => 'Action Denied: You can only complete tasks assigned to you.']);
+                exit;
+            }
+            $tokens[$match_idx] = $matched_uname . '/' . date('d-m') . '/' . $seq_number . ' ✓';
+            $new_val = implode(', ', $tokens);
+            $upd = $mysqli->prepare("UPDATE unique_xml_jobs SET `$field`=?, updated_at=NOW(), updated_by=? WHERE job_id=?");
+            if ($upd) {
+                $upd->bind_param("ssi", $new_val, $current_user, $job_id);
+                if ($upd->execute()) {
+                    echo json_encode(['success' => true, 'message' => 'Task marked as completed.']);
+                } else {
+                    echo json_encode(['success' => false, 'error' => 'Database update failed.']);
+                }
+                $upd->close();
+            } else {
+                echo json_encode(['success' => false, 'error' => 'Failed to prepare statement.']);
+            }
+            exit;
+        }
+    }
+
     if ($action === 'assign_image_tasks' && $job_id > 0) {
         $existing_row = [];
         $ex_res = $mysqli->query("SELECT Image_user, Table_user, WPContent_user FROM unique_xml_jobs WHERE job_id = $job_id LIMIT 1");
@@ -196,16 +291,17 @@ function getUserColorClass($val) {
 }
 
 function getUserCellStyle($cls) {
+    $reset = '--bs-table-bg:transparent;--bs-table-accent-bg:transparent;--bs-table-bg-state:transparent;--bs-table-bg-type:transparent;box-shadow:none !important;vertical-align:middle !important;text-align:center !important;';
     if ($cls === 'bg-cell-unassigned') {
-        return '--bs-table-bg:#0d6efd;--bs-table-accent-bg:transparent;background-color:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
+        return $reset . 'background-color:#0d6efd !important;background:#0d6efd !important;color:#ffffff !important;font-weight:bold !important;';
     }
     if ($cls === 'bg-cell-assigned') {
-        return '--bs-table-bg:#fd7e14;--bs-table-accent-bg:transparent;background-color:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
+        return $reset . 'background-color:#fd7e14 !important;background:#fd7e14 !important;color:#ffffff !important;font-weight:bold !important;';
     }
     if ($cls === 'bg-cell-completed') {
-        return '--bs-table-bg:#198754;--bs-table-accent-bg:transparent;background-color:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
+        return $reset . 'background-color:#198754 !important;background:#198754 !important;color:#ffffff !important;font-weight:bold !important;';
     }
-    return '--bs-table-bg:#f8f9fa;--bs-table-accent-bg:transparent;background-color:#f8f9fa !important;color:#212529 !important;font-weight:500 !important;';
+    return $reset . 'background-color:#f8f9fa !important;background:#f8f9fa !important;color:#212529 !important;font-weight:500 !important;';
 }
 
 function renderUserVal($val) {
@@ -232,6 +328,55 @@ function resolveImageTaskVal($is_col_na, $user_val) {
     if ($is_col_na && ($u === '' || $u === '-')) return 'N/A';
     if ($u === '' || $u === '-') return '-';
     return $u;
+}
+
+function isAssignedToUser($val, $username) {
+    if ($username === '') return false;
+    $tokens = array_filter(array_map('trim', explode(',', (string)$val)));
+    foreach ($tokens as $tok) {
+        $uname = trim(explode('/', $tok)[0]);
+        if (strcasecmp($uname, $username) === 0) return true;
+    }
+    return false;
+}
+
+function isUserTaskDone($val, $username) {
+    $tokens = array_filter(array_map('trim', explode(',', (string)$val)));
+    foreach ($tokens as $tok) {
+        $uname = trim(explode('/', $tok)[0]);
+        if (strcasecmp($uname, $username) === 0 && strpos($tok, '✓') !== false) return true;
+    }
+    return false;
+}
+
+function renderProcessTaskCell($val, $cls, $jid, $field, $current_user) {
+    global $emp_lookup;
+    $v = trim((string)$val);
+    if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0) {
+        return 'N/A';
+    }
+    if ($cls === 'bg-cell-unassigned') {
+        return '<button type="button" class="uq-assign-text-btn" '
+            . 'onclick="assignTask(' . (int)$jid . ', \'' . h($field) . '\')">'
+            . 'Assign</button>';
+    }
+    if ($cls === 'bg-cell-assigned') {
+        $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
+        $is_mine = isAssignedToUser($v, $current_user) && !isUserTaskDone($v, $current_user);
+        if ($is_mine && count($tokens) === 1) {
+            $uname = trim(explode('/', $tokens[0])[0]);
+            $disp_name = $emp_lookup[$uname] ?? $uname;
+            return '<div class="uq-inline-complete">'
+                . '<span class="uq-assignee-name">' . h($disp_name) . '</span>'
+                . '<input type="text" id="seq_' . h($field) . '_' . (int)$jid . '" class="form-control shadow-none" '
+                . 'placeholder="#" onkeydown="if(event.key===\'Enter\'){event.preventDefault();completeTask(' . (int)$jid . ',\'' . h($field) . '\');}">'
+                . '<button type="button" class="btn uq-tick-btn" '
+                . 'onclick="completeTask(' . (int)$jid . ', \'' . h($field) . '\')" title="Complete Task">✓</button>'
+                . '</div>';
+        }
+        return '<span class="fw-semibold text-white" style="font-size:11.5px;">' . renderUserVal($v) . '</span>';
+    }
+    return '<span class="text-white" style="font-size:11.5px; font-weight:700;">' . renderUserVal($v) . '</span>';
 }
 
 $search        = trim($_GET['search'] ?? '');
@@ -443,7 +588,7 @@ require 'header.php';
     .uq-image-page .uq-table tbody td:nth-child(7),
     .uq-image-page .uq-table td.col-path {
         width: 210px !important; min-width: 210px !important; max-width: 210px !important;
-        white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important; overflow: hidden !important;
+        white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
     }
     .uq-image-page .uq-table thead th:nth-child(8),
     .uq-image-page .uq-table tbody td:nth-child(8) { width: 150px !important; min-width: 150px !important; }
@@ -472,6 +617,22 @@ require 'header.php';
     .uq-image-page .uq-table tbody tr:hover td:nth-child(-n+4) {
         background-color: #f8fafc !important;
     }
+    .uq-image-page .uq-assign-text-btn {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        font-size: 0.78rem !important;
+        width: 100% !important;
+        padding: 4px 8px !important;
+        cursor: pointer !important;
+        text-align: center !important;
+    }
+    .uq-image-page .uq-assign-text-btn:hover {
+        text-decoration: underline !important;
+        color: #ffffff !important;
+    }
 </style>
 <div class="container-fluid px-4 py-3 uq-image-page">
     <div class="page-title-container">
@@ -485,6 +646,7 @@ require 'header.php';
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     <?php endif; ?>
+    <div id="ajaxAlertPlaceholder"></div>
 
     <!-- Summary Cards (Super Admin KPI Pattern) -->
     <div class="sys-kpi-grid">
@@ -611,10 +773,10 @@ require 'header.php';
                                     <td class="col-journal"><?= h($journal_disp) ?></td>
                                     <td class="col-article"><?= h($art_disp !== '' ? $art_disp : '-') ?></td>
                                     <td><?= $inst_disp !== '-' ? '<span class="uq-inst-chip">' . h($inst_disp) . '</span>' : '<span class="text-muted">-</span>' ?></td>
-                                    <td class="col-path"><?= h($path_disp) ?></td>
-                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderUserVal($row['_valImg']) ?></td>
-                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderUserVal($row['_valTbl']) ?></td>
-                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderUserVal($row['_valWp']) ?></td>
+                                    <td class="col-path" title="<?= h($path_disp) ?>"><?= h($path_disp) ?></td>
+                                    <td class="<?= h($row['_clsImg']) ?>" style="<?= getUserCellStyle($row['_clsImg']) ?>"><?= renderProcessTaskCell($row['_valImg'], $row['_clsImg'], (int)$row['job_id'], 'Image_user', $current_user) ?></td>
+                                    <td class="<?= h($row['_clsTbl']) ?>" style="<?= getUserCellStyle($row['_clsTbl']) ?>"><?= renderProcessTaskCell($row['_valTbl'], $row['_clsTbl'], (int)$row['job_id'], 'Table_user', $current_user) ?></td>
+                                    <td class="<?= h($row['_clsWp']) ?>" style="<?= getUserCellStyle($row['_clsWp']) ?>"><?= renderProcessTaskCell($row['_valWp'], $row['_clsWp'], (int)$row['job_id'], 'WPContent_user', $current_user) ?></td>
                                     <td class="col-datetime"><?= h($desp_disp) ?></td>
                                     <td class="col-remarks"><?= h($remarks_disp) ?></td>
                                     <td class="text-nowrap">
@@ -749,6 +911,55 @@ require 'header.php';
 </div>
 
 <script>
+function showAjaxAlert(msg, type) {
+    var box = document.getElementById('ajaxAlertPlaceholder');
+    if (!box) return;
+    box.innerHTML = '<div class="alert alert-' + type + ' alert-dismissible fade show py-2" role="alert">'
+        + msg + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+}
+
+function assignTask(jobId, field) {
+    var fd = new FormData();
+    fd.append('action', 'assign_to_me');
+    fd.append('job_id', jobId);
+    fd.append('field', field);
+    fetch('uq_xml_process.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                location.reload();
+            } else {
+                showAjaxAlert(res.error || 'Failed to assign task.', 'danger');
+            }
+        })
+        .catch(() => showAjaxAlert('Network error while assigning task.', 'danger'));
+}
+
+function completeTask(jobId, field) {
+    var inp = document.getElementById('seq_' + field + '_' + jobId);
+    var seqVal = inp ? inp.value.trim() : '';
+    if (!seqVal) {
+        showAjaxAlert('Please enter a value in the # box before completing.', 'danger');
+        if (inp) inp.focus();
+        return;
+    }
+    var fd = new FormData();
+    fd.append('action', 'complete_task');
+    fd.append('job_id', jobId);
+    fd.append('field', field);
+    fd.append('seq_number', seqVal);
+    fetch('uq_xml_process.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                location.reload();
+            } else {
+                showAjaxAlert(res.error || 'Failed to complete task.', 'danger');
+            }
+        })
+        .catch(() => showAjaxAlert('Network error while completing task.', 'danger'));
+}
+
 function setSingleSelect(selectId, rawVal) {
     var sel = document.getElementById(selectId);
     if (!sel) return;

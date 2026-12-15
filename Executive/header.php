@@ -657,7 +657,6 @@ if ($result && $row = $result->fetch_assoc()) {
                                 </a>
                                 <ul class="nav-subdropdown">
                                     <li><a href="uq_xml_process.php" class="<?= $currentPage === 'uq_xml_process.php' ? 'active' : '' ?>"><i class="fas fa-cogs"></i> UQ XML Process</a></li>
-                                    <li><a href="uq_xml_unassigned.php" class="<?= $currentPage === 'uq_xml_unassigned.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> UQ XML Unassigned</a></li>
                                 </ul>
                             </li>
                             <li>
