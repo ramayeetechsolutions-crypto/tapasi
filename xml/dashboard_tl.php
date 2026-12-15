@@ -2,7 +2,7 @@
 require 'db.php';
 session_start();
 
-$pageTitle = "Dashboard";
+$pageTitle = "UQ Dashboard";
 $currentPage = "dashboard";
 include 'header.php';
 
@@ -356,7 +356,7 @@ if ($uq_jobs_query) {
 <main class="main-content">
     
     <div class="page-title-container">
-        <h1><i class="fas fa-chart-line me-2"></i>Dashboard</h1>
+        <h1><i class="fas fa-chart-line me-2"></i>UQ Dashboard</h1>
     </div>
     <p class="page-description">Welcome back! <?php echo htmlspecialchars($current_user_name ?: $ename); ?></p>
 

@@ -935,8 +935,10 @@ if ($row = $result->fetch_assoc()) {
 <li>
     <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Reports</a>
     <ul class="nav-dropdown">
+    <?php if (empty($is_image_team)): ?>
     <li>
         <a href="client_report.php" class="<?= $currentPage === 'client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
+    <?php endif; ?>
          <li><a href="team_count_report.php" class="<?= $currentPage === 'team_count_report.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Team Report</a></li>
              <li class="nav-item">
         <a class="nav-link <?= $currentPage === 'CE_report.php' ? 'active' : '' ?>" href="CE_report.php">
@@ -1008,7 +1010,7 @@ if ($row = $result->fetch_assoc()) {
                 <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
             </a>
             <ul class="nav-subdropdown">
-                <li><a href="#"><i class="fas fa-cogs"></i> UQ AP Process</a></li>
+                <li><a href="uq_ap_process.php" class="<?= $currentPage === 'uq_ap_process.php' ? 'active' : '' ?>"><i class="fas fa-cogs"></i> UQ AP Process</a></li>
             </ul>
         </li>
         <li>
