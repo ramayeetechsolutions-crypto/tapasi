@@ -41,26 +41,17 @@ if ($emp_res) {
     }
 }
 
-// Fetch Image Team Members for Assignment Dropdown
+// Fetch Image Team Members for Assignment Dropdown (based on reporting_manager)
 $image_tms = [];
 $tm_sql = "SELECT em.employee_username, em.employee_name
            FROM employee_master em
-           LEFT JOIN team_master tm ON em.team_id = tm.team_id
            WHERE em.status = 'Active'
-             AND (
-                 LOWER(COALESCE(tm.team_name, '')) LIKE '%image%'
-                 OR TRIM(em.reporting_manager) = ?
-                 OR EXISTS (
-                     SELECT 1 FROM employee_master rm
-                     LEFT JOIN team_master rtm ON rm.team_id = rtm.team_id
-                     WHERE TRIM(rm.employee_name) = TRIM(em.reporting_manager)
-                       AND LOWER(COALESCE(rtm.team_name, '')) LIKE '%image%'
-                 )
-             )
+             AND (TRIM(em.reporting_manager) = ? OR TRIM(em.reporting_manager) = ?)
+             AND em.employee_username != ?
            ORDER BY em.employee_name ASC";
 $tm_stmt = $mysqli->prepare($tm_sql);
 if ($tm_stmt) {
-    $tm_stmt->bind_param("s", $current_user_name);
+    $tm_stmt->bind_param("sss", $current_user_name, $current_user, $current_user);
     $tm_stmt->execute();
     $tm_res = $tm_stmt->get_result();
     while ($tr = $tm_res->fetch_assoc()) {

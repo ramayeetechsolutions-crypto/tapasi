@@ -81,9 +81,12 @@ if (!empty($process)) {
     $employee_cond .= " AND (em.process LIKE '%$process%' OR em.process1 LIKE '%$process%')";
 }
 
-if (!empty($team_id)) {
+if (!empty($_GET['team_id'])) {
     $employee_cond .= " AND em.team_id = " . (int)$team_id;
 }
+$safe_tl_name = $mysqli->real_escape_string($current_user_name);
+$safe_tl_user = $mysqli->real_escape_string($current_user);
+$tl_scope_cond = "(TRIM(em.reporting_manager) = '$safe_tl_name' OR TRIM(em.reporting_manager) = '$safe_tl_user') AND em.employee_username != '$safe_tl_user'";
 
 if (!empty($week_number)) {
     $count_cond .= " AND wc.week_number = " . (int)$week_number;
@@ -95,7 +98,7 @@ $employees_sql = "SELECT em.employee_id, em.employee_name,em.employee_username, 
                   FROM employee_master em
                   LEFT JOIN team_master t ON em.team_id = t.team_id
                   LEFT JOIN designation_master d ON em.designation_id = d.designation_id
-                  WHERE reporting_manager='$current_user_name' AND $employee_cond
+                  WHERE $tl_scope_cond AND $employee_cond
                   ORDER BY em.employee_id";
 
 $employees_result = $mysqli->query($employees_sql);

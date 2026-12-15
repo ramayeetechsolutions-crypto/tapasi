@@ -266,14 +266,19 @@ if ($teams_res) {
 // Fetch Employees for Filter Dropdown (all active team members, excluding TL)
 $all_emp_filter_list = [];
 $safe_tl_uname = $mysqli->real_escape_string($current_username);
-$team_scope_cond = "(
-    em.reporting_manager LIKE '%Bragadeeshwaran%'
-    OR em.reporting_manager LIKE '%Jayachandran%'
-    OR em.employee_username IN ('TPS005', 'TPS032')
-    OR em.employee_name LIKE '%Dhanalakshmi%'
-    OR em.employee_name LIKE '%Manjuparkavi%'
-    " . (!empty($team_leader_team) ? "OR em.team_id = " . (int)$team_leader_team : "") . "
-) AND em.employee_username != '{$safe_tl_uname}' AND em.employee_username != 'TPS002' AND em.employee_name NOT LIKE '%Bragadeeshwaran%'";
+$safe_tl_name = $mysqli->real_escape_string($team_leader_name);
+if (stripos((string)$team_leader_team_name, 'image') !== false) {
+    $team_scope_cond = "(TRIM(em.reporting_manager) = '{$safe_tl_name}' OR TRIM(em.reporting_manager) = '{$safe_tl_uname}') AND em.employee_username != '{$safe_tl_uname}'";
+} else {
+    $team_scope_cond = "(
+        em.reporting_manager LIKE '%Bragadeeshwaran%'
+        OR em.reporting_manager LIKE '%Jayachandran%'
+        OR em.employee_username IN ('TPS005', 'TPS032')
+        OR em.employee_name LIKE '%Dhanalakshmi%'
+        OR em.employee_name LIKE '%Manjuparkavi%'
+        " . (!empty($team_leader_team) ? "OR em.team_id = " . (int)$team_leader_team : "") . "
+    ) AND em.employee_username != '{$safe_tl_uname}' AND em.employee_username != 'TPS002' AND em.employee_name NOT LIKE '%Bragadeeshwaran%'";
+}
 
 $emp_filter_sql = "SELECT employee_id, employee_name, employee_username FROM employee_master em WHERE em.status = 'Active' AND {$team_scope_cond} ORDER BY em.employee_name ASC";
 $all_emp_filter_res = $mysqli->query($emp_filter_sql);

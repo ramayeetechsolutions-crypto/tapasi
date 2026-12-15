@@ -352,10 +352,9 @@ LEFT JOIN
 WHERE 
     (
         e.reporting_manager = '$sess_name' 
-        OR e.reporting_manager = '$sess_user' 
-        OR e.employee_username = '$sess_user' 
-        OR e.employee_name = '$sess_name'
-    )";
+        OR e.reporting_manager = '$sess_user'
+    )
+    AND e.employee_username != '$sess_user'";
         
 $cond=[];$params=[];$types='';
 
