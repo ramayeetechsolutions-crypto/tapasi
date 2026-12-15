@@ -1434,9 +1434,6 @@ renderUqAssignAssets();
                         <small class="text-muted">
                             <i class="fas fa-list me-1"></i> Showing <?= $qc_result->num_rows ?> ready job(s)
                         </small>
-                        <small class="text-muted">
-                            Reporting Manager: <strong><?= h($effective_manager) ?></strong>
-                        </small>
                     </div>
                 </div>
             </div>

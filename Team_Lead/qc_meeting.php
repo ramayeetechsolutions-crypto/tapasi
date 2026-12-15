@@ -1635,8 +1635,8 @@ if (!empty($team_data)) {
                         <th>Process</th>
                         <th>Target</th>
                         <th>Production</th>
-                        <th>Points</th>
                         <th>Extra Points</th>
+                        <th>Points</th>
                         <th>Total Points</th>
                         <th>Internal Error</th>
                         <th>Error Points</th>
@@ -1673,7 +1673,6 @@ if (!empty($team_data)) {
                                     <td><span class="badge bg-light text-dark border"><?= h($proc['process']) ?></span></td>
                                     <td class="text-danger-fw"><?= h($proc['target']) ?></td>
                                     <td><?= h($proc['production']) ?></td>
-                                    <td class="fw-bold text-success"><?= number_format((float)$proc['prod_points'], 2, '.', '') ?></td>
                                     <td>
                                         <input type="number" step="0.01" min="0"
                                                class="inline-edit-input main-extra-points-input"
@@ -1684,13 +1683,14 @@ if (!empty($team_data)) {
                                                onchange="onExtraPointsChange(this)"
                                                oninput="onExtraPointsInput(this)">
                                     </td>
-                                    <td class="fw-bold text-dark main-row-total-points"
+                                    <td class="fw-bold text-success main-row-points"
                                         data-emp-id="<?= $emp_id_safe ?>"
                                         data-process="<?= h($proc['process']) ?>">
                                         <?= number_format((float)$proc['total_points'], 2, '.', '') ?>
                                     </td>
 
                                     <?php if ($p_idx === 0): ?>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-dark" id="main_total_points_<?= $emp_id_safe ?>"><?= number_format((float)$emp['sum_main_total_points'], 2, '.', '') ?></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['internal_errors'] > 0 ? 'background-color: #ffc000 !important; color: #000000 !important;' : '' ?>"><?= (int)$emp['internal_errors'] ?></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold text-danger"><?= (int)$emp['internal_err_points'] ?></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-bold" style="<?= $emp['external_errors'] > 0 ? 'background-color: #ff0000 !important; color: #ffffff !important;' : '' ?>"><?= (int)$emp['external_errors'] ?></td>
@@ -1995,10 +1995,12 @@ if (!empty($team_data)) {
             sumMainTotalPoints += rowTotal;
 
             const proc = inp.getAttribute('data-process');
-            const totalCell = document.querySelector('.main-row-total-points[data-emp-id="' + CSS.escape(empId) + '"][data-process="' + CSS.escape(proc) + '"]');
-            if (totalCell) totalCell.textContent = rowTotal.toFixed(2);
+            const ptsCell = document.querySelector('.main-row-points[data-emp-id="' + CSS.escape(empId) + '"][data-process="' + CSS.escape(proc) + '"]');
+            if (ptsCell) ptsCell.textContent = rowTotal.toFixed(2);
         });
         sumMainTotalPoints = round2(sumMainTotalPoints);
+        const mainTotalEl = document.getElementById('main_total_points_' + empId);
+        if (mainTotalEl) mainTotalEl.textContent = sumMainTotalPoints.toFixed(2);
 
         const sbTotalInput = document.getElementById('sb_total_' + empId);
         const sbTotalPoints = sbTotalInput ? (parseFloat(sbTotalInput.value) || 0) : (parseFloat(empObj.small_box_total_points) || 0);

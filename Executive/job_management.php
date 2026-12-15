@@ -690,10 +690,15 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
     min-width: 48px;
     text-align: center;
 }
-#jobTable th:nth-child(16), #jobTable td:nth-child(16) {
+#jobTable th:nth-child(16) {
     min-width: 115px;
     white-space: nowrap !important;
     text-align: center;
+}
+#jobTable td:nth-child(16) {
+    min-width: 115px;
+    white-space: nowrap !important;
+    text-align: left !important;
 }
 #jobTable th:nth-child(17), #jobTable td:nth-child(17) {
     min-width: 72px;
@@ -711,9 +716,11 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
 }
 #jobTable th:nth-child(5), #jobTable td:nth-child(5),
 #jobTable th:nth-child(6), #jobTable td:nth-child(6) {
-    max-width: 90px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 175px;
+    max-width: 240px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 #jobTable th:nth-child(7), #jobTable td:nth-child(7),
 #jobTable th:nth-child(8), #jobTable td:nth-child(8),
@@ -788,7 +795,8 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
     box-shadow: inset 0 0 0 9999px #198754 !important;
     color: #ffffff !important;
     font-weight: 700 !important;
-    text-align: center !important;
+    text-align: left !important;
+    padding-left: 6px !important;
 }
 
 /* Stage columns (CE, LE, TS, QC): full cell fill for Completed (green) and In Progress (orange) */
