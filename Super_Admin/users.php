@@ -548,7 +548,7 @@ require 'header.php';
                 <!-- KPI Summary Row -->
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
-                        <div class="usr-kpi-card" style="border-left: 4px solid #1d4ed8;">
+                        <div class="usr-kpi-card" style="border-left: 4px solid #1d4ed8; background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);">
                             <div class="usr-kpi-icon" style="background: #eff6ff; color: #1d4ed8;">
                                 <i class="fas fa-users"></i>
                             </div>
@@ -559,7 +559,7 @@ require 'header.php';
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="usr-kpi-card" style="border-left: 4px solid #059669;">
+                        <div class="usr-kpi-card" style="border-left: 4px solid #059669; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);">
                             <div class="usr-kpi-icon" style="background: #ecfdf5; color: #059669;">
                                 <i class="fas fa-id-card"></i>
                             </div>
@@ -570,7 +570,7 @@ require 'header.php';
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="usr-kpi-card" style="border-left: 4px solid #6d28d9;">
+                        <div class="usr-kpi-card" style="border-left: 4px solid #6d28d9; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);">
                             <div class="usr-kpi-icon" style="background: #f5f3ff; color: #6d28d9;">
                                 <i class="fas fa-user-shield"></i>
                             </div>

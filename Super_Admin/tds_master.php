@@ -371,7 +371,7 @@ unset($_SESSION['form_data']);
             margin-bottom: 18px;
         }
         .tds-kpi-card {
-            background: #ffffff;
+            background: var(--card-bg, #ffffff);
             border: 1px solid #e2e8f0;
             border-left: 4px solid var(--accent, #4361ee);
             border-radius: 12px;
@@ -730,28 +730,28 @@ unset($_SESSION['form_data']);
 
         <!-- KPI Summary Strip -->
         <div class="tds-kpi-grid">
-            <div class="tds-kpi-card" style="--accent: #4361ee; --icon-bg: #eef2ff;">
+            <div class="tds-kpi-card" style="--accent: #4361ee; --icon-bg: #e0e7ff; --card-bg: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);">
                 <div class="tds-kpi-icon"><i class="fas fa-users"></i></div>
                 <div>
                     <div class="tds-kpi-label">Total Members</div>
                     <div class="tds-kpi-value"><?= number_format($total_members) ?></div>
                 </div>
             </div>
-            <div class="tds-kpi-card" style="--accent: #10b981; --icon-bg: #dcfce7;">
+            <div class="tds-kpi-card" style="--accent: #10b981; --icon-bg: #d1fae5; --card-bg: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);">
                 <div class="tds-kpi-icon"><i class="fas fa-rupee-sign"></i></div>
                 <div>
                     <div class="tds-kpi-label">Total Salary</div>
                     <div class="tds-kpi-value">₹<?= number_format($total_salary, 2) ?></div>
                 </div>
             </div>
-            <div class="tds-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2;">
+            <div class="tds-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2; --card-bg: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);">
                 <div class="tds-kpi-icon"><i class="fas fa-percent"></i></div>
                 <div>
                     <div class="tds-kpi-label">Total TDS</div>
                     <div class="tds-kpi-value">₹<?= number_format($total_tds, 2) ?></div>
                 </div>
             </div>
-            <div class="tds-kpi-card" style="--accent: #0ea5e9; --icon-bg: #e0f2fe;">
+            <div class="tds-kpi-card" style="--accent: #0ea5e9; --icon-bg: #cffafe; --card-bg: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);">
                 <div class="tds-kpi-icon"><i class="fas fa-wallet"></i></div>
                 <div>
                     <div class="tds-kpi-label">Net Amount</div>

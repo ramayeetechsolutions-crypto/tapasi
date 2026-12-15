@@ -115,7 +115,7 @@ require 'header.php';
             margin-bottom: 18px;
         }
         .pm-kpi-card {
-            background: #ffffff;
+            background: var(--card-bg, #ffffff);
             border: 1px solid #e2e8f0;
             border-left: 4px solid var(--accent, #4361ee);
             border-radius: 12px;
@@ -403,21 +403,21 @@ require 'header.php';
 
         <!-- KPI Summary Row -->
         <div class="pm-kpi-grid">
-            <div class="pm-kpi-card" style="--accent: #4361ee; --icon-bg: #eef2ff;">
+            <div class="pm-kpi-card" style="--accent: #4361ee; --icon-bg: #e0e7ff; --card-bg: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);">
                 <div class="pm-kpi-icon"><i class="fas fa-cogs"></i></div>
                 <div>
                     <div class="pm-kpi-label">Total Processes</div>
                     <div class="pm-kpi-value"><?= $total_processes ?></div>
                 </div>
             </div>
-            <div class="pm-kpi-card" style="--accent: #10b981; --icon-bg: #dcfce7;">
+            <div class="pm-kpi-card" style="--accent: #10b981; --icon-bg: #d1fae5; --card-bg: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);">
                 <div class="pm-kpi-icon"><i class="fas fa-check-circle"></i></div>
                 <div>
                     <div class="pm-kpi-label">Active Processes</div>
                     <div class="pm-kpi-value"><?= $active_processes ?></div>
                 </div>
             </div>
-            <div class="pm-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2;">
+            <div class="pm-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2; --card-bg: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);">
                 <div class="pm-kpi-icon"><i class="fas fa-pause-circle"></i></div>
                 <div>
                     <div class="pm-kpi-label">Inactive Processes</div>
