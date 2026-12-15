@@ -13,26 +13,32 @@ if (session_status() === PHP_SESSION_NONE) {
 $employee_username = $_SESSION['username'] ?? '';
 $employee_id = $_SESSION['uid'] ?? 0;
 
-// --- 1. HANDLE FORM SUBMISSION (APPLY OT/PERMISSION) ---
+// --- 1. HANDLE FORM SUBMISSION (APPLY LEAVE / OT / PERMISSION) ---
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['submit_ot_request'])) {
     
-    $request_type = $mysqli->real_escape_string($_POST['request_type']); // New Dropdown Field
-    $ot_date = $_POST['ot_date'];
-    $start_time = $_POST['start_time'];
-    $end_time = $_POST['end_time'];
-    $total_hours = !empty($_POST['total_hours']) ? $_POST['total_hours'] : 0; // Manual entry now
-    $article = !empty($_POST['article']) ? $_POST['article'] : '';
-    $count = !empty($_POST['count']) ? $_POST['count'] : '0';
-    $reason = $mysqli->real_escape_string($_POST['reason']);
+    $request_type = trim($_POST['request_type'] ?? '');
+    $ot_date = trim($_POST['ot_date'] ?? date('Y-m-d'));
+    $to_date = ($request_type === 'Leave' && !empty($_POST['to_date'])) ? trim($_POST['to_date']) : $ot_date;
+    $start_time = ($request_type !== 'Leave' && !empty($_POST['start_time'])) ? trim($_POST['start_time']) : null;
+    $end_time = ($request_type !== 'Leave' && !empty($_POST['end_time'])) ? trim($_POST['end_time']) : null;
+    $total_hours = ($request_type !== 'Leave' && !empty($_POST['total_hours'])) ? (float)$_POST['total_hours'] : 0;
+    $article = ($request_type !== 'Leave') ? trim($_POST['article'] ?? '') : '';
+    $count = ($request_type !== 'Leave' && !empty($_POST['count'])) ? (int)$_POST['count'] : 0;
+    $reason = trim($_POST['reason'] ?? '');
+    $employee_process = ($request_type !== 'Leave') ? trim($_POST['process'] ?? '') : 'N/A';
+    if ($employee_process === '') $employee_process = 'N/A';
 
-    $employee_process = $mysqli->real_escape_string($_POST['process']); 
-
-    $sql = "INSERT INTO leave_applications (employee_username, request_type, from_date, to_date, start_time, end_time, total_hours, process, article, count, reason, status) 
-            VALUES ('$employee_username', '$request_type', '$ot_date', '$ot_date', '$start_time', '$end_time', '$total_hours', '$employee_process', '$article', '$count', '$reason', 'Pending')";
-
-    if ($mysqli->query($sql)) {
-        $msg = "Request submitted successfully!";
-        $msg_type = "success";
+    $stmt = $mysqli->prepare("INSERT INTO leave_applications (employee_username, request_type, from_date, to_date, start_time, end_time, total_hours, process, article, count, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')");
+    if ($stmt) {
+        $stmt->bind_param("ssssssdssis", $employee_username, $request_type, $ot_date, $to_date, $start_time, $end_time, $total_hours, $employee_process, $article, $count, $reason);
+        if ($stmt->execute()) {
+            $msg = "Request submitted successfully!";
+            $msg_type = "success";
+        } else {
+            $msg = "Error: " . $stmt->error;
+            $msg_type = "danger";
+        }
+        $stmt->close();
     } else {
         $msg = "Error: " . $mysqli->error;
         $msg_type = "danger";
@@ -93,7 +99,7 @@ function getOTCredits($mysqli, $employee_username) {
     return $available > 0 ? round($available, 2) : 0;
 }
 
-$pageTitle = "My OT & Permissions";
+$pageTitle = "My Leave, OT & Permissions";
 include 'header.php'; 
 ?>
 
@@ -225,6 +231,14 @@ include 'header.php';
     .status-Rejected { background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
     
     /* Type Badges */
+    .type-Leave {
+        background-color: #0d6efd;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+    }
     .type-OT_Claim { 
         background-color: #6f42c1; 
         color: white;
@@ -296,7 +310,7 @@ include 'header.php';
         <div class="page-title-container">
             <div>
                 <h1 class="mb-0">
-                    <i class="fas fa-clock"></i> My OT & Permissions
+                    <i class="fas fa-clock"></i> My Leave, OT &amp; Permissions
                 </h1>
                 <p class="mb-0 text-white-50 small mt-1">Submit and track your requests. Manage your OT credits.</p>
             </div>
@@ -328,7 +342,9 @@ include 'header.php';
         // Filter Handling (Type & Status) matching OT Approvals
         $type_filter = $_GET['type'] ?? 'all';
         $type_condition = "";
-        if ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
+        if ($type_filter == 'Leave' || $type_filter == 'leave') {
+            $type_condition = " AND la.request_type = 'Leave'";
+        } elseif ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
             $type_condition = " AND la.request_type = 'OT_Claim'";
         } elseif ($type_filter == 'Permission' || $type_filter == 'permission') {
             $type_condition = " AND la.request_type = 'Permission'";
@@ -361,6 +377,7 @@ include 'header.php';
                             <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
                             <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 125px;" onchange="this.form.submit()">
                                 <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
+                                <option value="Leave" <?= ($type_filter == 'Leave' || $type_filter == 'leave') ? 'selected' : '' ?>>Leave</option>
                                 <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                                 <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
                             </select>
@@ -428,7 +445,7 @@ include 'header.php';
                           FROM leave_applications la
                           LEFT JOIN process_master pm ON la.process = pm.process_id
                           WHERE la.employee_username = '$employee_username' 
-                          AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission') 
+                          AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission') 
                           $status_condition
                           $type_condition $month_condition
                           ORDER BY la.from_date DESC";
@@ -500,7 +517,7 @@ include 'header.php';
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fw-bold text-primary">Submit OT / Permission Request</h5>
+                <h5 class="modal-title fw-bold text-primary">Submit Leave / OT / Permission Request</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="">
@@ -510,8 +527,9 @@ include 'header.php';
                         <!-- Request Type Dropdown -->
                         <div class="col-md-12">
                             <label class="form-label fw-bold">Request Type <span class="text-danger">*</span></label>
-                            <select name="request_type" class="form-select" required>
+                            <select name="request_type" id="request_type" class="form-select" required>
                                 <option value="">-- Select Type --</option>
+                                <option value="Leave">Leave</option>
                                 <option value="OT_Claim">OT Claim</option>
                                 <option value="Permission">Permission</option>
                             </select>
@@ -524,9 +542,9 @@ include 'header.php';
                         </div>
                         
                         <!-- Process Dropdown -->
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="processGroup">
                             <label class="form-label fw-bold">Process <span class="text-danger">*</span></label>
-                            <select name="process" class="form-select" required>
+                            <select name="process" id="processSelect" class="form-select" required>
                                 <option value="">-- Select Process --</option>
                                 <?php foreach($all_processes as $proc): ?>
                                     <option value="<?= $proc['process_id'] ?>" 
@@ -540,18 +558,24 @@ include 'header.php';
                         
                         <!-- Request Date -->
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Date <span class="text-danger">*</span></label>
-                            <input type="date" name="ot_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+                            <label class="form-label fw-bold" id="dateLabel">Date <span class="text-danger">*</span></label>
+                            <input type="date" name="ot_date" id="ot_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+                        </div>
+
+                        <!-- To Date (shown for Leave) -->
+                        <div class="col-md-6 d-none" id="toDateGroup">
+                            <label class="form-label fw-bold">To Date <span class="text-danger">*</span></label>
+                            <input type="date" name="to_date" id="to_date" class="form-control" value="<?= date('Y-m-d') ?>">
                         </div>
                         
                         <!-- Article -->
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="articleGroup">
                             <label class="form-label fw-bold">Article</label>
                             <input type="text" name="article" class="form-control" placeholder="e.g., Article number or name">
                         </div>
                         
                         <!-- Time Section -->
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="startTimeGroup">
                             <label class="form-label fw-bold">Start Time <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <input type="time" name="start_time" id="start_time" class="form-control" required>
@@ -559,7 +583,7 @@ include 'header.php';
                             </div>
                         </div>
                         
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="endTimeGroup">
                             <label class="form-label fw-bold">End Time <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <input type="time" name="end_time" id="end_time" class="form-control" required>
@@ -568,7 +592,7 @@ include 'header.php';
                         </div>
                         
                         <!-- Manual Hours Entry -->
-                        <div class="col-md-4">
+                        <div class="col-md-4" id="hoursGroup">
                             <label class="form-label fw-bold">Total Hours</label>
                             <div class="input-group">
                                 <input type="number" name="total_hours" id="total_hours" class="form-control" step="0.01" min="0" placeholder="e.g., 2.5">
@@ -578,7 +602,7 @@ include 'header.php';
                         </div>
                         
                         <!-- Count -->
-                        <div class="col-md-4">
+                        <div class="col-md-4" id="countGroup">
                             <label class="form-label fw-bold">Count</label>
                             <div class="input-group">
                                 <input type="number" name="count" class="form-control" placeholder="e.g., 1000" min="0">
@@ -617,12 +641,61 @@ include 'header.php';
 <!-- Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    window.onload = function() {
-        // Set max date to today
+    window.addEventListener('DOMContentLoaded', function() {
         const today = new Date().toISOString().split('T')[0];
-        const dateInput = document.querySelector('input[name="ot_date"]');
-        if(dateInput) { dateInput.setAttribute('max', today); }
-    }
+        const reqType = document.getElementById('request_type');
+        const otDate = document.getElementById('ot_date');
+        const toDate = document.getElementById('to_date');
+        const toDateGroup = document.getElementById('toDateGroup');
+        const dateLabel = document.getElementById('dateLabel');
+        const processGroup = document.getElementById('processGroup');
+        const processSelect = document.getElementById('processSelect');
+        const startTime = document.getElementById('start_time');
+        const endTime = document.getElementById('end_time');
+        const startTimeGroup = document.getElementById('startTimeGroup');
+        const endTimeGroup = document.getElementById('endTimeGroup');
+        const articleGroup = document.getElementById('articleGroup');
+        const hoursGroup = document.getElementById('hoursGroup');
+        const countGroup = document.getElementById('countGroup');
+
+        function toggleRequestFields() {
+            const isLeave = reqType && reqType.value === 'Leave';
+            if (isLeave) {
+                if (otDate) otDate.removeAttribute('max');
+                if (toDateGroup) toDateGroup.classList.remove('d-none');
+                if (toDate) toDate.required = true;
+                if (dateLabel) dateLabel.innerHTML = 'From Date <span class="text-danger">*</span>';
+                if (processSelect) processSelect.required = false;
+                if (processGroup) processGroup.classList.add('d-none');
+                if (startTime) startTime.required = false;
+                if (endTime) endTime.required = false;
+                if (startTimeGroup) startTimeGroup.classList.add('d-none');
+                if (endTimeGroup) endTimeGroup.classList.add('d-none');
+                if (articleGroup) articleGroup.classList.add('d-none');
+                if (hoursGroup) hoursGroup.classList.add('d-none');
+                if (countGroup) countGroup.classList.add('d-none');
+            } else {
+                if (otDate) otDate.setAttribute('max', today);
+                if (toDateGroup) toDateGroup.classList.add('d-none');
+                if (toDate) toDate.required = false;
+                if (dateLabel) dateLabel.innerHTML = 'Date <span class="text-danger">*</span>';
+                if (processSelect) processSelect.required = true;
+                if (processGroup) processGroup.classList.remove('d-none');
+                if (startTime) startTime.required = true;
+                if (endTime) endTime.required = true;
+                if (startTimeGroup) startTimeGroup.classList.remove('d-none');
+                if (endTimeGroup) endTimeGroup.classList.remove('d-none');
+                if (articleGroup) articleGroup.classList.remove('d-none');
+                if (hoursGroup) hoursGroup.classList.remove('d-none');
+                if (countGroup) countGroup.classList.remove('d-none');
+            }
+        }
+
+        if (reqType) {
+            reqType.addEventListener('change', toggleRequestFields);
+            toggleRequestFields();
+        }
+    });
 
     // Function to calculate time difference
     function calculateTotalHours(startInputId, endInputId, totalInputId) {

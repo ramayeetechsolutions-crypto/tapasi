@@ -201,12 +201,25 @@ if ($teams_result && $teams_result->num_rows > 0) {
     }
 }
 
-// Get active team leaders with their team_id for Reporting Manager dropdown
-$team_leaders_result = $mysqli->query("SELECT employee_name, team_id FROM employee_master WHERE user_role_id = 3 AND status = 'Active' ORDER BY employee_name");
-$team_leaders_list = [];
+// Get active Super Admins & Team Leaders with their team_id for Reporting Manager dropdown
+$team_leaders_result = $mysqli->query("
+    SELECT CONVERT(employee_name USING utf8mb4) COLLATE utf8mb4_unicode_ci AS employee_name, team_id FROM employee_master WHERE user_role_id IN (2, 3) AND status = 'Active'
+    UNION
+    SELECT CONVERT(COALESCE(NULLIF(e.employee_name, ''), u.username) USING utf8mb4) COLLATE utf8mb4_unicode_ci AS employee_name, COALESCE(e.team_id, 12) AS team_id
+    FROM users u
+    LEFT JOIN employee_master e ON u.username = e.employee_username
+    WHERE u.role_id = 2
+    ORDER BY employee_name
+");
+$team_leaders_list = [['employee_name' => 'Super Admin', 'team_id' => 12]];
+$seen_managers = ['super admin' => true];
 if ($team_leaders_result && $team_leaders_result->num_rows > 0) {
     while ($tl = $team_leaders_result->fetch_assoc()) {
-        $team_leaders_list[] = $tl;
+        $mgr_key = strtolower(trim((string)($tl['employee_name'] ?? '')));
+        if ($mgr_key !== '' && !isset($seen_managers[$mgr_key])) {
+            $seen_managers[$mgr_key] = true;
+            $team_leaders_list[] = $tl;
+        }
     }
 }
 
@@ -833,7 +846,7 @@ require 'header.php';
                             <div class="col-md-6">
                                 <label for="create_reporting_manager" class="form-label fw-semibold">Reporting Manager <span class="text-danger">*</span></label>
                                 <select class="form-select" id="create_reporting_manager" name="reporting_manager" required>
-                                    <option value="" data-teamid="">Select Team Leader</option>
+                                    <option value="" data-teamid="">Select Reporting Manager</option>
                                     <?php foreach ($team_leaders_list as $tl): ?>
                                         <option value="<?php echo htmlspecialchars($tl['employee_name']); ?>" data-teamid="<?php echo (int)($tl['team_id'] ?? 0); ?>">
                                             <?php echo htmlspecialchars($tl['employee_name']); ?>
@@ -921,7 +934,7 @@ require 'header.php';
                             <div class="col-md-6">
                                 <label for="edit_reporting_manager" class="form-label fw-semibold">Reporting Manager</label>
                                 <select class="form-select" id="edit_reporting_manager" name="reporting_manager">
-                                    <option value="" data-teamid="">Select Team Leader</option>
+                                    <option value="" data-teamid="">Select Reporting Manager</option>
                                     <?php foreach ($team_leaders_list as $tl): ?>
                                         <option value="<?php echo htmlspecialchars($tl['employee_name']); ?>" data-teamid="<?php echo (int)($tl['team_id'] ?? 0); ?>">
                                             <?php echo htmlspecialchars($tl['employee_name']); ?>

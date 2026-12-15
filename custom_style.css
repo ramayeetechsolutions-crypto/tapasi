@@ -6447,8 +6447,18 @@ html body table td.col-due-date {
     min-width: 112px !important;
     white-space: nowrap !important;
     font-variant-numeric: tabular-nums !important;
+}
+
+html body table td.col-date,
+html body table td.col-due-date {
     font-weight: 500 !important;
     color: #334155 !important;
+}
+
+html body table thead th.col-date,
+html body table thead th.col-due-date,
+html body table thead th.col-datetime {
+    color: #ffffff !important;
 }
 
 html body table th.col-datetime,

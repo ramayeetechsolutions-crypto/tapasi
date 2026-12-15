@@ -37,52 +37,57 @@ function getOTCredits($mysqli, $employee_username) {
     return $available > 0 ? round($available, 2) : 0;
 }
 
-// --- 1. HANDLE FORM SUBMISSION (APPLY OT/PERMISSION) ---
+// --- 1. HANDLE FORM SUBMISSION (APPLY LEAVE / OT / PERMISSION) ---
 if (($_SERVER['REQUEST_METHOD'] ?? '') == 'POST' && isset($_POST['submit_ot_request'])) {
     
-    $request_type = $mysqli->real_escape_string($_POST['request_type']);
-    $ot_date = $_POST['ot_date'];
-    $start_time = $_POST['start_time'];
-    $end_time = $_POST['end_time'];
-    $total_hours = !empty($_POST['total_hours']) ? $_POST['total_hours'] : 0;
-    $reason = $mysqli->real_escape_string($_POST['reason']);
+    $request_type = trim($_POST['request_type'] ?? '');
+    $ot_date = trim($_POST['ot_date'] ?? date('Y-m-d'));
+    $to_date = ($request_type === 'Leave' && !empty($_POST['to_date'])) ? trim($_POST['to_date']) : $ot_date;
+    $start_time = ($request_type !== 'Leave' && !empty($_POST['start_time'])) ? trim($_POST['start_time']) : null;
+    $end_time = ($request_type !== 'Leave' && !empty($_POST['end_time'])) ? trim($_POST['end_time']) : null;
+    $total_hours = ($request_type !== 'Leave' && !empty($_POST['total_hours'])) ? (float)$_POST['total_hours'] : 0;
+    $reason = trim($_POST['reason'] ?? '');
 
-    $sql = "INSERT INTO leave_applications (employee_username, request_type, from_date, to_date, start_time, end_time, total_hours, process, article, count, reason, status) 
-            VALUES ('$employee_username', '$request_type', '$ot_date', '$ot_date', '$start_time', '$end_time', '$total_hours', '', '', '0', '$reason', 'Pending')";
-
-    if ($mysqli->query($sql)) {
-        $msg = "Request submitted successfully! Sent to Super Admin for approval.";
-        $msg_type = "success";
+    $stmt = $mysqli->prepare("INSERT INTO leave_applications (employee_username, request_type, from_date, to_date, start_time, end_time, total_hours, process, article, count, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, '', '', 0, ?, 'Pending')");
+    if ($stmt) {
+        $stmt->bind_param("ssssssds", $employee_username, $request_type, $ot_date, $to_date, $start_time, $end_time, $total_hours, $reason);
+        if ($stmt->execute()) {
+            $msg = "Request submitted successfully! Sent to Super Admin for approval.";
+            $msg_type = "success";
+        } else {
+            $msg = "Error: " . $stmt->error;
+            $msg_type = "danger";
+        }
+        $stmt->close();
     } else {
         $msg = "Error: " . $mysqli->error;
         $msg_type = "danger";
     }
 }
 
-// --- 1.1 HANDLE FORM SUBMISSION (UPDATE OT/PERMISSION) ---
+// --- 1.1 HANDLE FORM SUBMISSION (UPDATE LEAVE / OT / PERMISSION) ---
 if (($_SERVER['REQUEST_METHOD'] ?? '') == 'POST' && isset($_POST['update_ot_request'])) {
     
     $request_id = (int)$_POST['request_id']; 
-    $request_type = $mysqli->real_escape_string($_POST['request_type']);
-    $ot_date = $_POST['ot_date'];
-    $start_time = $_POST['start_time'];
-    $end_time = $_POST['end_time'];
-    $total_hours = !empty($_POST['total_hours']) ? $_POST['total_hours'] : 0;
-    $reason = $mysqli->real_escape_string($_POST['reason']);
+    $request_type = trim($_POST['request_type'] ?? '');
+    $ot_date = trim($_POST['ot_date'] ?? date('Y-m-d'));
+    $to_date = ($request_type === 'Leave' && !empty($_POST['to_date'])) ? trim($_POST['to_date']) : $ot_date;
+    $start_time = ($request_type !== 'Leave' && !empty($_POST['start_time'])) ? trim($_POST['start_time']) : null;
+    $end_time = ($request_type !== 'Leave' && !empty($_POST['end_time'])) ? trim($_POST['end_time']) : null;
+    $total_hours = ($request_type !== 'Leave' && !empty($_POST['total_hours'])) ? (float)$_POST['total_hours'] : 0;
+    $reason = trim($_POST['reason'] ?? '');
 
-    $update_sql = "UPDATE leave_applications SET 
-                   request_type = '$request_type', 
-                   from_date = '$ot_date', 
-                   to_date = '$ot_date', 
-                   start_time = '$start_time', 
-                   end_time = '$end_time', 
-                   total_hours = '$total_hours', 
-                   reason = '$reason' 
-                   WHERE id = '$request_id' AND employee_username = '$employee_username' AND status = 'Pending'";
-
-    if ($mysqli->query($update_sql)) {
-        $msg = "Request updated successfully!";
-        $msg_type = "success";
+    $u_stmt = $mysqli->prepare("UPDATE leave_applications SET request_type = ?, from_date = ?, to_date = ?, start_time = ?, end_time = ?, total_hours = ?, reason = ? WHERE id = ? AND employee_username = ? AND status = 'Pending'");
+    if ($u_stmt) {
+        $u_stmt->bind_param("sssssdsis", $request_type, $ot_date, $to_date, $start_time, $end_time, $total_hours, $reason, $request_id, $employee_username);
+        if ($u_stmt->execute()) {
+            $msg = "Request updated successfully!";
+            $msg_type = "success";
+        } else {
+            $msg = "Error updating: " . $u_stmt->error;
+            $msg_type = "danger";
+        }
+        $u_stmt->close();
     } else {
         $msg = "Error updating: " . $mysqli->error;
         $msg_type = "danger";
@@ -115,7 +120,7 @@ if ($process_result && $process_result->num_rows > 0) {
     }
 }
 
-$pageTitle = "My OT & Permissions";
+$pageTitle = "My Leave, OT & Permissions";
 $currentPage = "employee_leave.php";
 include 'header.php'; 
 ?>
@@ -252,6 +257,14 @@ include 'header.php';
     .status-Approved { background-color: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; }
     .status-Rejected { background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
     
+    .type-Leave {
+        background-color: #0d6efd;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+    }
     .type-OT_Claim { 
         background-color: #6f42c1; 
         color: white;
@@ -309,7 +322,7 @@ include 'header.php';
         <div class="page-title-container">
             <div>
                 <h1 class="mb-0">
-                    <i class="fas fa-clock"></i> My OT & Permissions
+                    <i class="fas fa-clock"></i> My Leave, OT &amp; Permissions
                 </h1>
                 <p class="mb-0 text-white-50 small mt-1">Submit and track your requests. Reviewed by Super Admin.</p>
             </div>
@@ -341,7 +354,9 @@ include 'header.php';
         // Filter Handling (Type & Status) matching OT Approvals
         $type_filter = $_GET['type'] ?? 'all';
         $type_condition = "";
-        if ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
+        if ($type_filter == 'Leave' || $type_filter == 'leave') {
+            $type_condition = " AND la.request_type = 'Leave'";
+        } elseif ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
             $type_condition = " AND la.request_type = 'OT_Claim'";
         } elseif ($type_filter == 'Permission' || $type_filter == 'permission') {
             $type_condition = " AND la.request_type = 'Permission'";
@@ -374,6 +389,7 @@ include 'header.php';
                             <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
                             <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 125px;" onchange="this.form.submit()">
                                 <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
+                                <option value="Leave" <?= ($type_filter == 'Leave' || $type_filter == 'leave') ? 'selected' : '' ?>>Leave</option>
                                 <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                                 <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
                             </select>
@@ -438,7 +454,7 @@ include 'header.php';
                             $query = "SELECT la.* 
                               FROM leave_applications la
                               WHERE la.employee_username = '$employee_username' 
-                              AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission') 
+                              AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission') 
                               $status_condition
                               $type_condition $month_condition
                               ORDER BY la.from_date DESC";
@@ -509,7 +525,7 @@ include 'header.php';
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header text-white" style="background-color: #6c757d !important; background: #6c757d !important;">
-                <h5 class="modal-title fw-bold text-white">Submit OT / Permission Request</h5>
+                <h5 class="modal-title fw-bold text-white">Submit Leave / OT / Permission Request</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="">
@@ -517,29 +533,35 @@ include 'header.php';
                     <div class="row g-3">
                         <div class="col-md-12">
                             <label class="form-label fw-bold">Request Type <span class="text-danger">*</span></label>
-                            <select name="request_type" class="form-select" required>
+                            <select name="request_type" id="request_type" class="form-select" required>
                                 <option value="">-- Select Type --</option>
+                                <option value="Leave">Leave</option>
                                 <option value="OT_Claim">OT Claim</option>
                                 <option value="Permission">Permission</option>
                             </select>
                         </div>
                         
-                        <div class="col-md-12">
-                            <label class="form-label fw-bold">Date <span class="text-danger">*</span></label>
-                            <input type="date" name="ot_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+                        <div class="col-md-12" id="applyDateCol">
+                            <label class="form-label fw-bold" id="dateLabel">Date <span class="text-danger">*</span></label>
+                            <input type="date" name="ot_date" id="ot_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+                        </div>
+
+                        <div class="col-md-6 d-none" id="toDateGroup">
+                            <label class="form-label fw-bold">To Date <span class="text-danger">*</span></label>
+                            <input type="date" name="to_date" id="to_date" class="form-control" value="<?= date('Y-m-d') ?>">
                         </div>
                         
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="startTimeGroup">
                             <label class="form-label fw-bold">Start Time <span class="text-danger">*</span></label>
                             <input type="time" name="start_time" id="start_time" class="form-control" required>
                         </div>
                         
-                        <div class="col-md-6">
+                        <div class="col-md-6" id="endTimeGroup">
                             <label class="form-label fw-bold">End Time <span class="text-danger">*</span></label>
                             <input type="time" name="end_time" id="end_time" class="form-control" required>
                         </div>
                         
-                        <div class="col-md-12">
+                        <div class="col-md-12" id="hoursGroup">
                             <label class="form-label fw-bold">Total Hours</label>
                             <div class="input-group">
                                 <input type="number" name="total_hours" id="total_hours" class="form-control" step="0.01" min="0" placeholder="e.g., 2.5">
@@ -580,6 +602,7 @@ include 'header.php';
                         <div class="col-md-12">
                             <label class="form-label fw-bold">Request Type <span class="text-danger">*</span></label>
                             <select name="request_type" id="edit_request_type" class="form-select" required>
+                                <option value="Leave">Leave</option>
                                 <option value="OT_Claim">OT Claim</option>
                                 <option value="Permission">Permission</option>
                             </select>
@@ -640,6 +663,46 @@ include 'header.php';
                 document.getElementById('edit_total_hours').value = this.getAttribute('data-hours');
             });
         });
+
+        const reqType = document.getElementById('request_type');
+        const applyDateCol = document.getElementById('applyDateCol');
+        const dateLabel = document.getElementById('dateLabel');
+        const toDateGroup = document.getElementById('toDateGroup');
+        const toDate = document.getElementById('to_date');
+        const startTimeGroup = document.getElementById('startTimeGroup');
+        const endTimeGroup = document.getElementById('endTimeGroup');
+        const hoursGroup = document.getElementById('hoursGroup');
+        const startTimeInput = document.getElementById('start_time');
+        const endTimeInput = document.getElementById('end_time');
+
+        function toggleApplyFields() {
+            const isLeave = reqType && reqType.value === 'Leave';
+            if (isLeave) {
+                if (applyDateCol) { applyDateCol.classList.remove('col-md-12'); applyDateCol.classList.add('col-md-6'); }
+                if (dateLabel) dateLabel.innerHTML = 'From Date <span class="text-danger">*</span>';
+                if (toDateGroup) toDateGroup.classList.remove('d-none');
+                if (toDate) toDate.required = true;
+                if (startTimeGroup) startTimeGroup.classList.add('d-none');
+                if (endTimeGroup) endTimeGroup.classList.add('d-none');
+                if (hoursGroup) hoursGroup.classList.add('d-none');
+                if (startTimeInput) startTimeInput.required = false;
+                if (endTimeInput) endTimeInput.required = false;
+            } else {
+                if (applyDateCol) { applyDateCol.classList.remove('col-md-6'); applyDateCol.classList.add('col-md-12'); }
+                if (dateLabel) dateLabel.innerHTML = 'Date <span class="text-danger">*</span>';
+                if (toDateGroup) toDateGroup.classList.add('d-none');
+                if (toDate) toDate.required = false;
+                if (startTimeGroup) startTimeGroup.classList.remove('d-none');
+                if (endTimeGroup) endTimeGroup.classList.remove('d-none');
+                if (hoursGroup) hoursGroup.classList.remove('d-none');
+                if (startTimeInput) startTimeInput.required = true;
+                if (endTimeInput) endTimeInput.required = true;
+            }
+        }
+        if (reqType) {
+            reqType.addEventListener('change', toggleApplyFields);
+            toggleApplyFields();
+        }
     });
 
     function calculateTotalHours(startInputId, endInputId, totalInputId) {
