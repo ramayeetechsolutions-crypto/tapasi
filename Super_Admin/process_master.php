@@ -66,6 +66,20 @@ if($mode === 'edit' && isset($_GET['id'])){
 }
 
 $processes = $mysqli->query("SELECT * FROM process_master ORDER BY created_date DESC");
+$process_rows = [];
+$active_processes = 0;
+$inactive_processes = 0;
+if ($processes && $processes->num_rows > 0) {
+    while ($pr = $processes->fetch_assoc()) {
+        $process_rows[] = $pr;
+        if (($pr['status'] ?? '') === 'Active') {
+            $active_processes++;
+        } else {
+            $inactive_processes++;
+        }
+    }
+}
+$total_processes = count($process_rows);
 
 require 'header.php';
 ?>
@@ -89,42 +103,148 @@ require 'header.php';
 
         body {
             font-family: 'Inter', sans-serif;
-            background-color: var(--primary-bg);
+            background-color: #f4f6f9;
             color: #1e293b;
         }
 
-        .container { max-width: 1100px; padding-top: 40px; }
+        /* KPI Summary Cards (scoped prefix to avoid custom_style.css overrides) */
+        .pm-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .pm-kpi-card {
+            background: var(--card-bg, #ffffff);
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid var(--accent, #4361ee);
+            border-radius: 12px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .pm-kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+        }
+        .pm-kpi-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: var(--icon-bg, #eef2ff);
+            color: var(--accent, #4361ee);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            flex-shrink: 0;
+        }
+        .pm-kpi-label {
+            font-size: 0.73rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            margin-bottom: 2px;
+        }
+        .pm-kpi-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.15;
+        }
 
-        /* Card Styling */
+        /* Card & Toolbar */
         .card {
             border: none;
             border-radius: 12px;
             box-shadow: var(--card-shadow);
         }
-
-        /* Modern Table */
-        .table-container {
+        .pm-card {
             background: #ffffff;
+            border: 1px solid #e2e8f0;
             border-radius: 12px;
             overflow: hidden;
-            box-shadow: var(--card-shadow);
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+        .pm-card-header {
+            background: #5c646c;
+            color: #ffffff !important;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .pm-card-header h5,
+        .pm-card-header > h5 > i {
+            color: #ffffff !important;
+        }
+        .pm-toolbar {
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 20px;
+        }
+        .pm-table-wrap {
+            max-height: 62vh;
+            overflow: auto;
         }
 
-        .table thead th {
-            background-color: #f1f5f9;
+        .pm-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background-color: #495057 !important;
             font-weight: 600;
             text-transform: uppercase;
             font-size: 0.75rem;
-            letter-spacing: 0.025em;
-            color: #475569;
-            padding: 15px;
-            border: none;
+            letter-spacing: 0.04em;
+            color: #ffffff !important;
+            padding: 12px 16px;
+            border-bottom: 2px solid #343a40;
+            white-space: nowrap;
         }
-
-        .table tbody td {
-            padding: 15px;
+        .pm-table tbody td {
+            padding: 12px 16px;
             vertical-align: middle;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid #edf2f7;
+        }
+        .pm-table tbody tr:hover {
+            background-color: #f1f5f9 !important;
+        }
+        .pm-proc-cell {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .pm-proc-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #eef2ff;
+            color: #4361ee;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            flex-shrink: 0;
+        }
+        .pm-creator-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.78rem;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 600;
         }
 
         /* Status Badges */
@@ -133,27 +253,54 @@ require 'header.php';
             border-radius: 50px;
             font-size: 0.75rem;
             font-weight: 600;
-            border: none;
+            border: 1px solid transparent;
             transition: 0.2s;
         }
-        .status-active { background: #dcfce7; color: #166534; }
-        .status-inactive { background: #fee2e2; color: #991b1b; }
-        .status-pill:hover { opacity: 0.8; transform: translateY(-1px); }
+        .status-active { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        .status-inactive { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+        .status-pill:hover { opacity: 0.85; transform: translateY(-1px); }
 
         /* Action Buttons */
-        .btn-action {
-            width: 32px;
-            height: 32px;
+        .btn-action-edit {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            font-weight: 600;
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 6px;
+            text-decoration: none;
             display: inline-flex;
             align-items: center;
-            justify-content: center;
-            border-radius: 8px;
-            transition: 0.2s;
-            text-decoration: none;
+            gap: 4px;
+            transition: all 0.15s ease;
         }
-        .btn-edit { background: #fef9c3; color: #854d0e; }
-        .btn-delete { background: #fee2e2; color: #991b1b; border: none; }
-        .btn-action:hover { transform: scale(1.1); }
+        .btn-action-edit:hover {
+            background: #1d4ed8;
+            color: #fff;
+            border-color: #1d4ed8;
+        }
+        .btn-action-delete {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            font-weight: 600;
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+        }
+        .btn-action-delete:hover {
+            background: #dc2626;
+            color: #fff;
+            border-color: #dc2626;
+        }
+        @media (max-width: 768px) {
+            .pm-kpi-grid { grid-template-columns: 1fr; }
+        }
 
         /* Form Styling */
         .form-label { font-weight: 500; color: #334155; }
@@ -188,7 +335,7 @@ require 'header.php';
 </head>
 <body>
 
-<div class="container mb-5">
+<div class="container-fluid px-4 mt-3 mb-5">
     
     <!-- Alert Messages -->
     <?php if(!empty($_GET['msg'])): ?>
@@ -244,63 +391,144 @@ require 'header.php';
 
     <?php else: ?>
         <!-- TABLE VIEW -->
-        <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+        <div class="page-title-container" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important; color: #ffffff !important; padding: 14px 22px !important; border-radius: 12px !important; margin-bottom: 18px !important; display: flex !important; justify-content: space-between !important; align-items: center !important; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
             <div>
-                <h3 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-cogs me-2"></i>Process Master</h3>
-                <p class="small mb-0 text-white-50" style="color: rgba(255, 255, 255, 0.85) !important;">Total Processes: <?= $processes->num_rows ?></p>
+                <h3 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-cogs me-2" style="color: #ffffff !important;"></i>Process Master</h3>
+                <p class="small mb-0" style="color: rgba(255, 255, 255, 0.85) !important;">Manage production workflow processes and status</p>
             </div>
-            <a href="process_master.php?mode=add" class="btn btn-success px-4 shadow-sm" style="margin-left: auto !important;">
-                <i class="fa fa-plus me-2"></i>Add Process
+            <a href="process_master.php?mode=add" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" style="margin-left: auto !important; border-radius: 8px;">
+                <i class="fa fa-plus me-1"></i> Add Process
             </a>
         </div>
+
+        <!-- KPI Summary Row -->
+        <div class="pm-kpi-grid">
+            <div class="pm-kpi-card" style="--accent: #4361ee; --icon-bg: #e0e7ff; --card-bg: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);">
+                <div class="pm-kpi-icon"><i class="fas fa-cogs"></i></div>
+                <div>
+                    <div class="pm-kpi-label">Total Processes</div>
+                    <div class="pm-kpi-value"><?= $total_processes ?></div>
+                </div>
+            </div>
+            <div class="pm-kpi-card" style="--accent: #10b981; --icon-bg: #d1fae5; --card-bg: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);">
+                <div class="pm-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div>
+                    <div class="pm-kpi-label">Active Processes</div>
+                    <div class="pm-kpi-value"><?= $active_processes ?></div>
+                </div>
+            </div>
+            <div class="pm-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2; --card-bg: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);">
+                <div class="pm-kpi-icon"><i class="fas fa-pause-circle"></i></div>
+                <div>
+                    <div class="pm-kpi-label">Inactive Processes</div>
+                    <div class="pm-kpi-value"><?= $inactive_processes ?></div>
+                </div>
+            </div>
+        </div>
         
-        <div class="table-container shadow-sm">
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
+        <div class="pm-card">
+            <div class="pm-card-header">
+                <h5 class="mb-0 fw-semibold d-flex align-items-center gap-2 text-white" style="font-size: 1rem; color: #ffffff !important;">
+                    <i class="fas fa-list" style="color: #ffffff !important;"></i> All Processes
+                </h5>
+                <span class="badge bg-light text-dark px-3 py-2 rounded-pill fw-semibold" id="visibleProcessesBadge">
+                    Showing <?= $total_processes ?> of <?= $total_processes ?>
+                </span>
+            </div>
+
+            <!-- Live Search & Status Filter Toolbar -->
+            <div class="pm-toolbar">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-5">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                            <input type="text" id="processSearchInput" class="form-control border-start-0" placeholder="Search process name, description, or creator...">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="processStatusFilter" class="form-select form-select-sm">
+                            <option value="">All Status</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+                    </div>
+                    <div class="col-md-auto">
+                        <button type="button" id="resetProcessFiltersBtn" class="btn btn-outline-secondary btn-sm px-3">
+                            <i class="fas fa-undo me-1"></i> Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pm-table-wrap">
+                <table class="table table-hover pm-table mb-0" id="processMasterTable">
                     <thead>
                         <tr>
-                            <th width="60" class="text-center">S.No</th>
+                            <th width="70" class="text-center">S.No</th>
                             <th>Process Details</th>
                             <th class="text-center">Status</th>
                             <th>Metadata</th>
-                            <th width="120" class="text-center">Actions</th>
+                            <th width="170" class="text-center">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if($processes && $processes->num_rows): $i=0; while($row=$processes->fetch_assoc()): $i++; ?>
-                            <tr>
-                                <td class="text-center text-muted small"><?= $i ?></td>
+                        <?php if($total_processes > 0): $i=0; foreach($process_rows as $row): $i++;
+                            $proc_name = $row['process_name'] ?? '';
+                            $proc_desc = trim((string)($row['process_description'] ?? ''));
+                            $proc_status = strtolower(trim((string)($row['status'] ?? '')));
+                            $proc_creator = trim((string)($row['created_by'] ?? ''));
+                            $search_blob = strtolower($proc_name . ' ' . $proc_desc . ' ' . $proc_creator);
+                        ?>
+                            <tr class="process-data-row" data-search="<?= h($search_blob) ?>" data-status="<?= h($proc_status) ?>">
+                                <td class="text-center text-muted fw-semibold"><?= $i ?></td>
                                 <td>
-                                    <div class="fw-bold text-dark"><?= h($row['process_name']) ?></div>
-                                    <div class="text-muted extra-small" style="font-size: 0.8rem;"><?= h($row['process_description'] ?: 'No description provided') ?></div>
+                                    <div class="pm-proc-cell">
+                                        <span class="pm-proc-icon"><i class="fas fa-sliders-h"></i></span>
+                                        <div>
+                                            <div class="fw-bold text-dark"><?= h($proc_name) ?></div>
+                                            <div class="text-muted <?= $proc_desc === '' ? 'fst-italic' : '' ?>" style="font-size: 0.8rem;">
+                                                <?= $proc_desc !== '' ? h($proc_desc) : 'No description provided' ?>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </td>
                                 <td class="text-center">
-                                    <form method="post">
+                                    <form method="post" class="d-inline">
                                         <input type="hidden" name="action" value="toggle">
                                         <input type="hidden" name="process_id" value="<?= $row['process_id'] ?>">
                                         <button type="submit" class="status-pill <?= $row['status'] === 'Active' ? 'status-active' : 'status-inactive' ?>" onclick="return confirm('Change status?')">
-                                            <i class="fa-solid fa-circle me-1" style="font-size: 0.5rem;"></i> <?= $row['status'] ?>
+                                            <i class="fa-solid fa-circle me-1" style="font-size: 0.5rem;"></i> <?= h($row['status']) ?>
                                         </button>
                                     </form>
                                 </td>
                                 <td>
-                                    <div class="small"><i class="fa-regular fa-user me-1 text-muted"></i> <?= h($row['created_by']) ?></div>
-                                    <div class="text-muted" style="font-size: 0.75rem;"><i class="fa-regular fa-calendar me-1"></i> <?= formatDate($row['created_date']) ?></div>
+                                    <div class="mb-1">
+                                        <span class="pm-creator-chip"><i class="fa-regular fa-user text-muted"></i> <?= h($proc_creator !== '' ? $proc_creator : 'System') ?></span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.76rem;"><i class="fa-regular fa-calendar me-1"></i> <?= formatDate($row['created_date']) ?></div>
                                 </td>
                                 <td class="text-center">
-                                    <a href="process_master.php?mode=edit&id=<?= $row['process_id'] ?>" class="btn-action btn-edit me-1" title="Edit">
-                                        <i class="fa-solid fa-pen-to-square"></i>
-                                    </a>
-                                    <form method="post" class="d-inline" onsubmit="return confirm('Delete this process?')">
-                                        <input type="hidden" name="action" value="delete">
-                                        <input type="hidden" name="process_id" value="<?= $row['process_id'] ?>">
-                                        <button class="btn-action btn-delete" title="Delete">
-                                            <i class="fa-solid fa-trash-can"></i>
-                                        </button>
-                                    </form>
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <a href="process_master.php?mode=edit&id=<?= $row['process_id'] ?>" class="btn-action-edit" title="Edit">
+                                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                                        </a>
+                                        <form method="post" class="d-inline" onsubmit="return confirm('Delete this process?')">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="process_id" value="<?= $row['process_id'] ?>">
+                                            <button class="btn-action-delete" title="Delete">
+                                                <i class="fa-solid fa-trash-can"></i> Delete
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
-                        <?php endwhile; else: ?>
+                        <?php endforeach; ?>
+                        <tr id="noProcessMatchRow" style="display: none;">
+                            <td colspan="5" class="text-center py-4 text-muted">
+                                <i class="fas fa-search me-2"></i>No processes match your search or status filter.
+                            </td>
+                        </tr>
+                        <?php else: ?>
                             <tr>
                                 <td colspan="5" class="text-center py-5 text-muted">
                                     <i class="fa-solid fa-inbox fa-3x mb-3 opacity-25"></i>
@@ -317,5 +545,45 @@ require 'header.php';
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var searchInput = document.getElementById('processSearchInput');
+    var statusFilter = document.getElementById('processStatusFilter');
+    var resetBtn = document.getElementById('resetProcessFiltersBtn');
+    var badge = document.getElementById('visibleProcessesBadge');
+    var rows = document.querySelectorAll('#processMasterTable tbody tr.process-data-row');
+    var noMatchRow = document.getElementById('noProcessMatchRow');
+    var total = rows.length;
+
+    function applyProcessFilters() {
+        var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        var st = statusFilter ? statusFilter.value.trim().toLowerCase() : '';
+        var visible = 0;
+
+        rows.forEach(function(row) {
+            var blob = row.getAttribute('data-search') || '';
+            var rowSt = row.getAttribute('data-status') || '';
+            var matchQ = !q || blob.indexOf(q) !== -1;
+            var matchSt = !st || rowSt === st;
+            var show = matchQ && matchSt;
+            row.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+        if (badge) badge.textContent = 'Showing ' + visible + ' of ' + total;
+        if (noMatchRow) noMatchRow.style.display = (total > 0 && visible === 0) ? '' : 'none';
+    }
+
+    if (searchInput) searchInput.addEventListener('input', applyProcessFilters);
+    if (statusFilter) statusFilter.addEventListener('change', applyProcessFilters);
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function() {
+            if (searchInput) searchInput.value = '';
+            if (statusFilter) statusFilter.value = '';
+            applyProcessFilters();
+        });
+    }
+});
+</script>
 </body>
 </html>

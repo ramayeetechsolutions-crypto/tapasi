@@ -3,7 +3,9 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
 // Start session and require DB connection FIRST
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require 'db.php'; // Assume this file provides $mysqli connection
 
 // --- Handle Update Action ---
@@ -200,22 +202,91 @@ $stmt->close();
         }
 
 /* Custom styles */
+body { background-color: #f4f6f9; }
 .dataTables_wrapper .dt-paging a.current { background-color: #007bff !important; color: white !important; }
-table td,th { vertical-align: middle; padding: 6px 8px; white-space: nowrap; font-size: 0.9rem; }
+table td,th { vertical-align: middle; padding: 8px 10px; white-space: nowrap; font-size: 0.86rem; }
 .amount-withdrawal { color: #dc3545; font-weight: 600; }
 .amount-deposit { color: #198754; font-weight: 600; }
 .amount-balance { color: #0d6efd; font-weight: 700; }
 .btn-action { padding: 0.25rem 0.5rem; font-size: 0.8rem; margin: 1px; }
-.search-form .form-control { font-size: 0.9rem; }
+.search-form .form-control { font-size: 0.88rem; }
 .totals-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
-.remarks-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.remarks-cell:hover { overflow: visible; white-space: normal; background: #f8f9fa; }
+.remarks-cell { min-width: 260px; max-width: 340px; white-space: normal !important; word-break: break-word; overflow: visible; line-height: 1.35; cursor: pointer; }
+.remarks-cell:hover { background: #f1f5f9; }
 html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; background-color: #ecfdf5 !important; }
 html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important; background-color: #fef2f2 !important; }
 html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; background-color: #ecfeff !important; }
+
+.bs-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+.bs-card-header {
+    background: #5c646c;
+    color: #ffffff !important;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.bs-card-header h5,
+.bs-card-header > h5 > i {
+    color: #ffffff !important;
+}
+.bs-table-wrap {
+    max-height: 60vh;
+    overflow: auto !important;
+    position: relative;
+}
+.bs-table-wrap .dt-layout-table,
+.bs-table-wrap .dt-layout-cell,
+.bs-table-wrap .table-responsive {
+    overflow: visible !important;
+}
+html body .bs-card table#dataTable thead th,
+html body .bs-card table#dataTable thead th.col-date,
+html body .bs-card table#dataTable thead th.col-datetime,
+html body .bs-card table#dataTable thead th .dt-column-title {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 100 !important;
+    background-color: #495057 !important;
+    color: #ffffff !important;
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 11px 12px;
+    border-bottom: 2px solid #343a40;
+    white-space: nowrap;
+}
+html body .bs-card table#dataTable tbody tr:hover td {
+    background-color: #f1f5f9 !important;
+}
+html body .bs-card table#dataTable th.sticky-actions,
+html body .bs-card table#dataTable td.sticky-actions {
+    position: sticky !important;
+    right: 0 !important;
+    z-index: 20 !important;
+    background: #ffffff !important;
+    box-shadow: -4px 0 8px rgba(0, 0, 0, 0.06);
+}
+html body .bs-card table#dataTable thead th.sticky-actions {
+    z-index: 110 !important;
+    background: #495057 !important;
+    color: #ffffff !important;
+}
+#dataTable tbody tr:hover td.sticky-actions {
+    background: #f1f5f9 !important;
+}
 </style>
 
-<div class="container-fluid mt-3">
+<div class="container-fluid px-4 mt-3 mb-4">
     <div class="page-title-container"><h2 class="mb-0 text-white">Bank Transactions Management</h2></div>
 
     <?php if (isset($_SESSION['message'])): ?>
@@ -299,42 +370,42 @@ html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0
         </div>
     </div>
 
-    <div class="row mb-3">
-        <div class="col-12 d-flex justify-content-between">
-            <div>
-                         </div>
-            <div>
-                <button type="button" onclick="exportTableToExcel('dataTable','bank_transactions')" class="btn btn-success btn-sm me-2">
-                    <i class="bi bi-download"></i> Export to Excel
+    <div class="bs-card">
+        <div class="bs-card-header">
+            <h5 class="mb-0 fw-semibold d-flex align-items-center gap-2 text-white" style="font-size: 1rem; color: #ffffff !important;">
+                <i class="fas fa-university" style="color: #ffffff !important;"></i> Bank Transactions
+            </h5>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" onclick="exportTableToExcel('dataTable','bank_transactions')" class="btn btn-success btn-sm px-3 fw-semibold">
+                    <i class="bi bi-download me-1"></i> Export to Excel
                 </button>
-                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importModal">
-                    <i class="bi bi-file-earmark-arrow-up"></i> Import Excel
+                <button type="button" class="btn btn-info btn-sm text-white px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#importModal">
+                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Excel
                 </button>
             </div>
         </div>
-    </div>
-
-    <div class="table-responsive">
-        <table class="table table-hover align-middle" id="dataTable" style="width:100%">
-            <thead class="table-light">
-                <tr>
-                    <th>ID</th>
-                    <th>S.N.</th>
-                    <th>Trans. ID</th>
-                    <th class="col-date">Value Date</th>
-                    <th class="col-date">Trans. Date</th>
-                    <th class="col-date">Posted Date</th>
-                    <th>Cheque/Ref No</th>
-                    <th>Transaction Remarks</th>
-                    <th>Withdrawal (₹)</th>
-                    <th>Deposit (₹)</th>
-                    <th>Balance (₹)</th>
-                    <th class="col-datetime">Created At</th>
-                    <th>Remarks-1</th>
-                    <th>Remarks-2</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
+        <div class="card-body p-3">
+            <div class="bs-table-wrap">
+                <table class="table table-hover align-middle mb-0" id="dataTable" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>S.N.</th>
+                            <th>Trans. ID</th>
+                            <th class="col-date">Value Date</th>
+                            <th class="col-date">Trans. Date</th>
+                            <th class="col-date">Posted Date</th>
+                            <th>Cheque/Ref No</th>
+                            <th>Transaction Remarks</th>
+                            <th>Withdrawal (₹)</th>
+                            <th>Deposit (₹)</th>
+                            <th>Balance (₹)</th>
+                            <th class="col-datetime">Created At</th>
+                            <th>Remarks-1</th>
+                            <th>Remarks-2</th>
+                            <th class="sticky-actions text-center">Actions</th>
+                        </tr>
+                    </thead>
           <tbody>
            <?php if (!empty($transactions)): foreach($transactions as $row): 
     
@@ -364,7 +435,7 @@ html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0
     
     <td class="remarks-cell" title="<?= h($row['date']) ?>">
         <?= h($row['date']) ?>
-    </td>                <td>
+    </td>                <td class="sticky-actions text-center">
                     <div class="btn-group" role="group">
                         <!--a href="edit_transaction.php?id=<?= $row['id'] ?>" class="btn btn-warning btn-sm btn-action" title="Edit Full Record">
                             <i class="bi bi-pencil"></i>
@@ -385,6 +456,8 @@ html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0
             <?php endif; ?>
         </tbody>
     </table>
+</div>
+</div>
 </div>
 </div>
 
@@ -449,9 +522,10 @@ html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0
 
 <script>
 $(document).ready(function() {
-    // Initialize Datatables
+    // Initialize Datatables (single table inside .bs-table-wrap so sticky header & sticky actions work natively)
     $('#dataTable').DataTable({
-        scrollX: true,
+        scrollX: false,
+        autoWidth: false,
         pageLength: 25,
         order: [[4, 'desc']] // Column 4 is "Trans. Date"
     });

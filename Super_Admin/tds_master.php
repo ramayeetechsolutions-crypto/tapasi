@@ -354,13 +354,175 @@ unset($_SESSION['form_data']);
         }
 
         body {
-            background-color: #f8f9fa;
+            background-color: #f4f6f9;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-        .main-content { margin-top: 70px;
-            padding: 20px;
-            max-width: 1600px;
+        .main-content {
+            padding: 18px 24px 32px;
+            max-width: 100%;
             margin: 0 auto;
+        }
+
+        /* KPI Summary Cards (scoped prefix to avoid custom_style.css overrides) */
+        .tds-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .tds-kpi-card {
+            background: var(--card-bg, #ffffff);
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid var(--accent, #4361ee);
+            border-radius: 12px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .tds-kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+        }
+        .tds-kpi-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: var(--icon-bg, #eef2ff);
+            color: var(--accent, #4361ee);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+        .tds-kpi-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            margin-bottom: 2px;
+        }
+        .tds-kpi-value {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.15;
+        }
+
+        /* Main Directory Card */
+        .tds-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+        .tds-card-header {
+            background: #5c646c;
+            color: #ffffff !important;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .tds-card-header h5,
+        .tds-card-header > h5 > i {
+            color: #ffffff !important;
+        }
+        .tds-toolbar {
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 12px 20px;
+        }
+        .tds-table-wrap {
+            max-height: 62vh;
+            overflow: auto;
+        }
+        .tds-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background-color: #495057 !important;
+            color: #ffffff !important;
+            font-size: 0.74rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 12px 14px;
+            border-bottom: 2px solid #343a40;
+            white-space: nowrap;
+        }
+        .tds-table tbody td {
+            padding: 11px 14px;
+            border-color: #edf2f7;
+            vertical-align: middle;
+        }
+        .tds-table tbody tr:hover {
+            background-color: #f1f5f9 !important;
+        }
+        .tds-table th.sticky-actions,
+        .tds-table td.sticky-actions {
+            position: sticky;
+            right: 0;
+            z-index: 2;
+            background: #ffffff;
+            box-shadow: -4px 0 8px rgba(0, 0, 0, 0.04);
+        }
+        .tds-table thead th.sticky-actions {
+            z-index: 4;
+            background: #495057 !important;
+        }
+        .tds-table tbody tr:hover td.sticky-actions {
+            background: #f1f5f9;
+        }
+        .btn-action-edit {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            font-weight: 600;
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 6px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+        }
+        .btn-action-edit:hover {
+            background: #1d4ed8;
+            color: #fff;
+            border-color: #1d4ed8;
+        }
+        .btn-action-delete {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            font-weight: 600;
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+        }
+        .btn-action-delete:hover {
+            background: #dc2626;
+            color: #fff;
+            border-color: #dc2626;
+        }
+        @media (max-width: 992px) {
+            .tds-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 576px) {
+            .tds-kpi-grid { grid-template-columns: 1fr; }
         }
         .table th {
             background-color: var(--ash, #6c757d) !important;
@@ -539,22 +701,85 @@ unset($_SESSION['form_data']);
         </div>
 
         <?php else: ?>
+        <?php
+            $member_rows = [];
+            $total_members = 0;
+            $total_salary = 0;
+            $total_tds = 0;
+            if ($members && $members->num_rows > 0) {
+                while ($mr = $members->fetch_assoc()) {
+                    $member_rows[] = $mr;
+                    $total_members++;
+                    $total_salary += (float)$mr['salary'];
+                    $total_tds += ((float)$mr['salary'] * (float)$mr['tds_per']) / 100;
+                }
+            }
+            $net_amount = $total_salary - $total_tds;
+        ?>
 
         <!-- View Mode -->
-        <div class="page-title-container">
-            <h4 class="mb-0 text-white"><i class="fas fa-users me-2"></i>TDS Members Master</h4>
-            <a href="tds_master.php?mode=add" class="btn btn-success">
+        <div class="page-title-container" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important;">
+            <div>
+                <h4 class="mb-0 text-white" style="color: #ffffff !important;"><i class="fas fa-users me-2" style="color: #ffffff !important;"></i>TDS Members Master</h4>
+                <p class="small mb-0" style="color: rgba(255,255,255,0.85) !important;">Manage TDS members, salary deductions, and registration status</p>
+            </div>
+            <a href="tds_master.php?mode=add" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" style="border-radius: 8px;">
                 <i class="fas fa-plus me-1"></i> Add Member
             </a>
         </div>
 
-        <!-- Search and Filter Form -->
-        <div class="card mb-4">
-            <div class="card-body py-3">
+        <!-- KPI Summary Strip -->
+        <div class="tds-kpi-grid">
+            <div class="tds-kpi-card" style="--accent: #4361ee; --icon-bg: #e0e7ff; --card-bg: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);">
+                <div class="tds-kpi-icon"><i class="fas fa-users"></i></div>
+                <div>
+                    <div class="tds-kpi-label">Total Members</div>
+                    <div class="tds-kpi-value"><?= number_format($total_members) ?></div>
+                </div>
+            </div>
+            <div class="tds-kpi-card" style="--accent: #10b981; --icon-bg: #d1fae5; --card-bg: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);">
+                <div class="tds-kpi-icon"><i class="fas fa-rupee-sign"></i></div>
+                <div>
+                    <div class="tds-kpi-label">Total Salary</div>
+                    <div class="tds-kpi-value">₹<?= number_format($total_salary, 2) ?></div>
+                </div>
+            </div>
+            <div class="tds-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2; --card-bg: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);">
+                <div class="tds-kpi-icon"><i class="fas fa-percent"></i></div>
+                <div>
+                    <div class="tds-kpi-label">Total TDS</div>
+                    <div class="tds-kpi-value">₹<?= number_format($total_tds, 2) ?></div>
+                </div>
+            </div>
+            <div class="tds-kpi-card" style="--accent: #0ea5e9; --icon-bg: #cffafe; --card-bg: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%);">
+                <div class="tds-kpi-icon"><i class="fas fa-wallet"></i></div>
+                <div>
+                    <div class="tds-kpi-label">Net Amount</div>
+                    <div class="tds-kpi-value">₹<?= number_format($net_amount, 2) ?></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Members Directory Card -->
+        <div class="tds-card">
+            <div class="tds-card-header">
+                <h5 class="mb-0 fw-semibold d-flex align-items-center gap-2 text-white" style="font-size: 1rem; color: #ffffff !important;">
+                    <i class="fas fa-list" style="color: #ffffff !important;"></i> All TDS Members
+                </h5>
+                <span class="badge bg-light text-dark px-3 py-2 rounded-pill fw-semibold">
+                    <?= $total_members ?> Member<?= $total_members === 1 ? '' : 's' ?>
+                </span>
+            </div>
+
+            <!-- Search and Filter Toolbar -->
+            <div class="tds-toolbar">
                 <form method="get" class="row g-2 align-items-center">
                     <div class="col-md-3">
-                        <input type="text" name="q" class="form-control form-control-sm" 
-                               placeholder="Search by name, ID, mobile, email..." value="<?= h($q) ?>">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                            <input type="text" name="q" class="form-control border-start-0"
+                                   placeholder="Search by name, ID, mobile, email..." value="<?= h($q) ?>">
+                        </div>
                     </div>
                     <div class="col-md-2">
                         <select name="category" class="form-select form-select-sm">
@@ -578,168 +803,118 @@ unset($_SESSION['form_data']);
                             <option value="created_at" <?= $sort === 'created_at' ? 'selected' : '' ?>>Sort by Date</option>
                         </select>
                     </div>
-                    <!-- <div class="col-md-2">
-                        <select name="dir" class="form-select form-select-sm">
-                            <option value="asc" <?= $dir === 'asc' ? 'selected' : '' ?>>Ascending</option>
-                            <option value="desc" <?= $dir === 'desc' ? 'selected' : '' ?>>Descending</option>
-                        </select>
-                    </div> -->
                     <div class="col-md-3 d-flex align-items-center gap-2">
-                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">
+                        <button type="submit" class="btn btn-primary btn-sm text-nowrap px-3">
                             <i class="fas fa-filter me-1"></i> Apply Filters
                         </button>
-                        <a href="tds_master.php" class="btn btn-outline-secondary btn-sm text-nowrap">
+                        <a href="tds_master.php" class="btn btn-outline-secondary btn-sm text-nowrap px-3">
                             <i class="fas fa-undo me-1"></i> Reset
                         </a>
                     </div>
                 </form>
             </div>
-        </div>
 
-        <!-- Members Table -->
-        <div class="card">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
+            <div class="tds-table-wrap">
+                <table class="table table-hover tds-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th width="60">S.No</th>
+                            <th>Member ID</th>
+                            <th>Full Name</th>
+                            <th>Mobile</th>
+                            <th>Category</th>
+                            <th>Email ID</th>
+                            <th>Address</th>
+                            <th width="110">Salary (₹)</th>
+                            <th width="130">TDS % & Amount</th>
+                            <th class="col-date">Reg Date</th>
+                            <th width="100">Status</th>
+                            <th width="170" class="sticky-actions text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if($total_members > 0): ?>
+                            <?php $sno = 0; foreach($member_rows as $row): $sno++;
+                                $tds_amount = ((float)$row['salary'] * (float)$row['tds_per']) / 100;
+                            ?>
                             <tr>
-                                <th width="60">S.No</th>
-                                <th>Member ID</th>
-                                <th>Full Name</th>
-                                <th>Mobile</th>
-                                <th>Category</th>
-                                <th>Email ID</th>
-                                <th>Address</th>
-                                <th width="100">Salary (₹)</th>
-                                <th width="120">TDS % & Amount</th>
-                                <th class="col-date">Reg Date</th>
-                                <th width="100">Status</th>
-                                <th width="150" class="text-center">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if($members && $members->num_rows > 0): ?>
-                                <?php while($row = $members->fetch_assoc()): 
-                                    $tds_amount = ($row['salary'] * $row['tds_per']) / 100;
-                                ?>
-                                <tr>
-                                    <td class="fw-bold"><?= (int)$row['id'] ?></td>
-                                    <td>
-                                        <span class="member-id-chip">
-                                            <span class="member-id-dot"><i class="fas fa-id-badge"></i></span>
-                                            <span class="member-id-code"><?= h($row['member_id']) ?></span>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="fw-semibold"><?= h($row['full_name']) ?></span>
-                                    </td>
-                                    <td><?= h($row['mobile']) ?></td>
-                                    <td>
-                                        <span class="badge <?= $row['category'] === 'Audit' ? 'bg-warning' : 'bg-info' ?>">
-                                            <?= h($row['category']) ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <small><?= h($row['email_id']) ?></small>
-                                    </td>
-                                    <td class="address-cell" title="<?= h($row['address']) ?>">
-                                        <?= h($row['address']) ?>
-                                    </td>
-                                    <td class="salary-cell">
-                                        ₹<?= number_format($row['salary'], 2) ?>
-                                    </td>
-                                    <td class="tds-cell">
-                                        <span class="badge bg-danger"><?= $row['tds_per'] ?>%</span>
-                                        <div class="tds-amount">₹<?= number_format($tds_amount, 2) ?></div>
-                                    </td>
-                                    <td>
-                                        <small class="text-muted"><?= h(formatDate($row['registration_date'])) ?></small>
-                                    </td>
-                                    <td>
-                                        <form method="post" style="display:inline;">
-                                            <input type="hidden" name="action" value="toggle">
+                                <td class="fw-semibold text-muted"><?= $sno ?></td>
+                                <td class="text-nowrap">
+                                    <span class="member-id-chip">
+                                        <span class="member-id-dot"><i class="fas fa-id-badge"></i></span>
+                                        <span class="member-id-code"><?= h($row['member_id']) ?></span>
+                                    </span>
+                                </td>
+                                <td class="text-nowrap">
+                                    <span class="fw-semibold text-dark"><?= h($row['full_name']) ?></span>
+                                </td>
+                                <td class="text-nowrap"><?= h($row['mobile']) ?></td>
+                                <td class="text-nowrap">
+                                    <span class="badge <?= $row['category'] === 'Audit' ? 'bg-warning text-dark' : 'bg-info text-dark' ?>">
+                                        <?= h($row['category']) ?>
+                                    </span>
+                                </td>
+                                <td>
+                                    <small><?= h($row['email_id']) ?></small>
+                                </td>
+                                <td class="address-cell" title="<?= h($row['address']) ?>">
+                                    <?= h($row['address']) ?>
+                                </td>
+                                <td class="salary-cell text-nowrap fw-semibold">
+                                    ₹<?= number_format((float)$row['salary'], 2) ?>
+                                </td>
+                                <td class="tds-cell text-nowrap">
+                                    <span class="badge bg-danger"><?= h($row['tds_per']) ?>%</span>
+                                    <div class="tds-amount">₹<?= number_format($tds_amount, 2) ?></div>
+                                </td>
+                                <td class="text-nowrap">
+                                    <small class="text-muted"><?= h(formatDate($row['registration_date'])) ?></small>
+                                </td>
+                                <td class="text-nowrap">
+                                    <form method="post" style="display:inline;">
+                                        <input type="hidden" name="action" value="toggle">
+                                        <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
+                                        <button type="submit" class="btn btn-sm rounded-pill px-3 <?= $row['status'] === 'Active' ? 'btn-success' : 'btn-danger' ?>">
+                                            <?= h($row['status']) ?>
+                                        </button>
+                                    </form>
+                                </td>
+                                <td class="sticky-actions text-center text-nowrap">
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <a href="tds_master.php?mode=edit&id=<?= (int)$row['id'] ?>" 
+                                           class="btn-action-edit" title="Edit Member">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </a>
+                                        <form method="post" style="display:inline;" 
+                                              onsubmit="return confirm('Are you sure you want to delete <?= h($row['full_name']) ?>?')">
+                                            <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-                                            <button type="submit" class="btn btn-sm <?= $row['status'] === 'Active' ? 'btn-success' : 'btn-danger' ?>">
-                                                <?= h($row['status']) ?>
+                                            <button type="submit" class="btn-action-delete" title="Delete Member">
+                                                <i class="fas fa-trash"></i> Delete
                                             </button>
                                         </form>
-                                    </td>
-                                    <td class="text-center">
-                                        <div class="btn-group btn-group-sm" role="group">
-                                            <a href="tds_master.php?mode=edit&id=<?= (int)$row['id'] ?>" 
-                                               class="btn btn-warning" title="Edit Member">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                            <form method="post" style="display:inline;" 
-                                                  onsubmit="return confirm('Are you sure you want to delete <?= h($row['full_name']) ?>?')">
-                                                <input type="hidden" name="action" value="delete">
-                                                <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-                                                <button type="submit" class="btn btn-danger" title="Delete Member">
-                                                    <i class="fas fa-trash"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <?php endwhile; ?>
-                            <?php else: ?>
-                                <tr>
-                                    <td colspan="12" class="text-center py-5">
-                                        <div class="text-muted">
-                                            <i class="fas fa-users fa-3x mb-3"></i>
-                                            <h5>No TDS members found</h5>
-                                            <p class="mb-0 mb-0 text-white-50 small">Get started by adding your first TDS member.</p>
-                                            <a href="tds_master.php?mode=add" class="btn btn-primary mt-2">
-                                                <i class="fas fa-plus me-1"></i> Add Member
-                                            </a>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <tr>
+                                <td colspan="12" class="text-center py-5">
+                                    <div class="text-muted">
+                                        <i class="fas fa-users fa-3x mb-3"></i>
+                                        <h5>No TDS members found</h5>
+                                        <p class="mb-0 small">Get started by adding your first TDS member.</p>
+                                        <a href="tds_master.php?mode=add" class="btn btn-primary mt-2">
+                                            <i class="fas fa-plus me-1"></i> Add Member
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
             </div>
         </div>
-
-        <!-- Summary Card -->
-        <?php if($members && $members->num_rows > 0): ?>
-        <?php
-            // Reset pointer and calculate totals
-            $members->data_seek(0);
-            $total_members = 0;
-            $total_salary = 0;
-            $total_tds = 0;
-            
-            while($row = $members->fetch_assoc()) {
-                $total_members++;
-                $total_salary += $row['salary'];
-                $total_tds += ($row['salary'] * $row['tds_per']) / 100;
-            }
-        ?>
-        <div class="card mt-4">
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-3">
-                        <h5 class="text-primary"><?= $total_members ?></h5>
-                        <small class="text-muted">Total Members</small>
-                    </div>
-                    <div class="col-md-3">
-                        <h5 class="text-success">₹<?= number_format($total_salary, 2) ?></h5>
-                        <small class="text-muted">Total Salary</small>
-                    </div>
-                    <div class="col-md-3">
-                        <h5 class="text-danger">₹<?= number_format($total_tds, 2) ?></h5>
-                        <small class="text-muted">Total TDS</small>
-                    </div>
-                    <div class="col-md-3">
-                        <h5 class="text-info">₹<?= number_format($total_salary - $total_tds, 2) ?></h5>
-                        <small class="text-muted">Net Amount</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <?php endif; ?>
 
         <?php endif; ?>
     </div>

@@ -774,9 +774,9 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                 $masterPages = ['company_master.php', 'language_master.php', 'currency_master.php', 'user_role_master.php', 'team_master.php', 'designation_master.php', 'client_master.php', 'job_master.php', 'process_master.php', 'users.php', 'tds_master.php', 'expenses_master.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'employee_logs.php', 'employee_performance.php', 'ot_approval.php'];
-                $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
+                $systemPages = ['my_system_details.php', 'system_inventory.php', 'ticketmanagementexecutive.php'];
                 $jobsPages = ['jobs.php', 'job_management.php', 'ap_progress.php'];
-                $clientPages = ['client_templates.php', 'client_invoices.php'];
+                $clientPages = ['client_data.php', 'client_templates.php', 'client_invoices.php'];
                 $uploadPages = ['bankstatement.php', 'paypalstatement.php'];
                 $transactionPages = ['expenses.php', 'commission.php', 'invoices1.php', 'payment.php', 'tds.php'];
                 $messagingPages = ['birthday_templates.php', 'team_message.php', 'client_message.php'];
@@ -809,7 +809,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                             <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Profile</a></li>
                             <li><a href="employee_logs.php" class="<?= $currentPage === 'employee_logs.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-list"></i> Employee Logs</a></li>
                             <li><a href="employee_performance.php" class="<?= $currentPage === 'employee_performance.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Employee Performance</a></li>
-                             <li><a href="ot_approval.php" class="<?= $currentPage === 'ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> Permission & OT Approvals</a></li>
+                             <li><a href="ot_approval.php" class="<?= $currentPage === 'ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> Leave, Permission & OT Approvals</a></li>
                         </ul>
                     </li>
                     <!-- System Dropdown -->
@@ -819,6 +819,11 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                             <li>
                                 <a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>">
                                     <i class="fas fa-desktop"></i>System Details
+                                </a>
+                            </li>
+                            <li>
+                                <a href="system_inventory.php" class="<?= $currentPage === 'system_inventory.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-boxes"></i> System Inventory
                                 </a>
                             </li>
                             <li>
@@ -842,6 +847,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $clientPages) ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Client</a>
                         <ul class="nav-dropdown">
+                            <li><a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>"><i class="fas fa-address-book"></i> Client Data</a></li>
                             <li><a href="client_templates.php" class="<?= $currentPage === 'client_templates.php' ? 'active' : '' ?>"><i class="fas fa-file-contract"></i> Client Templates</a></li>
                             <li><a href="client_invoices.php" class="<?= $currentPage === 'client_invoices.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Client Invoices</a></li>
                         </ul>

@@ -21,6 +21,8 @@ $teamleader_data = $tl_result ? $tl_result->fetch_assoc() : [];
 $teamleader_team_id = (int)($teamleader_data['team_id'] ?? 0);
 $teamleader_name = trim((string)($teamleader_data['employee_name'] ?? ''));
 $safe_tl_name = $mysqli->real_escape_string($teamleader_name);
+$tl_approver_label = $teamleader_name !== '' ? "$teamleader_name ($teamleader_username)" : $teamleader_username;
+$safe_tl_approver = $mysqli->real_escape_string($tl_approver_label);
 
 $tl_match_parts = [];
 $tl_match_parts_em2 = [];
@@ -53,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          WHERE la.id = '$ot_id' 
                          AND $tl_member_condition 
                          AND em.user_role_id IN (4, 11) 
-                         AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
+                         AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')";
         $verify_result = $mysqli->query($verify_query);
         
         if ($verify_result->num_rows > 0) {
@@ -62,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $update_sql = "UPDATE leave_applications 
                           SET status = '$status', 
                               admin_remarks = '$admin_remarks',
-                              approved_by = '$teamleader_username',
+                              approved_by = '$safe_tl_approver',
                               approved_at = NOW()
                           WHERE id = '$ot_id'";
             
@@ -95,7 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          WHERE la.id IN ($ids_str) 
                          AND $tl_member_condition 
                          AND em.user_role_id IN (4, 11) 
-                         AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                         AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                          AND la.status = 'Pending'";
         $verify_result = $mysqli->query($verify_query);
         
@@ -103,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $update_sql = "UPDATE leave_applications 
                           SET status = '$status', 
                               admin_remarks = CONCAT(COALESCE(admin_remarks, ''), ' [Bulk: $bulk_remarks]'),
-                              approved_by = '$teamleader_username',
+                              approved_by = '$safe_tl_approver',
                               approved_at = NOW()
                           WHERE id IN ($ids_str) 
                           AND status = 'Pending'";
@@ -133,9 +135,11 @@ if ($status_filter == 'pending') {
     $status_condition = "AND la.status = 'Rejected'";
 }
 
-$type_filter = $_GET['type'] ?? 'all'; // all, OT_Claim, Permission
+$type_filter = $_GET['type'] ?? 'all'; // all, Leave, OT_Claim, Permission
 $type_condition = "";
-if ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
+if ($type_filter == 'Leave' || $type_filter == 'leave') {
+    $type_condition = "AND la.request_type = 'Leave'";
+} elseif ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
     $type_condition = "AND la.request_type = 'OT_Claim'";
 } elseif ($type_filter == 'Permission' || $type_filter == 'permission') {
     $type_condition = "AND la.request_type = 'Permission'";
@@ -163,7 +167,7 @@ $emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name
                              FROM leave_applications la 
                              JOIN employee_master em2 ON la.employee_username = em2.employee_username 
                              WHERE $tl_member_condition_em2 
-                             AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                             AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                          )
                       ORDER BY em.employee_name ASC";
 $emp_dropdown_result = $mysqli->query($emp_dropdown_query);
@@ -203,7 +207,7 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
                    LEFT JOIN process_master pm ON la.process = pm.process_id
                    WHERE $tl_member_condition 
                    AND em.user_role_id IN (4, 11) 
-                   AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                   AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                    $status_condition
                    $type_condition
                    $employee_condition
@@ -538,7 +542,7 @@ include 'header.php';
     <div class="page-title-container">
         <div>
             <h1 class="mb-0">
-                <i class="fas fa-check-circle"></i> Permission & OT Approvals
+                <i class="fas fa-check-circle"></i> Leave, Permission &amp; OT Approvals
             </h1>
             <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
         </div>
@@ -566,7 +570,7 @@ include 'header.php';
                        JOIN employee_master em ON la.employee_username = em.employee_username
                        WHERE $tl_member_condition 
                        AND em.user_role_id IN (4, 11) 
-                       AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
+                       AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')";
         
         $stats_result = $mysqli->query($stats_query);
         $stats = $stats_result->fetch_assoc();
@@ -650,6 +654,7 @@ include 'header.php';
                         <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
                         <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                             <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
+                            <option value="Leave" <?= ($type_filter == 'Leave' || $type_filter == 'leave') ? 'selected' : '' ?>>Leave</option>
                             <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                             <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
                         </select>
@@ -795,7 +800,7 @@ include 'header.php';
                                LEFT JOIN process_master pm ON la.process = pm.process_id
                                WHERE $tl_member_condition 
                                AND em.user_role_id IN (4, 11) 
-                               AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                               AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                                $status_condition
                                $type_condition
                                $employee_condition
@@ -834,7 +839,7 @@ include 'header.php';
         <div class="small text-muted"><?= htmlspecialchars((string)($row['employee_username'] ?? '')) ?></div>
     </td>
     <td>
-        <span class="badge <?= $row['request_type'] == 'OT_Claim' ? 'badge-ot' : ($row['request_type'] == 'Permission' ? 'badge-permission' : 'badge-comp') ?>">
+        <span class="badge <?= $row['request_type'] == 'Leave' ? 'bg-primary' : ($row['request_type'] == 'OT_Claim' ? 'badge-ot' : ($row['request_type'] == 'Permission' ? 'badge-permission' : 'badge-comp')) ?>">
             <?= $type_label ?>
         </span>
     </td>

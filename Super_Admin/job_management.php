@@ -35,7 +35,9 @@ function formatDateOnly($date, $format = 'd-m-Y') {
 }
 
 require 'db.php';
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES); }
 

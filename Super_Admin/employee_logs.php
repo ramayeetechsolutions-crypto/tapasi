@@ -1,5 +1,7 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
@@ -378,10 +380,10 @@ $total_hours = round($total_hours / 3600, 2); // Convert seconds to hours
                                     <tr>
                                         <td><?php echo $index + 1; ?></td>
                                         <td>
-                                            <strong><?php echo htmlspecialchars($log['employee_name']); ?></strong>
-                                            <br><small class="text-muted"><?php echo htmlspecialchars($log['employee_username']); ?></small>
+                                            <strong><?php echo htmlspecialchars((string)($log['employee_name'] ?? '')); ?></strong>
+                                            <br><small class="text-muted"><?php echo htmlspecialchars((string)($log['employee_username'] ?? '')); ?></small>
                                         </td>
-                                        <td><?php echo htmlspecialchars($log['role_name']); ?></td>
+                                        <td><?php echo htmlspecialchars((string)($log['role_name'] ?? '')); ?></td>
                                         <td class="col-datetime"><?php echo date('M j, Y g:i A', strtotime($log['login_time'])); ?></td>
                                         <td class="col-datetime">
                                             <?php if ($log['logout_time']): ?>

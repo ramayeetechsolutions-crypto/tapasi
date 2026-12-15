@@ -244,33 +244,27 @@ if ($types) {
 </div>
 
 <!-- Filter Form -->
-<form method="get" class="row gy-2 gx-2 mb-3 align-items-center">
-  <div class="col-auto">
+<form method="get" class="row gy-2 gx-2 mb-3 align-items-center bg-white p-3 rounded-3 border shadow-sm mx-0">
+  <div class="col-md-4 col-sm-12">
     <input type="text" name="q" value="<?= h($q) ?>" placeholder="Search role name / desc / permissions" autocomplete="off" class="form-control form-control-sm">
   </div>
   <div class="col-auto">
-    <select name="status" class="form-select form-select-sm">
-      <option value="">All</option>
+    <select name="status" class="form-select form-select-sm" style="min-width: 115px; padding-right: 2rem;">
+      <option value="">All Status</option>
       <option value="Active" <?= $fstatus==='Active'?'selected':'' ?>>Active</option>
       <option value="Inactive" <?= $fstatus==='Inactive'?'selected':'' ?>>Inactive</option>
     </select>
   </div>
   <div class="col-auto">
-    <select name="sort" class="form-select form-select-sm">
+    <select name="sort" class="form-select form-select-sm" style="min-width: 170px; padding-right: 2rem;">
       <?php foreach($sortable as $s): ?>
         <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= $s === 'display_order' ? 'Custom Order' : ucfirst(str_replace('_',' ',$s)) ?></option>
       <?php endforeach; ?>
     </select>
   </div>
-  <!-- <div class="col-auto">
-    <select name="dir" class="form-select form-select-sm">
-      <option value="asc" <?= $dir==='asc'?'selected':'' ?>>Asc</option>
-      <option value="desc" <?= $dir==='desc'?'selected':'' ?>>Desc</option>
-    </select>
-  </div> -->
-  <div class="col-auto">
-    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-    <a href="user_role_master.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+  <div class="col-auto d-flex gap-2">
+    <button type="submit" class="btn btn-primary btn-sm px-3"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+    <a href="user_role_master.php" class="btn btn-outline-secondary btn-sm px-3"><i class="fas fa-undo me-1"></i> Reset</a>
   </div>
 </form>
 

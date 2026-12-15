@@ -181,87 +181,125 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 
 ?>
 
-<main class="main-content">
+<main class="main-content" style="padding: 18px 24px 32px; background: #f4f6f9;">
     
-    <div class="page-title-container">
-        <h1><i class="fas fa-chart-line"></i>Dashboard</h1>
-    </div>
-    <p class="page-description">Welcome back! Here's what's happening with your jobs today.</p>
-
-    <!-- ROW 1: CLIENTS -->
-    <div class="row mb-3 g-2">
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
-                <div class="stat-icon" style="background:#4a69bd"><i class="fas fa-users"></i></div>
-                <div class="stat-info"><h3><?= $total_client_count ?></h3><p>Total Clients</p></div>
-            </div>
+    <!-- Dashboard Header Banner -->
+    <div class="adm-dash-banner">
+        <div>
+            <h1 class="adm-dash-title"><i class="fas fa-chart-line me-2"></i>Dashboard</h1>
+            <p class="adm-dash-subtitle">Welcome back, <strong><?= htmlspecialchars((string)$ename) ?></strong>! Here's what's happening with your jobs today.</p>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
-                <div class="stat-icon" style="background:#0984e3"><i class="fas fa-user-check"></i></div>
-                <div class="stat-info"><h3 class="text-primary"><?= $active_client_count ?></h3><p>Active Clients</p></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #4a69bd;">
-                <div class="stat-icon" style="background:#d63031"><i class="fas fa-user-slash"></i></div>
-                <div class="stat-info"><h3 class="text-danger"><?= $inactive_client_count ?></h3><p>Inactive Clients</p></div>
-            </div>
+        <div class="adm-date-pill">
+            <i class="fas fa-calendar-alt me-2"></i><?= date('M j, Y') ?>
         </div>
     </div>
 
-    <!-- ROW 2: PRODUCTION -->
-    <div class="row mb-3 g-2">
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #6c5ce7;">
-                <div class="stat-icon" style="background:#6c5ce7"><i class="fas fa-file-word"></i></div>
-                <div class="stat-info"><h3><?= number_format($total_ce_words) ?></h3><p>CE Words</p></div>
+    <!-- ROW 1: CLIENTS OVERVIEW -->
+    <div class="adm-section-header">
+        <span class="adm-section-title"><i class="fas fa-users text-primary me-2"></i>Clients Overview</span>
+    </div>
+    <div class="adm-kpi-grid-3 mb-4">
+        <div class="adm-kpi-card" style="--accent: #4361ee; --icon-bg: #eef2ff;">
+            <div class="adm-kpi-icon"><i class="fas fa-users"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">Total Clients</div>
+                <div class="adm-kpi-value"><?= number_format($total_client_count) ?></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #00d2d3;">
-                <div class="stat-icon" style="background:#00d2d3"><i class="fas fa-file-alt"></i></div>
-                <div class="stat-info"><h3><?= $total_pag_pages ?></h3><p>PAG Pages</p></div>
+        <div class="adm-kpi-card" style="--accent: #0ea5e9; --icon-bg: #e0f2fe;">
+            <div class="adm-kpi-icon"><i class="fas fa-user-check"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">Active Clients</div>
+                <div class="adm-kpi-value"><?= number_format($active_client_count) ?></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #ff7675;">
-                <div class="stat-icon" style="background:#ff7675"><i class="fas fa-exclamation-circle"></i></div>
-                <div class="stat-info"><h3><?= $total_ap_articles ?></h3><p>AP Articles</p></div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #d63031;">
-                <div class="stat-icon" style="background:#d63031"><i class="fas fa-code"></i></div>
-                <div class="stat-info"><h3><?= $total_xml_articles ?></h3><p>XML Articles</p></div>
+        <div class="adm-kpi-card" style="--accent: #ef4444; --icon-bg: #fee2e2;">
+            <div class="adm-kpi-icon"><i class="fas fa-user-slash"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">Inactive Clients</div>
+                <div class="adm-kpi-value"><?= number_format($inactive_client_count) ?></div>
             </div>
         </div>
     </div>
 
-    <!-- ROW 3: STATUS -->
-    <div class="row mb-4 g-2">
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #fdcb6e;">
-                <div class="stat-icon" style="background:#f39c12"><i class="fas fa-clock"></i></div>
-                <div class="stat-info"><h3><?= $need_to_assign_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(<?= $nta_per ?>%)</small></h3><p>Need to Assign</p></div>
+    <!-- ROW 2: PRODUCTION VOLUME -->
+    <div class="adm-section-header">
+        <span class="adm-section-title"><i class="fas fa-industry text-success me-2"></i>Production Volume</span>
+    </div>
+    <div class="adm-kpi-grid-4 mb-4">
+        <div class="adm-kpi-card" style="--accent: #6366f1; --icon-bg: #eef2ff;">
+            <div class="adm-kpi-icon"><i class="fas fa-file-word"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">CE Words</div>
+                <div class="adm-kpi-value"><?= number_format($total_ce_words) ?></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #0984e3;">
-                <div class="stat-icon" style="background:#0984e3"><i class="fas fa-spinner"></i></div>
-                <div class="stat-info"><h3><?= $in_progress_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(<?= $ip_per ?>%)</small></h3><p>In Progress</p></div>
+        <div class="adm-kpi-card" style="--accent: #06b6d4; --icon-bg: #cffafe;">
+            <div class="adm-kpi-icon"><i class="fas fa-file-alt"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">PAG Pages</div>
+                <div class="adm-kpi-value"><?= number_format($total_pag_pages) ?></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #27ae60;">
-                <div class="stat-icon" style="background:#27ae60"><i class="fas fa-check-circle"></i></div>
-                <div class="stat-info"><h3><?= $completed_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(<?= $c_per ?>%)</small></h3><p>Completed</p></div>
+        <div class="adm-kpi-card" style="--accent: #f43f5e; --icon-bg: #ffe4e6;">
+            <div class="adm-kpi-icon"><i class="fas fa-exclamation-circle"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">AP Articles</div>
+                <div class="adm-kpi-value"><?= number_format($total_ap_articles) ?></div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="stat-card compact-card" style="border-left-color: #00cec9;">
-                <div class="stat-icon" style="background:#00cec9"><i class="fas fa-tasks"></i></div>
-                <div class="stat-info"><h3><?= $total_jobs_count ?> <small class="text-dark fw-bold" style="opacity: 1;">(100%)</small></h3><p>Total Jobs</p></div>
+        <div class="adm-kpi-card" style="--accent: #475569; --icon-bg: #f1f5f9;">
+            <div class="adm-kpi-icon"><i class="fas fa-code"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">XML Articles</div>
+                <div class="adm-kpi-value"><?= number_format($total_xml_articles) ?></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ROW 3: JOB STATUS -->
+    <div class="adm-section-header">
+        <span class="adm-section-title"><i class="fas fa-tasks text-warning me-2"></i>Job Status</span>
+    </div>
+    <div class="adm-kpi-grid-4 mb-4">
+        <div class="adm-kpi-card" style="--accent: #f59e0b; --icon-bg: #fef3c7;">
+            <div class="adm-kpi-icon"><i class="fas fa-clock"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">Need to Assign</div>
+                <div class="adm-kpi-value">
+                    <?= number_format($need_to_assign_count) ?>
+                    <span class="adm-pct-pill" style="background:#fef3c7; color:#b45309;"><?= $nta_per ?>%</span>
+                </div>
+            </div>
+        </div>
+        <div class="adm-kpi-card" style="--accent: #3b82f6; --icon-bg: #dbeafe;">
+            <div class="adm-kpi-icon"><i class="fas fa-spinner"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">In Progress</div>
+                <div class="adm-kpi-value">
+                    <?= number_format($in_progress_count) ?>
+                    <span class="adm-pct-pill" style="background:#dbeafe; color:#1d4ed8;"><?= $ip_per ?>%</span>
+                </div>
+            </div>
+        </div>
+        <div class="adm-kpi-card" style="--accent: #10b981; --icon-bg: #d1fae5;">
+            <div class="adm-kpi-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">Completed</div>
+                <div class="adm-kpi-value">
+                    <?= number_format($completed_count) ?>
+                    <span class="adm-pct-pill" style="background:#d1fae5; color:#047857;"><?= $c_per ?>%</span>
+                </div>
+            </div>
+        </div>
+        <div class="adm-kpi-card" style="--accent: #0d9488; --icon-bg: #ccfbf1;">
+            <div class="adm-kpi-icon"><i class="fas fa-layer-group"></i></div>
+            <div class="adm-kpi-body">
+                <div class="adm-kpi-label">Total Jobs</div>
+                <div class="adm-kpi-value">
+                    <?= number_format($total_jobs_count) ?>
+                    <span class="adm-pct-pill" style="background:#ccfbf1; color:#0f766e;">100%</span>
+                </div>
             </div>
         </div>
     </div>
@@ -621,6 +659,143 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     color: #7f8c8d;
     font-size: 1.1rem;
     margin-bottom: 30px;
+}
+
+/* Scoped Senior UI Dashboard Styles */
+.adm-dash-banner {
+    background: linear-gradient(135deg, #6c757d 0%, #525960 100%);
+    color: #ffffff;
+    padding: 18px 24px;
+    border-radius: 14px;
+    margin-bottom: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+.adm-dash-title {
+    margin: 0 0 4px 0;
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #ffffff !important;
+    display: flex;
+    align-items: center;
+}
+.adm-dash-title i {
+    color: #ffffff !important;
+}
+.adm-dash-subtitle {
+    margin: 0;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.88) !important;
+}
+.adm-date-pill {
+    background: #ffffff;
+    color: #212529;
+    padding: 7px 16px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    white-space: nowrap;
+}
+.adm-section-header {
+    margin-bottom: 10px;
+}
+.adm-section-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+}
+.adm-kpi-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.adm-kpi-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+.adm-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid var(--accent, #4361ee);
+    border-radius: 12px;
+    padding: 15px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    min-width: 0;
+}
+.adm-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+}
+.adm-kpi-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--icon-bg, #eef2ff);
+    color: var(--accent, #4361ee);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+.adm-kpi-body {
+    min-width: 0;
+    flex: 1;
+}
+.adm-kpi-label {
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.adm-kpi-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #1e293b;
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.adm-pct-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+@media (max-width: 992px) {
+    .adm-kpi-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .adm-kpi-grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 576px) {
+    .adm-kpi-grid-4,
+    .adm-kpi-grid-3 {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 768px) {

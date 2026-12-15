@@ -727,7 +727,95 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
     </style>
     <!-- Tapasi Global Typography & Font Stylesheet -->
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
-    <script>document.documentElement.classList.add('erp-unified-font-portal');</script>
+    <style>
+        /* Senior UI Polish for Admin (SubAdmin) Portal */
+        @keyframes subadminFadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes subadminCardBounce {
+            0%   { transform: translateY(0); }
+            40%  { transform: translateY(-6px); }
+            70%  { transform: translateY(-2px); }
+            100% { transform: translateY(-4px); }
+        }
+        .form-select,
+        select.form-select,
+        .form-select-sm,
+        select.form-select-sm {
+            padding-right: 2.25rem !important;
+        }
+        .page-title-container,
+        .header-card {
+            border-radius: 12px !important;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+            animation: subadminFadeUp 0.3s ease both;
+        }
+        .card {
+            border-radius: 12px !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+            animation: subadminFadeUp 0.35s ease both;
+            transition: box-shadow 0.22s ease;
+        }
+        .card:hover {
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.09) !important;
+        }
+        .stat-card,
+        .stats-card,
+        .sys-kpi-card {
+            border-radius: 12px !important;
+            animation: subadminFadeUp 0.35s ease both;
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+        }
+        .stat-card:hover,
+        .stats-card:hover,
+        .sys-kpi-card:hover {
+            animation: subadminCardBounce 0.45s ease-in-out forwards !important;
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.13) !important;
+        }
+        .stat-card .stat-icon,
+        .stats-card .stats-icon,
+        .sys-kpi-card .sys-kpi-icon {
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        .stat-card:hover .stat-icon,
+        .stats-card:hover .stats-icon,
+        .sys-kpi-card:hover .sys-kpi-icon {
+            transform: scale(1.1) rotate(3deg) !important;
+        }
+        .form-control:focus,
+        .form-select:focus {
+            border-color: #4361ee !important;
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.14) !important;
+        }
+        .btn {
+            border-radius: 8px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
+        }
+        table tbody tr td {
+            transition: background-color 0.15s ease;
+        }
+        .view-only-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+    </style>
+    <script>document.documentElement.classList.add('erp-unified-font-portal', 'super-admin-portal');</script>
 </head>
 <body>
     <header>
@@ -784,7 +872,7 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
                         <ul class="nav-dropdown">
                             <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Update</a></li>
                             <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Verify</a></li>
-                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Permission/OT</a></li>
+                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Leave / OT / Permission</a></li>
                             </ul>
                     </li>
                     <!-- Employee -->
@@ -941,6 +1029,60 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
                 if (window.innerWidth > 992) {
                     menuToggle.classList.remove('active');
                     mainNav.classList.remove('active');
+                }
+            });
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            var path = window.location.pathname || '';
+            var isPersonalPage = /change_password\.php|employee_leave\.php|ticketmanagementexecutive\.php/i.test(path);
+
+            // Always hide Edit / Delete controls across all Admin login pages
+            document.querySelectorAll('a[href*="mode=edit"], form:has(input[name="action"][value="delete"]), form:has(input[name="action"][value="edit"]), button:has(.fa-edit), button:has(.fa-trash), a:has(.fa-edit), a:has(.fa-trash), .action-edit, .action-delete').forEach(function(el) {
+                el.style.display = 'none';
+            });
+
+            if (!isPersonalPage) {
+                var banner = document.querySelector('.page-title-container');
+                if (banner && !banner.querySelector('.view-only-pill') && !/dashboard\.php/i.test(path)) {
+                    var badge = document.createElement('span');
+                    badge.className = 'view-only-pill';
+                    badge.innerHTML = '<i class="fas fa-eye"></i> View Only';
+                    banner.appendChild(badge);
+                }
+                // Hide Add buttons & forms (View-only for Admin login)
+                document.querySelectorAll('a[href*="mode=add"], a.btn:has(.fa-plus), button.btn:has(.fa-plus)').forEach(function(el) {
+                    el.style.display = 'none';
+                });
+                // Disable status toggle buttons (read-only display)
+                document.querySelectorAll('form:has(input[name="action"][value="toggle"])').forEach(function(frm) {
+                    frm.addEventListener('submit', function(e) { e.preventDefault(); });
+                    frm.querySelectorAll('button').forEach(function(btn) {
+                        btn.type = 'button';
+                        btn.style.pointerEvents = 'none';
+                        btn.style.cursor = 'default';
+                    });
+                });
+            }
+
+            document.querySelectorAll('table').forEach(function(tbl) {
+                var ths = tbl.querySelectorAll('thead th');
+                if (!ths.length) return;
+                var lastIdx = ths.length - 1;
+                var lastText = (ths[lastIdx].textContent || '').trim().toLowerCase();
+                if (lastText === 'actions' || lastText === 'action') {
+                    if (!isPersonalPage) {
+                        // Hide Actions column completely in view-only mode
+                        ths[lastIdx].style.display = 'none';
+                        tbl.querySelectorAll('tbody tr').forEach(function(tr) {
+                            if (tr.children.length > lastIdx && !tr.children[lastIdx].hasAttribute('colspan')) {
+                                tr.children[lastIdx].style.display = 'none';
+                            }
+                        });
+                    } else {
+                        tbl.classList.add('sticky-actions-table');
+                    }
                 }
             });
         });

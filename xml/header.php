@@ -642,7 +642,7 @@ if ($row = $result->fetch_assoc()) {
                             </li>
                             <li>
                                 <a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-calendar-alt"></i> Permission & OT
+                                    <i class="fas fa-calendar-alt"></i> Leave / OT / Permission
                                 </a>
                             </li>
                         </ul>

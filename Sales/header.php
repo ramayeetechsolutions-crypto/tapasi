@@ -475,7 +475,7 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                         </a>
                         <ul class="nav-dropdown">
                           
-                            <li><a href="employee_leave.php"><i class="fas fa-calendar-check"></i> Leave & OT</a></li>
+                            <li><a href="employee_leave.php"><i class="fas fa-calendar-check"></i> Leave / OT / Permission</a></li>
                             
                            
                             <li><a href="employee_registration.php"><i class="fas fa-user-plus"></i> Employee Registration (TL)</a></li>
@@ -516,7 +516,7 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                         <ul class="nav-dropdown">
                             <li><a href="employee_regby_emp.php" class="<?= $currentPage === 'employee_regby_emp.php' ? 'active' : '' ?>"><i class="fas fa-user-edit"></i> Update Profile</a></li>
                             <li><a href="employee.php" class="<?= $currentPage === 'employee.php' ? 'active' : '' ?>"><i class="fas fa-check-circle"></i> Verify Details</a></li>
-                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-calendar-check"></i> Permission & OT</a></li>
+                            <li><a href="employee_leave.php" class="<?= $currentPage === 'employee_leave.php' ? 'active' : '' ?>"><i class="fas fa-calendar-check"></i> Leave / OT / Permission</a></li>
                         </ul>
                     </li>
 

@@ -91,11 +91,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        $added_by = trim((string)(($_SESSION['ename'] ?? '') ?: ($_SESSION['username'] ?? 'Sales')));
+
         $stmt = $mysqli->prepare("INSERT INTO employee_master 
             (employee_name, employee_username, password_hash, email, phone, 
-             date_of_birth, joining_date, reporting_manager, user_role_id, designation_id, shift, team_id, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')");
-        $stmt->bind_param("ssssssssiisi", 
+             date_of_birth, joining_date, reporting_manager, user_role_id, designation_id, shift, team_id, created_by, created_date, status) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'Active')");
+        $stmt->bind_param("ssssssssiisis", 
             $employee_name, 
             $employee_username, 
             $password_hash, 
@@ -107,15 +109,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $user_role_id,
             $designation_id,
             $shift,
-            $assigned_team_id
+            $assigned_team_id,
+            $added_by
         );
 
         if ($stmt->execute()) {
             $stmt->close();
             $bcrypt_hash = password_hash($password, PASSWORD_DEFAULT);
-            $u_stmt = $mysqli->prepare("INSERT INTO users (username, password_hash, role_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role_id = VALUES(role_id)");
+            $u_stmt = $mysqli->prepare("INSERT INTO users (username, password_hash, role_id, created_by) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role_id = VALUES(role_id), created_by = COALESCE(created_by, VALUES(created_by))");
             if ($u_stmt) {
-                $u_stmt->bind_param("ssi", $employee_username, $bcrypt_hash, $user_role_id);
+                $u_stmt->bind_param("ssis", $employee_username, $bcrypt_hash, $user_role_id, $added_by);
                 $u_stmt->execute();
                 $u_stmt->close();
             }

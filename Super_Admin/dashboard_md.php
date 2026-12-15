@@ -1,7 +1,9 @@
 <?php
 // dashboard.php
 require '../db.php'; 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 $pageTitle = "Dashboard";
 $currentPage = "dashboard";

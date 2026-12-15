@@ -181,14 +181,30 @@ $total_pag_pages = 0;
 $total_ap_articles = 0; 
 $total_xml_articles = 0;
 
-$ename = $_SESSION["ename"];
+$ename = trim((string)($_SESSION['ename'] ?? ''));
+if ($ename === '' && !empty($current_user)) {
+    $emp_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE employee_username = ? LIMIT 1");
+    if ($emp_stmt) {
+        $emp_stmt->bind_param("s", $current_user);
+        $emp_stmt->execute();
+        $emp_res = $emp_stmt->get_result()->fetch_assoc();
+        $emp_stmt->close();
+        if (!empty($emp_res['employee_name'])) {
+            $ename = trim($emp_res['employee_name']);
+        }
+    }
+}
+if ($ename === '') {
+    $ename = (string)$current_user;
+}
+$ename_esc = $mysqli->real_escape_string($ename);
 
 // Fetch all jobs to calculate statuses and production sums
 $jobs_res = $mysqli->query("SELECT j.*, jm.job_name AS process, ce.status AS ce_status, le.status AS le_status, pag.status AS pag_status, qc.status AS qc_status 
                              FROM jobs j JOIN job_master jm ON j.process_id = jm.job_id 
                              LEFT JOIN ce ON ce.job_id = j.job_id LEFT JOIN le ON le.job_id = j.job_id 
                              LEFT JOIN pag ON pag.job_id = j.job_id LEFT JOIN qc ON qc.job_id = j.job_id 
-                             WHERE j.assigned_to='$ename'");
+                             WHERE j.assigned_to='$ename_esc'");
 
 while ($row = $jobs_res->fetch_assoc()) {
     $pname = strtoupper(str_replace(' ', '', $row['process']));
@@ -225,11 +241,10 @@ $c_per = $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 
 
 // --- 4. TODAY'S OVERVIEW & PROCESS COUNTS (CORRECTED) ---
 $today = date('Y-m-d');
-$ename = $_SESSION["ename"]; 
 
 // Input/Output Logic (Keeping TL filter for these)
-$today_input_count = $mysqli->query("SELECT COUNT(*) FROM jobs WHERE DATE(job_date) = '$today' AND assigned_to = '$ename'")->fetch_row()[0];
-$today_output_count = $mysqli->query("SELECT COUNT(q.id) FROM qc q JOIN jobs j ON q.job_id = j.job_id WHERE q.status = 'Completed' AND DATE(q.last_updated) = '$today' AND j.assigned_to = '$ename'")->fetch_row()[0];
+$today_input_count = $mysqli->query("SELECT COUNT(*) FROM jobs WHERE DATE(job_date) = '$today' AND assigned_to = '$ename_esc'")->fetch_row()[0];
+$today_output_count = $mysqli->query("SELECT COUNT(q.id) FROM qc q JOIN jobs j ON q.job_id = j.job_id WHERE q.status = 'Completed' AND DATE(q.last_updated) = '$today' AND j.assigned_to = '$ename_esc'")->fetch_row()[0];
 
 // --- 5. DIRECT PROCESS COUNTS (To match your tables exactly) ---
 // CE In-Progress (Ippo ithu 10-nu correct-ah varum)
@@ -260,11 +275,11 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
 <main class="main-content">
     
     <!-- Dashboard Header (Matched to Super Admin) -->
-    <div class="dashboard-header" style="background: #6c757d !important; background-color: #6c757d !important; color: #ffffff !important; padding: 16px 24px !important; border-radius: 12px !important; margin-bottom: 24px !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important; width: 100% !important;">
+    <div class="dashboard-header" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important; color: #ffffff !important; padding: 18px 24px !important; border-radius: 14px !important; margin-bottom: 22px !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important; width: 100% !important;">
         <div class="d-flex justify-content-between align-items-center w-100" style="width: 100% !important;">
             <div>
                 <h1 class="dashboard-title mb-1 text-white" style="color: #ffffff !important; font-size: 1.5rem !important; font-weight: 600 !important;"><i class="fas fa-chart-line me-2" style="color: #ffffff !important;"></i>Dashboard</h1>
-                <p class="dashboard-subtitle mb-0" style="color: rgba(255,255,255,0.88) !important; font-size: 0.9rem !important;">Welcome back, <strong><?php echo htmlspecialchars($ename); ?></strong></p>
+                <p class="dashboard-subtitle mb-0" style="color: rgba(255,255,255,0.88) !important; font-size: 0.9rem !important;">Welcome back, <strong><?php echo htmlspecialchars((string)$ename); ?></strong></p>
             </div>
             <div class="d-flex align-items-center gap-2 ms-auto" style="margin-left: auto !important;">
                 <span class="date-badge bg-white text-dark" style="background-color: #ffffff !important; color: #212529 !important; padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,0.08);">
@@ -456,7 +471,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Need to Assign</div>
-                    <div class="sys-kpi-value"><?= $need_to_assign_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $need_to_assign_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #b45309;"><?= $nta_per ?>%</span></div>
                 </div>
             </div>
         </div>
@@ -465,7 +480,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">In Progress</div>
-                    <div class="sys-kpi-value"><?= $in_progress_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $in_progress_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8;"><?= $ip_per ?>%</span></div>
                 </div>
             </div>
         </div>
@@ -474,7 +489,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Completed</div>
-                    <div class="sys-kpi-value"><?= $completed_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $completed_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #d1fae5; color: #047857;"><?= $c_per ?>%</span></div>
                 </div>
             </div>
         </div>
@@ -483,7 +498,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Total Jobs</div>
-                    <div class="sys-kpi-value"><?= $total_jobs_count ?></div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= $total_jobs_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e;">100%</span></div>
                 </div>
             </div>
         </div>
@@ -503,22 +518,22 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                         <div class="today-stat-item" style="border-left-color: #0d6efd;">
                             <div class="mini-stat-icon bg-primary"><i class="fas fa-file-import"></i></div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_input_count) ?></h4>
-                                <p>Input Article</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_input_count) ?></h4>
+                                <p style="color: #64748b !important;">Input Article</p>
                             </div>
                         </div>
                         <div class="today-stat-item" style="border-left-color: #198754;">
                             <div class="mini-stat-icon bg-success"><i class="fas fa-file-export"></i></div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($today_output_count) ?></h4>
-                                <p>Output Article</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_output_count) ?></h4>
+                                <p style="color: #64748b !important;">Output Article</p>
                             </div>
                         </div>
                         <div class="today-stat-item" style="border-left-color: #f59e0b;">
                             <div class="mini-stat-icon bg-warning text-white"><i class="fas fa-spinner fa-spin"></i></div>
                             <div class="today-stat-info">
-                                <h4><?= number_format($current_ip_count) ?></h4>
-                                <p>In Progress Articles</p>
+                                <h4 style="color: #1e293b !important;"><?= number_format($current_ip_count) ?></h4>
+                                <p style="color: #64748b !important;">In Progress Articles</p>
                             </div>
                         </div>
                     </div>
@@ -543,7 +558,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </span>
                             <div class="progress" style="height: 22px; border-radius: 12px; background-color: #f0f0f0;">
                                 <div class="progress-bar bg-primary progress-bar-striped progress-bar-animated" 
-                                     style="width: <?= $ce_per ?>%; font-size: 11px; font-weight: 800; line-height: 22px;">
+                                     style="width: <?= $ce_per ?>%; min-width: <?= $ce_per > 0 ? '34px' : '0' ?>; font-size: 11px; font-weight: 800; line-height: 22px;">
                                      <?= $ce_per ?>%
                                 </div>
                             </div>
@@ -557,7 +572,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </span>
                             <div class="progress" style="height: 22px; border-radius: 12px; background-color: #f0f0f0;">
                                 <div class="progress-bar bg-info progress-bar-striped progress-bar-animated" 
-                                     style="width: <?= $le_per ?>%; font-size: 11px; font-weight: 800; line-height: 22px;">
+                                     style="width: <?= $le_per ?>%; min-width: <?= $le_per > 0 ? '34px' : '0' ?>; font-size: 11px; font-weight: 800; line-height: 22px;">
                                      <?= $le_per ?>%
                                 </div>
                             </div>
@@ -571,7 +586,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </span>
                             <div class="progress" style="height: 22px; border-radius: 12px; background-color: #f0f0f0;">
                                 <div class="progress-bar bg-warning text-dark progress-bar-striped progress-bar-animated" 
-                                     style="width: <?= $pag_per ?>%; font-size: 11px; font-weight: 800; line-height: 22px;">
+                                     style="width: <?= $pag_per ?>%; min-width: <?= $pag_per > 0 ? '34px' : '0' ?>; font-size: 11px; font-weight: 800; line-height: 22px;">
                                      <?= $pag_per ?>%
                                 </div>
                             </div>
