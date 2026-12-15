@@ -905,12 +905,6 @@ $ce_query = "SELECT ce.*,
              WHERE $where_sql
              ORDER BY $sort $dir";
 
-// Apply LIMIT and OFFSET
-$ce_query .= " LIMIT ? OFFSET ?";
-$params[] = $limit;
-$params[] = $offset;
-$types .= 'ii';
-
 $stmt = $mysqli->prepare($ce_query);
 if (!empty($params)) {
     $stmt->bind_param($types, ...$params);
@@ -2002,37 +1996,6 @@ renderUqAssignAssets();
             </div>
         </div>
 
-        <!-- Pagination Info -->
-        <?php if ($ce_result && $ce_result->num_rows > 0): ?>
-            <div class="row mt-3">
-                <div class="col-12">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <small class="text-muted">
-                            <i class="fas fa-list me-1"></i> Showing <?= $ce_result->num_rows ?> job(s) on this page (Total: <?= $total_rows ?>)
-                        </small>
-                        
-                        <!-- Pagination Controls -->
-                        <nav aria-label="Page navigation">
-                            <ul class="pagination pagination-sm mb-0">
-                                <?php 
-                                    $query_string = $_GET; unset($query_string['page']);
-                                    $qs = http_build_query($query_string); $qs = $qs ? '&' . $qs : '';
-                                ?>
-                                <li class="page-item <?= ($page <= 1) ? 'disabled' : '' ?>">
-                                    <a class="page-link" href="?page=<?= $page - 1 ?><?= $qs ?>">Previous</a>
-                                </li>
-                                <li class="page-item disabled">
-                                    <span class="page-link text-dark">Page <?= $page ?> of <?= $total_pages ?></span>
-                                </li>
-                                <li class="page-item <?= ($page >= $total_pages) ? 'disabled' : '' ?>">
-                                    <a class="page-link" href="?page=<?= $page + 1 ?><?= $qs ?>">Next</a>
-                                </li>
-                            </ul>
-                        </nav>
-                    </div>
-                </div>
-            </div>
-        <?php endif; ?>
     </div>
 
     <!-- Full Assignment Modal -->

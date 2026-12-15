@@ -58,6 +58,39 @@ function formatDateOnly($date, $format = 'd-m-Y') {
 require 'db.php';
 session_start();
 
+// Ensure report_hold_days table exists & handle H-column AJAX update
+$mysqli->query("CREATE TABLE IF NOT EXISTS report_hold_days (
+    report_type VARCHAR(20) NOT NULL,
+    record_id INT NOT NULL,
+    h_days INT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (report_type, record_id)
+)");
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_h_days') {
+    header('Content-Type: application/json');
+    $rec_id = (int)($_POST['record_id'] ?? 0);
+    $h_val = max(0, (int)($_POST['h_days'] ?? 0));
+    if ($rec_id > 0) {
+        $stmt_h = $mysqli->prepare("INSERT INTO report_hold_days (report_type, record_id, h_days) VALUES ('le', ?, ?) ON DUPLICATE KEY UPDATE h_days = VALUES(h_days)");
+        if ($stmt_h) {
+            $stmt_h->bind_param("ii", $rec_id, $h_val);
+            $ok = $stmt_h->execute();
+            $stmt_h->close();
+            echo json_encode(['status' => $ok ? 'success' : 'error']);
+            exit;
+        }
+    }
+    echo json_encode(['status' => 'error']);
+    exit;
+}
+$h_days_map = [];
+$res_h_map = $mysqli->query("SELECT record_id, h_days FROM report_hold_days WHERE report_type = 'le'");
+if ($res_h_map) {
+    while ($h_r = $res_h_map->fetch_assoc()) {
+        $h_days_map[(int)$h_r['record_id']] = (int)$h_r['h_days'];
+    }
+}
+
 // Ensure journal & issue columns exist in jobs table
 $check_j_col = $mysqli->query("SHOW COLUMNS FROM jobs LIKE 'journal'");
 if ($check_j_col && $check_j_col->num_rows == 0) {
@@ -732,6 +765,13 @@ html body .sys-kpi-card.kpi-amber {
     text-align: center !important;
     padding: 4px 2px !important;
 }
+.table tbody td,
+.table tbody td *,
+.table tbody td .badge,
+.table tbody td .fw-bold,
+.table tbody td .fw-semibold {
+    font-weight: 400 !important;
+}
 </style>
 <?php
 function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '') {
@@ -945,6 +985,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">LE-QC End</th>
                             <th>Status</th>
                             <th>Priority</th>
+<th class="num-col">H</th>
 <th class="num-col">TAT</th>
                         </tr>
                     </thead>
@@ -1060,19 +1101,32 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     —
                                 <?php endif; ?>
                             </td>
-                            <!-- TAT Column -->
+                            <!-- H & TAT Columns -->
                                 <?php
+                                    $le_rec_id = (int)($row['job_id'] ?? 0);
+                                    $h_days = (int)($h_days_map[$le_rec_id] ?? 0);
                                     $le_done = in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done']);
                                     $end_d = $le_done ? ($row['le_date'] ?: $row['last_updated']) : null;
-                                    $tat = getWorkingDaysWithoutSunday($row['job_date'], $end_d);
+                                    $raw_tat = (int)getWorkingDaysWithoutSunday($row['job_date'], $end_d);
+                                    $tat = max(0, $raw_tat - $h_days);
                                     $bg = $le_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                                 ?>
                                 <td>
-                                    <span class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
+                                    <input type="number" min="0" step="1"
+                                           class="form-control form-control-sm text-center"
+                                           style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
+                                           value="<?= $h_days ?>"
+                                           data-record-id="<?= $le_rec_id ?>"
+                                           data-raw-tat="<?= $raw_tat ?>"
+                                           data-done="<?= $le_done ? '1' : '0' ?>"
+                                           onchange="updateHDays(this)">
+                                </td>
+                                <td>
+                                    <span id="tat_badge_<?= $le_rec_id ?>" class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
                                 </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="19" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="20" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -1086,7 +1140,37 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
 <script>
 $(document).ready(function() {
     $('#clientSearchDropdown').select2({ width: '100%' });
+    const filterForm = document.querySelector('form[method="get"]');
+    if (filterForm) {
+        $(filterForm).find('select, input[type="date"]').on('change', function() {
+            filterForm.submit();
+        });
+        let searchTimer = null;
+        $(filterForm).find('input[name="q"]').on('input', function() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => filterForm.submit(), 450);
+        });
+    }
 });
+
+function updateHDays(el) {
+  const recId = el.getAttribute('data-record-id');
+  const rawTat = parseInt(el.getAttribute('data-raw-tat') || '0', 10);
+  const isDone = el.getAttribute('data-done') === '1';
+  const hVal = Math.max(0, parseInt(el.value || '0', 10) || 0);
+  el.value = hVal;
+  const newTat = Math.max(0, rawTat - hVal);
+  const badge = document.getElementById('tat_badge_' + recId);
+  if (badge) {
+    badge.textContent = newTat + (newTat === 1 ? ' Day' : ' Days');
+    badge.className = 'badge ' + (isDone ? 'bg-success' : (newTat > 5 ? 'bg-danger' : 'bg-warning text-dark'));
+  }
+  const fd = new FormData();
+  fd.append('action', 'update_h_days');
+  fd.append('record_id', recId);
+  fd.append('h_days', hVal);
+  fetch(window.location.pathname, { method: 'POST', body: fd });
+}
 
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);

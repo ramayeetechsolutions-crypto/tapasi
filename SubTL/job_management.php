@@ -766,7 +766,7 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
 /* Client name in blue text */
 #jobTable tbody td.client-name-cell {
     color: #0d6efd !important;
-    font-weight: 600;
+    font-weight: 400;
 }
 
 /* EQN column: compact width + pink fill */
@@ -794,7 +794,7 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
     --bs-table-accent-bg: #198754 !important;
     box-shadow: inset 0 0 0 9999px #198754 !important;
     color: #ffffff !important;
-    font-weight: 700 !important;
+    font-weight: 400 !important;
     text-align: left !important;
     padding-left: 6px !important;
 }
@@ -1066,10 +1066,10 @@ html body .mini-kpi.card-ts-pages {
                         <th>Client</th>
                         <th>Journal</th>
                         <th>Articles</th>
-                        <th>Pages</th>
-                        <th class="eqn-col">EQN</th>
-                        <th>Images</th>
-                        <th>Tables</th>
+                        <th>PAE</th>
+                        <th class="eqn-col">EQ</th>
+                        <th>IMG</th>
+                        <th>TAB</th>
                         <th>Word Count</th>
                         <th>Process</th>
                         <th>CE</th>
@@ -1119,7 +1119,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <td><?= h(pickVal($row['le_word_count'], $row['ce_fqa_count'], $row['ce_word_count'], $row['job_word_count']) ?: '0') ?></td>
 
                             <!-- Process Column -->
-                            <td><span class="badge bg-secondary"><?= h($row['process'] ?? '—') ?></span></td>
+                            <td><?= h($row['process'] ?? '—') ?></td>
 
                             <!-- CE -->
                             <?php
@@ -1131,7 +1131,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <?php if ($ce_required):
                                 $ce_emp = !empty($row['assigned_to_content']) ? $row['assigned_to_content'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
                             ?>
-                                <div class="fw-bold"><?= h(nameOf($ce_emp, $emp_map) ?: '—') ?></div>
+                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($ce_emp, $emp_map)) ?>"><?= h($ce_emp ?: '—') ?></div>
                                 <?php if (!isStageDone($ce_st) && $ce_st !== 'In Progress'): ?>
                                     <span class="badge mt-1 bg-secondary"><?= h($ce_st) ?></span>
                                 <?php endif; ?>
@@ -1148,9 +1148,10 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             ?>
                             <td class="<?= $le_cell_cls ?>">
                             <?php if ($le_required): ?>
-                                <div class="fw-bold"><?= h(nameOf(($row['assigned_to_le'] ?: $row['le_done_by']), $emp_map) ?: '—') ?></div>
+                                <?php $le_emp_id = ($row['assigned_to_le'] ?: $row['le_done_by']); ?>
+                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($le_emp_id, $emp_map)) ?>"><?= h($le_emp_id ?: '—') ?></div>
                                 <?php if (!empty($row['assigned_to_le_qc'])): ?>
-                                    <div class="small">LE-QC: <?= h(nameOf($row['assigned_to_le_qc'], $emp_map)) ?></div>
+                                    <div class="small emp-id-hover" data-emp-name="<?= h(nameOf($row['assigned_to_le_qc'], $emp_map)) ?>">LE-QC: <?= h($row['assigned_to_le_qc']) ?></div>
                                 <?php endif; ?>
                                 <?php if (!$le_completed_now && !$le_in_progress_now): ?>
                                     <span class="badge mt-1 bg-secondary">Need to Assign</span>
@@ -1168,7 +1169,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <?php if ($pag_required):
                                 $pag_emp = !empty($row['assigned_to_pag']) ? $row['assigned_to_pag'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''));
                             ?>
-                                <div class="fw-bold"><?= h(nameOf($pag_emp, $emp_map) ?: '—') ?></div>
+                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($pag_emp, $emp_map)) ?>"><?= h($pag_emp ?: '—') ?></div>
                                 <?php if (!isStageDone($pag_st) && $pag_st !== 'In Progress'): ?>
                                     <span class="badge mt-1 bg-secondary"><?= h($pag_st) ?></span>
                                 <?php endif; ?>
@@ -1183,7 +1184,8 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             ?>
                             <td class="<?= $qc_cell_cls ?>">
                             <?php if ($qc_required): ?>
-                                <div class="fw-bold"><?= h(nameOf(($row['assigned_to_qc'] ?: $row['qc_done_by']), $emp_map) ?: '—') ?></div>
+                                <?php $qc_emp_id = ($row['assigned_to_qc'] ?: $row['qc_done_by']); ?>
+                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($qc_emp_id, $emp_map)) ?>"><?= h($qc_emp_id ?: '—') ?></div>
                                 <?php if (!isStageDone($qc_st) && $qc_st !== 'In Progress'): ?>
                                     <span class="badge mt-1 bg-secondary"><?= h($qc_st) ?></span>
                                 <?php endif; ?>
@@ -1220,11 +1222,9 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <!-- Dispatch Date -->
                             <td>
                                 <?php if (!empty($row['dispatch_date']) && $row['dispatch_date'] != '0000-00-00 00:00:00' && $row['dispatch_date'] != '30-11--0001 00:00'): ?>
-                                    <span class="badge bg-success">
-                                        <?= formatDateOnly(substr($row['dispatch_date'],0,10), 'd M') ?>
-                                    </span>
+                                    <?= formatDateOnly(substr($row['dispatch_date'],0,10), 'd M') ?>
                                 <?php else: ?>
-                                    <span class="badge bg-secondary">Not Dispatched</span>
+                                    Not Dispatched
                                 <?php endif; ?>
                             </td>
 
@@ -1232,8 +1232,7 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                                 <?php 
                                     $up_user = trim((string)($row['upload_by'] ?? ''));
                                     if (!empty($up_user) && $up_user !== '—') {
-                                        $up_name = $emp_map[$up_user] ?? '';
-                                        echo h($up_name ? $up_name . ' (' . $up_user . ')' : $up_user);
+                                        echo '<span class="emp-id-hover" data-emp-name="' . h(nameOf($up_user, $emp_map)) . '">' . h($up_user) . '</span>';
                                     } else {
                                         echo '—';
                                     }
@@ -1373,4 +1372,56 @@ function updateStickyColumns() {
 }
 document.addEventListener('DOMContentLoaded', updateStickyColumns);
 window.addEventListener('resize', updateStickyColumns);
+</script>
+<style>
+.emp-id-hover { cursor: pointer; }
+#excelCommentPopup {
+  position: fixed;
+  z-index: 99999;
+  display: none;
+  background: #fffbeb;
+  color: #1e293b;
+  border: 1px solid #d97706;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  box-shadow: 2px 4px 10px rgba(0,0,0,0.18);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#excelCommentPopup::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 7px 7px 0;
+  border-color: transparent #dc2626 transparent transparent;
+}
+</style>
+<div id="excelCommentPopup"></div>
+<script>
+(function() {
+  const popup = document.getElementById('excelCommentPopup');
+  document.addEventListener('mouseover', function(e) {
+    const el = e.target.closest('.emp-id-hover');
+    if (!el) return;
+    const name = (el.getAttribute('data-emp-name') || '').trim();
+    if (!name || name === '—') return;
+    popup.textContent = name;
+    popup.style.display = 'block';
+  });
+  document.addEventListener('mousemove', function(e) {
+    if (popup.style.display === 'block') {
+      popup.style.left = Math.min(window.innerWidth - popup.offsetWidth - 10, e.clientX + 12) + 'px';
+      popup.style.top = Math.max(8, e.clientY - popup.offsetHeight - 8) + 'px';
+    }
+  });
+  document.addEventListener('mouseout', function(e) {
+    if (e.target.closest('.emp-id-hover')) {
+      popup.style.display = 'none';
+    }
+  });
+})();
 </script>

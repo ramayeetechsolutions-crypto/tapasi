@@ -1062,6 +1062,183 @@ if ($result && $row = $result->fetch_assoc()) {
         setTimeout(applyStickyAssignColumns, 200);
         setTimeout(applyStickyAssignColumns, 600);
     </script>
+    <?php
+        $__pag_pages = [
+            'job_management.php','jobmgmt_ce.php','jobmgmt_le.php','jobmgmt_pag.php','jobmgmt_qc.php','jobmgmt_ap.php',
+            'ce_assign_tm.php','le_assign_tm.php','pag_assign_tm.php','qc_assign_tm.php','qc_crx_assign_tm.php','ap_assign.php'
+        ];
+        if (in_array(basename($_SERVER['PHP_SELF'] ?? ''), $__pag_pages, true)):
+    ?>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (document.querySelector('ul.pagination')) return;
+        const tables = Array.from(document.querySelectorAll('.table-responsive table.table, table.table'));
+        let targetTable = null;
+        let maxRows = 0;
+        tables.forEach(tbl => {
+            const tb = tbl.querySelector('tbody');
+            if (!tb) return;
+            const rows = Array.from(tb.children).filter(tr => !(tr.children.length === 1 && tr.children[0].hasAttribute('colspan')));
+            if (rows.length > maxRows) {
+                maxRows = rows.length;
+                targetTable = tbl;
+            }
+        });
+        if (!targetTable || maxRows === 0) return;
+
+        const tbody = targetTable.querySelector('tbody');
+        const allRows = Array.from(tbody.children).filter(tr => !(tr.children.length === 1 && tr.children[0].hasAttribute('colspan')));
+        const storageKey = 'tbl_pag_' + window.location.pathname + window.location.search;
+        const sizeKey = 'tbl_pag_size_' + window.location.pathname;
+
+        let pageSize = parseInt(sessionStorage.getItem(sizeKey) || '15', 10);
+        if (![10, 15, 25, 50].includes(pageSize)) pageSize = 15;
+        let currentPage = Math.max(1, parseInt(sessionStorage.getItem(storageKey) || '1', 10) || 1);
+
+        const bar = document.createElement('div');
+        bar.id = 'globalTablePaginationBar';
+        bar.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 bg-white border-top';
+        bar.style.fontSize = '0.82rem';
+
+        const container = targetTable.closest('.table-container, .card, .table-responsive') || targetTable.parentNode;
+        if (container.classList.contains('table-responsive')) {
+            container.parentNode.insertBefore(bar, container.nextSibling);
+        } else {
+            container.appendChild(bar);
+        }
+
+        function renderPage(scrollTop) {
+            const total = allRows.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+            sessionStorage.setItem(storageKey, String(currentPage));
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, total);
+
+            allRows.forEach((tr, idx) => {
+                tr.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
+            });
+
+            let pageBtns = '';
+            const maxBtns = 5;
+            let pStart = Math.max(1, currentPage - 2);
+            let pEnd = Math.min(totalPages, pStart + maxBtns - 1);
+            if (pEnd - pStart + 1 < maxBtns) pStart = Math.max(1, pEnd - maxBtns + 1);
+
+            for (let p = pStart; p <= pEnd; p++) {
+                pageBtns += `<li class="page-item ${p === currentPage ? 'active' : ''}"><a class="page-link" href="javascript:void(0)" data-page="${p}">${p}</a></li>`;
+            }
+
+            bar.innerHTML = `
+                <div class="d-flex align-items-center gap-2 text-muted">
+                    <span>Showing <strong>${startIdx + 1}–${endIdx}</strong> of <strong>${total}</strong></span>
+                    <select id="globalPageSizeSel" class="form-select form-select-sm" style="width:auto; font-size:0.78rem;">
+                        <option value="10" ${pageSize===10?'selected':''}>10 / page</option>
+                        <option value="15" ${pageSize===15?'selected':''}>15 / page</option>
+                        <option value="25" ${pageSize===25?'selected':''}>25 / page</option>
+                        <option value="50" ${pageSize===50?'selected':''}>50 / page</option>
+                    </select>
+                </div>
+                <nav aria-label="Table pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item ${currentPage <= 1 ? 'disabled' : ''}">
+                            <a class="page-link" href="javascript:void(0)" data-page="${currentPage - 1}">Previous</a>
+                        </li>
+                        ${pageBtns}
+                        <li class="page-item ${currentPage >= totalPages ? 'disabled' : ''}">
+                            <a class="page-link" href="javascript:void(0)" data-page="${currentPage + 1}">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            `;
+
+            bar.querySelectorAll('a.page-link[data-page]').forEach(a => {
+                a.addEventListener('click', function() {
+                    const p = parseInt(this.getAttribute('data-page'), 10);
+                    if (!isNaN(p) && p >= 1 && p <= totalPages && p !== currentPage) {
+                        currentPage = p;
+                        renderPage(true);
+                    }
+                });
+            });
+
+            const sel = document.getElementById('globalPageSizeSel');
+            if (sel) {
+                sel.addEventListener('change', function() {
+                    pageSize = parseInt(this.value, 10) || 15;
+                    sessionStorage.setItem(sizeKey, String(pageSize));
+                    currentPage = 1;
+                    renderPage(true);
+                });
+            }
+
+            if (scrollTop) {
+                const resp = targetTable.closest('.table-responsive');
+                if (resp) resp.scrollTop = 0;
+            }
+        }
+
+        if (typeof window.exportTableToExcel === 'function') {
+            const origExport = window.exportTableToExcel;
+            window.exportTableToExcel = function() {
+                allRows.forEach(tr => tr.style.display = '');
+                try {
+                    return origExport.apply(this, arguments);
+                } finally {
+                    renderPage(false);
+                }
+            };
+        }
+
+        renderPage(false);
+    });
+    </script>
+    <?php endif; ?>
+    <?php
+        $__autofilter_pages = [
+            'summary.php', 'production.php',
+            'job_management.php', 'client_data.php', 'client_status.php', 'client_priority.php', 'tm_queries.php'
+        ];
+        if (in_array(basename($_SERVER['PHP_SELF'] ?? ''), $__autofilter_pages, true)):
+    ?>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const filterForm = document.querySelector('form[method="get"], form[method="GET"]');
+        if (!filterForm) return;
+        const submitNow = () => filterForm.submit();
+        const startInp = filterForm.querySelector('input[name="start_date"], input[name="from_date"]');
+        const endInp = filterForm.querySelector('input[name="end_date"], input[name="to_date"]');
+
+        filterForm.querySelectorAll('select').forEach(sel => {
+            sel.addEventListener('change', submitNow);
+        });
+        if (window.jQuery) {
+            window.jQuery(filterForm).find('select').on('select2:select select2:clear', submitNow);
+        }
+
+        filterForm.querySelectorAll('input[type="date"]').forEach(dt => {
+            dt.addEventListener('change', function() {
+                if (startInp && endInp && (this === startInp || this === endInp)) {
+                    if (startInp.value && endInp.value) submitNow();
+                    else if (!startInp.value && !endInp.value) submitNow();
+                } else {
+                    submitNow();
+                }
+            });
+        });
+
+        let searchTimer = null;
+        filterForm.querySelectorAll('input[type="text"], input[type="search"]').forEach(txt => {
+            txt.addEventListener('input', function() {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(submitNow, 450);
+            });
+        });
+    });
+    </script>
+    <?php endif; ?>
     <?php include __DIR__ . '/../portal_popconfirm_toast.php'; ?>
 </body>
 </html>
