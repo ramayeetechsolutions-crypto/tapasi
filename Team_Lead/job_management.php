@@ -710,7 +710,8 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
     text-align: center;
 }
 #jobTable th:nth-child(4), #jobTable td:nth-child(4) {
-    max-width: 110px;
+    min-width: 185px;
+    max-width: 210px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
