@@ -204,11 +204,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $update_types .= "s";
         
         $update_fields[] = "date_of_birth = ?";
-        $update_params[] = $date_of_birth;
+        $update_params[] = ($date_of_birth !== '') ? $date_of_birth : null;
         $update_types .= "s";
         
         $update_fields[] = "joining_date = ?";
-        $update_params[] = $joining_date;
+        $update_params[] = ($joining_date !== '') ? $joining_date : null;
         $update_types .= "s";
         
         $update_fields[] = "process = ?";
