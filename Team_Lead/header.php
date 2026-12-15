@@ -871,8 +871,8 @@ if ($row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php'];
-                $jobsPages = ['summary.php', 'production.php', 'client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
+                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php'];
+                $jobsPages = ['client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
                 <ul class="nav-menu">
@@ -967,6 +967,10 @@ if ($row = $result->fetch_assoc()) {
             </a>
         </li>
         <?php endif; ?>
+        <?php if ($team == 2): ?>
+        <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
+        <li><a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>"><i class="fas fa-industry"></i> Production</a></li>
+        <?php endif; ?>
     </ul>
 </li>
 
@@ -1052,8 +1056,6 @@ if ($row = $result->fetch_assoc()) {
                 <i class="fas fa-chart-pie"></i> Input &amp; Output
             </a>
         </li>
-        <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
-        <li><a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>"><i class="fas fa-industry"></i> Production</a></li>
         <li><a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Client Data</a></li>
         <li><a href="client_status.php" class="<?= $currentPage === 'client_status.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> Client Status</a></li>
         <li><a href="client_priority.php" class="<?= $currentPage === 'client_priority.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-circle"></i> Client Priority</a></li>

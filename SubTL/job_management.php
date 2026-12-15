@@ -186,6 +186,7 @@ $processStageMap = [
     'TS' => ['PAG', 'QC'],
     'CE+PAG' => ['CE', 'LE', 'PAG', 'QC'],
     'CE+TS' => ['CE', 'LE', 'PAG', 'QC'],
+    'Direct TS' => ['CE', 'PAG', 'QC'],
     'CE+PAG+XML' => ['CE', 'LE', 'PAG', 'QC', 'XML'],
     'CE+TS+XML' => ['CE', 'LE', 'PAG', 'QC', 'XML'],
     'CE+XML' => ['CE', 'LE', 'XML'],
@@ -249,6 +250,12 @@ while ($row = $res->fetch_assoc()) {
     if (strpos($pname, 'PAG') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [2,4,5]);
     }
+    if (strpos($pname, 'CE') !== false || strpos($pname, 'PAG') !== false) {
+        $dt_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name = 'Direct TS' LIMIT 1");
+        if ($dt_res && ($dt_row = $dt_res->fetch_assoc())) {
+            $allowed_process_ids[] = (int)$dt_row['job_id'];
+        }
+    }
     if (strpos($pname, 'XML') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [3,5,37]);
     }
@@ -278,8 +285,8 @@ $qc_crx_path_expr = $has_qc_crx
 
 $where[] = "(
     (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML') AND (le.status_button = 'Moved' OR le.status IN ('Completed', 'Done', 'LE & LE-QC Done')))
-    OR (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML') AND $qc_crx_moved_cond)
-    OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML'))
+    OR (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS') AND $qc_crx_moved_cond)
+    OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS'))
 )";
 
 // Fetch distinct client names visible on this page for the Client filter dropdown
@@ -678,13 +685,22 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
 /* Compact column widths */
 #jobTable th:nth-child(1), #jobTable td:nth-child(1),
 #jobTable th:nth-child(2), #jobTable td:nth-child(2),
-#jobTable th:nth-child(3), #jobTable td:nth-child(3),
-#jobTable th:nth-child(16), #jobTable td:nth-child(16) {
+#jobTable th:nth-child(3), #jobTable td:nth-child(3) {
     max-width: 56px;
     min-width: 48px;
     text-align: center;
 }
-#jobTable th:nth-child(19), #jobTable td:nth-child(19) {
+#jobTable th:nth-child(16), #jobTable td:nth-child(16) {
+    min-width: 115px;
+    white-space: nowrap !important;
+    text-align: center;
+}
+#jobTable th:nth-child(17), #jobTable td:nth-child(17) {
+    min-width: 72px;
+    white-space: nowrap !important;
+    text-align: center;
+}
+#jobTable th:nth-child(20), #jobTable td:nth-child(20) {
     white-space: nowrap !important;
     text-align: center;
 }
@@ -703,8 +719,8 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
 #jobTable th:nth-child(8), #jobTable td:nth-child(8),
 #jobTable th:nth-child(9), #jobTable td:nth-child(9),
 #jobTable th:nth-child(10), #jobTable td:nth-child(10),
-#jobTable th:nth-child(17), #jobTable td:nth-child(17),
-#jobTable th:nth-child(18), #jobTable td:nth-child(18) {
+#jobTable th:nth-child(18), #jobTable td:nth-child(18),
+#jobTable th:nth-child(19), #jobTable td:nth-child(19) {
     max-width: 38px;
     min-width: 28px;
     text-align: center;
@@ -1058,17 +1074,6 @@ html body .mini-kpi.card-ts-pages {
                         <th>Dispatch Date</th>
                         <th>Upload By</th>
                         <th>Path</th>
-                        <th>Client</th>
-                        <th>H</th>
-                        <th>CE</th>
-                        <th>H</th>
-                        <th>LE</th>
-                        <th>H</th>
-                        <th>TS</th>
-                        <th>H</th>
-                        <th>QC</th>
-                        <th>Week</th>
-                        <th>Final Status</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -1231,77 +1236,9 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <td class="path-cell">
                                 <?= !empty($row['display_path']) ? h($row['display_path']) : '—' ?>
                             </td>
-
-                                                        <!-- 1. Client TAT (Red if > 5 days, green otherwise) -->
-                            <?php 
-                                $client_tat = getWorkingDaysWithoutSunday($row['job_date']);
-                                $client_badge = ($client_tat > 5) ? 'bg-danger' : 'bg-success';
-                            ?>
-                            <td>
-                                <span class="badge <?= $client_badge ?>"><?= $client_tat ?> Days</span>
-                            </td>
-
-                            <!-- 2-6. Per-Stage Holiday Inputs (H) and Adjusted Team TATs (CE, LE, TS, QC) -->
-                            <?php
-                                $ce_is_done  = isStageDone($row['ce_status']);
-                                $ce_end      = $ce_is_done ? ($row['ce_date'] ?: $row['ce_last_updated']) : null;
-                                $le_is_done  = isStageDone($row['le_status']);
-                                $le_end      = $le_is_done ? ($row['le_moved_date'] ?: $row['le_date']) : null;
-                                $pag_is_done = isStageDone($row['pag_status']);
-                                $pag_end     = $pag_is_done ? ($row['pag_date'] ?: $row['pag_last_updated']) : null;
-                                $qc_is_done  = isStageDone($row['qc_status']);
-                                $qc_end      = $qc_is_done ? ($row['dispatch_date'] ?: $row['qc_date'] ?: $row['qc_last_updated']) : null;
-
-                                $stage_tats = [
-                                    ['field' => 'h_ce', 'done' => $ce_is_done,  'raw' => getWorkingDaysWithoutSunday($row['job_date'], $ce_end),  'id_prefix' => 'ce'],
-                                    ['field' => 'h_le', 'done' => $le_is_done,  'raw' => getWorkingDaysWithoutSunday($row['job_date'], $le_end),  'id_prefix' => 'le'],
-                                    ['field' => 'h_ts', 'done' => $pag_is_done, 'raw' => getWorkingDaysWithoutSunday($row['job_date'], $pag_end), 'id_prefix' => 'ts'],
-                                    ['field' => 'h_qc', 'done' => $qc_is_done,  'raw' => getWorkingDaysWithoutSunday($row['job_date'], $qc_end),  'id_prefix' => 'qc'],
-                                ];
-                                foreach ($stage_tats as $st):
-                                    $h_raw    = $row[$st['field']] ?? null;
-                                    $h_val    = ($h_raw !== null && $h_raw !== '') ? max(0, (int)$h_raw) : 0;
-                                    $adj_tat  = max(0, (int)$st['raw'] - $h_val);
-                                    $badge_id = $st['id_prefix'] . '-tat-' . (int)$row['job_id'];
-                            ?>
-                            <td>
-                                <input type="number" min="0" step="1"
-                                       class="form-control form-control-sm p-1 text-center"
-                                       style="width: 40px; font-size: 0.68rem;"
-                                       value="<?= ($h_raw !== null && $h_raw !== '') ? (int)$h_raw : '' ?>"
-                                       data-base-tat="<?= (int)$st['raw'] ?>"
-                                       oninput="updateStageHoliday(this, <?= (int)$row['job_id'] ?>, '<?= $st['field'] ?>', '<?= $badge_id ?>', false)"
-                                       onchange="updateStageHoliday(this, <?= (int)$row['job_id'] ?>, '<?= $st['field'] ?>', '<?= $badge_id ?>', true)">
-                            </td>
-                            <td>
-                                <span id="<?= $badge_id ?>" class="badge <?= $st['done'] ? 'bg-success' : 'bg-warning text-dark' ?>">
-                                    <?= $adj_tat ?> <?= ($adj_tat == 1) ? 'Day' : 'Days' ?>
-                                </span>
-                            </td>
-                            <?php endforeach; ?>
-
-                            <!-- 7. Week Dropdown -->
-                            <td>
-                                <select class="form-select form-select-sm p-1" style="width: 56px; font-size: 0.68rem;" onchange="updateJobField(<?= $row['job_id'] ?>, 'week', this.value)">
-                                    <option value="">Select</option>
-                                    <?php for($w=1; $w<=53; $w++): 
-                                        $w_val = "W".$w;
-                                        $sel = (isset($row['week']) && $row['week'] === $w_val) ? 'selected' : '';
-                                    ?>
-                                        <option value="<?= $w_val ?>" <?= $sel ?>><?= $w_val ?></option>
-                                    <?php endfor; ?>
-                                </select>
-                            </td>
-
-                            <!-- Final Status -->
-                            <td>
-                                <span class="<?= $status_class ?>">
-                                    <?= h($final_status) ?>
-                                </span>
-                            </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="20" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

@@ -555,8 +555,8 @@ if ($result && $row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php'];
-                $jobsPages = ['summary.php', 'production.php', 'client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
+                $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php'];
+                $jobsPages = ['client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 ?>
                 <ul class="nav-menu">
                     <!-- Dashboard -->
@@ -643,6 +643,18 @@ if ($result && $row = $result->fetch_assoc()) {
                                 </a>
                             </li>
                             <?php endif; ?>
+                            <?php if (($user_team_id ?? 0) == 2): ?>
+                            <li>
+                                <a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-chart-bar"></i> Summary
+                                </a>
+                            </li>
+                            <li>
+                                <a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-industry"></i> Production
+                                </a>
+                            </li>
+                            <?php endif; ?>
                         </ul>
                     </li>  
                     <!-- Image Jobs (Image Team Only - TL & Team Members) -->
@@ -724,16 +736,6 @@ if ($result && $row = $result->fetch_assoc()) {
                             <li>
                                 <a href="job_management.php" class="<?= $currentPage === 'job_management.php' ? 'active' : '' ?>">
                                     <i class="fas fa-chart-pie"></i> Input &amp; Output
-                                </a>
-                            </li>
-                            <li>
-                                <a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-chart-bar"></i> Summary
-                                </a>
-                            </li>
-                            <li>
-                                <a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-industry"></i> Production
                                 </a>
                             </li>
                             <li>

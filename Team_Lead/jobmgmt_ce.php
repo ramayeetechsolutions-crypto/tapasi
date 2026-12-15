@@ -173,9 +173,13 @@ $allowed_process_ids = [];
 while ($row = $res->fetch_assoc()) {
     $pname = strtoupper($row['process_name']??'');
 
-    // Only include processes that have CE
+    // Only include processes that have CE (plus Direct TS)
     if (strpos($pname, 'CE') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [1,4,5,37]);
+        $dt_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name = 'Direct TS' LIMIT 1");
+        if ($dt_res && ($dt_row = $dt_res->fetch_assoc())) {
+            $allowed_process_ids[] = (int)$dt_row['job_id'];
+        }
     }
 }
 
@@ -186,8 +190,8 @@ if (!empty($allowed_process_ids)) {
     $where[] = "j.process_id IN (" . implode(',', $clean_ids) . ")";
 }
 
-// FIX: Only show jobs that have 'CE' in their process name
-$where[] = "jm.job_name LIKE '%CE%'";
+// FIX: Only show jobs that have 'CE' in their process name or Direct TS
+$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name = 'Direct TS')";
 
 // Search query filter
 if ($q) {
@@ -1007,8 +1011,8 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">REF End</th>
                             <th class="time-col">FQA Start</th>
                             <th class="time-col">FQA End</th>
-                            <th class="time-col">Rework Start</th>
-                            <th class="time-col">Rework End</th>
+                            <th class="time-col" style="min-width: 72px !important;">Rework Start</th>
+                            <th class="time-col" style="min-width: 72px !important;">Rework End</th>
                             <th>Priority</th>
                             <th>Status</th>
                             <th class="num-col">TAT</th>

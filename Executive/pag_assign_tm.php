@@ -483,8 +483,8 @@ $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC'
 $where_conditions = [
     "pag.status != 'Completed'", 
     "pag.status != 'Done'",
-    "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML')",
-    "(p.job_name NOT LIKE '%CE%' OR ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved' OR ce.status IN ('Completed', 'Done') OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
+    "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML', 'Direct TS')",
+    "((p.job_name NOT LIKE '%CE%' AND (p.job_name != 'Direct TS' OR ce.id IS NULL)) OR ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved' OR ce.status IN ('Completed', 'Done') OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
 ];
 $params = [];
 $types = '';
@@ -532,7 +532,7 @@ if (!empty($employee_filter)) {
         pag.assigned_to_pag = ? 
         OR pag.assigned_to_img = ? 
         OR pag.assigned_to_table = ? 
-        OR (p.job_name LIKE '%CE%' AND ce.assigned_to_content = ?) 
+        OR ((p.job_name LIKE '%CE%' OR p.job_name = 'Direct TS') AND ce.assigned_to_content = ?) 
         OR le.assigned_to_le = ?
     )";
     for ($k = 0; $k < 5; $k++) {
@@ -1288,9 +1288,10 @@ renderUqAssignAssets();
                                     <!-- FQA Status -->
                                     <?php
                                         $proc_name = strtoupper(trim(str_replace(' ', '', $row['process_name'] ?? '')));
-                                        $is_only_ts = in_array($proc_name, ['TS', 'PAG', 'ONLYTS']) || ($proc_name !== '' && strpos($proc_name, 'TS') !== false && strpos($proc_name, 'CE') === false && strpos($proc_name, 'LE') === false && strpos($proc_name, 'XML') === false);
+                                        $is_direct_ts = ($proc_name === 'DIRECTTS');
+                                        $is_only_ts = in_array($proc_name, ['TS', 'PAG', 'ONLYTS']) || (!$is_direct_ts && $proc_name !== '' && strpos($proc_name, 'TS') !== false && strpos($proc_name, 'CE') === false && strpos($proc_name, 'LE') === false && strpos($proc_name, 'XML') === false);
                                         
-                                        $has_ce = (strpos($proc_name, 'CE') !== false);
+                                        $has_ce = (strpos($proc_name, 'CE') !== false || ($is_direct_ts && !empty($row['ce_status'])));
                                         $ce_is_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']) || trim($row['ce_remarks'] ?? '') === 'Moved' || !empty($row['ce_moved_date']);
                                         
                                         $ce_user = !empty($row['ce_assigned']) ? $row['ce_assigned'] : $row['assigned_to'];
@@ -1302,7 +1303,7 @@ renderUqAssignAssets();
                                             $fqa_user_html = "<br><small style='color: #198754 !important; font-weight: 600;'><i class='fas fa-user' style='color: #198754 !important;'></i> ".h($ce_name)." (".h($ce_user).")</small>";
                                         }
 
-                                        if ($is_only_ts) {
+                                        if ($is_only_ts || $is_direct_ts) {
                                             $fqa_badge_cls = 'badge bg-secondary';
                                             $fqa_stat_label = 'N/A';
                                             $fqa_user_html = '';
@@ -1326,7 +1327,7 @@ renderUqAssignAssets();
                                     
                                     <!-- LE Status -->
                                     <?php
-                                        if ($is_only_ts) {
+                                        if ($is_only_ts || $is_direct_ts) {
                                             $le_badge_cls = 'badge bg-secondary';
                                             $le_stat_label = 'N/A';
                                             $le_user_html = '';
@@ -1349,7 +1350,7 @@ renderUqAssignAssets();
                                         }
                                     ?>
                                     <td class="text-center">
-                                        <?= uqStatusBadgeHtml($le_stat_label, (!$is_only_ts && !empty($le_is_done))) ?>
+                                        <?= uqStatusBadgeHtml($le_stat_label, (!($is_only_ts || $is_direct_ts) && !empty($le_is_done))) ?>
                                         <?= $le_user_html ?>
                                     </td>
                                     

@@ -90,10 +90,16 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
   KEY `idx_job_id` (`job_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-// Auto-add is_moved column if not exists
+// Auto-add is_moved, img_crx_stage, tab_crx_stage columns if not exists
 $check_is_moved = $mysqli->query("SHOW COLUMNS FROM qc_crx LIKE 'is_moved'");
 if ($check_is_moved && $check_is_moved->num_rows == 0) {
     $mysqli->query("ALTER TABLE qc_crx ADD COLUMN is_moved TINYINT(1) NOT NULL DEFAULT 0");
+}
+foreach (['img_crx_stage', 'tab_crx_stage'] as $crx_col) {
+    $chk_c = $mysqli->query("SHOW COLUMNS FROM qc_crx LIKE '$crx_col'");
+    if ($chk_c && $chk_c->num_rows == 0) {
+        $mysqli->query("ALTER TABLE qc_crx ADD COLUMN $crx_col VARCHAR(100) NULL DEFAULT NULL");
+    }
 }
 
 if (session_status() === PHP_SESSION_NONE) session_start();
@@ -228,9 +234,13 @@ $allowed_process_ids = [];
 while ($row = $res->fetch_assoc()) {
     $pname = strtoupper($row['process_name']??'');
 
-    // Only include processes that have QC
+    // Only include processes that have QC (plus Direct TS)
     if (strpos($pname, 'QC') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [2,4,5,6]); // Adjust these IDs based on your QC process IDs
+        $dt_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name = 'Direct TS' LIMIT 1");
+        if ($dt_res && ($dt_row = $dt_res->fetch_assoc())) {
+            $allowed_process_ids[] = (int)$dt_row['job_id'];
+        }
     }
 }
 
@@ -316,7 +326,7 @@ $sql = "SELECT
     pag.status as pag_status, pag.created_at as pag_received_date, pag.done_by as pag_done_by, pag.assigned_to_pag as pag_assigned_to,
     pag.eq, pag.pages, pag.images, pag.tables_count, pag.table_status, pag.assigned_to_table, pag.assigned_to_table_fqa,
     
-    qc_crx.qc_crx_stage, qc_crx.pag_crx_stage, qc_crx.pag_crx_assigned_to, qc_crx.img_tab_stage, qc_crx.upload_by as crx_upload_by, qc_crx.is_moved, qc_crx.assigned_to_qc as crx_assigned_to_qc, qc_crx.dispatch_date as crx_dispatch_date,
+    qc_crx.qc_crx_stage, qc_crx.pag_crx_stage, qc_crx.pag_crx_assigned_to, qc_crx.img_tab_stage, qc_crx.img_crx_stage, qc_crx.tab_crx_stage, qc_crx.upload_by as crx_upload_by, qc_crx.is_moved, qc_crx.assigned_to_qc as crx_assigned_to_qc, qc_crx.dispatch_date as crx_dispatch_date,
     j.dispatch_date as j_dispatch_date,
     
     ju.upload_date, ju.file_path 
@@ -1004,11 +1014,11 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">QC End</th>
                             <th class="date-col">Due Date</th>
                             <th>Path</th>
-                            <th class="date-col">Dispatch Date</th>
                             <th>Upload By</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
-                            <th>IMG_TAB_Stage</th>
+                            <th>IMG_CRX</th>
+                            <th>TAB_CRX</th>
                             <th>Status</th>
                             <th class="num-col">TAT</th>
                         </tr>
@@ -1046,11 +1056,13 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
 
                             <!-- LE Status (Green when Completed + Completed By Who) -->
                             <?php 
-                                $le_done = in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
+                                $proc_clean_le = strtoupper(str_replace(' ', '', $row['process'] ?? ''));
+                                $skip_le = in_array($proc_clean_le, ['DIRECTTS', 'TS', 'PAG', 'TS+XML', 'PAG+XML'], true);
+                                $le_done = !$skip_le && in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
                                 $le_disp = $le_done ? 'Completed' : ($row['le_status'] ?? 'Pending');
-                                $le_emp = !empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? '')));
+                                $le_emp = $skip_le ? '' : (!empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? ''))));
                             ?>
-                            <td><?= getStatusBadge($le_disp, $le_emp, $emp_map, $row['le_moved_date'] ?? '') ?></td>
+                            <td><?= $skip_le ? '<span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 3px 8px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">N/A</span>' : getStatusBadge($le_disp, $le_emp, $emp_map, $row['le_moved_date'] ?? '') ?></td>
 
                             <!-- PAG Status (Green when Completed + Completed By Who) -->
                             <?php 
@@ -1093,15 +1105,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 <?php endif; ?>
                             </td>
 
-                            <!-- Dispatch & Upload -->
-                            <?php 
-                                $final_dispatch = (!empty($row['crx_dispatch_date']) && $row['crx_dispatch_date'] != '0000-00-00' && $row['crx_dispatch_date'] != '0000-00-00 00:00:00')
-                                    ? $row['crx_dispatch_date']
-                                    : ((!empty($row['qc_dispatch_date']) && $row['qc_dispatch_date'] != '0000-00-00' && $row['qc_dispatch_date'] != '0000-00-00 00:00:00')
-                                        ? $row['qc_dispatch_date']
-                                        : ($row['dispatch_date'] ?? ''));
-                            ?>
-                            <td><?= !empty($final_dispatch) && $final_dispatch != '0000-00-00' && $final_dispatch != '0000-00-00 00:00:00' ? formatDateOnly(substr($final_dispatch, 0, 10), 'd M') : '—' ?></td>
+                            <!-- Upload By -->
                             <?php 
                                 // QC Completed = QC row. CRX columns must show dash.
                                 // Only show CRX data when QC is NOT Completed AND QC_CRX stage IS Moved.
@@ -1141,16 +1145,19 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 <?php endif; ?>
                             </td>
 
-                            <!-- IMG_TAB_Stage Column (ONLY FOR QC_CRX JOBS) -->
-                            <td>
-                                <?php 
-                                    if (!empty($row['img_tab_stage'])) {
-                                        echo h($row['img_tab_stage']);
-                                    } else {
-                                        echo '—';
-                                    }
-                                ?>
-                            </td>
+                            <!-- IMG_CRX & TAB_CRX Columns -->
+                            <?php
+                                $img_crx_rep = trim($row['img_crx_stage'] ?? '');
+                                if ($img_crx_rep === '' && in_array($row['img_tab_stage'] ?? '', ['IMG_CRX', 'IMG_COMPLETE'], true)) {
+                                    $img_crx_rep = $row['img_tab_stage'];
+                                }
+                                $tab_crx_rep = trim($row['tab_crx_stage'] ?? '');
+                                if ($tab_crx_rep === '' && in_array($row['img_tab_stage'] ?? '', ['TAB_CRX', 'TAB_COMPLETE'], true)) {
+                                    $tab_crx_rep = $row['img_tab_stage'];
+                                }
+                            ?>
+                            <td><?= !empty($img_crx_rep) ? h($img_crx_rep) : '—' ?></td>
+                            <td><?= !empty($tab_crx_rep) ? h($tab_crx_rep) : '—' ?></td>
 
                             <!-- Status Column (Moved badge) -->
                             <td class="text-center">

@@ -175,12 +175,16 @@ if ($er = $mysqli->query($emp_sql)) {
 
         if ($filter_dept !== '' && $dept !== $filter_dept) continue;
 
+        $raw_doj = trim((string)($e['joining_date'] ?? ''));
+        $doj_fmt = ($raw_doj !== '' && $raw_doj !== '0000-00-00') ? date('d-m-Y', strtotime($raw_doj)) : '-';
+
         $members[$uname] = [
             'username' => $uname,
             'name' => trim((string)$e['employee_name']),
             'team' => $dept,
+            'doj' => $doj_fmt,
             'shift' => shortShift($e['shift'] ?? ''),
-            'exp' => calcExp($e['joining_date'] ?? ''),
+            'exp' => calcExp($raw_doj),
             'process' => $proc_str,
             'leave_count' => 0,
             'total_p' => 0,
@@ -191,9 +195,28 @@ if ($er = $mysqli->query($emp_sql)) {
     $er->free();
 }
 
-// Helper to accumulate [username][date] += points
+// Sort members: CE first, then LE, TS, QC, AP, TL, Sub TL, others (by ID within each group)
+$team_order = ['CE' => 1, 'LE' => 2, 'TS' => 3, 'QC' => 4, 'AP' => 5, 'TL' => 6, 'SUB TL' => 7];
+uasort($members, function ($a, $b) use ($team_order) {
+    $oa = $team_order[strtoupper($a['team'] ?? '')] ?? 99;
+    $ob = $team_order[strtoupper($b['team'] ?? '')] ?? 99;
+    if ($oa !== $ob) return $oa <=> $ob;
+    return strcmp($a['username'], $b['username']);
+});
+
+// Helper to accumulate [username][date] += points (and optional department-wise totals)
 $prod_points = [];
-function addProd(&$prod_points, $mysqli, $sql, $start, $end) {
+$dept_points = [
+    'CE'     => [],
+    'CE Ref' => [],
+    'CE FQA' => [],
+    'LE'     => [],
+    'PAG'    => [],
+    'TAB'    => [],
+    'QC'     => [],
+    'AP'     => [],
+];
+function addProd(&$prod_points, $mysqli, $sql, $start, $end, &$dept_points = null, $dept_key = null) {
     $stmt = $mysqli->prepare($sql);
     if (!$stmt) return;
     $stmt->bind_param("ss", $start, $end);
@@ -205,6 +228,9 @@ function addProd(&$prod_points, $mysqli, $sql, $start, $end) {
         $p = (float)($r['pts'] ?? 0);
         if ($u !== '' && $d !== '' && $p > 0) {
             $prod_points[$u][$d] = ($prod_points[$u][$d] ?? 0) + $p;
+            if ($dept_points !== null && $dept_key !== null) {
+                $dept_points[$dept_key][$u] = ($dept_points[$dept_key][$u] ?? 0) + $p;
+            }
         }
     }
     $stmt->close();
@@ -221,7 +247,7 @@ addProd($prod_points, $mysqli,
        AND (c.ce_status = 'Completed' OR (c.ce_status IS NULL AND c.status IN ('Completed', 'CE Done', 'CE & REF Done')))
        AND DATE(COALESCE(c.ce_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'CE'
 );
 addProd($prod_points, $mysqli,
     "SELECT c.assigned_to_img AS uname,
@@ -232,7 +258,7 @@ addProd($prod_points, $mysqli,
        AND (c.ref_status = 'Completed' OR (c.ref_status IS NULL AND c.status IN ('Completed', 'REF Done', 'CE & REF Done')))
        AND DATE(COALESCE(c.ref_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'CE Ref'
 );
 addProd($prod_points, $mysqli,
     "SELECT COALESCE(NULLIF(c.done_by,''), j.assigned_to) AS uname,
@@ -244,7 +270,7 @@ addProd($prod_points, $mysqli,
        AND (c.fqa_status = 'Completed' OR (c.fqa_status IS NULL AND c.status = 'Completed'))
        AND DATE(COALESCE(c.fqa_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'CE FQA'
 );
 
 // 2. LE Production (from le_meeting.php: LE + LE-QC)
@@ -260,7 +286,7 @@ addProd($prod_points, $mysqli,
        AND (l.status IN ('Completed', 'LE Done', 'Done', 'LE & LE-QC Done') OR l.le_comp_date IS NOT NULL)
        AND DATE(COALESCE(l.le_comp_date, l.le_date, l.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'LE'
 );
 addProd($prod_points, $mysqli,
     "SELECT l.assigned_to_le_qc AS uname,
@@ -273,7 +299,7 @@ addProd($prod_points, $mysqli,
        AND (l.status IN ('Completed', 'LE Done', 'Done', 'LE & LE-QC Done') OR l.leqc_comp_date IS NOT NULL)
        AND DATE(COALESCE(l.leqc_comp_date, l.le_comp_date, l.le_date, l.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'LE'
 );
 
 // 3. TS Production (from ts_meeting.php: TS Pages, Tables, Table FQA, WP, TS FQA)
@@ -287,7 +313,7 @@ addProd($prod_points, $mysqli,
        AND (p.pag_status_col = 'Completed' OR p.status IN ('Completed', 'Done'))
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'PAG'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_table AS uname,
@@ -298,7 +324,7 @@ addProd($prod_points, $mysqli,
        AND p.table_status = 'Completed'
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'TAB'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_table_fqa AS uname,
@@ -309,7 +335,7 @@ addProd($prod_points, $mysqli,
        AND p.table_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'TAB'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_img AS uname,
@@ -320,7 +346,7 @@ addProd($prod_points, $mysqli,
        AND p.word_status IN ('Completed', 'W-Complete', 'ID_Complete')
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'PAG'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_ts_fqa AS uname,
@@ -331,7 +357,7 @@ addProd($prod_points, $mysqli,
        AND p.ts_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'PAG'
 );
 
 // 4. QC Production (from qc_meeting.php: QC Pages, QC FQA, PAG CRX, QC CRX)
@@ -346,7 +372,7 @@ addProd($prod_points, $mysqli,
        AND q.status IN ('Completed', 'Done')
        AND DATE(COALESCE(q.qc_date, q.last_updated, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'QC'
 );
 addProd($prod_points, $mysqli,
     "SELECT q.assigned_to_qc_fqa AS uname,
@@ -359,7 +385,7 @@ addProd($prod_points, $mysqli,
        AND q.qc_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed', 'Done')
        AND DATE(COALESCE(q.qc_date, q.last_updated, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'QC'
 );
 addProd($prod_points, $mysqli,
     "SELECT crx.pag_crx_assigned_to AS uname,
@@ -371,7 +397,7 @@ addProd($prod_points, $mysqli,
        AND crx.pag_crx_stage IN ('PAG_CRX_Compelete', 'PAG_CRX_Complete', 'Completed', 'Done')
        AND DATE(COALESCE(crx.last_updated, crx.created_at, crx.qc_date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'PAG'
 );
 addProd($prod_points, $mysqli,
     "SELECT COALESCE(NULLIF(crx.assigned_to_qc,''), crx.done_by) AS uname,
@@ -384,7 +410,7 @@ addProd($prod_points, $mysqli,
        AND crx.qc_crx_stage IN ('QC_Complete', 'QC_RECRX_COMPLETE', 'Completed', 'Done')
        AND DATE(COALESCE(crx.qc_date, crx.last_updated, crx.created_at, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'QC'
 );
 
 // 5. AP Production (from ap_meeting.php)
@@ -398,7 +424,7 @@ addProd($prod_points, $mysqli,
        AND a.process_status = 'Completed'
        AND DATE(a.date) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end
+    $range_start, $range_end, $dept_points, 'AP'
 );
 
 // 6. Approved Leaves in range
@@ -473,12 +499,12 @@ unset($m);
             position: sticky !important; top: 0 !important; z-index: 100 !important;
         }
         .th-week { background-color: #1d4ed8 !important; --bs-table-bg: #1d4ed8 !important; color: #ffffff !important; font-weight: 700; }
-        .td-week { background-color: #f0fdf4 !important; font-weight: 700; color: #166534; text-align: right; }
+        #productionTable tbody tr td.td-week { background-color: #eef2ff !important; --bs-table-bg: #eef2ff !important; --bs-table-accent-bg: transparent !important; font-weight: 700 !important; color: #1e3a8a !important; text-align: right; }
         .td-total-p { background-color: #eef2ff !important; font-weight: 700; color: #1e3a8a; text-align: right; }
         .td-leave-cnt { background-color: #fef2f2 !important; font-weight: 700; color: #991b1b; text-align: center; }
         .cell-leave { background-color: #fed7aa !important; color: #9a3412 !important; font-weight: 700; text-align: center; }
         .cell-leave-cl { background-color: #bbf7d0 !important; color: #166534 !important; font-weight: 700; text-align: center; }
-        .cell-val { text-align: right; font-weight: 600; color: #0f172a; }
+        .cell-val { text-align: right; font-weight: 400 !important; color: #0f172a; }
         .cell-zero { text-align: center; color: #cbd5e1; }
         #productionTable tbody tr:nth-child(even) { background-color: #f8fafc; }
         #productionTable .sticky-col { position: sticky !important; z-index: 50 !important; background-color: #fff !important; --bs-table-bg: #fff !important; }
@@ -502,10 +528,10 @@ unset($m);
         .page-title-container { animation: prodFadeUp 0.3s ease both; }
         .card { animation: prodFadeUp 0.38s ease both; transition: box-shadow 0.25s ease; }
         .prod-kpi-card {
-            background: #ffffff; border-radius: 12px; padding: 14px 18px;
+            background: #ffffff; border-radius: 10px; padding: 8px 12px;
             border: 1px solid #e2e8f0; border-left: 4px solid var(--kpi-accent, #4361ee);
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-            display: flex; align-items: center; gap: 14px; height: 100%;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            display: flex; align-items: center; gap: 10px; height: 100%;
             animation: prodFadeUp 0.35s ease both;
             transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
         }
@@ -518,9 +544,9 @@ unset($m);
             box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
         }
         .prod-kpi-icon {
-            width: 42px; height: 42px; border-radius: 10px;
+            width: 32px; height: 32px; border-radius: 8px;
             display: flex; align-items: center; justify-content: center;
-            color: #fff; font-size: 16px; flex-shrink: 0;
+            color: #fff; font-size: 13px; flex-shrink: 0;
             transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .prod-kpi-card:hover .prod-kpi-icon {
@@ -551,55 +577,80 @@ unset($m);
     $kpi_members = count($members);
     $kpi_total_points = 0;
     $kpi_total_leaves = 0;
-    $kpi_top_name = '—';
-    $kpi_top_points = 0;
     foreach ($members as $km) {
         $kpi_total_points += (int)($km['total_p'] ?? 0);
         $kpi_total_leaves += (int)($km['leave_count'] ?? 0);
-        if ((int)($km['total_p'] ?? 0) > $kpi_top_points) {
-            $kpi_top_points = (int)$km['total_p'];
-            $kpi_top_name = $km['name'] ?: $km['username'];
+    }
+
+    $dept_card_meta = [
+        'CE'     => ['accent' => '#16a34a', 'bg' => '#f0fdf4', 'border' => '#bbf7d0'],
+        'CE Ref' => ['accent' => '#059669', 'bg' => '#ecfdf5', 'border' => '#a7f3d0'],
+        'CE FQA' => ['accent' => '#0d9488', 'bg' => '#f0fdfa', 'border' => '#99f6e4'],
+        'LE'     => ['accent' => '#d97706', 'bg' => '#fffbeb', 'border' => '#fde68a'],
+        'PAG'    => ['accent' => '#0284c7', 'bg' => '#f0f9ff', 'border' => '#bae6fd'],
+        'TAB'    => ['accent' => '#0891b2', 'bg' => '#ecfeff', 'border' => '#a5f3fc'],
+        'QC'     => ['accent' => '#2563eb', 'bg' => '#eff6ff', 'border' => '#bfdbfe'],
+        'AP'     => ['accent' => '#7c3aed', 'bg' => '#f5f3ff', 'border' => '#ddd6fe'],
+    ];
+    $dept_tops = [];
+    foreach ($dept_card_meta as $dk => $dmeta) {
+        $top_u = '';
+        $top_p = 0;
+        if (!empty($dept_points[$dk])) {
+            foreach ($dept_points[$dk] as $u => $pts_val) {
+                if ($pts_val > $top_p) {
+                    $top_p = $pts_val;
+                    $top_u = $u;
+                }
+            }
         }
+        $top_name = $top_u !== '' ? ($members[$top_u]['name'] ?? $top_u) : '—';
+        $dept_tops[$dk] = ['name' => $top_name, 'pts' => (int)round($top_p), 'meta' => $dmeta];
     }
     ?>
-    <div class="row g-3 mb-3">
-        <div class="col-sm-6 col-lg-3">
+    <div class="row g-2 mb-2">
+        <div class="col-4">
             <div class="prod-kpi-card kpi-blue" style="--kpi-accent:#4361ee;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#4361ee,#3f37c9);"><i class="fas fa-users"></i></div>
                 <div>
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Active Members</div>
-                    <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_members) ?></div>
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.65rem;">Active Members</div>
+                    <div class="fs-6 fw-bold text-dark"><?= number_format($kpi_members) ?></div>
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-lg-3">
+        <div class="col-4">
             <div class="prod-kpi-card kpi-emerald" style="--kpi-accent:#10b981;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i class="fas fa-chart-line"></i></div>
                 <div>
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Total Points</div>
-                    <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_total_points) ?></div>
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.65rem;">Total Points</div>
+                    <div class="fs-6 fw-bold text-dark"><?= number_format($kpi_total_points) ?></div>
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-lg-3">
-            <div class="prod-kpi-card kpi-amber" style="--kpi-accent:#f59e0b;">
-                <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="fas fa-trophy"></i></div>
-                <div class="min-w-0">
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Top Performer</div>
-                    <div class="fw-bold text-dark text-truncate" style="font-size:0.95rem;" title="<?= h($kpi_top_name) ?>"><?= h($kpi_top_name) ?></div>
-                    <small class="text-muted"><?= number_format($kpi_top_points) ?> pts</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-lg-3">
+        <div class="col-4">
             <div class="prod-kpi-card kpi-rose" style="--kpi-accent:#ef4444;">
                 <div class="prod-kpi-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c);"><i class="fas fa-calendar-minus"></i></div>
                 <div>
-                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.7rem;">Leave Days</div>
-                    <div class="fs-5 fw-bold text-dark"><?= number_format($kpi_total_leaves) ?></div>
+                    <div class="text-muted text-uppercase fw-semibold" style="font-size:0.65rem;">Leave Days</div>
+                    <div class="fs-6 fw-bold text-dark"><?= number_format($kpi_total_leaves) ?></div>
                 </div>
             </div>
         </div>
+    </div>
+    <div class="row g-2 mb-2">
+        <?php foreach ($dept_tops as $dk => $dt): ?>
+        <div class="col-6 col-sm-3 col-xl">
+            <div class="prod-kpi-card" style="background:<?= $dt['meta']['bg'] ?>; border-color:<?= $dt['meta']['border'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>; padding:6px 10px;">
+                <div class="min-w-0 w-100">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-uppercase fw-bold" style="font-size:0.65rem; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy me-1"></i><?= h($dk) ?></span>
+                        <span class="fw-bold text-dark" style="font-size:0.68rem;"><?= number_format($dt['pts']) ?></span>
+                    </div>
+                    <div class="fw-semibold text-dark text-truncate" style="font-size:0.78rem;" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
     </div>
 
     <!-- Filter Card -->
@@ -669,12 +720,12 @@ unset($m);
                 <table id="productionTable" class="table table-bordered table-hover prod-table mb-0">
                     <thead>
                         <tr>
-                            <th rowspan="2" class="sticky-col" data-sticky-idx="0" style="min-width:56px;">Team</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="0" style="min-width:72px;">ID</th>
                             <th rowspan="2" class="sticky-col" data-sticky-idx="1" style="min-width:155px;">Name</th>
-                            <th rowspan="2" class="sticky-col" data-sticky-idx="2">Shift</th>
-                            <th rowspan="2" class="sticky-col" data-sticky-idx="3">EXP</th>
-                            <th rowspan="2" class="sticky-col" data-sticky-idx="4">ID</th>
-                            <th rowspan="2" class="sticky-col" data-sticky-idx="5">Process</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="2" style="min-width:56px;">Team</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="3" style="min-width:84px;">DOJ</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="4">Process</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="5">EXP</th>
                             <th rowspan="2" class="sticky-col th-leave" data-sticky-idx="6">Leave</th>
                             <th rowspan="2" class="sticky-col th-total-p" data-sticky-idx="7">Total P</th>
                             <?php foreach ($columns as $col): ?>
@@ -701,19 +752,21 @@ unset($m);
                         <?php else: ?>
                             <?php foreach ($members as $m):
                                 $team_badge = 'bg-secondary';
-                                if ($m['team'] === 'CE') $team_badge = 'bg-success';
-                                elseif ($m['team'] === 'LE') $team_badge = 'bg-warning text-dark';
-                                elseif ($m['team'] === 'TS') $team_badge = 'bg-info text-dark';
-                                elseif ($m['team'] === 'QC') $team_badge = 'bg-primary';
-                                elseif ($m['team'] === 'AP') $team_badge = 'bg-dark';
+                                $team_row_bg = '#f1f5f9';
+                                if ($m['team'] === 'CE') { $team_badge = 'bg-success'; $team_row_bg = '#dcfce7'; }
+                                elseif ($m['team'] === 'LE') { $team_badge = 'bg-warning text-dark'; $team_row_bg = '#fef9c3'; }
+                                elseif ($m['team'] === 'TS') { $team_badge = 'bg-info text-dark'; $team_row_bg = '#cffafe'; }
+                                elseif ($m['team'] === 'QC') { $team_badge = 'bg-primary'; $team_row_bg = '#dbeafe'; }
+                                elseif ($m['team'] === 'AP') { $team_badge = 'bg-dark'; $team_row_bg = '#f3e8ff'; }
+                                $team_cell_style = "background-color: {$team_row_bg} !important; --bs-table-bg: {$team_row_bg} !important;";
                             ?>
                             <tr>
-                                <td class="text-center sticky-col" data-sticky-idx="0"><span class="badge <?= $team_badge ?>"><?= h($m['team']) ?></span></td>
-                                <td class="fw-semibold sticky-col" data-sticky-idx="1"><?= h($m['name']) ?></td>
-                                <td class="text-center sticky-col" data-sticky-idx="2"><?= h($m['shift']) ?></td>
-                                <td class="text-center sticky-col" data-sticky-idx="3"><?= h($m['exp']) ?></td>
-                                <td class="text-center fw-semibold sticky-col" data-sticky-idx="4"><?= h($m['username']) ?></td>
-                                <td class="sticky-col" data-sticky-idx="5"><span title="<?= h($m['process']) ?>"><?= h(strlen($m['process']) > 26 ? substr($m['process'], 0, 24) . '...' : $m['process']) ?></span></td>
+                                <td class="text-center fw-semibold sticky-col" data-sticky-idx="0" style="<?= $team_cell_style ?>"><?= h($m['username']) ?></td>
+                                <td class="fw-semibold sticky-col" data-sticky-idx="1" style="<?= $team_cell_style ?>"><?= h($m['name']) ?></td>
+                                <td class="text-center sticky-col" data-sticky-idx="2" style="<?= $team_cell_style ?>"><span class="badge <?= $team_badge ?>"><?= h($m['team']) ?></span></td>
+                                <td class="text-center sticky-col" data-sticky-idx="3" style="<?= $team_cell_style ?>"><?= h($m['doj']) ?></td>
+                                <td class="sticky-col" data-sticky-idx="4" style="<?= $team_cell_style ?>"><span title="<?= h($m['process']) ?>"><?= h(strlen($m['process']) > 26 ? substr($m['process'], 0, 24) . '...' : $m['process']) ?></span></td>
+                                <td class="text-center sticky-col" data-sticky-idx="5" style="<?= $team_cell_style ?>"><?= h($m['exp']) ?></td>
                                 <td class="td-leave-cnt sticky-col" data-sticky-idx="6"><?= $m['leave_count'] ?></td>
                                 <td class="td-total-p sticky-col" data-sticky-idx="7"><?= number_format($m['total_p']) ?></td>
                                 <?php foreach ($columns as $col): ?>

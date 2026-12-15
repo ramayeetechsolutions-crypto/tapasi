@@ -12,11 +12,12 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `ts_mail_subject_master` (
   `mail_id` int NOT NULL AUTO_INCREMENT,
   `mail_subject` varchar(255) NOT NULL,
   `date` date DEFAULT NULL,
-  `status` varchar(50) DEFAULT 'Active',
+  `status` varchar(50) DEFAULT 'Available',
   `created_date` datetime DEFAULT NULL,
   `last_updated` datetime DEFAULT NULL,
   PRIMARY KEY (`mail_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+$allowed_statuses = ['In Use', 'Available', 'Hold', 'Withdraw'];
 
 // Helper functions
 function h($s) { 
@@ -52,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         if ($action === 'add') {
-            $stmt = $mysqli->prepare("INSERT INTO ts_mail_subject_master (mail_subject, date, status, created_date, last_updated) VALUES (?, ?, 'Active', NOW(), NOW())");
+            $stmt = $mysqli->prepare("INSERT INTO ts_mail_subject_master (mail_subject, date, status, created_date, last_updated) VALUES (?, ?, 'Available', NOW(), NOW())");
             $stmt->bind_param("ss", $mail_subject, $date);
             $stmt->execute();
             redirect_with(['msg' => "Added successfully", 'type' => 'success']);
@@ -84,6 +85,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     
+    if ($action === 'update_status') {
+        $mail_id = (int)($_POST['mail_id'] ?? 0);
+        $new_status = trim($_POST['status'] ?? '');
+        if ($mail_id > 0 && in_array($new_status, $allowed_statuses, true)) {
+            $stmt = $mysqli->prepare("UPDATE ts_mail_subject_master SET status = ?, last_updated = NOW() WHERE mail_id = ?");
+            $stmt->bind_param("si", $new_status, $mail_id);
+            $ok = $stmt->execute();
+            $stmt->close();
+            if (($_POST['ajax'] ?? '') === '1') {
+                header('Content-Type: application/json');
+                echo json_encode(['ok' => (bool)$ok, 'status' => $new_status]);
+                exit;
+            }
+            redirect_with(['msg' => 'Status updated', 'type' => 'success']);
+        }
+        if (($_POST['ajax'] ?? '') === '1') {
+            header('Content-Type: application/json', true, 400);
+            echo json_encode(['ok' => false, 'error' => 'Invalid status or mail_id']);
+            exit;
+        }
+        redirect_with(['msg' => 'Invalid status update', 'type' => 'danger']);
+    }
+
     if ($action === 'delete') {
         $mail_id = (int)($_POST['mail_id'] ?? 0);
         // Safety check: Don't delete if it's in jobs
@@ -296,15 +320,31 @@ if (!empty($types)) {
                             <?php if($mail_subjects && $mail_subjects->num_rows > 0): $i=0;?>
                                 <?php while($row = $mail_subjects->fetch_assoc()): $i=$i+1;
                                     $is_locked = ($row['job_count'] > 0); 
+                                    $raw_status = trim($row['status'] ?? '');
+                                    $cur_status = in_array($raw_status, $allowed_statuses, true)
+                                        ? $raw_status
+                                        : ($is_locked ? 'In Use' : 'Available');
+                                    $badge_class = match ($cur_status) {
+                                        'Available' => 'bg-success',
+                                        'In Use'    => 'bg-secondary',
+                                        'Hold'      => 'bg-warning text-dark',
+                                        'Withdraw'  => 'bg-danger',
+                                        default     => 'bg-secondary',
+                                    };
                                 ?>
                                 <tr>
                                     <td><?= $i ?></td>
                                     <td><?= h($row['mail_subject']) ?></td>
                                     <td><span class="badge bg-info"><?= formatDate($row['date']) ?></span></td>
                                     <td>
-                                        <span class="badge <?= $is_locked ? 'bg-secondary' : 'bg-success' ?>">
-                                            <?= $is_locked ? 'In Use' : 'Available' ?>
+                                        <span class="badge <?= $badge_class ?> status-badge" role="button" title="Click to change status" style="cursor:pointer;">
+                                            <?= h($cur_status) ?> <i class="fas fa-caret-down ms-1"></i>
                                         </span>
+                                        <select class="form-select form-select-sm status-select d-none" data-mail-id="<?= (int)$row['mail_id'] ?>" style="min-width: 120px;">
+                                            <?php foreach ($allowed_statuses as $st_opt): ?>
+                                                <option value="<?= h($st_opt) ?>" <?= $cur_status === $st_opt ? 'selected' : '' ?>><?= h($st_opt) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
                                     </td>
                                     <td class="text-center">
                                         <div class="d-inline-flex align-items-center justify-content-center gap-1">
@@ -338,5 +378,73 @@ if (!empty($types)) {
             </div>
         <?php endif; ?>
     </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const badgeClasses = {
+            'Available': 'bg-success',
+            'In Use': 'bg-secondary',
+            'Hold': 'bg-warning text-dark',
+            'Withdraw': 'bg-danger'
+        };
+
+        document.querySelectorAll('.status-badge').forEach(function (badge) {
+            badge.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const td = badge.closest('td');
+                const select = td.querySelector('.status-select');
+                badge.classList.add('d-none');
+                select.classList.remove('d-none');
+                select.focus();
+            });
+        });
+
+        document.querySelectorAll('.status-select').forEach(function (select) {
+            select.addEventListener('click', function (e) {
+                e.stopPropagation();
+            });
+
+            select.addEventListener('blur', function () {
+                const td = select.closest('td');
+                const badge = td.querySelector('.status-badge');
+                select.classList.add('d-none');
+                badge.classList.remove('d-none');
+            });
+
+            select.addEventListener('change', function () {
+                const td = select.closest('td');
+                const badge = td.querySelector('.status-badge');
+                const mailId = select.getAttribute('data-mail-id');
+                const newStatus = select.value;
+
+                const formData = new FormData();
+                formData.append('action', 'update_status');
+                formData.append('mail_id', mailId);
+                formData.append('status', newStatus);
+                formData.append('ajax', '1');
+
+                fetch('ts_mail_subject_master.php', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.ok) {
+                        badge.className = 'badge ' + (badgeClasses[data.status] || 'bg-secondary') + ' status-badge';
+                        badge.innerHTML = data.status + ' <i class="fas fa-caret-down ms-1"></i>';
+                    } else {
+                        alert('Failed to update status');
+                    }
+                })
+                .catch(() => {
+                    alert('Failed to update status');
+                })
+                .finally(() => {
+                    select.classList.add('d-none');
+                    badge.classList.remove('d-none');
+                });
+            });
+        });
+    });
+    </script>
 </body>
 </html>

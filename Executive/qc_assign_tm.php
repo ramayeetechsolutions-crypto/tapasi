@@ -396,7 +396,7 @@ $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC'
 $where_conditions = [
     "COALESCE(qc.is_moved, 0) = 0", 
     "qc.status != 'Done'",
-    "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'CE+TS', 'CE+TS+XML', 'TS', 'TS+XML', 'LE', 'CE+LE', 'CE+LE+XML', 'CE+PAG+LE')",
+    "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'CE+TS', 'CE+TS+XML', 'TS', 'TS+XML', 'LE', 'CE+LE', 'CE+LE+XML', 'CE+PAG+LE', 'Direct TS')",
     "(
         ((p.job_name LIKE '%PAG%' OR p.job_name LIKE '%TS%') AND EXISTS (SELECT 1 FROM pag WHERE pag.job_id = qc.job_id AND (pag.status = 'Completed' OR pag.status = 'Done')))
         OR 
@@ -952,7 +952,6 @@ renderUqAssignAssets();
                             <th style="width: 140px; min-width: 140px;">QC</th>
                             <th style="width: 140px; min-width: 140px;">QC_FQA</th>
                             <th>PAG_MOVE_DAT</th>
-                            <th>Dispatch Date</th>
                             <th>Upload By</th>
                             <th>Due Date</th>
                             <th>Path</th>
@@ -1047,12 +1046,14 @@ renderUqAssignAssets();
                                     </td>
 
                                     <?php 
-                                        $le_done = in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
+                                        $proc_clean_le = strtoupper(str_replace(' ', '', $row['process_name'] ?? ''));
+                                        $skip_le = in_array($proc_clean_le, ['DIRECTTS', 'TS', 'PAG', 'TS+XML', 'PAG+XML'], true);
+                                        $le_done = !$skip_le && in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
                                         $le_cls = $le_done ? 'bg-success' : 'bg-secondary';
-                                        $le_emp = !empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? '')));
+                                        $le_emp = $skip_le ? '' : (!empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? ''))));
                                     ?>
                                     <td>
-                                        <?= uqStatusBadgeHtml($row['le_status'] ?? 'Pending', $le_done) ?>
+                                        <?= uqStatusBadgeHtml($skip_le ? 'N/A' : ($row['le_status'] ?? 'Pending'), $le_done) ?>
                                         <?php if (!empty($le_emp)): 
                                             $le_name = $emp_map[$le_emp] ?? '';
                                             $le_display = $le_name ? h($le_name) . " (" . h($le_emp) . ")" : h($le_emp);
@@ -1097,7 +1098,7 @@ renderUqAssignAssets();
                                         $qc_curr_status = $qc_done ? 'Completed' : ($qc_inprogress ? 'In Progress' : 'Need to Assign');
                                         $qc_state_cls = getUqAssignCellStateClass($assigned_qc, $qc_curr_status);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $qc_state_cls ?>" data-stage="qc" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $qc_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_qc, $qc_curr_status) ?>" data-stage="qc" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $assigned_qc,
                                             'status'           => $qc_curr_status,
@@ -1109,6 +1110,7 @@ renderUqAssignAssets();
                                             'ip_onchange'      => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc', 'In Progress')",
                                             'done_onchange'    => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc', 'Completed')",
                                             'placeholder'      => 'Select QC TM',
+                                            'completed_clean'  => true,
                                         ]) ?>
                                     </td>
 
@@ -1121,7 +1123,7 @@ renderUqAssignAssets();
                                         $qc_fqa_curr_status = $qc_fqa_done ? 'Completed' : ($qc_fqa_inprogress ? 'In Progress' : 'Need to Assign');
                                         $qc_fqa_state_cls = getUqAssignCellStateClass($assigned_qc_fqa, $qc_fqa_curr_status);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $qc_fqa_state_cls ?>" data-stage="qc_fqa" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $qc_fqa_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_qc_fqa, $qc_fqa_curr_status) ?>" data-stage="qc_fqa" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $assigned_qc_fqa,
                                             'status'           => $qc_fqa_curr_status,
@@ -1133,6 +1135,7 @@ renderUqAssignAssets();
                                             'ip_onchange'      => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc_fqa', 'FQA in progress')",
                                             'done_onchange'    => 'uqQcToggleStatus(this, ' . $row['id'] . ", 'qc_fqa', 'FQA completed')",
                                             'placeholder'      => 'Select QC_FQA TM',
+                                            'completed_clean'  => true,
                                         ]) ?>
                                     </td>
                                     
@@ -1145,11 +1148,6 @@ renderUqAssignAssets();
                                     ?>
                                     <td><?= ($pag_done && !empty($pag_move_raw)) ? formatDate(substr($pag_move_raw, 0, 10)) : '—' ?></td>
 
-                                    <!-- Dispatch Date -->
-                                    <td>
-                                        <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
-                                    </td>
-                                    
                                     <!-- Upload By Dropdown -->
                                     <td>
                                         <select class="form-select form-select-sm p-1" style="min-width: 100px; font-size: 11px;" onchange="updateInlineField(<?= $row['id'] ?>, 'upload_by', this.value)">
@@ -1345,6 +1343,14 @@ renderUqAssignAssets();
                 if (doneChk) doneChk.disabled = false;
                 if (data.success) {
                     showNotification('success', 'Status updated successfully!');
+                    if (uiState === 'Completed' && cell) {
+                        const nameEl = cell.querySelector('.uq-tm-name');
+                        const displayName = nameEl ? nameEl.textContent.trim() : '';
+                        const sel = cell.querySelector('.uq-assign-dropdown-wrap select');
+                        const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
+                        const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
+                        uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
                     showNotification('danger', 'Error updating status: ' + (data.message || ''));

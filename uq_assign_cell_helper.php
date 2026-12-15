@@ -534,6 +534,7 @@ if (!function_exists('renderUqAssignCellInner')) {
 
         $completed_clean  = !empty($opts['completed_clean']);
         $completed_date   = trim((string)($opts['completed_date'] ?? ''));
+        $allow_self_assign = !empty($opts['allow_self_assign']);
 
         $is_unassigned  = ($assigned_user === '');
         $is_completed   = ($status === 'Completed');
@@ -561,7 +562,7 @@ if (!function_exists('renderUqAssignCellInner')) {
         ob_start();
         echo '<div class="uq-cell-fill ' . $fill_cls . '" style="background-color:' . $fill_bg . ' !important;">';
         if ($is_unassigned) {
-            if ($is_tl_or_subtl) {
+            if ($is_tl_or_subtl || $allow_self_assign) {
                 ?>
                 <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;" onclick="uqOpenAssignDropdown(this)"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
                 <div class="uq-assign-dropdown-wrap" style="display:none;">
@@ -576,9 +577,18 @@ if (!function_exists('renderUqAssignCellInner')) {
                             $u = trim((string)($tm['employee_username'] ?? ''));
                             $n = trim((string)($tm['employee_name'] ?? $u));
                             if ($u === '') continue;
+                            if (!$is_tl_or_subtl && $u !== $current_username) continue;
                         ?>
                             <option value="<?= $h($u) ?>" data-name="<?= $h($n) ?>" style="background-color:#ffffff !important;color:#000000 !important;"><?= $h($n) ?> (<?= $h($u) ?>)</option>
                         <?php endforeach; ?>
+                        <?php if (!$is_tl_or_subtl && $current_username !== ''):
+                            $found_cur = false;
+                            foreach ($tms as $tm) {
+                                if (trim((string)($tm['employee_username'] ?? '')) === $current_username) { $found_cur = true; break; }
+                            }
+                            if (!$found_cur): ?>
+                                <option value="<?= $h($current_username) ?>" data-name="<?= $h($current_username) ?>" style="background-color:#ffffff !important;color:#000000 !important;"><?= $h($current_username) ?></option>
+                        <?php endif; endif; ?>
                     </select>
                 </div>
                 <?php
