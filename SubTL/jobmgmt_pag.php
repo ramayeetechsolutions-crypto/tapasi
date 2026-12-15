@@ -71,6 +71,17 @@ $check_rem_col = $mysqli->query("SHOW COLUMNS FROM pag LIKE 'remarks'");
 if ($check_rem_col && $check_rem_col->num_rows == 0) {
     $mysqli->query("ALTER TABLE pag ADD COLUMN remarks VARCHAR(255) NULL DEFAULT NULL");
 }
+foreach ([
+    'table_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+    'assigned_to_table_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
+    'ts_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+    'assigned_to_ts_fqa' => "VARCHAR(100) NULL DEFAULT NULL"
+] as $pag_fqa_col => $pag_fqa_def) {
+    $chk_pf = $mysqli->query("SHOW COLUMNS FROM pag LIKE '$pag_fqa_col'");
+    if ($chk_pf && $chk_pf->num_rows == 0) {
+        $mysqli->query("ALTER TABLE pag ADD COLUMN $pag_fqa_col $pag_fqa_def");
+    }
+}
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES); }
 
@@ -210,7 +221,7 @@ $params = [$user_employee_name, $logged_in_name];
 $types  = 'ss';
 
 // Always restrict TS Report to only TS / PAG processes
-$where[] = "jm.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML')";
+$where[] = "jm.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML', 'Direct TS')";
 // If job has CE or LE stages, only show in TS Report once LE is completed and moved to TS, or TS has already been assigned/started
 $where[] = "(
     (jm.job_name NOT LIKE '%CE%' AND jm.job_name NOT LIKE '%LE%') 
@@ -285,6 +296,8 @@ $sql = "SELECT
     pag.created_at, pag.pag_date, pag.done_by AS pag_done_by,
     pag.eq, pag.pages, pag.images, pag.remarks, pag.tables_count,
     pag.table_status, pag.assigned_to_table,
+    pag.table_fqa_status, pag.assigned_to_table_fqa,
+    pag.ts_fqa_status, pag.assigned_to_ts_fqa,
     pag.assigned_to_img, pag.assigned_to_pag,
     pag.img_start_time, pag.img_end_time, pag.pag_start_time, pag.pag_end_time,
     pag.path, pag.priority,
@@ -1033,11 +1046,23 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                         $tbl_comp_dt = !empty($row['pag_date']) ? $row['pag_date'] : ($row['created_at'] ?? '');
                                         echo '<div class="mt-1">' . getStatusBadge($table_badge_stat, $table_emp, $emp_map, $tbl_comp_dt) . '</div>';
                                     }
+                                    $table_fqa_emp = trim((string)($row['assigned_to_table_fqa'] ?? ''));
+                                    $table_fqa_stat = trim((string)($row['table_fqa_status'] ?? ''));
+                                    if ($table_fqa_emp !== '') {
+                                        $tf_is_done = in_array($table_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed', 'Done']);
+                                        $tf_badge_stat = $tf_is_done ? 'Completed' : (in_array($table_fqa_stat, ['FQA in progress', 'FQA In Progress', 'In Progress']) ? 'In Progress' : 'In Progress');
+                                        $tbl_fqa_dt = !empty($row['pag_date']) ? $row['pag_date'] : ($row['created_at'] ?? '');
+                                        echo '<div class="mt-1"><small class="fw-bold d-block" style="font-size:0.65rem;color:#475569;">Table FQA</small>' . getStatusBadge($tf_badge_stat, $table_fqa_emp, $emp_map, $tbl_fqa_dt) . '</div>';
+                                    }
                                 ?>
                             </td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
-                            <td><?= getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map, $row['le_moved_date'] ?? '') ?></td>
+                            <?php
+                                $proc_clean_le = strtoupper(str_replace(' ', '', $row['process'] ?? ''));
+                                $skip_le = in_array($proc_clean_le, ['DIRECTTS', 'TS', 'PAG', 'TS+XML', 'PAG+XML'], true);
+                            ?>
+                            <td><?= $skip_le ? '<span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 3px 8px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">N/A</span>' : getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map, $row['le_moved_date'] ?? '') ?></td>
                             
                             <!-- Word Process & Times -->
                             <?php
@@ -1103,7 +1128,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= $word_end ?></td>
                             
                             <!-- TS Process & Times -->
-                            <td><?= getStatusBadge($ts_stat, $ts_emp, $emp_map, $pag_comp_dt) ?></td>
+                            <td>
+                                <div><?= getStatusBadge($ts_stat, $ts_emp, $emp_map, $pag_comp_dt) ?></div>
+                                <?php
+                                    $ts_fqa_emp = trim((string)($row['assigned_to_ts_fqa'] ?? ''));
+                                    $ts_fqa_stat = trim((string)($row['ts_fqa_status'] ?? ''));
+                                    if ($ts_fqa_emp !== '') {
+                                        $tsf_is_done = in_array($ts_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed', 'Done']);
+                                        $tsf_badge_stat = $tsf_is_done ? 'Completed' : (in_array($ts_fqa_stat, ['FQA in progress', 'FQA In Progress', 'In Progress']) ? 'In Progress' : 'In Progress');
+                                        echo '<div class="mt-1"><small class="fw-bold d-block" style="font-size:0.65rem;color:#475569;">TS_FQA</small>' . getStatusBadge($tsf_badge_stat, $ts_fqa_emp, $emp_map, $pag_comp_dt) . '</div>';
+                                    }
+                                ?>
+                            </td>
                             <td><?= $ts_start ?></td>
                             <td><?= $ts_end ?></td>
                             

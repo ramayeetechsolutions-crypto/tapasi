@@ -63,6 +63,7 @@ $processStageMap = [
     'TS'          => ['PAG','QC'],
     'CE+PAG'      => ['CE','LE','PAG','QC'],
     'CE+TS'       => ['CE','LE','PAG','QC'],
+    'Direct TS'   => ['CE','PAG','QC'],
     'CE+PAG+XML'  => ['CE','LE','PAG','QC','XML'],
     'CE+XML'      => ['CE','LE','XML'],
     'PAG+XML'     => ['PAG','QC','XML'],
@@ -121,9 +122,29 @@ if (!in_array($sort, $allowed_sorts, true)) $sort = 'job_date';
 
 $default_due_date = date('Y-m-d H:i:s', strtotime('+5 days'));
 
-// Load all processes (Hide AP correction processes from normal jobs)
+// Ensure required processes exist in job_master and only show CE, CE+TS, AP, TS, Direct TS, Combined File
+$required_processes = ['CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined File'];
+foreach ($required_processes as $req_proc) {
+    $chk_p = $mysqli->prepare("SELECT job_id FROM job_master WHERE job_name = ? LIMIT 1");
+    if ($chk_p) {
+        $chk_p->bind_param("s", $req_proc);
+        $chk_p->execute();
+        $res_p = $chk_p->get_result();
+        $exists_p = $res_p && $res_p->num_rows > 0;
+        $chk_p->close();
+        if (!$exists_p) {
+            $ins_p = $mysqli->prepare("INSERT INTO job_master (job_name, status) VALUES (?, 'Active')");
+            if ($ins_p) {
+                $ins_p->bind_param("s", $req_proc);
+                $ins_p->execute();
+                $ins_p->close();
+            }
+        }
+    }
+}
+
 $all_processes = [];
-$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND (job_name LIKE '%TS%' OR job_name LIKE '%PAG%' OR job_name IN ('PRE-PAG', 'TAB/IMG')) ORDER BY job_name");
+$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ('CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined File') ORDER BY FIELD(job_name, 'CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined File')");
 if (!$res) die('Error loading processes: ' . $mysqli->error);
 while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
 
@@ -356,7 +377,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt5->close();
                 }
 
-                if (in_array($process_id, [2, 4, 5])) {
+                if (in_array($process_id, [2, 4, 5]) || $process_name === 'Direct TS') {
                     // PAG
                     $stmt6 = $mysqli->prepare("
                         INSERT INTO pag (job_id, date, client, issue, articles, process, status, created_at, last_updated)
@@ -564,7 +585,7 @@ $sql = "SELECT j.job_id, j.job_date, j.journal, j.issue, j.journal_issue, j.mail
                            WHEN j.assigned_ce IS NOT NULL AND j.assigned_le IS NOT NULL THEN 'Completed'
                            ELSE 'In Progress'
                        END
-                   WHEN p.job_name IN ('PAG', 'TS') THEN 
+                   WHEN p.job_name IN ('PAG', 'TS', 'Direct TS') THEN 
                        CASE 
                            WHEN j.assigned_pag IS NULL AND j.assigned_qc IS NULL THEN 'Pending'
                            WHEN j.assigned_qc IS NULL THEN 'In Progress'
@@ -608,7 +629,7 @@ $sql = "SELECT j.job_id, j.job_date, j.journal, j.issue, j.journal_issue, j.mail
         LEFT JOIN qc ON j.job_id = qc.job_id
         LEFT JOIN ap_assign ap ON j.job_id = ap.job_id
         $where_sql
-        ORDER BY " . ($sort === 'job_date' ? "j.job_date DESC, j.job_id DESC" : "$sort $dir, j.job_date DESC, j.job_id DESC");
+        ORDER BY " . ($sort === 'job_date' ? "j.job_date $dir, j.job_id $dir" : "$sort $dir, j.job_date DESC, j.job_id DESC");
 
 if ($where_sql && $types) {
     $stmt = $mysqli->prepare($sql);
@@ -1294,6 +1315,11 @@ require 'header.php';
                                                 <?= h($pname) ?>
                                             </option>
                                         <?php endforeach; ?>
+                                        <?php if ($mode === 'edit' && !empty($edit_job['process_id']) && !isset($all_processes[$edit_job['process_id']])):
+                                            $ep_res = $mysqli->query("SELECT job_name FROM job_master WHERE job_id = " . (int)$edit_job['process_id'] . " LIMIT 1");
+                                            if ($ep_res && ($ep_row = $ep_res->fetch_assoc())): ?>
+                                                <option value="<?= (int)$edit_job['process_id'] ?>" selected><?= h($ep_row['job_name']) ?></option>
+                                        <?php endif; endif; ?>
                                     </select>
                                 </div>
                             </div>
@@ -1426,7 +1452,6 @@ require 'header.php';
             <!-- Filter Form -->
             <div class="filter-form">
                 <form method="get" class="row g-2 align-items-end">
-                    <input type="hidden" name="dir" value="DESC">
                     <div class="col-md-4">
     <label class="form-label">Search Client</label>
     <select name="search_client" class="form-select form-select-sm">
@@ -1457,13 +1482,13 @@ require 'header.php';
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <!-- <div class="col-md-2">
+                    <div class="col-md-2">
                         <label class="form-label">Direction</label>
                         <select name="dir" class="form-select form-select-sm">
                             <option value="ASC" <?= $dir === 'ASC' ? 'selected' : '' ?>>Ascending</option>
                             <option value="DESC" <?= $dir === 'DESC' ? 'selected' : '' ?>>Descending</option>
                         </select>
-                    </div> -->
+                    </div>
                     <div class="col-md-4">
                         <button type="submit" class="btn btn-primary btn-sm me-1">
                             <i class="fas fa-filter me-1"></i> Apply Filters

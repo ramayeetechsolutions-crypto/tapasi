@@ -36,9 +36,14 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `uq_client_details` (
     `season` VARCHAR(100) NULL DEFAULT NULL,
     `remarks` TEXT NULL,
     `dtd` VARCHAR(100) NULL DEFAULT NULL,
+    `portal_link` VARCHAR(500) NULL DEFAULT NULL,
     `created_date` DATETIME DEFAULT CURRENT_TIMESTAMP,
     `updated_date` DATETIME NULL DEFAULT NULL
 )");
+$chk_pl = $mysqli->query("SHOW COLUMNS FROM `uq_client_details` LIKE 'portal_link'");
+if ($chk_pl && $chk_pl->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `uq_client_details` ADD COLUMN `portal_link` VARCHAR(500) NULL DEFAULT NULL AFTER `dtd`");
+}
 
 $uq_season_options = [
     'Freq-Triannual', 'Bi-Monthly', 'Regular', 'Quaterly', 'Monthly', 'Weekly', 'Daily', 'Other'
@@ -57,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
         $u_season = trim((string)($_POST['season'] ?? ''));
         $u_remarks = trim((string)($_POST['remarks'] ?? ''));
         $u_dtd = trim((string)($_POST['dtd'] ?? ''));
+        $u_portal_link = trim((string)($_POST['portal_link'] ?? ''));
         $u_prod_email = trim((string)($_POST['production_email'] ?? ''));
 
         if ($u_cid <= 0 || $u_journal === '') {
@@ -86,8 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
                 $qs['msg'] = 'This Journal already exists for the selected client.';
                 $qs['msg_type'] = 'danger';
             } else {
-                $ins = $mysqli->prepare("INSERT INTO uq_client_details (client_id, journal_name, status, season, remarks, dtd, created_date) VALUES (?, ?, ?, ?, ?, ?, NOW())");
-                $ins->bind_param("isssss", $u_cid, $u_journal, $u_status, $u_season, $u_remarks, $u_dtd);
+                $ins = $mysqli->prepare("INSERT INTO uq_client_details (client_id, journal_name, status, season, remarks, dtd, portal_link, created_date) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())");
+                $ins->bind_param("issssss", $u_cid, $u_journal, $u_status, $u_season, $u_remarks, $u_dtd, $u_portal_link);
                 if ($ins->execute()) {
                     $qs['msg'] = 'Client detail entry added successfully.';
                     $qs['msg_type'] = 'success';
@@ -110,8 +116,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
                     $qs['msg'] = 'Entry already exists for this client with the same journal name.';
                     $qs['msg_type'] = 'danger';
                 } else {
-                    $upd = $mysqli->prepare("UPDATE uq_client_details SET client_id = ?, journal_name = ?, status = ?, season = ?, remarks = ?, dtd = ?, updated_date = NOW() WHERE id = ?");
-                    $upd->bind_param("isssssi", $u_cid, $u_journal, $u_status, $u_season, $u_remarks, $u_dtd, $u_id);
+                    $upd = $mysqli->prepare("UPDATE uq_client_details SET client_id = ?, journal_name = ?, status = ?, season = ?, remarks = ?, dtd = ?, portal_link = ?, updated_date = NOW() WHERE id = ?");
+                    $upd->bind_param("issssssi", $u_cid, $u_journal, $u_status, $u_season, $u_remarks, $u_dtd, $u_portal_link, $u_id);
                     if ($upd->execute()) {
                         $qs['msg'] = 'Client detail entry updated successfully.';
                         $qs['msg_type'] = 'success';
@@ -381,7 +387,7 @@ if ($uq_mode === 'edit') {
 }
 
 $uq_client_details_list = [];
-$ucd_res = $mysqli->query("SELECT ucd.id, ucd.client_id, ucd.journal_name, ucd.status, ucd.season, ucd.remarks, ucd.dtd,
+$ucd_res = $mysqli->query("SELECT ucd.id, ucd.client_id, ucd.journal_name, ucd.status, ucd.season, ucd.remarks, ucd.dtd, ucd.portal_link,
                                   cm.client_name, cm.team_client_name, cm.company_name, cm.production_email
                            FROM uq_client_details ucd
                            JOIN client_master cm ON ucd.client_id = cm.client_id
@@ -714,7 +720,7 @@ foreach ($clients as $c) {
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= $active_cd_tab === 'tsPagSummaryPane' ? 'active' : '' ?> py-1 px-3" type="button" data-tab-target="#tsPagSummaryPane">
-                    UQ Client Summary
+                    UQ Client Pages
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -811,11 +817,11 @@ foreach ($clients as $c) {
             </div>
         </div>
 
-        <!-- Tab 2: UQ Client Summary -->
+        <!-- Tab 2: UQ Client Pages -->
         <div class="tab-pane fade <?= $active_cd_tab === 'tsPagSummaryPane' ? 'show active' : '' ?>" id="tsPagSummaryPane" role="tabpanel">
             <div class="card shadow-sm">
                 <div class="card-header bg-white fw-bold py-2">
-                    <i class="fas fa-file-alt me-1 text-success"></i> UQ Client Summary
+                    <i class="fas fa-file-alt me-1 text-success"></i> UQ Client Pages
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 650px;">
@@ -933,15 +939,19 @@ foreach ($clients as $c) {
                                 </div>
                             </div>
 
-                            <!-- Form Row 3: Remarks, DTD -->
+                            <!-- Form Row 3: Remarks, DTD, Portal Link -->
                             <div class="row mb-3">
-                                <div class="col-md-8">
+                                <div class="col-md-5">
                                     <label class="form-label fw-bold">Remarks</label>
                                     <input type="text" class="form-control form-control-sm" name="remarks" value="<?= isset($uq_edit_entry['remarks']) ? h($uq_edit_entry['remarks']) : '' ?>" placeholder="Special instructions...">
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <label class="form-label fw-bold">DTD</label>
                                     <input type="text" class="form-control form-control-sm" name="dtd" value="<?= isset($uq_edit_entry['dtd']) ? h($uq_edit_entry['dtd']) : '' ?>" placeholder="e.g. 3 Days">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">Portal Link</label>
+                                    <input type="text" class="form-control form-control-sm" name="portal_link" value="<?= isset($uq_edit_entry['portal_link']) ? h($uq_edit_entry['portal_link']) : '' ?>" placeholder="https://...">
                                 </div>
                             </div>
 
@@ -991,6 +1001,7 @@ foreach ($clients as $c) {
                                         <th class="text-center">MAIL ID(PRODUCTION)</th>
                                         <th class="text-center">REMARKS</th>
                                         <th class="text-center">DTD</th>
+                                        <th class="text-center">PORTAL LINK</th>
                                         <th class="text-center" style="width: 95px;">ACTIONS</th>
                                     </tr>
                                 </thead>
@@ -1017,6 +1028,18 @@ foreach ($clients as $c) {
                                             <td class="text-center" title="<?= h($ucd['production_email'] ?? '') ?>"><?= h($ucd['production_email'] ?? '') ?: '-' ?></td>
                                             <td class="text-center" title="<?= h($ucd['remarks'] ?? '') ?>"><?= h($ucd['remarks'] ?? '') ?: '-' ?></td>
                                             <td class="text-center"><?= h($ucd['dtd'] ?? '') ?: '-' ?></td>
+                                            <td class="text-center" title="<?= h($ucd['portal_link'] ?? '') ?>">
+                                                <?php $pl = trim($ucd['portal_link'] ?? ''); ?>
+                                                <?php if ($pl !== ''): ?>
+                                                    <?php if (preg_match('/^https?:\/\//i', $pl)): ?>
+                                                        <a href="<?= h($pl) ?>" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline"><?= h($pl) ?></a>
+                                                    <?php else: ?>
+                                                        <?= h($pl) ?>
+                                                    <?php endif; ?>
+                                                <?php else: ?>
+                                                    -
+                                                <?php endif; ?>
+                                            </td>
                                             <td class="text-center text-nowrap">
                                                 <a href="client_data.php?active_tab=clientDetailsPane&uq_mode=edit&uq_id=<?= (int)$ucd['id'] ?>" class="btn btn-outline-primary btn-sm py-0 px-1" title="Edit">
                                                     <i class="fas fa-edit"></i>
@@ -1032,7 +1055,7 @@ foreach ($clients as $c) {
                                         </tr>
                                         <?php endforeach; ?>
                                     <?php else: ?>
-                                        <tr id="uqDetailsEmptyRow"><td colspan="10" class="text-center text-muted py-4">No client details found. Click "Add Entry" to add one.</td></tr>
+                                        <tr id="uqDetailsEmptyRow"><td colspan="11" class="text-center text-muted py-4">No client details found. Click "Add Entry" to add one.</td></tr>
                                     <?php endif; ?>
                                 </tbody>
                             </table>

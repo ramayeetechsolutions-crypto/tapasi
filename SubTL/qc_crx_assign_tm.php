@@ -70,6 +70,8 @@ $check_columns = [
     'pag_crx_end_time' => "TIME NULL DEFAULT NULL",
     'pag_crx_count' => "VARCHAR(50) NULL DEFAULT '0'",
     'img_tab_stage' => "VARCHAR(100) NULL DEFAULT NULL",
+    'img_crx_stage' => "VARCHAR(100) NULL DEFAULT NULL",
+    'tab_crx_stage' => "VARCHAR(100) NULL DEFAULT NULL",
     'is_moved' => "TINYINT(1) NOT NULL DEFAULT 0"
 ];
 foreach ($check_columns as $col => $definition) {
@@ -128,7 +130,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['qc_start_time', 'qc_end_time', 'dispatch_date', 'upload_by', 'path', 'priority', 'qc_crx_stage', 'pag_crx_stage', 'pag_crx_assigned_to', 'pag_crx_start_time', 'pag_crx_end_time', 'img_tab_stage', 'pag_crx_count'];
+    $allowed_fields = ['qc_start_time', 'qc_end_time', 'dispatch_date', 'upload_by', 'path', 'priority', 'qc_crx_stage', 'pag_crx_stage', 'pag_crx_assigned_to', 'pag_crx_start_time', 'pag_crx_end_time', 'img_tab_stage', 'img_crx_stage', 'tab_crx_stage', 'pag_crx_count'];
     if (in_array($field, $allowed_fields)) {
         if ($field === 'pag_crx_assigned_to' && !$is_tl_or_subtl && $val !== '') {
             $chk_stmt = $mysqli->prepare("SELECT pag_crx_assigned_to FROM qc_crx WHERE id = ?");
@@ -562,7 +564,7 @@ $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC'
 $where_conditions = [
     "(qc.status IN ('Completed', 'Done') OR EXISTS (SELECT 1 FROM qc q_chk WHERE q_chk.job_id = qc.job_id AND q_chk.status IN ('Completed', 'Done')))",
     "(COALESCE(qc.is_moved, 0) = 0 AND (qc.qc_crx_stage IS NULL OR qc.qc_crx_stage != 'Moved'))",
-    "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'CE+TS', 'CE+TS+XML', 'TS', 'TS+XML', 'LE', 'CE+LE', 'CE+LE+XML', 'CE+PAG+LE')",
+    "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'CE+TS', 'CE+TS+XML', 'TS', 'TS+XML', 'LE', 'CE+LE', 'CE+LE+XML', 'CE+PAG+LE', 'Direct TS')",
     "(
         EXISTS (SELECT 1 FROM pag WHERE pag.job_id = qc.job_id AND (pag.status = 'Completed' OR pag.status = 'Done'))
         OR 
@@ -1118,8 +1120,8 @@ renderUqAssignAssets();
                             <th>QC</th>
                             <th>QC_CRX_Stage</th>
                             <th>PAG_CRX_Stage</th>
-                            <th>IMG_TAB_Stage</th>
-                            <th>Dispatch Date</th>
+                            <th>IMG_CRX</th>
+                            <th>TAB_CRX</th>
                             <th>Upload By</th>
                             <th>Due Date</th>
                             <th>Path</th>
@@ -1214,12 +1216,14 @@ renderUqAssignAssets();
                                     </td>
 
                                     <?php 
-                                        $le_done = in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
+                                        $proc_clean_le = strtoupper(str_replace(' ', '', $row['process_name'] ?? ''));
+                                        $skip_le = in_array($proc_clean_le, ['DIRECTTS', 'TS', 'PAG', 'TS+XML', 'PAG+XML'], true);
+                                        $le_done = !$skip_le && in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
                                         $le_cls = $le_done ? 'bg-success' : 'bg-secondary';
-                                        $le_emp = !empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? '')));
+                                        $le_emp = $skip_le ? '' : (!empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? ''))));
                                     ?>
                                     <td>
-                                        <?= uqStatusBadgeHtml($row['le_status'] ?? 'Pending', $le_done) ?>
+                                        <?= uqStatusBadgeHtml($skip_le ? 'N/A' : ($row['le_status'] ?? 'Pending'), $le_done) ?>
                                         <?php if (!empty($le_emp)): 
                                             $le_name = $emp_map[$le_emp] ?? '';
                                             $le_display = $le_name ? h($le_name) . " (" . h($le_emp) . ")" : h($le_emp);
@@ -1313,24 +1317,40 @@ renderUqAssignAssets();
                                             'done_onchange'    => "uqQcCrxTogglePagStage(this, " . $row['id'] . ", 'PAG_CRX_Compelete')",
                                             'placeholder'      => 'Select PAG-CRX TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
-                                    <!-- IMG_TAB_Stage Column -->
+                                    <!-- IMG_CRX Column -->
+                                    <?php
+                                        $img_crx_val = trim($row['img_crx_stage'] ?? '');
+                                        if ($img_crx_val === '' && in_array($row['img_tab_stage'] ?? '', ['IMG_CRX', 'IMG_COMPLETE'], true)) {
+                                            $img_crx_val = $row['img_tab_stage'];
+                                        }
+                                    ?>
                                     <td>
-                                        <select class="form-select form-select-sm p-1" style="min-width: 120px; font-size: 11px; <?= getStageSelectStyle($row['img_tab_stage'] ?? '') ?>" 
-                                                onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'img_tab_stage', this.value)">
+                                        <select class="form-select form-select-sm p-1" style="min-width: 120px; font-size: 11px; <?= getStageSelectStyle($img_crx_val) ?>" 
+                                                onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'img_crx_stage', this.value)">
                                             <option value="">Select</option>
-                                            <option value="IMG_CRX" <?= (($row['img_tab_stage'] ?? '') == 'IMG_CRX') ? 'selected' : '' ?>>IMG_CRX</option>
-                                            <option value="IMG_COMPLETE" <?= (($row['img_tab_stage'] ?? '') == 'IMG_COMPLETE') ? 'selected' : '' ?>>IMG_COMPLETE</option>
-                                            <option value="TAB_CRX" <?= (($row['img_tab_stage'] ?? '') == 'TAB_CRX') ? 'selected' : '' ?>>TAB_CRX</option>
-                                            <option value="TAB_COMPLETE" <?= (($row['img_tab_stage'] ?? '') == 'TAB_COMPLETE') ? 'selected' : '' ?>>TAB_COMPLETE</option>
+                                            <option value="IMG_CRX" <?= ($img_crx_val == 'IMG_CRX') ? 'selected' : '' ?>>IMG_CRX</option>
+                                            <option value="IMG_COMPLETE" <?= ($img_crx_val == 'IMG_COMPLETE') ? 'selected' : '' ?>>IMG_COMPLETE</option>
                                         </select>
                                     </td>
 
-                                    <!-- Dispatch Date -->
+                                    <!-- TAB_CRX Column -->
+                                    <?php
+                                        $tab_crx_val = trim($row['tab_crx_stage'] ?? '');
+                                        if ($tab_crx_val === '' && in_array($row['img_tab_stage'] ?? '', ['TAB_CRX', 'TAB_COMPLETE'], true)) {
+                                            $tab_crx_val = $row['img_tab_stage'];
+                                        }
+                                    ?>
                                     <td>
-                                        <input type="date" class="form-control form-control-sm p-1" style="font-size:11px;" value="<?= h($row['dispatch_date'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'dispatch_date', this.value)">
+                                        <select class="form-select form-select-sm p-1" style="min-width: 120px; font-size: 11px; <?= getStageSelectStyle($tab_crx_val) ?>" 
+                                                onchange="applyStageColor(this); updateInlineField(<?= $row['id'] ?>, 'tab_crx_stage', this.value)">
+                                            <option value="">Select</option>
+                                            <option value="TAB_CRX" <?= ($tab_crx_val == 'TAB_CRX') ? 'selected' : '' ?>>TAB_CRX</option>
+                                            <option value="TAB_COMPLETE" <?= ($tab_crx_val == 'TAB_COMPLETE') ? 'selected' : '' ?>>TAB_COMPLETE</option>
+                                        </select>
                                     </td>
                                     
                                     <!-- Upload By Dropdown -->
