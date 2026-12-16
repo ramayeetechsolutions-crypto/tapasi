@@ -330,6 +330,16 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
         $col_start  = 'supplements_start_time_2';
         $col_end    = 'supplements_end_time_2';
     } elseif ($stage === 'img_member') {
+        $chk_img_stmt = $mysqli->prepare("SELECT img_member FROM ap_assign WHERE id = ?");
+        $chk_img_stmt->bind_param("i", $id);
+        $chk_img_stmt->execute();
+        $chk_img_row = $chk_img_stmt->get_result()->fetch_assoc();
+        $chk_img_stmt->close();
+        $assigned_img_user = trim((string)($chk_img_row['img_member'] ?? ''));
+        if ($assigned_img_user === '' || strcasecmp($assigned_img_user, $current_username) !== 0) {
+            echo json_encode(['success' => false, 'message' => 'Only the assigned IMG member can update or complete this task.']);
+            exit;
+        }
         $col_status = 'img_member_status';
         $col_start  = 'img_member_start_time';
         $col_end    = 'img_member_end_time';
@@ -1042,8 +1052,10 @@ renderUqAssignAssets();
                                             'assign_onchange'  => "assignTM(" . $row['id'] . ", 'img_member', this.value, this)",
                                             'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member', 'In Progress')",
                                             'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member', 'Completed')",
-                                            'placeholder'      => 'Select IMG TM',
-                                            'completed_clean'  => true,
+                                            'placeholder'                => 'Select IMG TM',
+                                            'completed_clean'            => true,
+                                            'allow_self_assign'          => true,
+                                            'only_assigned_can_complete' => true,
                                         ]) ?>
                                     </td>
 
@@ -1371,6 +1383,8 @@ renderUqAssignAssets();
                         if (cell) {
                             const currSt = uqGetCellPrevState(cell);
                             const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
+                            const currentUsername = <?= json_encode($current_username) ?>;
+                            const canUpdateStatus = (type === 'img_member') ? (assignedTo.toLowerCase() === currentUsername.toLowerCase()) : true;
                             uqOnMemberAssigned(
                                 cell,
                                 assignedTo,
@@ -1378,7 +1392,8 @@ renderUqAssignAssets();
                                 isTlOrSubtl,
                                 nextSt,
                                 `uqApToggleStatus(this, ${id}, '${type}', 'In Progress')`,
-                                `uqApToggleStatus(this, ${id}, '${type}', 'Completed')`
+                                `uqApToggleStatus(this, ${id}, '${type}', 'Completed')`,
+                                canUpdateStatus
                             );
                         }
                     } else {
