@@ -821,6 +821,16 @@ table td { vertical-align: middle; padding: 2px 3px; white-space: nowrap; font-s
 #jobTable tbody tr td.stage-cell-progress * {
     color: #ffffff !important;
 }
+#jobTable thead th:nth-child(13),
+#jobTable thead th:nth-child(14),
+#jobTable thead th:nth-child(15),
+#jobTable thead th:nth-child(16),
+#jobTable tbody td:nth-child(13),
+#jobTable tbody td:nth-child(14),
+#jobTable tbody td:nth-child(15),
+#jobTable tbody td:nth-child(16) {
+    text-align: center !important;
+}
 
 /* --- Vibrant Color Scheme --- */
 .status-in-progress {

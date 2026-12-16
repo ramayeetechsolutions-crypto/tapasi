@@ -871,6 +871,24 @@ if ($result && $row = $result->fetch_assoc()) {
                 var ths = Array.from(headerTr.children);
                 if (ths.length === 0) return;
 
+                if (isReportPage) {
+                    var leftAlignCols = [];
+                    ths.forEach(function(th, idx) {
+                        var hTxt = th.textContent.trim().toUpperCase();
+                        if (hTxt === 'CLIENT' || hTxt === 'JOURNAL' || hTxt === 'JOURNALS' || hTxt === 'ARTICLE' || hTxt === 'ARTICLES') {
+                            leftAlignCols.push(idx);
+                        }
+                    });
+                    if (leftAlignCols.length > 0) {
+                        table.querySelectorAll('tbody tr').forEach(function(tr) {
+                            leftAlignCols.forEach(function(idx) {
+                                var td = tr.children[idx];
+                                if (td) td.style.setProperty('text-align', 'left', 'important');
+                            });
+                        });
+                    }
+                }
+
                 // 1. Locate the Articles column index (Freeze from S.No through Articles), fallback to Journal/Client
                 var journalIndex = -1;
                 for (var i = 0; i < ths.length; i++) {

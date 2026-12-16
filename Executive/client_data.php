@@ -618,12 +618,20 @@ foreach ($clients as $c) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { background-color: #f8fafc; font-size: 13px; }
+        body { background-color: #f8f9fa; font-size: 13px; }
+        .client-main-wrap { padding: 20px; max-width: 1200px; margin: 0 auto; }
         .page-title-container {
             background-color: #6c757d; color: #fff; padding: 12px 20px; border-radius: 10px;
             margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
         }
-        .client-table th, .client-table td { font-size: 12px; padding: 6px 10px; vertical-align: middle; }
+        .client-table { border-collapse: separate !important; border-spacing: 0 !important; }
+        .client-table thead th {
+            background-color: #5e6b77 !important; color: #ffffff !important;
+            border: 1px solid #dee2e6 !important; font-weight: 600; font-size: 12.5px;
+            text-transform: uppercase; letter-spacing: 0.025em; padding: 8px 10px;
+            vertical-align: middle; box-shadow: none !important;
+        }
+        .client-table th, .client-table td { font-size: 12.5px; padding: 6px 10px; vertical-align: middle; border-color: #dee2e6 !important; }
         #clientStatusTable th.col-clients,
         #clientStatusTable td:first-child { width: 300px; min-width: 260px; max-width: 320px; white-space: normal; word-break: break-word; }
         .row-total { background-color: #eef2ff !important; font-weight: 700; }
@@ -652,7 +660,7 @@ foreach ($clients as $c) {
     </style>
 </head>
 <body>
-<div class="container-fluid px-3 py-3">
+<div class="client-main-wrap">
     <?php if ($uq_mode !== 'add' && $uq_mode !== 'edit'): ?>
     <div class="page-title-container">
         <div>
@@ -711,7 +719,7 @@ foreach ($clients as $c) {
         </div>
     </div>
 
-    <div class="mb-3">
+    <div class="mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
         <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link <?= $active_cd_tab === 'clientStatusPane' ? 'active' : '' ?> py-1 px-3" type="button" data-tab-target="#clientStatusPane">
@@ -729,6 +737,7 @@ foreach ($clients as $c) {
                 </button>
             </li>
         </ul>
+        <span class="badge bg-secondary">Clients: <?= count($clients) ?></span>
     </div>
     <?php endif; ?>
 
@@ -742,12 +751,6 @@ foreach ($clients as $c) {
                 </div>
             <?php endif; ?>
             <div class="card shadow-sm">
-                <div class="card-header bg-white fw-bold py-2 d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-building me-1 text-primary"></i> Client Status Summary (<?= date('d-M-Y') ?>)</span>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge bg-secondary">Clients: <?= count($clients) ?></span>
-                    </div>
-                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 650px;">
                         <table id="clientStatusTable" class="table table-bordered table-hover client-table mb-0">
@@ -820,16 +823,13 @@ foreach ($clients as $c) {
         <!-- Tab 2: UQ Client Pages -->
         <div class="tab-pane fade <?= $active_cd_tab === 'tsPagSummaryPane' ? 'show active' : '' ?>" id="tsPagSummaryPane" role="tabpanel">
             <div class="card shadow-sm">
-                <div class="card-header bg-white fw-bold py-2">
-                    <i class="fas fa-file-alt me-1 text-success"></i> UQ Client Pages
-                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 650px;">
-                        <table id="clientPagTable" class="table table-bordered table-hover client-table mb-0">
+                        <table id="clientPagTable" class="table table-bordered table-hover client-table mb-0" style="table-layout: fixed; width: 100%;">
                             <thead class="table-dark sticky-top">
                                 <tr>
-                                    <th>Client</th>
-                                    <th class="text-center">Articles</th>
+                                    <th style="width: 380px;">Client</th>
+                                    <th class="text-center" style="width: 240px;">Articles</th>
                                     <th class="text-center">Pages</th>
                                 </tr>
                                 <tr class="row-total text-dark">

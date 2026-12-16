@@ -897,16 +897,15 @@ unset($m);
                 <i class="fas fa-users me-1 text-warning"></i> Resources required
             </button>
         </li>
+        <li class="nav-item ms-auto d-flex align-items-center">
+            <span class="badge bg-secondary">Members: <?= count($members) ?></span>
+        </li>
     </ul>
 
     <div class="tab-content" id="prodTabsContent">
         <div class="tab-pane fade show active" id="tab-metrics" role="tabpanel">
     <!-- Production Grid -->
     <div class="card shadow-sm">
-        <div class="card-header bg-white fw-bold py-2 d-flex justify-content-between align-items-center">
-            <span><i class="fas fa-table me-1 text-primary"></i> Team Production Metrics</span>
-            <span class="badge bg-secondary">Members: <?= count($members) ?></span>
-        </div>
         <div class="card-body p-0">
             <div class="table-responsive" style="max-height: 660px;">
                 <table id="productionTable" class="table table-bordered table-hover prod-table mb-0">
@@ -1000,6 +999,7 @@ unset($m);
             $res_total_bal = $res_total_req - $res_total_rec;
         ?>
         <div class="tab-pane fade" id="tab-res" role="tabpanel">
+            <div style="max-width: 960px; margin: 0 auto;">
             <div class="row g-2 mb-3">
                 <div class="col-md-4">
                     <div class="prod-kpi-card kpi-blue" style="--kpi-accent:#4361ee;">
@@ -1067,6 +1067,7 @@ unset($m);
                         </tbody>
                     </table>
                 </div>
+            </div>
             </div>
         </div>
     </div>

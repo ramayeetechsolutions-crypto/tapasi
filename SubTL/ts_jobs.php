@@ -63,7 +63,7 @@ $processStageMap = [
     'TS'          => ['PAG','QC'],
     'CE+PAG'      => ['CE','LE','PAG','QC'],
     'CE+TS'       => ['CE','LE','PAG','QC'],
-    'Direct TS'   => ['CE','PAG','QC'],
+    'DIRECTTS'    => ['CE','PAG','QC'],
     'CE+PAG+XML'  => ['CE','LE','PAG','QC','XML'],
     'CE+XML'      => ['CE','LE','XML'],
     'PAG+XML'     => ['PAG','QC','XML'],
@@ -585,11 +585,17 @@ $sql = "SELECT j.job_id, j.job_date, j.journal, j.issue, j.journal_issue, j.mail
                            WHEN j.assigned_ce IS NOT NULL AND j.assigned_le IS NOT NULL THEN 'Completed'
                            ELSE 'In Progress'
                        END
-                   WHEN p.job_name IN ('PAG', 'TS', 'Direct TS') THEN 
+                   WHEN p.job_name IN ('PAG', 'TS') THEN 
                        CASE 
                            WHEN j.assigned_pag IS NULL AND j.assigned_qc IS NULL THEN 'Pending'
                            WHEN j.assigned_qc IS NULL THEN 'In Progress'
                            WHEN j.assigned_pag IS NOT NULL AND j.assigned_qc IS NOT NULL THEN 'Completed'
+                           ELSE 'In Progress'
+                       END
+                   WHEN p.job_name = 'Direct TS' THEN 
+                       CASE 
+                           WHEN j.assigned_ce IS NULL AND j.assigned_pag IS NULL AND j.assigned_qc IS NULL THEN 'Pending'
+                           WHEN j.assigned_ce IS NOT NULL AND j.assigned_pag IS NOT NULL AND j.assigned_qc IS NOT NULL THEN 'Completed'
                            ELSE 'In Progress'
                        END
                    WHEN p.job_name = 'XML' THEN 

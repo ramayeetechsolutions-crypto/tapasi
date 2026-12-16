@@ -1290,69 +1290,48 @@ renderUqAssignAssets();
                                         $proc_name = strtoupper(trim(str_replace(' ', '', $row['process_name'] ?? '')));
                                         $is_direct_ts = ($proc_name === 'DIRECTTS');
                                         $is_only_ts = in_array($proc_name, ['TS', 'PAG', 'ONLYTS']) || (!$is_direct_ts && $proc_name !== '' && strpos($proc_name, 'TS') !== false && strpos($proc_name, 'CE') === false && strpos($proc_name, 'LE') === false && strpos($proc_name, 'XML') === false);
-                                        
                                         $has_ce = (strpos($proc_name, 'CE') !== false || ($is_direct_ts && !empty($row['ce_status'])));
                                         $ce_is_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']) || trim($row['ce_remarks'] ?? '') === 'Moved' || !empty($row['ce_moved_date']);
-                                        
                                         $ce_user = !empty($row['ce_assigned']) ? $row['ce_assigned'] : $row['assigned_to'];
                                         $ce_name = $ce_user;
                                         foreach ($tms as $tm) { if ($tm['employee_username'] == $ce_user) { $ce_name = $tm['employee_name']; break; } }
-                                        
-                                        $fqa_user_html = '';
-                                        if (!empty($ce_user)) {
-                                            $fqa_user_html = "<br><small style='color: #198754 !important; font-weight: 600;'><i class='fas fa-user' style='color: #198754 !important;'></i> ".h($ce_name)." (".h($ce_user).")</small>";
-                                        }
-
                                         if ($is_only_ts || $is_direct_ts) {
-                                            $fqa_badge_cls = 'badge bg-secondary';
                                             $fqa_stat_label = 'N/A';
-                                            $fqa_user_html = '';
+                                            $fqa_is_done = false;
+                                            $ce_user = '';
+                                            $ce_name = '';
                                         } elseif (!$has_ce || $ce_is_done) {
-                                            $fqa_badge_cls = 'badge bg-success';
                                             $fqa_stat_label = 'Completed';
+                                            $fqa_is_done = true;
                                         } elseif (!empty($row['assigned_to'])) {
-                                            $fqa_badge_cls = 'badge';
                                             $fqa_stat_label = 'In Progress';
-                                            $fqa_user_html = "<br><small style='color: #fd7e14 !important; font-weight: 600;'><i class='fas fa-user' style='color: #fd7e14 !important;'></i> ".h($ce_name)." (".h($ce_user).")</small>";
+                                            $fqa_is_done = false;
                                         } else {
-                                            $fqa_badge_cls = 'badge';
                                             $fqa_stat_label = 'Need to Assign';
-                                            $fqa_user_html = '';
+                                            $fqa_is_done = false;
+                                            $ce_user = '';
+                                            $ce_name = '';
                                         }
                                     ?>
-                                    <td class="text-center">
-                                        <?= uqStatusBadgeHtml($fqa_stat_label, ($fqa_stat_label === 'Completed')) ?>
-                                        <?= ($has_ce && !empty($ce_user)) ? $fqa_user_html : '' ?>
-                                    </td>
-                                    
+                                    <?= uqRenderStageStatusTd($fqa_stat_label, $fqa_is_done, $has_ce ? $ce_user : '', $has_ce ? $ce_name : '', 'text-center') ?>
+
                                     <!-- LE Status -->
                                     <?php
                                         if ($is_only_ts || $is_direct_ts) {
-                                            $le_badge_cls = 'badge bg-secondary';
                                             $le_stat_label = 'N/A';
-                                            $le_user_html = '';
+                                            $le_is_done = false;
+                                            $le_user = '';
+                                            $le_name = '';
                                         } else {
                                             $le_status = $row['le_status'] ?? 'Need to Assign';
                                             $le_is_done = in_array($le_status, ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
-                                            $le_badge_cls = $le_is_done ? 'badge bg-success' : ($le_status == 'In Progress' ? 'badge bg-primary' : 'badge bg-info');
-                                            
-                                            $le_user = $row['le_assigned'] ?? ''; 
+                                            $le_user = $row['le_assigned'] ?? '';
                                             $le_name = $le_user;
                                             foreach ($tms as $tm) { if ($tm['employee_username'] == $le_user) { $le_name = $tm['employee_name']; break; } }
-                                            
-                                            $le_user_html = '';
-                                            if (!empty($le_user)) {
-                                                $le_is_ip = in_array(strtolower(trim((string)$le_status)), ['in progress', 'inprogress', 'wip']);
-                                                $le_color = $le_is_done ? '#198754' : ($le_is_ip ? '#fd7e14' : '#0d6efd');
-                                                $le_user_html = "<br><small style='color: {$le_color} !important; font-weight: 600;'><i class='fas fa-user' style='color: {$le_color} !important;'></i> ".h($le_name)." (".h($le_user).")</small>";
-                                            }
                                             $le_stat_label = $le_status;
                                         }
                                     ?>
-                                    <td class="text-center">
-                                        <?= uqStatusBadgeHtml($le_stat_label, (!($is_only_ts || $is_direct_ts) && !empty($le_is_done))) ?>
-                                        <?= $le_user_html ?>
-                                    </td>
+                                    <?= uqRenderStageStatusTd($le_stat_label, $le_is_done, $le_user, $le_name, 'text-center') ?>
                                     
                                     <!-- Word Process Column -->
                                     <?php 
