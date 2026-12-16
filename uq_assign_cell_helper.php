@@ -326,7 +326,7 @@ if (!function_exists('renderUqAssignAssets')) {
                 });
             }
 
-            function uqOnMemberAssigned(cell, assignedUser, assignedName, isTlOrSubtl, status, ipOnchange, doneOnchange) {
+            function uqOnMemberAssigned(cell, assignedUser, assignedName, isTlOrSubtl, status, ipOnchange, doneOnchange, canUpdateStatus = true) {
                 if (!cell) return;
                 const container = cell.querySelector('.uq-cell-fill') || cell;
                 const ddWrap = container.querySelector('.uq-assign-dropdown-wrap');
@@ -364,15 +364,18 @@ if (!function_exists('renderUqAssignAssets')) {
                     tmWrap.className = 'uq-tm-wrap';
                     container.insertBefore(tmWrap, ddWrap || null);
                 }
+                const disAttr = canUpdateStatus ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"';
+                const ipTitle = canUpdateStatus ? 'In Progress (records Start Time)' : 'Only assigned member can update status';
+                const doneTitle = canUpdateStatus ? 'Completed (records End Time)' : 'Only assigned member can update status';
                 tmWrap.style.display = 'flex';
                 tmWrap.innerHTML =
                     `<span class="uq-tm-name ${isTlOrSubtl ? 'uq-clickable' : ''}" title="${uqEscHtml(assignedName)} (${uqEscHtml(assignedUser)})${isTlOrSubtl ? ' - Click to change or unassign' : ''}" ${isTlOrSubtl ? 'onclick="uqReassignClick(this)"' : ''}>${uqEscHtml(assignedName)}</span>` +
                     `<div class="uq-chk-group">` +
-                        `<label class="uq-chk-label" title="In Progress (records Start Time)">` +
-                            `<input type="checkbox" class="uq-chk-box uq-chk-ip" ${isIp ? 'checked' : ''} onchange="${uqEscHtml(ipOnchange)}">` +
+                        `<label class="uq-chk-label" title="${uqEscHtml(ipTitle)}">` +
+                            `<input type="checkbox" class="uq-chk-box uq-chk-ip" ${isIp ? 'checked' : ''} ${disAttr} onchange="${uqEscHtml(ipOnchange)}">` +
                         `</label>` +
-                        `<label class="uq-chk-label" title="Completed (records End Time)">` +
-                            `<input type="checkbox" class="uq-chk-box uq-chk-done" ${isDone ? 'checked' : ''} onchange="${uqEscHtml(doneOnchange)}">` +
+                        `<label class="uq-chk-label" title="${uqEscHtml(doneTitle)}">` +
+                            `<input type="checkbox" class="uq-chk-box uq-chk-done" ${isDone ? 'checked' : ''} ${disAttr} onchange="${uqEscHtml(doneOnchange)}">` +
                         `</label>` +
                     `</div>`;
             }
@@ -557,6 +560,8 @@ if (!function_exists('renderUqAssignCellInner')) {
         $completed_clean  = !empty($opts['completed_clean']);
         $completed_date   = trim((string)($opts['completed_date'] ?? ''));
         $allow_self_assign = !empty($opts['allow_self_assign']);
+        $only_assigned_can_complete = !empty($opts['only_assigned_can_complete']);
+        $can_update_status = !$only_assigned_can_complete || ($assigned_user !== '' && strcasecmp($assigned_user, $current_username) === 0);
 
         $is_unassigned  = ($assigned_user === '');
         $is_completed   = ($status === 'Completed');
@@ -659,14 +664,16 @@ if (!function_exists('renderUqAssignCellInner')) {
                     <span class="uq-tm-name" title="<?= $h($assigned_name) ?> (<?= $h($assigned_user) ?>)"><?= $h($assigned_name) ?></span>
                 <?php endif; ?>
                 <div class="uq-chk-group">
-                    <label class="uq-chk-label" title="In Progress (records Start Time)">
+                    <label class="uq-chk-label" title="<?= $can_update_status ? 'In Progress (records Start Time)' : 'Only assigned member can update status' ?>">
                         <input type="checkbox" class="uq-chk-box uq-chk-ip"
                                <?= ($is_inprogress || $is_completed) ? 'checked' : '' ?>
+                               <?= $can_update_status ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"' ?>
                                onchange="<?= $h($ip_onchange) ?>">
                     </label>
-                    <label class="uq-chk-label" title="Completed (records End Time)">
+                    <label class="uq-chk-label" title="<?= $can_update_status ? 'Completed (records End Time)' : 'Only assigned member can update status' ?>">
                         <input type="checkbox" class="uq-chk-box uq-chk-done"
                                <?= $is_completed ? 'checked' : '' ?>
+                               <?= $can_update_status ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"' ?>
                                onchange="<?= $h($done_onchange) ?>">
                     </label>
                 </div>

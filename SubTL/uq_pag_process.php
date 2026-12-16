@@ -999,14 +999,6 @@ renderUqAssignAssets();
                         <em>(Dependent jobs appear only after CE is uploaded)</em>
                     </p> -->
                 </div>
-                <div>
-                    <a href="jobs.php" class="btn btn-outline-light text-white btn-sm me-2">
-                        <i class="fas fa-arrow-left me-1"></i> Back to Jobs
-                    </a>
-                    <span class="badge bg-primary">
-                        <i class="fas fa-users me-1"></i> <?= count($tms) ?> Team Members
-                    </span>
-                </div>
             </div>
         </div>
     </div>
@@ -1129,11 +1121,11 @@ renderUqAssignAssets();
                         <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
                     </select>
                 </div> -->
-                <div class="col-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm">
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="?" class="btn btn-outline-secondary btn-sm">
+                    <a href="?" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
