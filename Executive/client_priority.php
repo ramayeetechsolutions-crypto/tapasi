@@ -241,14 +241,16 @@ natcasesort($client_options);
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { background-color: #f8fafc; font-size: 13px; }
+        body { background-color: #f8f9fa; font-size: 13px; }
+        .client-main-wrap { padding: 20px; max-width: 1200px; margin: 0 auto; }
         .page-title-container {
             background-color: #6c757d; color: #fff; padding: 12px 20px; border-radius: 10px;
             margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
             flex-wrap: wrap; gap: 10px;
         }
-        .priority-table th, .priority-table td { font-size: 12.5px; padding: 8px 12px; vertical-align: middle; }
-        .priority-table thead th { background-color: #0f4c81; color: #fff; border-color: #1e5f99; }
+        .priority-table { border-collapse: separate !important; border-spacing: 0 !important; }
+        .priority-table th, .priority-table td { font-size: 12.5px; padding: 6px 10px; vertical-align: middle; border-color: #dee2e6 !important; }
+        .priority-table thead th { background-color: #5e6b77 !important; color: #fff !important; border-color: #dee2e6 !important; text-transform: uppercase; font-weight: 600; letter-spacing: 0.025em; padding: 8px 10px; box-shadow: none !important; }
         .badge-need-assign { background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-weight: 600; }
         .badge-in-progress { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; font-weight: 600; }
         .badge-completed { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; font-weight: 600; }
@@ -261,7 +263,7 @@ natcasesort($client_options);
     </style>
 </head>
 <body>
-<div class="container-fluid px-3 py-3">
+<div class="client-main-wrap">
     <div class="page-title-container">
         <div>
             <h5 class="mb-0"><i class="fas fa-exclamation-circle me-2"></i>Jobs &rarr; Priority Files (Client Priority)</h5>

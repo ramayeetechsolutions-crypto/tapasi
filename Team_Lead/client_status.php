@@ -303,14 +303,16 @@ foreach ($all_rows as $row) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { background-color: #f8fafc; font-size: 13px; }
+        body { background-color: #f8f9fa; font-size: 13px; }
+        .client-main-wrap { padding: 20px; max-width: 1200px; margin: 0 auto; }
         .page-title-container {
             background-color: #6c757d; color: #fff; padding: 12px 20px; border-radius: 10px;
             margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
             flex-wrap: wrap; gap: 10px;
         }
-        .status-table th, .status-table td { font-size: 12.5px; padding: 8px 12px; vertical-align: middle; }
-        .status-table thead th { background-color: #0f4c81; color: #fff; border-color: #1e5f99; }
+        .status-table { border-collapse: separate !important; border-spacing: 0 !important; table-layout: fixed; width: 100%; }
+        .status-table th, .status-table td { font-size: 12.5px; padding: 6px 10px; vertical-align: middle; border-color: #dee2e6 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .status-table thead th { background-color: #5e6b77 !important; color: #fff !important; border-color: #dee2e6 !important; text-transform: uppercase; font-weight: 600; letter-spacing: 0.025em; padding: 8px 10px; box-shadow: none !important; }
         .badge-need-assign { background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-weight: 600; }
         .badge-in-progress { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; font-weight: 600; }
         .badge-completed { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; font-weight: 600; }
@@ -321,7 +323,7 @@ foreach ($all_rows as $row) {
     </style>
 </head>
 <body>
-<div class="container-fluid px-3 py-3">
+<div class="client-main-wrap">
     <div class="page-title-container">
         <div>
             <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>Jobs &rarr; Client Status</h5>
@@ -391,16 +393,16 @@ foreach ($all_rows as $row) {
             <span class="badge bg-secondary">Showing: <?= count($rows) ?></span>
         </div>
         <div class="card-body p-0">
-            <div class="table-responsive" style="max-height: 620px;">
+            <div style="max-height: 620px; overflow-y: auto; overflow-x: hidden;">
                 <table id="clientStatusDetailTable" class="table table-bordered table-hover status-table mb-0">
                     <thead class="sticky-top">
                         <tr>
-                            <th style="width: 55px;" class="text-center">#</th>
-                            <th>Client</th>
-                            <th>Issue</th>
-                            <th>Articles</th>
-                            <th class="text-center">Department</th>
-                            <th class="text-center">Status</th>
+                            <th style="width: 48px;" class="text-center">#</th>
+                            <th style="width: 190px;">Client</th>
+                            <th style="width: 220px;">Issue</th>
+                            <th style="width: 220px;">Articles</th>
+                            <th style="width: 110px;" class="text-center">Department</th>
+                            <th style="width: 115px;" class="text-center">Status</th>
                         </tr>
                     </thead>
                     <tbody>

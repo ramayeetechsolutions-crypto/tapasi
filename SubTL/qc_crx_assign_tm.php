@@ -1185,71 +1185,32 @@ renderUqAssignAssets();
                                         $tbl_cls = $tbl_done ? 'bg-success' : 'bg-secondary';
                                         $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
                                     ?>
-                                    <td>
-                                        <?= uqStatusBadgeHtml($tbl_stat, $tbl_done) ?>
-                                        <?php if (!empty($tbl_emp)): 
-                                            $tbl_name = $emp_map[$tbl_emp] ?? '';
-                                            $tbl_display = $tbl_name ? h($tbl_name) . " (" . h($tbl_emp) . ")" : h($tbl_emp);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $tbl_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
-                                    
-                                    <!-- Other Statuses -->
-                                    <?php 
-                                        $ce_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']);
-                                        $ce_cls = $ce_done ? 'bg-success' : 'bg-secondary';
-                                        $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
-                                    ?>
-                                    <td>
-                                        <?= uqStatusBadgeHtml($row['ce_status'] ?? 'Pending', $ce_done) ?>
-                                        <?php if (!empty($ce_emp)): 
-                                            $ce_name = $emp_map[$ce_emp] ?? '';
-                                            $ce_display = $ce_name ? h($ce_name) . " (" . h($ce_emp) . ")" : h($ce_emp);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $ce_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?php $tbl_name = $tbl_emp ? ($emp_map[$tbl_emp] ?? '') : ''; ?>
+                                    <?= uqRenderStageStatusTd($tbl_stat, $tbl_done, $tbl_emp, $tbl_name) ?>
 
-                                    <?php 
+                                    <!-- Other Statuses -->
+                                    <?php
+                                        $ce_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']);
+                                        $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
+                                        $ce_name = $ce_emp ? ($emp_map[$ce_emp] ?? '') : '';
+                                    ?>
+                                    <?= uqRenderStageStatusTd($row['ce_status'] ?? 'Pending', $ce_done, $ce_emp, $ce_name) ?>
+
+                                    <?php
                                         $proc_clean_le = strtoupper(str_replace(' ', '', $row['process_name'] ?? ''));
                                         $skip_le = in_array($proc_clean_le, ['DIRECTTS', 'TS', 'PAG', 'TS+XML', 'PAG+XML'], true);
                                         $le_done = !$skip_le && in_array($row['le_status'] ?? '', ['Completed', 'Done', 'LE Done', 'LE-QC Done', 'LE & LE-QC Done']);
-                                        $le_cls = $le_done ? 'bg-success' : 'bg-secondary';
                                         $le_emp = $skip_le ? '' : (!empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? ''))));
+                                        $le_name = $le_emp ? ($emp_map[$le_emp] ?? '') : '';
                                     ?>
-                                    <td>
-                                        <?= uqStatusBadgeHtml($skip_le ? 'N/A' : ($row['le_status'] ?? 'Pending'), $le_done) ?>
-                                        <?php if (!empty($le_emp)): 
-                                            $le_name = $emp_map[$le_emp] ?? '';
-                                            $le_display = $le_name ? h($le_name) . " (" . h($le_emp) . ")" : h($le_emp);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $le_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?= uqRenderStageStatusTd($skip_le ? 'N/A' : ($row['le_status'] ?? 'Pending'), $le_done, $le_emp, $le_name) ?>
 
-                                    <?php 
+                                    <?php
                                         $pag_done = in_array($row['pag_status'] ?? '', ['Completed', 'Done']);
-                                        $pag_cls = $pag_done ? 'bg-success' : 'bg-info';
                                         $pag_emp = !empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''));
+                                        $pag_name = $pag_emp ? ($emp_map[$pag_emp] ?? '') : '';
                                     ?>
-                                    <td>
-                                        <?= uqStatusBadgeHtml($row['pag_status'] ?? 'Pending', $pag_done) ?>
-                                        <?php if (!empty($pag_emp)): 
-                                            $pag_name = $emp_map[$pag_emp] ?? '';
-                                            $pag_display = $pag_name ? h($pag_name) . " (" . h($pag_emp) . ")" : h($pag_emp);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $pag_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?= uqRenderStageStatusTd($row['pag_status'] ?? 'Pending', $pag_done, $pag_emp, $pag_name) ?>
                                     
                                     <!-- Priority Dropdown -->
                                     <td>
@@ -1261,22 +1222,13 @@ renderUqAssignAssets();
                                     </td>
 
                                     <!-- QC Column (Static Badge & TM from QC Assign) -->
-                                    <?php 
+                                    <?php
                                         $qc_emp = !empty($row['assigned_to_qc']) ? $row['assigned_to_qc'] : ($row['orig_qc_tm'] ?? '');
                                         $qc_display_status = in_array($row['status'] ?? '', ['Completed', 'Done']) ? $row['status'] : (!empty($row['orig_qc_status']) ? $row['orig_qc_status'] : 'Completed');
-                                        $qc_badge_cls = in_array($qc_display_status, ['Completed', 'Done']) ? 'bg-success' : 'bg-info';
+                                        $qc_is_done = in_array($qc_display_status, ['Completed', 'Done']);
+                                        $qc_name = $qc_emp ? ($emp_map[$qc_emp] ?? '') : '';
                                     ?>
-                                    <td>
-                                        <?= uqStatusBadgeHtml($qc_display_status, in_array($qc_display_status, ['Completed', 'Done'])) ?>
-                                        <?php if (!empty($qc_emp)): 
-                                            $qc_name = $emp_map[$qc_emp] ?? '';
-                                            $qc_display = $qc_name ? h($qc_name) . " (" . h($qc_emp) . ")" : h($qc_emp);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $qc_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?= uqRenderStageStatusTd($qc_display_status, $qc_is_done, $qc_emp, $qc_name) ?>
                                     
                                     <!-- Tail Columns -->
                                     <!-- QC_CRX_Stage Column -->

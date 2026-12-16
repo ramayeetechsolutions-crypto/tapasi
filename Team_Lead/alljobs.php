@@ -1290,22 +1290,13 @@ renderUqAssignAssets();
                                         <span class="badge bg-secondary"><?= h($row['process'] ?? 'N/A') ?></span>
                                     </td>
                                     <!-- CE Status -->
-                                    <!-- CE Status -->
-                                    <td>
-                                        <?php 
-                                            $ce_val = $row['ce_status_full'] ?? 'Completed';
-                                            $ce_cls = (strpos(strtolower($ce_val), 'completed') !== false || strpos(strtolower($ce_val), 'done') !== false) ? 'bg-success' : 'bg-warning';
-                                        ?>
-                                        <?= uqStatusBadgeHtml($ce_val) ?>
-                                        <?php if (!empty($row['assigned_ce'])): 
-                                            $ce_name = $emp_map[$row['assigned_ce']] ?? '';
-                                            $ce_display = $ce_name ? h($ce_name) . " (" . h($row['assigned_ce']) . ")" : h($row['assigned_ce']);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $ce_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?php
+                                        $ce_val = $row['ce_status_full'] ?? 'Completed';
+                                        $ce_is_done = (strpos(strtolower($ce_val), 'completed') !== false || strpos(strtolower($ce_val), 'done') !== false);
+                                        $ce_emp_id = $row['assigned_ce'] ?? '';
+                                        $ce_name = $ce_emp_id ? ($emp_map[$ce_emp_id] ?? '') : '';
+                                    ?>
+                                    <?= uqRenderStageStatusTd($ce_val, $ce_is_done, $ce_emp_id, $ce_name) ?>
 
                                     <!-- Word Count -->
                                     <td>
@@ -1321,58 +1312,26 @@ renderUqAssignAssets();
                                     </td>
 
                                     <!-- REF Status -->
-                                    <td>
-                                        <?php 
-                                            $ce_status_val = $row['ce_status_full'] ?? '';
-                                            if (in_array($ce_status_val, ['Completed', 'CE & REF Done', 'REF Done'])) {
-                                                $ref_stat = 'Completed';
-                                                $ref_badge = 'bg-success';
-                                            } elseif (!empty($row['assigned_to_img'])) {
-                                                $ref_stat = 'Assigned';
-                                                $ref_badge = 'bg-primary';
-                                            } else {
-                                                $ref_stat = 'Pending';
-                                                $ref_badge = 'bg-warning';
-                                            }
-                                        ?>
-                                        <?= uqStatusBadgeHtml($ref_stat) ?>
-                                        <?php if (!empty($row['assigned_to_img'])): 
-                                            $ref_name = $emp_map[$row['assigned_to_img']] ?? '';
-                                            $ref_display = $ref_name ? h($ref_name) . " (" . h($row['assigned_to_img']) . ")" : h($row['assigned_to_img']);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $ref_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?php
+                                        $ce_status_val = $row['ce_status_full'] ?? '';
+                                        $ref_is_done = in_array($ce_status_val, ['Completed', 'CE & REF Done', 'REF Done']);
+                                        $ref_stat = $ref_is_done ? 'Completed' : (!empty($row['assigned_to_img']) ? 'Assigned' : 'Pending');
+                                        $ref_emp_id = $row['assigned_to_img'] ?? '';
+                                        $ref_name = $ref_emp_id ? ($emp_map[$ref_emp_id] ?? '') : '';
+                                    ?>
+                                    <?= uqRenderStageStatusTd($ref_stat, $ref_is_done, $ref_emp_id, $ref_name) ?>
 
                                     <!-- REF Count -->
                                     <td><?= h($row['ref_count'] ?? '0') ?></td>
 
                                     <!-- FQA Status -->
-                                    <td>
-                                        <?php 
-                                            if ($ce_status_val === 'Completed') {
-                                                $fqa_stat = 'Completed';
-                                                $fqa_badge = 'bg-success';
-                                            } elseif (!empty($row['assigned_to'])) {
-                                                $fqa_stat = 'Assigned';
-                                                $fqa_badge = 'bg-primary';
-                                            } else {
-                                                $fqa_stat = 'Pending';
-                                                $fqa_badge = 'bg-warning';
-                                            }
-                                        ?>
-                                        <?= uqStatusBadgeHtml($fqa_stat) ?>
-                                        <?php if (!empty($row['assigned_to'])): 
-                                            $fqa_name = $emp_map[$row['assigned_to']] ?? '';
-                                            $fqa_display = $fqa_name ? h($fqa_name) . " (" . h($row['assigned_to']) . ")" : h($row['assigned_to']);
-                                        ?>
-                                            <div class="mt-1" style="font-size: 10px; color: #15803d; font-weight: 600; white-space: nowrap;">
-                                                <i class="fas fa-user"></i> <?= $fqa_display ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?php
+                                        $fqa_is_done = ($ce_status_val === 'Completed');
+                                        $fqa_stat = $fqa_is_done ? 'Completed' : (!empty($row['assigned_to']) ? 'Assigned' : 'Pending');
+                                        $fqa_emp_id = $row['assigned_to'] ?? '';
+                                        $fqa_name = $fqa_emp_id ? ($emp_map[$fqa_emp_id] ?? '') : '';
+                                    ?>
+                                    <?= uqRenderStageStatusTd($fqa_stat, $fqa_is_done, $fqa_emp_id, $fqa_name) ?>
                                     
                                     <!-- LE Assignment Column -->
                                     <?php

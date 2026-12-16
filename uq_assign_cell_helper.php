@@ -25,6 +25,28 @@ if (!function_exists('renderUqAssignAssets')) {
             html body table.table tbody tr td.uq-assign-cell.uq-state-assigned { background-color: #e7f1ff !important; }
             html body table.table tbody tr td.uq-assign-cell.uq-state-inprogress { background-color: #fd7e14 !important; }
             html body table.table tbody tr td.uq-assign-cell.uq-state-completed { background-color: #198754 !important; }
+            html body table.table tbody tr td.uq-status-completed-cell,
+            html body table.table tbody tr:hover td.uq-status-completed-cell {
+                background-color: #198754 !important;
+                --bs-table-bg: #198754 !important;
+                --bs-table-accent-bg: #198754 !important;
+                box-shadow: inset 0 0 0 9999px #198754 !important;
+                color: #ffffff !important;
+                vertical-align: middle !important;
+                text-align: center !important;
+            }
+            html body table.table tbody tr td.uq-status-completed-cell * {
+                color: #ffffff !important;
+            }
+            html body table.table tbody tr td.uq-status-completed-cell .uq-status-completed-label {
+                color: #ffffff !important;
+                font-size: 0.78rem !important;
+                font-weight: 600 !important;
+                white-space: nowrap !important;
+                word-break: normal !important;
+                overflow-wrap: normal !important;
+                display: inline-block;
+            }
             .uq-cell-fill {
                 width: 100%;
                 min-height: 38px;
@@ -696,6 +718,49 @@ if (!function_exists('uqStatusBadgeHtml')) {
         }
         $h_label = htmlspecialchars($l, ENT_QUOTES, 'UTF-8');
         return '<span class="badge ' . $cls . '" style="' . $style . '">' . $h_label . '</span>';
+    }
+}
+
+if (!function_exists('uqRenderStageStatusTd')) {
+    function uqRenderStageStatusTd($status_label, $is_done, $emp_id = '', $emp_name = '', $extra_td_class = '') {
+        $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
+        $emp_id = trim((string)$emp_id);
+        $emp_name = trim((string)$emp_name);
+        $display_name = ($emp_name !== '') ? $emp_name : $emp_id;
+        $raw_label = trim((string)$status_label);
+        $low = strtolower($raw_label);
+
+        if ($is_done || in_array($low, ['completed', 'done', 'le done', 'le-qc done', 'le & le-qc done'])) {
+            $bg = '#198754';
+            $fg = '#ffffff';
+            $text = ($display_name !== '') ? ($display_name . ' ✓') : 'Completed ✓';
+            $cls = trim('uq-status-completed-cell ' . $extra_td_class);
+        } elseif ($low === 'pending') {
+            $bg = '#ffc107';
+            $fg = '#212529';
+            $text = ($display_name !== '') ? $display_name : 'Pending';
+            $cls = trim($extra_td_class);
+        } elseif (in_array($low, ['in progress', 'inprogress', 'wip'])) {
+            $bg = '#fd7e14';
+            $fg = '#ffffff';
+            $text = ($display_name !== '') ? $display_name : 'In Progress';
+            $cls = trim($extra_td_class);
+        } elseif (in_array($low, ['need to assign', 'assigned'])) {
+            $bg = '#0d6efd';
+            $fg = '#ffffff';
+            $text = ($display_name !== '') ? $display_name : ($raw_label !== '' ? $raw_label : 'Need to Assign');
+            $cls = trim($extra_td_class);
+        } else {
+            $bg = '#6c757d';
+            $fg = '#ffffff';
+            $text = ($display_name !== '') ? $display_name : ($raw_label !== '' ? $raw_label : 'N/A');
+            $cls = trim($extra_td_class);
+        }
+
+        $title = ($emp_name !== '' && $emp_id !== '') ? ($emp_name . ' (' . $emp_id . ') - ' . $raw_label) : ($raw_label !== '' ? $raw_label : $text);
+        $cls_attr = $cls !== '' ? ' class="' . $h($cls) . '"' : '';
+        $style = "background-color: {$bg} !important; --bs-table-bg: {$bg} !important; --bs-table-accent-bg: {$bg} !important; --bs-table-striped-bg: {$bg} !important; --bs-table-hover-bg: {$bg} !important; box-shadow: inset 0 0 0 9999px {$bg} !important; color: {$fg} !important; vertical-align: middle !important; text-align: center !important; white-space: nowrap !important;";
+        return '<td' . $cls_attr . ' style="' . $style . '"><span class="uq-status-completed-label" style="color:' . $fg . ' !important; white-space:nowrap !important; word-break:normal !important; overflow-wrap:normal !important;" title="' . $h($title) . '">' . $h($text) . '</span></td>';
     }
 }
 

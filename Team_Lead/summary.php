@@ -612,9 +612,73 @@ for ($w = 1; $w <= 53; $w++) {
             font-size: 0.86rem !important;
             font-weight: 700 !important;
         }
-        .summary-kpi-card { padding: 14px 16px !important; gap: 12px !important; }
-        .summary-kpi-card .sys-kpi-icon { width: 42px !important; height: 42px !important; font-size: 1.05rem !important; }
-        .summary-kpi-card .sys-kpi-value { font-size: 1.15rem !important; white-space: nowrap; }
+        .summary-cards-strip {
+            display: grid;
+            grid-template-columns: repeat(10, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        @media (max-width: 1199.98px) {
+            .summary-cards-strip {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 575.98px) {
+            .summary-cards-strip {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .summary-mini-kpi {
+            border-radius: 8px;
+            padding: 7px 6px;
+            text-align: center;
+            border: 1px solid rgba(15, 23, 42, 0.06);
+            border-left: 3px solid transparent;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            min-width: 0;
+        }
+        .summary-mini-kpi:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1);
+        }
+        .summary-mini-kpi .sm-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            margin-bottom: 3px;
+        }
+        .summary-mini-kpi .sm-val {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .summary-mini-kpi .sm-label {
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+        .summary-mini-kpi .sm-sub {
+            font-size: 0.64rem;
+            font-weight: 600;
+            color: #475569;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 1px;
+        }
         #prodTabs.nav-pills {
             background: #f1f5f9;
             padding: 3px;
@@ -657,18 +721,25 @@ for ($w = 1; $w <= 53; $w++) {
             font-weight: 700 !important;
         }
         .summary-table th, .summary-table td {
-            padding: 7px 6px !important;
+            padding: 5px 4px !important;
             vertical-align: middle;
             text-align: center;
             white-space: nowrap;
+            font-size: 0.76rem;
             font-variant-numeric: tabular-nums;
             border-color: #e2e8f0 !important;
         }
-        .summary-table tbody tr:not(.row-week):not(.row-gt):not(.row-tat-green):nth-child(even) td {
+        .summary-table tbody tr:not(.row-week):not(.row-gt):not(.row-tat-blue):nth-child(even) td:not(.indiv-stage-cell) {
             background-color: #f8fafc !important;
         }
-        .summary-table tbody tr:not(.row-week):not(.row-gt):not(.row-tat-green):hover td {
+        .summary-table tbody tr:not(.row-week):not(.row-gt):not(.row-tat-blue):hover td:not(.indiv-stage-cell) {
             background-color: #eff6ff !important;
+        }
+        .indiv-stage-cell {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            font-weight: 700 !important;
+            vertical-align: middle !important;
         }
         html.erp-unified-font-portal body table.summary-table thead th.th-ce { border-bottom: 3px solid #3b82f6 !important; }
         html.erp-unified-font-portal body table.summary-table thead th.th-le { border-bottom: 3px solid #8b5cf6 !important; }
@@ -677,7 +748,7 @@ for ($w = 1; $w <= 53; $w++) {
         .row-week, .row-week > td { background-color: #eef2ff !important; color: #1e293b !important; font-weight: 700; }
         .row-gt, .row-gt > td { background-color: #000000 !important; color: #ffffff !important; font-weight: 700; --bs-table-bg: #000000 !important; --bs-table-striped-bg: #000000 !important; --bs-table-hover-bg: #000000 !important; --bs-table-accent-bg: #000000 !important; box-shadow: none !important; border-color: #334155 !important; }
         .tat-badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
-        .row-tat-green, .row-tat-green > td, table.summary-table tbody tr.row-tat-green > td { background-color: #16a34a !important; color: #ffffff !important; font-weight: 700 !important; --bs-table-bg: #16a34a !important; --bs-table-striped-bg: #16a34a !important; --bs-table-hover-bg: #16a34a !important; --bs-table-accent-bg: #16a34a !important; box-shadow: none !important; border-color: #15803d !important; }
+        .row-tat-blue, .row-tat-blue > td, table.summary-table tbody tr.row-tat-blue > td { background-color: #dbeafe !important; color: #1e3a8a !important; font-weight: 700 !important; --bs-table-bg: #dbeafe !important; --bs-table-striped-bg: #dbeafe !important; --bs-table-hover-bg: #dbeafe !important; --bs-table-accent-bg: #dbeafe !important; box-shadow: none !important; border-color: #93c5fd !important; }
         .opening-input { width: 52px; font-size: 11px; padding: 1px 4px; text-align: center; display: inline-block; }
         .res-input { width: 64px; font-size: 12px; padding: 2px 6px; text-align: center; margin: 0 auto; }
         .sticky-col-table thead th:first-child,
@@ -726,18 +797,19 @@ for ($w = 1; $w <= 53; $w++) {
         html body .summary-kpi-card .sys-kpi-label {
             text-transform: none !important;
         }
-        html.tl-portal body .tat-panel-card table.summary-table tbody tr.row-tat-green,
-        html.tl-portal body .tat-panel-card table.summary-table tbody tr.row-tat-green > td,
-        html body .tat-panel-card table.summary-table tbody tr.row-tat-green,
-        html body .tat-panel-card table.summary-table tbody tr.row-tat-green > td {
-            background: #16a34a !important;
-            background-color: #16a34a !important;
-            color: #ffffff !important;
-            --bs-table-bg: #16a34a !important;
-            --bs-table-striped-bg: #16a34a !important;
-            --bs-table-hover-bg: #16a34a !important;
-            --bs-table-accent-bg: #16a34a !important;
+        html.tl-portal body .tat-panel-card table.summary-table tbody tr.row-tat-blue,
+        html.tl-portal body .tat-panel-card table.summary-table tbody tr.row-tat-blue > td,
+        html body .tat-panel-card table.summary-table tbody tr.row-tat-blue,
+        html body .tat-panel-card table.summary-table tbody tr.row-tat-blue > td {
+            background: #dbeafe !important;
+            background-color: #dbeafe !important;
+            color: #1e3a8a !important;
+            --bs-table-bg: #dbeafe !important;
+            --bs-table-striped-bg: #dbeafe !important;
+            --bs-table-hover-bg: #dbeafe !important;
+            --bs-table-accent-bg: #dbeafe !important;
             box-shadow: none !important;
+            border-color: #93c5fd !important;
         }
     </style>
 </head>
@@ -800,111 +872,67 @@ for ($w = 1; $w <= 53; $w++) {
         </div>
     </div>
 
-    <!-- 5 UQ-Style Summary Cards -->
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-cyan">
-                <div class="sys-kpi-icon"><i class="fas fa-bullseye"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Overall Target</div>
-                    <div class="sys-kpi-value" id="overallTargetCardVal"><?= number_format($overall_target) ?></div>
-                    <div class="sys-kpi-sub"><?= h($uq_period_label) ?></div>
-                </div>
-            </div>
+    <!-- 10 Compact One-Line KPI Cards -->
+    <div class="summary-cards-strip">
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#ecfeff 0%,#cffafe 100%); border-left-color:#06b6d4;">
+            <div class="sm-icon" style="background:#a5f3fc; color:#0e7490;"><i class="fas fa-bullseye"></i></div>
+            <div class="sm-val" id="overallTargetCardVal"><?= number_format($overall_target) ?></div>
+            <div class="sm-label" style="color:#0e7490;">Overall Target</div>
+            <div class="sm-sub" title="<?= h($uq_period_label) ?>"><?= h($uq_period_label) ?></div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-emerald">
-                <div class="sys-kpi-icon"><i class="fas fa-trophy"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Monthly Achievement</div>
-                    <div class="sys-kpi-value"><?= number_format($uq_monthly_achievement) ?></div>
-                    <div class="sys-kpi-sub">Completed</div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%); border-left-color:#10b981;">
+            <div class="sm-icon" style="background:#a7f3d0; color:#059669;"><i class="fas fa-trophy"></i></div>
+            <div class="sm-val"><?= number_format($uq_monthly_achievement) ?></div>
+            <div class="sm-label" style="color:#059669;">Monthly Achv</div>
+            <div class="sm-sub">Completed</div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-indigo">
-                <div class="sys-kpi-icon"><i class="fas fa-hourglass-half"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Opening Backlog</div>
-                    <div class="sys-kpi-value"><?= number_format($uq_opening_backlog) ?></div>
-                    <div class="sys-kpi-sub">Prior Month</div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#f3e8ff 0%,#e9d5ff 100%); border-left-color:#8b5cf6;">
+            <div class="sm-icon" style="background:#ddd6fe; color:#6d28d9;"><i class="fas fa-hourglass-half"></i></div>
+            <div class="sm-val"><?= number_format($uq_opening_backlog) ?></div>
+            <div class="sm-label" style="color:#6d28d9;">Opening Backlog</div>
+            <div class="sm-sub">Prior Month</div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-blue">
-                <div class="sys-kpi-icon"><i class="fas fa-inbox"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Total Input</div>
-                    <div class="sys-kpi-value"><?= number_format($uq_total_input) ?></div>
-                    <div class="sys-kpi-sub"><?= h($uq_period_label) ?></div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%); border-left-color:#3b82f6;">
+            <div class="sm-icon" style="background:#c7d2fe; color:#1d4ed8;"><i class="fas fa-inbox"></i></div>
+            <div class="sm-val"><?= number_format($uq_total_input) ?></div>
+            <div class="sm-label" style="color:#1d4ed8;">Total Input</div>
+            <div class="sm-sub" title="<?= h($uq_period_label) ?>"><?= h($uq_period_label) ?></div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-amber">
-                <div class="sys-kpi-icon"><i class="fas fa-flag"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Closing Backlog</div>
-                    <div class="sys-kpi-value"><?= number_format($uq_closing_backlog) ?></div>
-                    <div class="sys-kpi-sub">Current Balance</div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%); border-left-color:#f59e0b;">
+            <div class="sm-icon" style="background:#fde68a; color:#b45309;"><i class="fas fa-flag"></i></div>
+            <div class="sm-val"><?= number_format($uq_closing_backlog) ?></div>
+            <div class="sm-label" style="color:#b45309;">Closing Backlog</div>
+            <div class="sm-sub">Current Balance</div>
         </div>
-    </div>
-
-    <!-- 5 KPI Cards (CE, LE, Pagination, AP, Client TAT) -->
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-blue">
-                <div class="sys-kpi-icon"><i class="fas fa-edit"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">CE-Team</div>
-                    <div class="sys-kpi-value"><?= number_format($gt['ce_rcd']) ?> Rcd | <?= number_format($gt['ce_upld']) ?> Upld</div>
-                    <div class="sys-kpi-sub">Pending: <strong><?= number_format($gt['ce_pending']) ?></strong> &bull; WC: <?= number_format($gt['ce_wco']) ?></div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%); border-left-color:#3b82f6;">
+            <div class="sm-icon" style="background:#c7d2fe; color:#1d4ed8;"><i class="fas fa-edit"></i></div>
+            <div class="sm-val" style="font-size:0.78rem;" title="<?= number_format($gt['ce_rcd']) ?> Rcd | <?= number_format($gt['ce_upld']) ?> Upld"><?= number_format($gt['ce_rcd']) ?> | <?= number_format($gt['ce_upld']) ?></div>
+            <div class="sm-label" style="color:#1d4ed8;">CE-Team</div>
+            <div class="sm-sub" title="Pending: <?= number_format($gt['ce_pending']) ?> • WC: <?= number_format($gt['ce_wco']) ?>">Pend: <?= number_format($gt['ce_pending']) ?> &bull; WC: <?= number_format($gt['ce_wco']) ?></div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-indigo">
-                <div class="sys-kpi-icon"><i class="fas fa-spell-check"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">LE-Team</div>
-                    <div class="sys-kpi-value"><?= number_format($gt['le_rcd']) ?> Rcd | <?= number_format($gt['le_upld']) ?> Upld</div>
-                    <div class="sys-kpi-sub">Pending: <strong><?= number_format($gt['le_pending']) ?></strong></div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#f3e8ff 0%,#e9d5ff 100%); border-left-color:#8b5cf6;">
+            <div class="sm-icon" style="background:#ddd6fe; color:#6d28d9;"><i class="fas fa-spell-check"></i></div>
+            <div class="sm-val" style="font-size:0.78rem;" title="<?= number_format($gt['le_rcd']) ?> Rcd | <?= number_format($gt['le_upld']) ?> Upld"><?= number_format($gt['le_rcd']) ?> | <?= number_format($gt['le_upld']) ?></div>
+            <div class="sm-label" style="color:#6d28d9;">LE-Team</div>
+            <div class="sm-sub">Pending: <?= number_format($gt['le_pending']) ?></div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-cyan">
-                <div class="sys-kpi-icon"><i class="fas fa-file-alt"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Pagination (TS)</div>
-                    <div class="sys-kpi-value"><?= number_format($gt['pag_rcd']) ?> Rcd | <?= number_format($gt['pag_upld']) ?> Upld</div>
-                    <div class="sys-kpi-sub">Pages: <strong><?= number_format($gt['pag_pages']) ?></strong> &bull; Pending: <?= number_format($gt['pag_pending']) ?></div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#ecfeff 0%,#cffafe 100%); border-left-color:#06b6d4;">
+            <div class="sm-icon" style="background:#a5f3fc; color:#0e7490;"><i class="fas fa-file-alt"></i></div>
+            <div class="sm-val" style="font-size:0.78rem;" title="<?= number_format($gt['pag_rcd']) ?> Rcd | <?= number_format($gt['pag_upld']) ?> Upld"><?= number_format($gt['pag_rcd']) ?> | <?= number_format($gt['pag_upld']) ?></div>
+            <div class="sm-label" style="color:#0e7490;">Pagination (TS)</div>
+            <div class="sm-sub" title="Pages: <?= number_format($gt['pag_pages']) ?> • Pending: <?= number_format($gt['pag_pending']) ?>">Pg: <?= number_format($gt['pag_pages']) ?> &bull; Pend: <?= number_format($gt['pag_pending']) ?></div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-amber">
-                <div class="sys-kpi-icon"><i class="fas fa-layer-group"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">AP-Team</div>
-                    <div class="sys-kpi-value"><?= number_format($gt['ap_rcd']) ?> Rcd | <?= number_format($gt['ap_upld']) ?> Upld</div>
-                    <div class="sys-kpi-sub">Pending: <strong><?= number_format($gt['ap_pending']) ?></strong></div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%); border-left-color:#f59e0b;">
+            <div class="sm-icon" style="background:#fde68a; color:#b45309;"><i class="fas fa-layer-group"></i></div>
+            <div class="sm-val" style="font-size:0.78rem;" title="<?= number_format($gt['ap_rcd']) ?> Rcd | <?= number_format($gt['ap_upld']) ?> Upld"><?= number_format($gt['ap_rcd']) ?> | <?= number_format($gt['ap_upld']) ?></div>
+            <div class="sm-label" style="color:#b45309;">AP-Team</div>
+            <div class="sm-sub">Pending: <?= number_format($gt['ap_pending']) ?></div>
         </div>
-        <div class="col">
-            <div class="sys-kpi-card summary-kpi-card kpi-emerald">
-                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Overall Client TAT</div>
-                    <div class="sys-kpi-value"><?= $overall_tat_pct ?>%</div>
-                    <div class="sys-kpi-sub">On TAT: <strong><?= number_format($client_on_all) ?></strong> / <?= number_format($client_tot_all) ?></div>
-                </div>
-            </div>
+        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%); border-left-color:#10b981;">
+            <div class="sm-icon" style="background:#a7f3d0; color:#059669;"><i class="fas fa-check-circle"></i></div>
+            <div class="sm-val"><?= $overall_tat_pct ?>%</div>
+            <div class="sm-label" style="color:#059669;">Overall Client TAT</div>
+            <div class="sm-sub">On TAT: <?= number_format($client_on_all) ?> / <?= number_format($client_tot_all) ?></div>
         </div>
     </div>
 
@@ -927,26 +955,26 @@ for ($w = 1; $w <= 53; $w++) {
                     <div class="tab-content">
                         <!-- Daily View -->
                         <div class="tab-pane fade show active" id="dailyPane">
-                            <div class="table-responsive" style="max-height: 600px;">
-                                <table id="summaryProdTable" class="table table-bordered table-hover summary-table sticky-col-table mb-0">
+                            <div style="overflow-x: hidden;">
+                                <table id="summaryProdTable" class="table table-bordered table-hover summary-table sticky-col-table mb-0 w-100">
                                     <thead class="sticky-top bg-light">
                                         <tr>
-                                            <th rowspan="2" class="bg-dark text-white" style="min-width: 82px; vertical-align: middle;">
+                                            <th rowspan="2" class="bg-dark text-white" style="min-width: 64px; vertical-align: middle;">
                                                 <div class="d-flex flex-column align-items-center justify-content-center gap-1">
                                                     <input type="number" min="0" step="1" id="overallTargetInput"
                                                            class="form-control form-control-sm text-center fw-bold"
-                                                           style="width: 72px; height: 26px; padding: 1px 4px; font-size: 12px; background: #fff; color: #0f172a; border: 1px solid #94a3b8;"
+                                                           style="width: 58px; height: 24px; padding: 1px 3px; font-size: 11px; background: #fff; color: #0f172a; border: 1px solid #94a3b8;"
                                                            value="<?= (int)$overall_target ?>"
                                                            title="Overall Target"
                                                            oninput="updateOverallTargetCard(this.value)"
                                                            onchange="saveOverallTarget(this.value)">
-                                                    <span style="font-size: 11px; letter-spacing: 0.4px;">DATE</span>
+                                                    <span style="font-size: 10px; letter-spacing: 0.4px;">DATE</span>
                                                 </div>
                                             </th>
-                                            <th colspan="5" class="th-ce">CE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#1d4ed8 !important;">Files in Hand: <span id="opCe"><?= $ce_opening ?></span></span></th>
-                                            <th colspan="3" class="th-le">LE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#6d28d9 !important;">Files in Hand: <span id="opLe"><?= $le_opening ?></span></span></th>
-                                            <th colspan="4" class="th-pag">PAGINATION <span class="badge bg-light ms-2" style="font-size:11px; color:#0f766e !important;">Files in Hand: <span id="opPag"><?= $pag_opening ?></span></span></th>
-                                            <th colspan="3" class="th-ap">AP-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#b45309 !important;">Files in Hand: <span id="opAp"><?= $ap_opening ?></span></span></th>
+                                            <th colspan="5" class="th-ce">CE-Team <span class="badge bg-light ms-1" style="font-size:10px; color:#1d4ed8 !important;" title="Files in Hand"><span id="opCe"><?= $ce_opening ?></span></span></th>
+                                            <th colspan="3" class="th-le">LE-Team <span class="badge bg-light ms-1" style="font-size:10px; color:#6d28d9 !important;" title="Files in Hand"><span id="opLe"><?= $le_opening ?></span></span></th>
+                                            <th colspan="4" class="th-pag">PAGINATION <span class="badge bg-light ms-1" style="font-size:10px; color:#0f766e !important;" title="Files in Hand"><span id="opPag"><?= $pag_opening ?></span></span></th>
+                                            <th colspan="3" class="th-ap">AP-Team <span class="badge bg-light ms-1" style="font-size:10px; color:#b45309 !important;" title="Files in Hand"><span id="opAp"><?= $ap_opening ?></span></span></th>
                                         </tr>
                                         <tr>
                                             <th class="th-ce">Rcd (CE)</th>
@@ -1038,10 +1066,10 @@ for ($w = 1; $w <= 53; $w++) {
                                     <thead>
                                         <tr>
                                             <th rowspan="2" class="bg-dark text-white">Week</th>
-                                            <th colspan="5" class="th-ce">CE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#1d4ed8 !important;">Files in Hand: <?= $ce_opening ?></span></th>
-                                            <th colspan="3" class="th-le">LE-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#6d28d9 !important;">Files in Hand: <?= $le_opening ?></span></th>
-                                            <th colspan="4" class="th-pag">PAGINATION <span class="badge bg-light ms-2" style="font-size:11px; color:#0f766e !important;">Files in Hand: <?= $pag_opening ?></span></th>
-                                            <th colspan="3" class="th-ap">AP-Team <span class="badge bg-light ms-2" style="font-size:11px; color:#b45309 !important;">Files in Hand: <?= $ap_opening ?></span></th>
+                                            <th colspan="5" class="th-ce">CE-Team <span class="badge bg-light ms-1" style="font-size:10px; color:#1d4ed8 !important;" title="Files in Hand"><?= $ce_opening ?></span></th>
+                                            <th colspan="3" class="th-le">LE-Team <span class="badge bg-light ms-1" style="font-size:10px; color:#6d28d9 !important;" title="Files in Hand"><?= $le_opening ?></span></th>
+                                            <th colspan="4" class="th-pag">PAGINATION <span class="badge bg-light ms-1" style="font-size:10px; color:#0f766e !important;" title="Files in Hand"><?= $pag_opening ?></span></th>
+                                            <th colspan="3" class="th-ap">AP-Team <span class="badge bg-light ms-1" style="font-size:10px; color:#b45309 !important;" title="Files in Hand"><?= $ap_opening ?></span></th>
                                         </tr>
                                         <tr>
                                             <th class="th-ce">Rcd</th><th class="th-ce">WC (I)</th><th class="th-ce">Upld</th><th class="th-ce">WC (O)</th><th class="th-ce">Pending</th>
@@ -1128,7 +1156,7 @@ for ($w = 1; $w <= 53; $w++) {
                                     <td class="fw-semibold text-danger">MISSED TAT</td>
                                     <?php foreach ($weeks_in_range as $wk): ?><td><?= $client_tat[$wk]['missed'] ?></td><?php endforeach; ?>
                                 </tr>
-                                <tr class="row-tat-green">
+                                <tr class="row-tat-blue">
                                     <td class="fw-semibold">TAT (%)</td>
                                     <?php foreach ($weeks_in_range as $wk):
                                         $t = $client_tat[$wk]['total'];
@@ -1145,46 +1173,45 @@ for ($w = 1; $w <= 53; $w++) {
 
             <!-- Individual Stage TAT Report -->
             <div class="card tat-panel-card">
-                <div class="card-header bg-white">
-                    <div class="fw-bold"><i class="fas fa-layer-group me-1 text-info"></i> Individual TAT Report</div>
+                <div class="card-header text-center fw-bold" style="background:#1e3a8a !important; color:#ffffff !important;">
+                    <i class="fas fa-layer-group me-1"></i> Individual TAT Report
                 </div>
-                <div class="card-body p-2">
-                    <div class="d-flex flex-column gap-3">
-                        <?php foreach ($stage_tats as $st_name => $st_data): ?>
-                        <div class="table-responsive border rounded">
-                            <table class="table table-bordered summary-table mb-0 indiv-tat-table" data-stage="<?= h($st_name) ?>">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th><?= $st_name ?></th>
-                                        <?php foreach ($weeks_in_range as $wk): ?><th><?= h($wk) ?></th><?php endforeach; ?>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td class="fw-semibold">TOTAL</td>
-                                        <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['total'] ?></td><?php endforeach; ?>
-                                    </tr>
-                                    <tr>
-                                        <td class="fw-semibold text-success">ON TAT</td>
-                                        <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['on'] ?></td><?php endforeach; ?>
-                                    </tr>
-                                    <tr>
-                                        <td class="fw-semibold text-danger">MISSED</td>
-                                        <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['missed'] ?></td><?php endforeach; ?>
-                                    </tr>
-                                    <tr class="row-tat-green">
-                                        <td class="fw-semibold">TAT (%)</td>
-                                        <?php foreach ($weeks_in_range as $wk):
-                                            $t = $st_data[$wk]['total'];
-                                            $pct = $t > 0 ? round(($st_data[$wk]['on'] / $t) * 100, 2) : null;
-                                        ?>
-                                            <td><?= $pct !== null ? $pct . '%' : '—' ?></td>
-                                        <?php endforeach; ?>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <?php endforeach; ?>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-bordered summary-table mb-0 indiv-tat-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th colspan="2"></th>
+                                    <?php foreach ($weeks_in_range as $wk): ?><th><?= h($wk) ?></th><?php endforeach; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($stage_tats as $st_name => $st_data): ?>
+                                <tr>
+                                    <td rowspan="4" class="indiv-stage-cell"><?= h($st_name) ?></td>
+                                    <td class="fw-semibold">TOTAL</td>
+                                    <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['total'] ?></td><?php endforeach; ?>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold text-success">ON TAT</td>
+                                    <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['on'] ?></td><?php endforeach; ?>
+                                </tr>
+                                <tr>
+                                    <td class="fw-semibold text-danger">MISSED TAT</td>
+                                    <?php foreach ($weeks_in_range as $wk): ?><td><?= $st_data[$wk]['missed'] ?></td><?php endforeach; ?>
+                                </tr>
+                                <tr class="row-tat-blue">
+                                    <td class="fw-semibold">TAT (%)</td>
+                                    <?php foreach ($weeks_in_range as $wk):
+                                        $t = $st_data[$wk]['total'];
+                                        $pct = $t > 0 ? round(($st_data[$wk]['on'] / $t) * 100, 2) : null;
+                                    ?>
+                                        <td><?= $pct !== null ? $pct . '%' : '—' ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
