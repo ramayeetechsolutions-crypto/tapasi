@@ -500,7 +500,7 @@ $where_conditions = [
     "pag.status != 'Completed'", 
     "pag.status != 'Done'",
     "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML', 'Direct TS')",
-    "((p.job_name NOT LIKE '%CE%' AND (p.job_name != 'Direct TS' OR ce.id IS NULL)) OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
+    "((p.job_name NOT LIKE '%CE%' AND p.job_name != 'Direct TS') OR (p.job_name = 'Direct TS' AND (ce.id IS NULL OR ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved' OR ce.status IN ('Completed', 'Done'))) OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
 ];
 $params = [];
 $types = '';
@@ -589,6 +589,8 @@ $pag_query = "SELECT pag.*,
                     ce.remarks as ce_remarks,
                     ce.assigned_to_content as ce_assigned,
                     le.status as le_status,
+                    le.remarks as le_remarks,
+                    le.status_button as le_status_button,
                     le.last_updated as le_moved_date,
                     le.assigned_to_le as le_assigned,
                     qc.status as qc_status,
@@ -1310,9 +1312,25 @@ renderUqAssignAssets();
                                     <!-- Remarks Dropdown (Synced with CE Remarks, after Process) -->
                                     <td>
                                         <?php
-                                            $pag_rem_val = !empty($row['remarks']) ? $row['remarks'] : ($row['ce_remarks'] ?? '');
-                                            if ($pag_rem_val === 'Moved') $pag_rem_val = '';
-                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $pag_rem_val = trim((string)($row['remarks'] ?? ''));
+                                            if ($pag_rem_val === '' || $pag_rem_val === 'Moved') {
+                                                $le_sb = trim((string)($row['le_status_button'] ?? ''));
+                                                $le_rm = trim((string)($row['le_remarks'] ?? ''));
+                                                $ce_rm = trim((string)($row['ce_remarks'] ?? ''));
+                                                if ($le_sb !== '' && $le_sb !== 'Moved') {
+                                                    $pag_rem_val = $le_sb;
+                                                } elseif ($le_rm !== '' && $le_rm !== 'Moved') {
+                                                    $pag_rem_val = $le_rm;
+                                                } elseif ($ce_rm !== '' && $ce_rm !== 'Moved') {
+                                                    $pag_rem_val = $ce_rm;
+                                                } else {
+                                                    $pag_rem_val = '';
+                                                }
+                                            }
+                                            $remarks_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Chk rename', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file', 'Chk Updated Instruction'];
+                                            if ($pag_rem_val !== '' && !in_array($pag_rem_val, $remarks_options, true)) {
+                                                $remarks_options[] = $pag_rem_val;
+                                            }
                                         ?>
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 115px;" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value)">
                                             <option value="">Select</option>
