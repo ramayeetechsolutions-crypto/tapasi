@@ -1186,14 +1186,14 @@ function fetchData() {
                             <th>NLM</th>
                             <th>JATS</th>
                             <th>Clockss</th>
-                            <th>HTML</th>
-                            <th>New HTML</th>
-                            <th>Direct HTML</th>
                             <th>Scielo</th>
                             <th>EBSCO</th>
                             <th>PubMed</th>
                             <th>Biblat</th>
                             <th>DOAJ</th>
+                            <th>HTML</th>
+                            <th>New HTML</th>
+                            <th>Direct HTML</th>
                             <th>QC</th>
                             <th>Despatched Date</th>
                             <th>Remarks</th>
@@ -1472,9 +1472,9 @@ function fetchData() {
                 ...[
                     { field: 'Image_user' }, { field: 'Table_user' }, { field: 'WPContent_user' },
                     { field: 'nlm_user' }, { field: 'jats_user' }, { field: 'clockss_user' },
-                    { field: 'HTML_user' }, { field: 'new_html_user' }, { field: 'direct_html_user' },
-                    { field: 'Scielo_user' }, { field: 'ebsco_user' }, 
+                    { field: 'Scielo_user' }, { field: 'ebsco_user' },
                     { field: 'pubmed_user' }, { field: 'biblat_user' }, { field: 'doaj_user' },
+                    { field: 'HTML_user' }, { field: 'new_html_user' }, { field: 'direct_html_user' },
                     { field: 'QC_user' }
                 ].map(task => {
                     return {
