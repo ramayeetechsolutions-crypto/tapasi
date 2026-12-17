@@ -1330,45 +1330,24 @@ renderUqAssignAssets();
                                     <?php
                                         $assigned_le = trim($row['assigned_to_le'] ?? '');
                                         $le_done = in_array($row['status'], ['LE Done', 'Completed', 'LE & LE-QC Done']);
-                                        $le_inprogress = (!$le_done && !empty($assigned_le) && (!empty($row['le_start_time']) || in_array($row['status'], ['In Progress', 'LE In Progress'])));
-                                        $le_state_cls = getUqAssignCellStateClass($assigned_le, $le_inprogress, $le_done);
-                                        $le_disp_name = '';
-                                        if (!empty($assigned_le)) {
-                                            foreach ($les as $le) {
-                                                if ($le['employee_username'] == $assigned_le) {
-                                                    $le_disp_name = $le['employee_name'];
-                                                    break;
-                                                }
-                                            }
-                                            if ($le_disp_name === '') $le_disp_name = $assigned_le;
-                                        }
-                                        $le_opts = [];
-                                        foreach ($le_filter_tms as $le) {
-                                            $le_opts[] = [
-                                                'value' => $le['employee_username'],
-                                                'label' => $le['employee_name'] . ' (' . $le['employee_username'] . ')',
-                                                'name' => $le['employee_name'],
-                                                'selected' => ($assigned_le == $le['employee_username'])
-                                            ];
-                                        }
+                                        $le_has_start = !empty($row['le_start_time']) && $row['le_start_time'] !== '00:00:00';
+                                        $le_inprogress = (!$le_done && ($le_has_start || ($row['status'] ?? '') === 'In Progress'));
+                                        $le_curr_status = $le_done ? 'Completed' : ($le_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $le_state_cls = getUqAssignCellStateClass($assigned_le, $le_curr_status);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $le_state_cls ?>" style="<?= getUqAssignCellInlineStyle($le_state_cls) ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $le_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_le, $le_curr_status) ?>" data-stage="le" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
                                         <?= renderUqAssignCellInner([
-                                            'state_class' => $le_state_cls,
-                                            'is_assigned' => !empty($assigned_le),
-                                            'is_in_progress' => $le_inprogress,
-                                            'is_completed' => $le_done,
-                                            'is_tl_or_subtl' => $is_tl_or_subtl,
-                                            'can_edit_cb' => ($is_tl_or_subtl || $assigned_le === $current_username),
-                                            'display_name' => $le_disp_name,
-                                            'member_id' => $assigned_le,
-                                            'completed_clean' => true,
-                                            'select_class' => 'le-select-' . $row['id'],
-                                            'select_onchange' => "quickAssign({$row['id']}, {$row['job_id']}, 'le', this)",
-                                            'placeholder' => 'Assign LE',
-                                            'options' => $le_opts,
-                                            'inprog_onchange' => "uqLeToggleStatus(this, {$row['id']}, 'le', 'In Progress')",
-                                            'comp_onchange' => "uqLeToggleStatus(this, {$row['id']}, 'le', 'Completed')",
+                                            'assigned_user'    => $assigned_le,
+                                            'status'           => $le_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $le_filter_tms,
+                                            'select_class'     => 'assign-select le-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'le', this)",
+                                            'ip_onchange'      => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le', 'In Progress')",
+                                            'done_onchange'    => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le', 'Completed')",
+                                            'placeholder'      => 'Select LE TM',
+                                            'completed_clean'  => true,
                                         ]) ?>
                                     </td>
 
@@ -1376,45 +1355,24 @@ renderUqAssignAssets();
                                     <?php
                                         $assigned_leqc = trim($row['assigned_to_le_qc'] ?? '');
                                         $leqc_done = in_array($row['status'], ['LE-QC Done', 'Completed', 'LE & LE-QC Done']);
-                                        $leqc_inprogress = (!$leqc_done && !empty($assigned_leqc) && (!empty($row['le_qc_start_time']) || in_array($row['status'], ['LE-QC In Progress'])));
-                                        $leqc_state_cls = getUqAssignCellStateClass($assigned_leqc, $leqc_inprogress, $leqc_done);
-                                        $leqc_disp_name = '';
-                                        if (!empty($assigned_leqc)) {
-                                            foreach ($les as $le) {
-                                                if ($le['employee_username'] == $assigned_leqc) {
-                                                    $leqc_disp_name = $le['employee_name'];
-                                                    break;
-                                                }
-                                            }
-                                            if ($leqc_disp_name === '') $leqc_disp_name = $assigned_leqc;
-                                        }
-                                        $leqc_opts = [];
-                                        foreach ($le_filter_tms as $le) {
-                                            $leqc_opts[] = [
-                                                'value' => $le['employee_username'],
-                                                'label' => $le['employee_name'] . ' (' . $le['employee_username'] . ')',
-                                                'name' => $le['employee_name'],
-                                                'selected' => ($assigned_leqc == $le['employee_username'])
-                                            ];
-                                        }
+                                        $leqc_has_start = !empty($row['le_qc_start_time']) && $row['le_qc_start_time'] !== '00:00:00';
+                                        $leqc_inprogress = (!$leqc_done && ($leqc_has_start || ($row['status'] ?? '') === 'In Progress'));
+                                        $leqc_curr_status = $leqc_done ? 'Completed' : ($leqc_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $leqc_state_cls = getUqAssignCellStateClass($assigned_leqc, $leqc_curr_status);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $leqc_state_cls ?>" style="<?= getUqAssignCellInlineStyle($leqc_state_cls) ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $leqc_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_leqc, $leqc_curr_status) ?>" data-stage="le_qc" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
                                         <?= renderUqAssignCellInner([
-                                            'state_class' => $leqc_state_cls,
-                                            'is_assigned' => !empty($assigned_leqc),
-                                            'is_in_progress' => $leqc_inprogress,
-                                            'is_completed' => $leqc_done,
-                                            'is_tl_or_subtl' => $is_tl_or_subtl,
-                                            'can_edit_cb' => ($is_tl_or_subtl || $assigned_leqc === $current_username),
-                                            'display_name' => $leqc_disp_name,
-                                            'member_id' => $assigned_leqc,
-                                            'completed_clean' => true,
-                                            'select_class' => 'le-qc-select-' . $row['id'],
-                                            'select_onchange' => "quickAssign({$row['id']}, {$row['job_id']}, 'le_qc', this)",
-                                            'placeholder' => 'Assign LE-QC',
-                                            'options' => $leqc_opts,
-                                            'inprog_onchange' => "uqLeToggleStatus(this, {$row['id']}, 'le_qc', 'In Progress')",
-                                            'comp_onchange' => "uqLeToggleStatus(this, {$row['id']}, 'le_qc', 'Completed')",
+                                            'assigned_user'    => $assigned_leqc,
+                                            'status'           => $leqc_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $le_filter_tms,
+                                            'select_class'     => 'assign-select le-qc-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'le_qc', this)",
+                                            'ip_onchange'      => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le_qc', 'In Progress')",
+                                            'done_onchange'    => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le_qc', 'Completed')",
+                                            'placeholder'      => 'Select LE-QC TM',
+                                            'completed_clean'  => true,
                                         ]) ?>
                                     </td>
                                 
@@ -1445,7 +1403,10 @@ renderUqAssignAssets();
                                         <select class="form-select form-select-sm p-1" style="font-size: 10px; width: 95px; height: 22px; padding: 0 2px;" data-previous="<?= h($sb_val) ?>" onfocus="this.setAttribute('data-previous', this.value)" onchange="updateInlineField(<?= $row['id'] ?>, 'status_button', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $sb_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'Urgent', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk rename', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Chk Updated Instruction'];
+                                            $sb_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'Urgent', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Chk mail', 'Chk rename', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file', 'Chk Updated Instruction'];
+                                            if ($sb_val !== '' && !in_array($sb_val, $sb_options, true)) {
+                                                $sb_options[] = $sb_val;
+                                            }
                                             foreach($sb_options as $opt) {
                                                 $selected = ($sb_val === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";
