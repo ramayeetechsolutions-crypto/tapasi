@@ -552,11 +552,12 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 $raw_live_tat = null;
                                 $live_tat = null;
                                 if (!empty($row['date']) && $row['date'] !== '0000-00-00') {
+                                    require_once __DIR__ . '/../includes/ap_tat_helper.php';
                                     $start = new DateTime(date('Y-m-d', strtotime($row['date'])));
                                     $end = (!empty($row['dispatch_date']) && $row['dispatch_date'] !== '0000-00-00')
                                         ? new DateTime(date('Y-m-d', strtotime($row['dispatch_date'])))
                                         : new DateTime(date('Y-m-d'));
-                                    $raw_live_tat = (int)$start->diff($end)->format('%r%a');
+                                    $raw_live_tat = calculateApWorkingDays($start, $end);
                                     $live_tat = max(0, $raw_live_tat - $h_days);
                                 }
                                 if ($live_tat === null) {
