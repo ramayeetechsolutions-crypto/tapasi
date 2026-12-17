@@ -861,17 +861,6 @@ renderUqAssignAssets();
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Process TM</label>
-                    <select name="process_tm" class="form-select form-select-sm">
-                        <option value="">All</option>
-                        <?php foreach ($tms as $tm): ?>
-                            <option value="<?= h($tm['employee_username']) ?>" <?= ($process_tm === $tm['employee_username']) ? 'selected' : '' ?>>
-                                <?= h($tm['employee_name']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-2">
                     <label class="form-label small fw-semibold text-muted mb-1">Supplements TM</label>
                     <select name="supplements_tm" class="form-select form-select-sm">
                         <option value="">All</option>
@@ -929,7 +918,6 @@ renderUqAssignAssets();
                             <th>Sub Process</th>
                             <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
                             <th>Article Count</th>
-                            <th style="min-width: 170px;">Process Member</th>
                             <th>Supplements</th>
                             <th style="min-width: 170px;">IMG Members</th>
                             <th style="min-width: 170px;">Suppl. Member 1</th>
@@ -1007,28 +995,6 @@ renderUqAssignAssets();
                                     <!-- 5.5 Article Count (Read-Only from Jobs table) -->
                                     <td class="align-middle text-center">
                                         <?= !empty($row['article_count']) ? h($row['article_count']) : '0' ?>
-                                    </td>
-
-                                    <!-- 6. Process Member (Assign Cell) -->
-                                    <?php 
-                                        $p_member = trim($row['process_member'] ?? '');
-                                        $p_st = $row['process_status'] ?? 'Need to Assign';
-                                        $p_state_cls = getUqAssignCellStateClass($p_member, $p_st);
-                                    ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $p_state_cls ?>" data-stage="process" data-id="<?= $row['id'] ?>">
-                                        <?= renderUqAssignCellInner([
-                                            'assigned_user'    => $p_member,
-                                            'status'           => $p_st,
-                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
-                                            'current_username' => $current_username,
-                                            'tms'              => $tms,
-                                            'select_class'     => 'assign-select process-select-' . $row['id'],
-                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'process', this.value, this)",
-                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'process', 'In Progress')",
-                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'process', 'Completed')",
-                                            'placeholder'      => 'Select Process TM',
-                                            'completed_clean'  => true,
-                                        ]) ?>
                                     </td>
 
                                     <!-- 7. Supplements (Multi-Select Dropdown) -->

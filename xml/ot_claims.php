@@ -1,0 +1,19 @@
+<?php
+require 'db.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$teamleader_username = $_SESSION['username'] ?? '';
+$safe_tl_username = $mysqli->real_escape_string($teamleader_username);
+$tl_query = "SELECT team_id FROM employee_master WHERE employee_username = '$safe_tl_username' LIMIT 1";
+$tl_result = $mysqli->query($tl_query);
+$teamleader_data = $tl_result ? $tl_result->fetch_assoc() : [];
+$teamleader_team_id = (int)($teamleader_data['team_id'] ?? 0);
+
+$ot_scope_sql = "em.team_id = '$teamleader_team_id' AND em.user_role_id IN (4, 11)";
+$ot_back_url = 'teamleader_ot_approval.php';
+$ot_scope_label = 'Monthly OT hours summary for your team members (Team ' . $teamleader_team_id . ').';
+
+include 'header.php';
+include __DIR__ . '/../includes/ot_claims_view.php';

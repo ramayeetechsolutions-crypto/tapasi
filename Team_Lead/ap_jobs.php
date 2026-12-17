@@ -194,7 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     if ($action === 'add') {
         // Validation
-        if (!$client_id || !$journal) {
+        if (!$client_id) {
             redirect_to(['msg' => 'Please fill all required fields', 'type' => 'danger']);
         }
         
@@ -1275,9 +1275,9 @@ require 'header.php';
                             <div class="row g-2">
                                 <div class="col-md-6">
                                     <label class="form-label">
-                                        Journal / Issue <span class="required-asterisk">*</span>
+                                        Journal / Issue
                                     </label>
-                                    <input type="text" name="journal_issue" class="form-control" required 
+                                    <input type="text" name="journal_issue" class="form-control" 
                                            value="<?= h($mode === 'edit' ? $edit_job['journal_issue'] : '') ?>" 
                                            placeholder="e.g., Nature V25">
                                 </div>
@@ -1777,13 +1777,6 @@ require 'header.php';
             const clientSelect = document.querySelector('select[name="client_id"]');
             if (!clientSelect || !clientSelect.value) {
                 alert('Please select a client.');
-                e.preventDefault();
-                return false;
-            }
-            
-            const journalInput = document.querySelector('input[name="journal_issue"]');
-            if (!journalInput || !journalInput.value.trim()) {
-                alert('Please enter a journal/issue.');
                 e.preventDefault();
                 return false;
             }

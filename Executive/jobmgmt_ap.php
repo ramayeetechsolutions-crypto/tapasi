@@ -451,7 +451,6 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="num-col">Article Count</th>
                             <th class="num-col">Supplements</th>
                             <th>IMG Member</th>
-                            <th>Process TM</th>
                             <th>Suppl. TM 1</th>
                             <th>Suppl. TM 2</th>
                             <th>Note</th>
@@ -504,11 +503,6 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <!-- IMG Member -->
                             <td>
                                 <?= getStatusBadge($row['img_member_status'] ?? 'Need to Assign', $img_mem, $emp_map, $ap_comp_dt) ?>
-                            </td>
-
-                            <!-- Process TM -->
-                            <td>
-                                <?= getStatusBadge($row['process_status'], $p_mem, $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <!-- Suppl TM 1 -->
