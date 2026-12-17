@@ -245,6 +245,27 @@ if ($st_ach) {
     $st_ach->close();
 }
 
+// Fetch Daily Production Entry remarks from daily_production_remarks_xml for selected month
+$daily_remarks_by_date = []; // [date][tm_id] => remark
+$chk_rem_tbl = $mysqli->query("SHOW TABLES LIKE 'daily_production_remarks_xml'");
+if ($chk_rem_tbl && $chk_rem_tbl->num_rows > 0) {
+    $st_rem = $mysqli->prepare("SELECT tm_id, target_date, remarks FROM daily_production_remarks_xml WHERE target_date BETWEEN ? AND ? AND remarks IS NOT NULL AND TRIM(remarks) != ''");
+    if ($st_rem) {
+        $st_rem->bind_param("ss", $month_start_date, $month_end_date);
+        $st_rem->execute();
+        $res_rem = $st_rem->get_result();
+        while ($rr = $res_rem->fetch_assoc()) {
+            $tid = (int)$rr['tm_id'];
+            $tdt = trim((string)$rr['target_date']);
+            $rem = trim((string)$rr['remarks']);
+            if ($tid > 0 && $tdt !== '' && $rem !== '') {
+                $daily_remarks_by_date[$tdt][$tid] = $rem;
+            }
+        }
+        $st_rem->close();
+    }
+}
+
 function resolveMemberInfo($raw_token, $emp_by_username, $emp_by_name) {
     if ($raw_token === '') return null;
     $low = strtolower($raw_token);
@@ -787,7 +808,7 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
     }
     ?>
     <div class="row g-3 mb-4">
-        <div class="col-lg-3 col-sm-6">
+        <div class="col-lg-4 col-sm-6">
             <div class="sys-kpi-card kpi-emerald">
                 <div class="sys-kpi-icon"><i class="fas fa-trophy"></i></div>
                 <div class="sys-kpi-body">
@@ -797,7 +818,7 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
                 </div>
             </div>
         </div>
-        <div class="col-lg-3 col-sm-6">
+        <div class="col-lg-4 col-sm-6">
             <div class="sys-kpi-card kpi-indigo">
                 <div class="sys-kpi-icon"><i class="fas fa-bolt"></i></div>
                 <div class="sys-kpi-body">
@@ -807,23 +828,13 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
                 </div>
             </div>
         </div>
-        <div class="col-lg-3 col-sm-6">
+        <div class="col-lg-4 col-sm-12">
             <div class="sys-kpi-card kpi-blue">
                 <div class="sys-kpi-icon"><i class="fas fa-users"></i></div>
                 <div class="sys-kpi-body">
                     <div class="sys-kpi-label">Active Members</div>
                     <div class="sys-kpi-value"><?= count($members_data) ?></div>
                     <div class="sys-kpi-sub"><?= h($month_label) ?></div>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-3 col-sm-6">
-            <div class="sys-kpi-card kpi-amber">
-                <div class="sys-kpi-icon"><i class="fas fa-star"></i></div>
-                <div class="sys-kpi-body">
-                    <div class="sys-kpi-label">Top Performer</div>
-                    <div class="sys-kpi-value" style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= h($kpi_top_name) ?></div>
-                    <div class="sys-kpi-sub"><?= number_format($kpi_top_total) ?> completed</div>
                 </div>
             </div>
         </div>
@@ -887,10 +898,41 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
                             }
 
                             $is_today_row = ($dt_str === $today_str);
+
+                            $date_remarks_list = [];
+                            if (isset($daily_remarks_by_date[$dt_str])) {
+                                foreach ($visible_members as $m_info) {
+                                    $eid = (int)($m_info['employee_id'] ?? 0);
+                                    if ($eid > 0 && isset($daily_remarks_by_date[$dt_str][$eid])) {
+                                        $date_remarks_list[] = [
+                                            'name'     => $m_info['name'] ?? '',
+                                            'username' => $m_info['username'] ?? '',
+                                            'remark'   => $daily_remarks_by_date[$dt_str][$eid],
+                                        ];
+                                    }
+                                }
+                            }
+                            $has_date_remarks = !empty($date_remarks_list);
+                            $rem_popover_html = '';
+                            if ($has_date_remarks) {
+                                foreach ($date_remarks_list as $dr) {
+                                    $rem_popover_html .= '<div class="date-remark-item">'
+                                        . '<span class="date-remark-member">' . h($dr['name']) . ':</span> '
+                                        . '<span class="date-remark-text">' . nl2br(h($dr['remark'])) . '</span>'
+                                        . '</div>';
+                                }
+                            }
                         ?>
                             <tr class="<?= $is_today_row ? 'today-row' : '' ?>">
-                                <td class="date-col text-start px-2">
+                                <td class="date-col text-start px-2 <?= $has_date_remarks ? 'date-remark-trigger has-remarks' : '' ?>"
+                                    <?php if ($has_date_remarks): ?>
+                                        tabindex="0"
+                                        data-remark-content="<?= htmlspecialchars($rem_popover_html, ENT_QUOTES, 'UTF-8') ?>"
+                                    <?php endif; ?>>
                                     <?= h($day_row['date_label']) ?> <span class="text-muted">(<?= h($day_row['day_name']) ?>)</span>
+                                    <?php if ($has_date_remarks): ?>
+                                        <i class="fas fa-comment-dots text-primary ms-1" style="font-size: 10px;"></i>
+                                    <?php endif; ?>
                                     <?php if ($is_today_row): ?>
                                         <span class="badge bg-primary ms-1" style="font-size: 9px;">TODAY</span>
                                     <?php endif; ?>
@@ -940,6 +982,130 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
     <?php endif; ?>
 </div>
 
+<style>
+    .date-remark-trigger {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .date-remark-trigger.has-remarks:hover {
+        background-color: #eff6ff !important;
+    }
+    .date-remark-popover {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 9999;
+        display: none;
+        width: max-content;
+        max-width: 340px;
+        background-color: #ffffff;
+        color: #1e293b;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 8px 12px;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+        opacity: 0;
+        transition: opacity 0.14s ease;
+        pointer-events: auto;
+        font-size: 0.78rem;
+        line-height: 1.45;
+    }
+    .date-remark-popover.show {
+        opacity: 1;
+    }
+    .date-remark-popover-body {
+        max-height: 240px;
+        overflow-y: auto;
+    }
+    .date-remark-item + .date-remark-item {
+        margin-top: 5px;
+        padding-top: 5px;
+        border-top: 1px solid #e2e8f0;
+    }
+    .date-remark-member {
+        font-weight: 700;
+        color: #1d4ed8;
+    }
+    .date-remark-text {
+        color: #334155;
+        word-break: break-word;
+    }
+</style>
+
+<div id="dateRemarkPopover" class="date-remark-popover" role="tooltip">
+    <div id="dateRemarkPopoverBody" class="date-remark-popover-body"></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const popEl = document.getElementById('dateRemarkPopover');
+    const popBody = document.getElementById('dateRemarkPopoverBody');
+    let hideTimer = null;
+
+    function showDateRemarkPopover(trigger) {
+        if (hideTimer) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+        }
+        const content = trigger.getAttribute('data-remark-content') || '';
+        if (!content) return;
+        popBody.innerHTML = content;
+
+        popEl.style.display = 'block';
+        popEl.classList.remove('show');
+
+        const rect = trigger.getBoundingClientRect();
+        const popRect = popEl.getBoundingClientRect();
+        const gap = 10;
+
+        let left = rect.right + gap;
+        if (left + popRect.width > window.innerWidth - 12) {
+            left = Math.max(12, window.innerWidth - popRect.width - 12);
+        }
+
+        let top = rect.top + (rect.height / 2) - (popRect.height / 2);
+        if (top + popRect.height > window.innerHeight - 12) {
+            top = window.innerHeight - popRect.height - 12;
+        }
+        if (top < 12) {
+            top = 12;
+        }
+
+        popEl.style.left = Math.round(left) + 'px';
+        popEl.style.top = Math.round(top) + 'px';
+
+        requestAnimationFrame(function () {
+            popEl.classList.add('show');
+        });
+    }
+
+    function scheduleHideDateRemarkPopover() {
+        hideTimer = setTimeout(function () {
+            popEl.classList.remove('show');
+            setTimeout(function () {
+                if (!popEl.classList.contains('show')) {
+                    popEl.style.display = 'none';
+                }
+            }, 150);
+        }, 120);
+    }
+
+    document.querySelectorAll('.date-remark-trigger').forEach(function (el) {
+        el.addEventListener('mouseenter', function () { showDateRemarkPopover(el); });
+        el.addEventListener('focus', function () { showDateRemarkPopover(el); });
+        el.addEventListener('mouseleave', scheduleHideDateRemarkPopover);
+        el.addEventListener('blur', scheduleHideDateRemarkPopover);
+    });
+
+    popEl.addEventListener('mouseenter', function () {
+        if (hideTimer) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+        }
+    });
+    popEl.addEventListener('mouseleave', scheduleHideDateRemarkPopover);
+});
+</script>
 </body>
 </html>

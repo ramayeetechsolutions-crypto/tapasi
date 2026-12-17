@@ -137,7 +137,7 @@ function renderUserVal($val) {
         $mapped[] = h($tok);
     }
 
-    return implode(', ', $mapped);
+    return implode(' / ', $mapped);
 }
 
 // Helper to determine the actual rendered status for all 15 task columns of a job
@@ -1085,6 +1085,8 @@ $results = $stmt->get_result();
 
 $stats =[
     'total_jobs' => $results->num_rows,
+    'pnr' => 0, 'inprocess' => 0, 'need_to_assign' => 0, 'completed' => 0,
+    'query' => 0, 'sample' => 0, 'hold' => 0, 'rework_correction' => 0,
     'cepagxml' => 0, 'pagxml' => 0, 'cexml' => 0, 'xml' => 0,
     'missed_tat' => 0, 'billed' => 0, 'xml_pending' => 0, 'html_pending' => 0
 ];
@@ -1108,8 +1110,27 @@ if ($results && $results->num_rows > 0) {
             $stats['xml_pending']++;
         }
 
-        // Separate jobs: Rework/Correction and Sample jobs go to bottom table, all other jobs stay in top table
         $job_st_clean = trim((string)($row['job_status'] ?? ''));
+        $job_st_lower = strtolower($job_st_clean);
+        if (empty($row['rec_date']) || $job_st_clean === '' || $job_st_clean === '-' || $job_st_lower === 'need to assign') {
+            $stats['need_to_assign']++;
+        } elseif ($job_st_lower === 'pnr') {
+            $stats['pnr']++;
+        } elseif ($job_st_lower === 'inprocess' || $job_st_lower === 'in progress') {
+            $stats['inprocess']++;
+        } elseif ($job_st_lower === 'despatched' || $job_st_lower === 'completed') {
+            $stats['completed']++;
+        } elseif ($job_st_lower === 'query') {
+            $stats['query']++;
+        } elseif ($job_st_lower === 'sample') {
+            $stats['sample']++;
+        } elseif ($job_st_lower === 'hold') {
+            $stats['hold']++;
+        } elseif ($job_st_lower === 'rework/correction' || $job_st_lower === 'rework and correction') {
+            $stats['rework_correction']++;
+        }
+
+        // Separate jobs: Rework/Correction and Sample jobs go to bottom table, all other jobs stay in top table
         if ($job_st_clean === 'Rework/Correction' || $job_st_clean === 'Sample') {
             $rework_jobs[] = $row;
         } else {
@@ -1595,23 +1616,12 @@ if ($results && $results->num_rows > 0) {
                 </div>
             </div>
             <div class="col">
-                <div class="card stat-card ps-emerald h-100">
+                <div class="card stat-card ps-indigo h-100">
                     <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-layer-group report-icon"></i>
+                        <i class="fas fa-file-circle-question report-icon"></i>
                         <div>
-                            <h6 class="mb-0 text-uppercase small">CE+TS+XML</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['cepagxml'] ?></h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="card stat-card ps-blue h-100">
-                    <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-code report-icon"></i>
-                        <div>
-                            <h6 class="mb-0 text-uppercase small">TS+XML</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['pagxml'] ?></h4>
+                            <h6 class="mb-0 text-uppercase small">PNR</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['pnr'] ?></h4>
                         </div>
                     </div>
                 </div>
@@ -1619,10 +1629,32 @@ if ($results && $results->num_rows > 0) {
             <div class="col">
                 <div class="card stat-card ps-amber h-100">
                     <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-file-alt report-icon"></i>
+                        <i class="fas fa-spinner report-icon"></i>
                         <div>
-                            <h6 class="mb-0 text-uppercase small">CE+XML</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['cexml'] ?></h4>
+                            <h6 class="mb-0 text-uppercase small">Inprocess</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['inprocess'] ?></h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card stat-card ps-blue h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-user-plus report-icon"></i>
+                        <div>
+                            <h6 class="mb-0 text-uppercase small">Need to Assign</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['need_to_assign'] ?></h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card stat-card ps-emerald h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-check-circle report-icon"></i>
+                        <div>
+                            <h6 class="mb-0 text-uppercase small">Completed</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['completed'] ?></h4>
                         </div>
                     </div>
                 </div>
@@ -1630,43 +1662,10 @@ if ($results && $results->num_rows > 0) {
             <div class="col">
                 <div class="card stat-card ps-cyan h-100">
                     <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-file-code report-icon"></i>
+                        <i class="fas fa-question-circle report-icon"></i>
                         <div>
-                            <h6 class="mb-0 text-uppercase small">Standalone XML</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['xml'] ?></h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="card stat-card <?= $stats['missed_tat'] > 0 ? 'ps-rose' : 'ps-emerald' ?> h-100">
-                    <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-clock report-icon"></i>
-                        <div>
-                            <h6 class="mb-0 text-uppercase small">Missed TAT</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['missed_tat'] ?></h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="card stat-card ps-orange h-100">
-                    <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-laptop-code report-icon"></i>
-                        <div>
-                            <h6 class="mb-0 text-uppercase small">Pending XML</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['xml_pending'] ?></h4>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="card stat-card ps-indigo h-100">
-                    <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-file-invoice-dollar report-icon"></i>
-                        <div>
-                            <h6 class="mb-0 text-uppercase small">Billed Jobs</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['billed'] ?></h4>
+                            <h6 class="mb-0 text-uppercase small">Query</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['query'] ?></h4>
                         </div>
                     </div>
                 </div>
@@ -1674,10 +1673,32 @@ if ($results && $results->num_rows > 0) {
             <div class="col">
                 <div class="card stat-card ps-pink h-100">
                     <div class="card-body p-2 d-flex align-items-center gap-2">
-                        <i class="fas fa-globe report-icon"></i>
+                        <i class="fas fa-vial report-icon"></i>
                         <div>
-                            <h6 class="mb-0 text-uppercase small">Pending HTML</h6>
-                            <h4 class="mb-0 fw-bold"><?= $stats['html_pending'] ?></h4>
+                            <h6 class="mb-0 text-uppercase small">Sample</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['sample'] ?></h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card stat-card ps-orange h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-pause-circle report-icon"></i>
+                        <div>
+                            <h6 class="mb-0 text-uppercase small">Hold</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['hold'] ?></h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card stat-card ps-rose h-100">
+                    <div class="card-body p-2 d-flex align-items-center gap-2">
+                        <i class="fas fa-tools report-icon"></i>
+                        <div>
+                            <h6 class="mb-0 text-uppercase small">Rework and Correction</h6>
+                            <h4 class="mb-0 fw-bold"><?= $stats['rework_correction'] ?></h4>
                         </div>
                     </div>
                 </div>
@@ -1874,14 +1895,14 @@ if ($results && $results->num_rows > 0) {
                                 <th>NLM</th>
                                 <th>JATS</th>
                                 <th>Clockss</th>
-                                <th>HTML</th>
-                                <th>New HTML</th>
-                                <th>Direct HTML</th>
                                 <th>Scielo</th>
                                 <th>EBSCO</th>
                                 <th>PubMed</th>
                                 <th>Biblat</th>
                                 <th>DOAJ</th>
+                                <th>HTML</th>
+                                <th>New HTML</th>
+                                <th>Direct HTML</th>
                                 <th>QC</th>
                                 
                                 <th>Despatched Date</th>
@@ -2154,17 +2175,14 @@ if ($results && $results->num_rows > 0) {
                                     <td class="<?= getUserColorClass($valNlm) ?>"><?= renderUserVal($valNlm) ?></td>
                                     <td class="<?= getUserColorClass($valJats) ?>"><?= renderUserVal($valJats) ?></td>
                                     <td class="<?= getUserColorClass($valClockss) ?>"><?= renderUserVal($valClockss) ?></td>
-
-                                    <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
-                                    <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
-                                    <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
-
                                     <td class="<?= getUserColorClass($valScielo) ?>"><?= renderUserVal($valScielo) ?></td>
                                     <td class="<?= getUserColorClass($valEbsco) ?>"><?= renderUserVal($valEbsco) ?></td>
-
                                     <td class="<?= getUserColorClass($valPubmed) ?>"><?= renderUserVal($valPubmed) ?></td>
                                     <td class="<?= getUserColorClass($valBiblat) ?>"><?= renderUserVal($valBiblat) ?></td>
                                     <td class="<?= getUserColorClass($valDoaj) ?>"><?= renderUserVal($valDoaj) ?></td>
+                                    <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
+                                    <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
+                                    <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
 
                                     <td class="<?= getUserColorClass($valQc) ?>"><?= renderUserVal($valQc) ?></td>
                                 <?php else: ?>
@@ -2376,14 +2394,14 @@ if ($results && $results->num_rows > 0) {
                                 <th>NLM</th>
                                 <th>JATS</th>
                                 <th>Clockss</th>
-                                <th>HTML</th>
-                                <th>New HTML</th>
-                                <th>Direct HTML</th>
                                 <th>Scielo</th>
                                 <th>EBSCO</th>
                                 <th>PubMed</th>
                                 <th>Biblat</th>
                                 <th>DOAJ</th>
+                                <th>HTML</th>
+                                <th>New HTML</th>
+                                <th>Direct HTML</th>
                                 <th>QC</th>
                                 
                                 <th>Despatched Date</th>
@@ -2562,17 +2580,14 @@ if ($results && $results->num_rows > 0) {
                                     <td class="<?= getUserColorClass($valNlm) ?>"><?= renderUserVal($valNlm) ?></td>
                                     <td class="<?= getUserColorClass($valJats) ?>"><?= renderUserVal($valJats) ?></td>
                                     <td class="<?= getUserColorClass($valClockss) ?>"><?= renderUserVal($valClockss) ?></td>
-
-                                    <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
-                                    <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
-                                    <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
-
                                     <td class="<?= getUserColorClass($valScielo) ?>"><?= renderUserVal($valScielo) ?></td>
                                     <td class="<?= getUserColorClass($valEbsco) ?>"><?= renderUserVal($valEbsco) ?></td>
-
                                     <td class="<?= getUserColorClass($valPubmed) ?>"><?= renderUserVal($valPubmed) ?></td>
                                     <td class="<?= getUserColorClass($valBiblat) ?>"><?= renderUserVal($valBiblat) ?></td>
                                     <td class="<?= getUserColorClass($valDoaj) ?>"><?= renderUserVal($valDoaj) ?></td>
+                                    <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
+                                    <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
+                                    <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
 
                                     <td class="<?= getUserColorClass($valQc) ?>"><?= renderUserVal($valQc) ?></td>
                                 <?php else: ?>

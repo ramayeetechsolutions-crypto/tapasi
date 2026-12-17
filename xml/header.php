@@ -785,9 +785,7 @@ if ($row = $result->fetch_assoc()) {
                             <li><a href="client_report.php"><i class="fas fa-chart-line"></i> Client Report</a></li>
                             <li><a href="team_summary.php" class="<?= $currentPage === 'team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
                             <li><a href="team_count_report.php"><i class="fas fa-diagram-project"></i> Production Report</a></li>
-                            <?php if ($is_tl): ?>
-                            <li><a href="xml_weekly_report.php"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
-                            <?php endif; ?>
+                            <li><a href="xml_weekly_report.php" class="<?= $currentPage === 'xml_weekly_report.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
                             <!-- <li>
                                 <a class="nav-link" href="xml_report.php">
                                     <i class="fa fa-line-chart"></i> Graphical Reports
