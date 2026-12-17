@@ -44,16 +44,15 @@ $res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em
                                 WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                   AND em.status = 'Active' 
                                   AND (
-                                      FIND_IN_SET('3', em.process) 
-                                      OR FIND_IN_SET('20', em.process) 
-                                      OR FIND_IN_SET('68', em.process) 
-                                      OR FIND_IN_SET('67', em.process) 
-                                      OR FIND_IN_SET('9', em.process) 
-                                      OR em.process = 'TS' 
+                                      EXISTS (
+                                          SELECT 1 FROM process_master pm
+                                          WHERE pm.process_name IN ('TS', 'QC', 'PRE-PAG', 'TAB/IMG', 'PAG', 'TEMPLATE', 'Table-CE', 'Paginator-TS', 'Word Process-TS', 'Table-TS', 'Image-TS', 'AP_CRX')
+                                            AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
+                                      )
+                                      OR em.process = 'TS'
                                       OR em.team_id = 5
                                   ) 
-                                  AND em.employee_username != 'TPS026' 
-                                ORDER BY em.employee_name ASC");
+ORDER BY em.employee_name ASC");
 if ($res_ts_filter) {
     while ($ts_row = $res_ts_filter->fetch_assoc()) {
         $ts_filter_tms[] = $ts_row;
@@ -386,6 +385,8 @@ $search = isset($_GET['search']) ? trim($_GET['search']) : '';
 $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
 $employee_filter = isset($_GET['employee']) ? trim($_GET['employee']) : '';
 $qc_tm_filter = isset($_GET['qc_tm']) ? trim($_GET['qc_tm']) : '';
+$from_date = isset($_GET['from_date']) ? trim($_GET['from_date']) : '';
+$to_date = isset($_GET['to_date']) ? trim($_GET['to_date']) : '';
 $sort = isset($_GET['sort']) ? trim($_GET['sort']) : 'qc.created_at';
 $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC';
 
@@ -442,6 +443,18 @@ if (!empty($employee_filter)) {
         $params[] = $employee_filter;
     }
     $types .= 'sssss';
+}
+
+if (!empty($from_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, qc.created_at)) >= ?";
+    $params[] = $from_date;
+    $types .= 's';
+}
+
+if (!empty($to_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, qc.created_at)) <= ?";
+    $params[] = $to_date;
+    $types .= 's';
 }
 
 $where_sql = implode(' AND ', $where_conditions);
@@ -903,21 +916,28 @@ renderUqAssignAssets();
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="qc.created_at" <?= $sort == 'qc.created_at' ? 'selected' : '' ?>>Created Date</option>
-                        <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
-                        <option value="qc.status" <?= $sort == 'qc.status' ? 'selected' : '' ?>>Status</option>
-                        <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
-                    </select>
+                    <label class="form-label small">From Date</label>
+                    <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <!-- <div class="col-md-1">
-                    <label class="form-label small">Dir</label>
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>Desc</option>
-                        <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
-                    </select>
-                </div> -->
+                <div class="col-md-2">
+                    <label class="form-label small">To Date</label>
+                    <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Sort By</label>
+                    <div class="d-flex gap-1">
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="qc.created_at" <?= $sort == 'qc.created_at' ? 'selected' : '' ?>>Created Date</option>
+                            <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
+                            <option value="qc.status" <?= $sort == 'qc.status' ? 'selected' : '' ?>>Status</option>
+                            <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
+                        </select>
+                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                            <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>DESC</option>
+                            <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>ASC</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="col-12 mt-2">
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="fas fa-filter me-1"></i> Apply Filters

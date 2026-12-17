@@ -97,6 +97,18 @@ if (!function_exists('getMeetingProcessProduction')) {
             );
         }
 
+        // 3b. TEMPLATE
+        if ($proc === 'TEMPLATE') {
+            return $runSum(
+                "SELECT COALESCE(SUM(CAST(p.template_count AS UNSIGNED)), 0) AS total_prod
+                 FROM pag p
+                 WHERE p.assigned_to_template = ?
+                   AND p.template_status = 'Completed'
+                   AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?",
+                "sss", $emp, $from, $to
+            );
+        }
+
         // 4. TS_FQA
         if ($proc === 'TS_FQA') {
             return $runSum(

@@ -59,6 +59,8 @@ function formatDate($date, $format = 'd-m-Y') {
 
 $processStageMap = [
     'CE'          => ['CE','LE'],
+    'CE+COMBINED' => ['CE','LE'],
+    'COMBINED+CE' => ['CE','LE'],
     'PAG'         => ['PAG','QC'],
     'TS'          => ['PAG','QC'],
     'CE+PAG'      => ['CE','LE','PAG','QC'],
@@ -106,8 +108,9 @@ if (!in_array($sort, $allowed_sorts, true)) $sort = 'job_date';
 
 $default_due_date = date('Y-m-d H:i:s', strtotime('+5 days'));
 
-// Ensure required processes exist in job_master and only show CE, CE+TS, AP, TS, Direct TS, Combined File
-$required_processes = ['CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined File'];
+// Ensure required processes exist in job_master and only show CE, CE+TS, AP, TS, Direct TS, Combined + CE
+@$mysqli->query("UPDATE job_master SET job_name = 'Combined + CE' WHERE job_name = 'Combined File'");
+$required_processes = ['CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE'];
 foreach ($required_processes as $req_proc) {
     $chk_p = $mysqli->prepare("SELECT job_id FROM job_master WHERE job_name = ? LIMIT 1");
     if ($chk_p) {
@@ -128,7 +131,7 @@ foreach ($required_processes as $req_proc) {
 }
 
 $all_processes = [];
-$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ('CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined File') ORDER BY FIELD(job_name, 'CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined File')");
+$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ('CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE') ORDER BY FIELD(job_name, 'CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE')");
 if (!$res) die('Error loading processes: ' . $mysqli->error);
 while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
 
@@ -355,7 +358,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt3->close();
 
                 // Insert into respective tables based on process
-                if (in_array($process_id, [1, 4, 5, 37]) || $process_name === 'Direct TS') {
+                if (in_array($process_id, [1, 4, 5, 37]) || $process_name === 'Direct TS' || strtoupper(str_replace(' ', '', $process_name)) === 'COMBINED+CE') {
                     // CE
                     $stmt4 = $mysqli->prepare("
                         INSERT INTO ce (job_id, date, client, issue, articles, process, status, created_at, last_updated)
@@ -583,7 +586,7 @@ $sql = "SELECT j.job_id, j.job_date, j.journal, j.issue, j.journal_issue, j.mail
                pag.status AS pag_status, qc.status AS qc_status,
                ap.process_member AS assigned_ap, ap.process_status AS ap_status,
                CASE 
-                   WHEN p.job_name = 'CE' THEN 
+                   WHEN p.job_name IN ('CE', 'Combined + CE') THEN 
                        CASE 
                            WHEN j.assigned_ce IS NULL AND j.assigned_le IS NULL THEN 'Pending'
                            WHEN j.assigned_le IS NULL THEN 'In Progress' 

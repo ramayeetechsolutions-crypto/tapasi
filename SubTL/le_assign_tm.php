@@ -143,7 +143,7 @@ $res_le_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em
                                 FROM employee_master em 
                                 WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                   AND em.status = 'Active' 
-                                  AND (FIND_IN_SET('2', em.process) OR em.process = 'LE' OR em.team_id = 10) 
+                                  AND (FIND_IN_SET('2', REPLACE(em.process, ' ', '')) OR em.process = 'LE' OR em.team_id = 10) 
                                 ORDER BY em.employee_name ASC");
 if ($res_le_filter) {
     while ($le = $res_le_filter->fetch_assoc()) {
@@ -445,6 +445,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 $search = isset($_GET['search']) ? trim($_GET['search']) : '';
 $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
 $le_tm_filter = isset($_GET['le_tm']) ? trim($_GET['le_tm']) : '';
+$from_date = isset($_GET['from_date']) ? trim($_GET['from_date']) : '';
+$to_date = isset($_GET['to_date']) ? trim($_GET['to_date']) : '';
 $sort = isset($_GET['sort']) ? trim($_GET['sort']) : 'le.created_at';
 $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC';
 
@@ -481,6 +483,18 @@ if (!empty($le_tm_filter)) {
         $params[] = $le_tm_filter;
     }
     $types .= 'sssssss';
+}
+
+if (!empty($from_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, le.created_at)) >= ?";
+    $params[] = $from_date;
+    $types .= 's';
+}
+
+if (!empty($to_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, le.created_at)) <= ?";
+    $params[] = $to_date;
+    $types .= 's';
 }
 
 $where_sql = implode(' AND ', $where_conditions);
@@ -1172,21 +1186,28 @@ renderUqAssignAssets();
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="le.created_at" <?= $sort == 'le.created_at' ? 'selected' : '' ?>>Created Date</option>
-                        <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
-                        <option value="le.status" <?= $sort == 'le.status' ? 'selected' : '' ?>>Status</option>
-                        <option value="j.due_date_le" <?= $sort == 'j.due_date_le' ? 'selected' : '' ?>>LE Due Date</option>
-                    </select>
+                    <label class="form-label small">From Date</label>
+                    <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <!-- <div class="col-md-1">
-                    <label class="form-label small">Dir</label>
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>Desc</option>
-                        <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
-                    </select>
-                </div> -->
+                <div class="col-md-2">
+                    <label class="form-label small">To Date</label>
+                    <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Sort By</label>
+                    <div class="d-flex gap-1">
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="le.created_at" <?= $sort == 'le.created_at' ? 'selected' : '' ?>>Created Date</option>
+                            <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
+                            <option value="le.status" <?= $sort == 'le.status' ? 'selected' : '' ?>>Status</option>
+                            <option value="j.due_date_le" <?= $sort == 'j.due_date_le' ? 'selected' : '' ?>>LE Due Date</option>
+                        </select>
+                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                            <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>DESC</option>
+                            <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>ASC</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="col-12 mt-2">
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="fas fa-filter me-1"></i> Apply Filters

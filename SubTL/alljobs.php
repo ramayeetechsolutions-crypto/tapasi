@@ -470,7 +470,7 @@ $where_conditions = [
     "(le.status_button IS NULL OR le.status_button != 'Moved')", 
     "(ce.status LIKE '%Completed%' OR ce.status LIKE '%Done%')", 
     "(ce.is_moved = 1 OR ce.remarks = 'Moved')", 
-    "REPLACE(jm.job_name, ' ', '') = 'CE'" // Shows only CE process jobs
+    "UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'COMBINED+CE')" // Shows CE & Combined + CE process jobs
 ];
 
 $params = [];
@@ -565,7 +565,7 @@ $stats_query = "SELECT
                 WHERE (le.status_button IS NULL OR le.status_button != 'Moved')
                 AND (ce.status LIKE '%Completed%' OR ce.status LIKE '%Done%')
                 AND (ce.is_moved = 1 OR ce.remarks = 'Moved')
-                AND REPLACE(jm.job_name, ' ', '') = 'CE'";
+                AND UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'COMBINED+CE')";
 $stats_result = $mysqli->query($stats_query);
 $stats = $stats_result->fetch_assoc();
 

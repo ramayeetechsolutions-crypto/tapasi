@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     $uname = trim((string)($_POST['username'] ?? ''));
     $ldate = trim((string)($_POST['leave_date'] ?? ''));
     $lcode = trim((string)($_POST['leave_code'] ?? ''));
-    $allowed_codes = ['', 'L', 'CL', 'SL', '1/2-CL'];
+    $allowed_codes = ['', 'L', 'CL', 'SL', '1/2-CL', 'MBL'];
     if ($uname === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ldate) || !in_array($lcode, $allowed_codes, true)) {
         http_response_code(400);
         echo json_encode(['success' => false]);
@@ -528,7 +528,8 @@ if ($leave_stmt) {
         $u = trim((string)$lrow['employee_username']);
         if (!isset($members[$u])) continue;
         $rtype = strtoupper(trim((string)($lrow['request_type'] ?? 'L')));
-        if (strpos($rtype, 'CASUAL') !== false || $rtype === 'CL') $code = 'CL';
+        if (strpos($rtype, 'MATERNITY') !== false || $rtype === 'MBL') $code = 'MBL';
+        elseif (strpos($rtype, 'CASUAL') !== false || $rtype === 'CL') $code = 'CL';
         elseif (strpos($rtype, 'SICK') !== false || $rtype === 'SL') $code = 'SL';
         elseif (strpos($rtype, 'EARNED') !== false || $rtype === 'EL') $code = 'EL';
         else $code = substr($rtype, 0, 4) ?: 'L';
@@ -604,13 +605,15 @@ unset($m);
         .th-week { background-color: #1d4ed8 !important; --bs-table-bg: #1d4ed8 !important; color: #ffffff !important; font-weight: 700; }
         #productionTable tbody tr td.td-week { background-color: #eef2ff !important; --bs-table-bg: #eef2ff !important; --bs-table-accent-bg: transparent !important; font-weight: 700 !important; color: #1e3a8a !important; text-align: right; }
         .td-total-p { background-color: #eef2ff !important; font-weight: 700; color: #1e3a8a; text-align: right; }
-        .td-leave-cnt { background-color: #fef2f2 !important; font-weight: 700; color: #991b1b; text-align: center; }
+        .td-leave-cnt { background-color: #fee2e2 !important; --bs-table-bg: #fee2e2 !important; font-weight: 700; color: #991b1b !important; text-align: center; }
         #productionTable tbody tr td.cell-leave,
         #productionTable tbody tr:hover td.cell-leave { background-color: #ff0000 !important; --bs-table-bg: #ff0000 !important; --bs-table-accent-bg: #ff0000 !important; box-shadow: inset 0 0 0 9999px #ff0000 !important; color: #ffffff !important; font-weight: 700 !important; text-align: center; }
         #productionTable tbody tr td.cell-leave-cl,
         #productionTable tbody tr:hover td.cell-leave-cl { background-color: #bbf7d0 !important; --bs-table-bg: #bbf7d0 !important; --bs-table-accent-bg: #bbf7d0 !important; box-shadow: inset 0 0 0 9999px #bbf7d0 !important; color: #166534 !important; font-weight: 700 !important; text-align: center; }
         #productionTable tbody tr td.cell-leave-sl,
         #productionTable tbody tr:hover td.cell-leave-sl { background-color: #fde68a !important; --bs-table-bg: #fde68a !important; --bs-table-accent-bg: #fde68a !important; box-shadow: inset 0 0 0 9999px #fde68a !important; color: #92400e !important; font-weight: 700 !important; text-align: center; }
+        #productionTable tbody tr td.cell-leave-mbl,
+        #productionTable tbody tr:hover td.cell-leave-mbl { background-color: #9333ea !important; --bs-table-bg: #9333ea !important; --bs-table-accent-bg: #9333ea !important; box-shadow: inset 0 0 0 9999px #9333ea !important; color: #ffffff !important; font-weight: 700 !important; text-align: center; }
         .prod-day-cell { cursor: pointer; }
         .prod-day-cell:hover { outline: 1.5px solid #2563eb; outline-offset: -1.5px; }
         #dailyLeaveMenu { position: fixed; z-index: 9999; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.18); padding: 6px; display: none; gap: 4px; flex-wrap: wrap; max-width: 240px; }
@@ -665,7 +668,7 @@ unset($m);
         #productionTable tbody tr td {
             transition: background-color 0.15s ease;
         }
-        #productionTable tbody tr:hover td:not(.sticky-col):not(.td-week):not(.cell-leave):not(.cell-leave-cl) {
+        #productionTable tbody tr:hover td:not(.sticky-col):not(.td-week):not(.cell-leave):not(.cell-leave-cl):not(.cell-leave-sl):not(.cell-leave-mbl) {
             background-color: #f1f5f9 !important;
         }
         .team-summary-box {
@@ -764,70 +767,36 @@ unset($m);
         $top_name = $top_u !== '' ? ($members[$top_u]['name'] ?? $top_u) : '—';
         $dept_tops[$dk] = ['name' => $top_name, 'pts' => (int)round($top_p), 'meta' => $dmeta];
     }
+    $mbl_members_count = 0;
+    foreach ($members as $mu => $mm) {
+        foreach (($mm['leaves'] ?? []) as $ld => $lcode) {
+            if (strtoupper(trim((string)$lcode)) === 'MBL') {
+                $mbl_members_count++;
+                break;
+            }
+        }
+    }
+    $team_leave_tops = [];
+    foreach (['CE', 'LE', 'TS', 'QC', 'AP'] as $tkey) {
+        $best_name = '—';
+        $best_cnt = 0;
+        foreach ($members as $mu => $mm) {
+            if (strtoupper(trim((string)($mm['team'] ?? ''))) !== $tkey) continue;
+            $l_cnt = 0;
+            foreach (($mm['leaves'] ?? []) as $ld => $lcode) {
+                $uc = strtoupper(trim((string)$lcode));
+                if ($uc !== '' && $uc !== 'MBL') {
+                    $l_cnt += (stripos($uc, '1/2') !== false) ? 0.5 : 1;
+                }
+            }
+            if ($l_cnt > $best_cnt) {
+                $best_cnt = $l_cnt;
+                $best_name = $mm['name'] ?? $mu;
+            }
+        }
+        $team_leave_tops[$tkey] = ['name' => $best_name, 'cnt' => $best_cnt];
+    }
     ?>
-    <div class="row g-2 mb-2">
-        <div class="col-12 col-lg-2">
-            <div class="team-summary-box">
-                <div class="team-summary-title text-success"><i class="fas fa-chart-line"></i> Production</div>
-                <div class="prod-mini-kpi" style="background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%); border-left-color:#10b981;">
-                    <div class="pm-icon" style="background:#a7f3d0; color:#059669;"><i class="fas fa-chart-line"></i></div>
-                    <div class="pm-val"><?= number_format($kpi_total_points) ?></div>
-                    <div class="pm-label" style="color:#059669;">Total Points</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-4">
-            <div class="team-summary-box">
-                <div class="team-summary-title text-primary"><i class="fas fa-trophy"></i> CE Team Top</div>
-                <div class="row g-1">
-                    <?php foreach (['CE', 'CE Ref', 'CE FQA'] as $dk): $dt = $dept_tops[$dk]; ?>
-                    <div class="col-4">
-                        <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
-                            <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
-                            <div class="pm-val"><?= number_format($dt['pts']) ?></div>
-                            <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
-                            <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-4">
-            <div class="team-summary-box">
-                <div class="team-summary-title text-info"><i class="fas fa-trophy"></i> TS &amp; QC Top</div>
-                <div class="row g-1">
-                    <?php foreach (['PAG', 'TAB', 'QC'] as $dk): $dt = $dept_tops[$dk]; ?>
-                    <div class="col-4">
-                        <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
-                            <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
-                            <div class="pm-val"><?= number_format($dt['pts']) ?></div>
-                            <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
-                            <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-2">
-            <div class="team-summary-box">
-                <div class="team-summary-title text-warning"><i class="fas fa-trophy"></i> LE &amp; AP Top</div>
-                <div class="row g-1">
-                    <?php foreach (['LE', 'AP'] as $dk): $dt = $dept_tops[$dk]; ?>
-                    <div class="col-6">
-                        <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
-                            <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
-                            <div class="pm-val"><?= number_format($dt['pts']) ?></div>
-                            <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
-                            <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- Filter Card -->
     <div class="card mb-3 shadow-sm">
@@ -893,6 +862,11 @@ unset($m);
             </button>
         </li>
         <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold py-1 px-3" id="tab-perf-btn" data-bs-toggle="tab" data-bs-target="#tab-perf" type="button" role="tab">
+                <i class="fas fa-chart-pie me-1 text-success"></i> Process wise employee performance
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
             <button class="nav-link fw-semibold py-1 px-3" id="tab-res-btn" data-bs-toggle="tab" data-bs-target="#tab-res" type="button" role="tab">
                 <i class="fas fa-users me-1 text-warning"></i> Resources required
             </button>
@@ -904,6 +878,70 @@ unset($m);
 
     <div class="tab-content" id="prodTabsContent">
         <div class="tab-pane fade show active" id="tab-metrics" role="tabpanel">
+            <!-- Production & Team Top Cards -->
+            <div class="row g-2 mb-2">
+                <div class="col-12 col-lg-2">
+                    <div class="team-summary-box">
+                        <div class="team-summary-title text-success"><i class="fas fa-chart-line"></i> Production</div>
+                        <div class="prod-mini-kpi" style="background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%); border-left-color:#10b981;">
+                            <div class="pm-icon" style="background:#a7f3d0; color:#059669;"><i class="fas fa-chart-line"></i></div>
+                            <div class="pm-val"><?= number_format($kpi_total_points) ?></div>
+                            <div class="pm-label" style="color:#059669;">Total Points</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-4">
+                    <div class="team-summary-box">
+                        <div class="team-summary-title text-primary"><i class="fas fa-trophy"></i> CE Team Top</div>
+                        <div class="row g-1">
+                            <?php foreach (['CE', 'CE Ref', 'CE FQA'] as $dk): $dt = $dept_tops[$dk]; ?>
+                            <div class="col-4">
+                                <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
+                                    <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
+                                    <div class="pm-val"><?= number_format($dt['pts']) ?></div>
+                                    <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
+                                    <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-4">
+                    <div class="team-summary-box">
+                        <div class="team-summary-title text-info"><i class="fas fa-trophy"></i> TS &amp; QC Top</div>
+                        <div class="row g-1">
+                            <?php foreach (['PAG', 'TAB', 'QC'] as $dk): $dt = $dept_tops[$dk]; ?>
+                            <div class="col-4">
+                                <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
+                                    <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
+                                    <div class="pm-val"><?= number_format($dt['pts']) ?></div>
+                                    <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
+                                    <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-2">
+                    <div class="team-summary-box">
+                        <div class="team-summary-title text-warning"><i class="fas fa-trophy"></i> LE &amp; AP Top</div>
+                        <div class="row g-1">
+                            <?php foreach (['LE', 'AP'] as $dk): $dt = $dept_tops[$dk]; ?>
+                            <div class="col-6">
+                                <div class="prod-mini-kpi" style="background:<?= $dt['meta']['bg'] ?>; border-left-color:<?= $dt['meta']['accent'] ?>;">
+                                    <div class="pm-icon" style="background:<?= $dt['meta']['icon_bg'] ?>; color:<?= $dt['meta']['accent'] ?>;"><i class="fas fa-trophy"></i></div>
+                                    <div class="pm-val"><?= number_format($dt['pts']) ?></div>
+                                    <div class="pm-label" style="color:<?= $dt['meta']['accent'] ?>;"><?= h($dk) ?></div>
+                                    <div class="pm-name" title="<?= h($dt['name']) ?>"><?= h($dt['name']) ?></div>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
     <!-- Production Grid -->
     <div class="card shadow-sm">
         <div class="card-body p-0">
@@ -918,6 +956,7 @@ unset($m);
                             <th rowspan="2" class="sticky-col" data-sticky-idx="4">Process</th>
                             <th rowspan="2" class="sticky-col" data-sticky-idx="5">EXP</th>
                             <th rowspan="2" class="sticky-col th-total-p" data-sticky-idx="6">Total P</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="7" style="min-width: 54px; background-color: #dc2626 !important; color: #ffffff !important;">Leave</th>
                             <?php foreach ($columns as $col): ?>
                                 <?php if ($col['type'] === 'day'): ?>
                                     <th><?= h($col['day_name']) ?></th>
@@ -937,7 +976,7 @@ unset($m);
                     <tbody>
                         <?php if (empty($members)): ?>
                         <tr>
-                            <td colspan="<?= 7 + count($columns) ?>" class="text-center py-4 text-muted">No active team members found.</td>
+                            <td colspan="<?= 8 + count($columns) ?>" class="text-center py-4 text-muted">No active team members found.</td>
                         </tr>
                         <?php else: ?>
                             <?php foreach ($members as $m):
@@ -957,14 +996,25 @@ unset($m);
                                 <td class="text-center sticky-col" data-sticky-idx="3" style="<?= $team_cell_style ?>"><?= h($m['doj']) ?></td>
                                 <td class="sticky-col" data-sticky-idx="4" style="<?= $team_cell_style ?>"><span title="<?= h($m['process']) ?>"><?= h(strlen($m['process']) > 26 ? substr($m['process'], 0, 24) . '...' : $m['process']) ?></span></td>
                                 <td class="text-center sticky-col" data-sticky-idx="5" style="<?= $team_cell_style ?>"><?= h($m['exp']) ?></td>
+                                <?php
+                                    $emp_lv_total = 0;
+                                    foreach (($m['leaves'] ?? []) as $ld => $lcode) {
+                                        $uc = strtoupper(trim((string)$lcode));
+                                        if ($uc !== '' && $uc !== 'MBL') {
+                                            $emp_lv_total += (stripos($uc, '1/2') !== false) ? 0.5 : 1;
+                                        }
+                                    }
+                                    $emp_lv_disp = ($emp_lv_total == (int)$emp_lv_total) ? (int)$emp_lv_total : number_format($emp_lv_total, 1);
+                                ?>
                                 <td class="td-total-p sticky-col" data-sticky-idx="6"><?= number_format($m['total_p']) ?></td>
+                                <td class="text-center fw-bold sticky-col td-leave-count td-leave-cnt" data-sticky-idx="7"><?= $emp_lv_disp ?></td>
                                 <?php foreach ($columns as $col): ?>
                                     <?php if ($col['type'] === 'day'):
                                         $dstr = $col['date'];
                                         $lv = $m['leaves'][$dstr] ?? null;
                                         $pts = $m['daily'][$dstr] ?? 0;
                                         if ($lv !== null && $pts == 0):
-                                            $lvClass = (stripos($lv, 'CL') !== false) ? 'cell-leave-cl' : (($lv === 'SL') ? 'cell-leave-sl' : 'cell-leave');
+                                            $lvClass = (strtoupper(trim((string)$lv)) === 'MBL') ? 'cell-leave-mbl' : ((stripos($lv, 'CL') !== false) ? 'cell-leave-cl' : (($lv === 'SL') ? 'cell-leave-sl' : 'cell-leave'));
                                     ?>
                                         <td class="prod-day-cell <?= $lvClass ?>" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" onclick="openDailyLeavePicker(this, event)"><?= h($lv) ?></td>
                                     <?php elseif ($pts > 0): ?>
@@ -998,6 +1048,295 @@ unset($m);
             }
             $res_total_bal = $res_total_req - $res_total_rec;
         ?>
+        <!-- Process-Wise Employee Performance Tab -->
+        <?php
+        $perf_procs = ['CE', 'CE Ref', 'CE FQA', 'LE', 'PAG', 'TAB', 'QC', 'AP'];
+        $mapProcKey = function ($raw) {
+            $s = strtoupper(trim((string)$raw));
+            if ($s === '') return null;
+            if ($s === 'CE' || $s === 'CONTENT-CE' || $s === 'CONTENT CE') return 'CE';
+            if (strpos($s, 'REF') !== false) return 'CE Ref';
+            if (strpos($s, 'FQA') !== false) return 'CE FQA';
+            if ($s === 'LE' || strpos($s, 'LE-QC') !== false || strpos($s, 'LE ') === 0) return 'LE';
+            if (strpos($s, 'TAB') !== false) return 'TAB';
+            if (strpos($s, 'PAG') !== false || $s === 'TS' || strpos($s, 'TS ') === 0) return 'PAG';
+            if (strpos($s, 'QC') !== false) return 'QC';
+            if (strpos($s, 'AP') !== false) return 'AP';
+            return null;
+        };
+
+        $member_has_proc = [];
+        foreach ($members as $mu => $mm) {
+            $p_parts = array_filter(array_map('trim', explode(',', (string)($mm['process'] ?? ''))));
+            foreach ($p_parts as $pp) {
+                $pk = $mapProcKey($pp);
+                if ($pk !== null) $member_has_proc[$mu][$pk] = true;
+            }
+        }
+
+        // Count distinct ISO weeks in range for fallback scaling
+        $weeks_count_in_range = 0;
+        $seen_wks = [];
+        foreach ($dates_list as $dl) {
+            $wk_k = date('o-W', strtotime($dl));
+            if (!isset($seen_wks[$wk_k])) {
+                $seen_wks[$wk_k] = true;
+                $weeks_count_in_range++;
+            }
+        }
+        if ($weeks_count_in_range < 1) $weeks_count_in_range = 1;
+
+        $proc_targets_by_user = [];
+        $wt_fallback = [];
+        $wt_stmt = $mysqli->prepare("SELECT tm_id, process_name, SUM(target_limit) AS tot_t
+            FROM weekly_targets
+            WHERE week_number > 0 AND from_date <= ? AND to_date >= ? AND target_limit > 0
+            GROUP BY tm_id, process_name");
+        if ($wt_stmt) {
+            $wt_stmt->bind_param("ss", $range_end, $range_start);
+            $wt_stmt->execute();
+            $wt_res = $wt_stmt->get_result();
+            while ($wr = $wt_res->fetch_assoc()) {
+                $tu = trim((string)$wr['tm_id']);
+                $pk = $mapProcKey($wr['process_name'] ?? '');
+                if ($tu !== '' && $pk !== null) {
+                    $proc_targets_by_user[$tu][$pk] = ($proc_targets_by_user[$tu][$pk] ?? 0) + (int)$wr['tot_t'];
+                }
+            }
+            $wt_stmt->close();
+        }
+        // Fallback: latest target per (tm_id, process_name) if none in range
+        $fb_res = $mysqli->query("SELECT t1.tm_id, t1.process_name, t1.target_limit
+            FROM weekly_targets t1
+            INNER JOIN (
+                SELECT tm_id, process_name, MAX(id) AS max_id
+                FROM weekly_targets
+                WHERE target_limit > 0 AND process_name IS NOT NULL AND process_name != ''
+                GROUP BY tm_id, process_name
+            ) t2 ON t1.id = t2.max_id");
+        if ($fb_res) {
+            while ($fr = $fb_res->fetch_assoc()) {
+                $tu = trim((string)$fr['tm_id']);
+                $pk = $mapProcKey($fr['process_name'] ?? '');
+                if ($tu !== '' && $pk !== null && !isset($proc_targets_by_user[$tu][$pk])) {
+                    $proc_targets_by_user[$tu][$pk] = (int)$fr['target_limit'] * $weeks_count_in_range;
+                }
+            }
+            $fb_res->free();
+        }
+        $emp_chart_labels = [];
+        $emp_chart_percentages = [];
+        $proc_colors = [
+            'CE'     => '#3b82f6',
+            'CE Ref' => '#f59e0b',
+            'CE FQA' => '#10b981',
+            'LE'     => '#8b5cf6',
+            'PAG'    => '#06b6d4',
+            'TAB'    => '#ec4899',
+            'QC'     => '#6366f1',
+            'AP'     => '#ef4444',
+        ];
+        $emp_proc_datasets = [];
+        foreach ($perf_procs as $pk) {
+            $emp_proc_datasets[$pk] = [
+                'label' => strtoupper($pk),
+                'data' => [],
+                'raw_achieved' => [],
+                'raw_target' => [],
+                'backgroundColor' => $proc_colors[$pk] ?? '#64748b',
+                'borderRadius' => 3,
+            ];
+        }
+        ?>
+        <div class="tab-pane fade" id="tab-perf" role="tabpanel">
+            <!-- Most Leaves by Team -->
+            <div class="team-summary-box mb-2">
+                <div class="team-summary-title text-danger"><i class="fas fa-calendar-times"></i> Most Leaves (Team-wise)</div>
+                <div class="row g-2">
+                    <?php
+                    $leave_card_styles = [
+                        'CE' => ['accent' => '#ef4444', 'bg' => 'linear-gradient(135deg,#fef2f2 0%,#fee2e2 100%)', 'icon_bg' => '#fecaca'],
+                        'LE' => ['accent' => '#f59e0b', 'bg' => 'linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%)', 'icon_bg' => '#fde68a'],
+                        'TS' => ['accent' => '#06b6d4', 'bg' => 'linear-gradient(135deg,#ecfeff 0%,#cffafe 100%)', 'icon_bg' => '#a5f3fc'],
+                        'QC' => ['accent' => '#8b5cf6', 'bg' => 'linear-gradient(135deg,#f5f3ff 0%,#ede9fe 100%)', 'icon_bg' => '#ddd6fe'],
+                        'AP' => ['accent' => '#e11d48', 'bg' => 'linear-gradient(135deg,#fff1f2 0%,#ffe4e6 100%)', 'icon_bg' => '#fecdd3'],
+                    ];
+                    foreach ($team_leave_tops as $tkey => $lt):
+                        $ls = $leave_card_styles[$tkey];
+                        $cnt_disp = ($lt['cnt'] == (int)$lt['cnt']) ? (int)$lt['cnt'] : number_format($lt['cnt'], 1);
+                    ?>
+                    <div class="col">
+                        <div class="prod-mini-kpi" style="background:<?= $ls['bg'] ?>; border-left-color:<?= $ls['accent'] ?>;">
+                            <div class="pm-icon" style="background:<?= $ls['icon_bg'] ?>; color:<?= $ls['accent'] ?>;"><i class="fas fa-user-clock"></i></div>
+                            <div class="pm-val"><?= $cnt_disp ?></div>
+                            <div class="pm-label" style="color:<?= $ls['accent'] ?>;"><?= h($tkey) ?> MOST LEAVE</div>
+                            <div class="pm-name" title="<?= h($lt['name']) ?>"><?= h($lt['name']) ?></div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                    <div class="col">
+                        <div class="prod-mini-kpi" style="background:linear-gradient(135deg,#faf5ff 0%,#f3e8ff 100%); border-left-color:#9333ea;">
+                            <div class="pm-icon" style="background:#e9d5ff; color:#9333ea;"><i class="fas fa-baby"></i></div>
+                            <div class="pm-val"><?= number_format($mbl_members_count) ?></div>
+                            <div class="pm-label" style="color:#9333ea;">MBL MEMBERS</div>
+                            <div class="pm-name">Maternity Leave</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+                    <div>
+                        <h6 class="mb-0 fw-bold d-flex align-items-center flex-wrap gap-2">
+                            <span>Process-Wise Performance per Employee</span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 11.5px;">
+                                <i class="fas fa-calendar-alt me-1"></i><?= h(date('d-M-Y', strtotime($range_start))) ?> to <?= h(date('d-M-Y', strtotime($range_end))) ?>
+                            </span>
+                        </h6>
+                        <small class="text-muted">Formula logic: SUM(ARRAYFORMULA(Achieved / Target * 100))</small>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height: 660px;">
+                        <table id="processPerfTable" class="table table-bordered table-striped align-middle prod-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="sticky-col" style="min-width: 170px; text-align: left !important;">Employee Name</th>
+                                    <?php foreach ($perf_procs as $pk): ?>
+                                        <th class="text-center" style="min-width: 115px;"><?= h(strtoupper($pk)) ?></th>
+                                    <?php endforeach; ?>
+                                    <th class="table-dark text-center" style="min-width: 120px;">Overall<br>Process %</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (empty($members)): ?>
+                                    <tr>
+                                        <td colspan="<?= count($perf_procs) + 2 ?>" class="text-center text-muted py-4">No active team members found.</td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($members as $mu => $mm):
+                                        $sum_of_percentages = 0;
+                                        $emp_chart_labels[] = $mm['name'];
+                                    ?>
+                                    <tr>
+                                        <td class="sticky-col" style="background: #ffffff !important; text-align: left !important;">
+                                            <div class="fw-bold text-dark" style="font-size: 0.80rem;"><?= h($mm['name']) ?></div>
+                                            <div class="text-muted" style="font-size: 0.68rem;">ID: <?= h($mu) ?></div>
+                                        </td>
+                                        <?php foreach ($perf_procs as $pk):
+                                            $p_achieved = (int)round($dept_points[$pk][$mu] ?? 0);
+                                            $p_total_target = (int)($proc_targets_by_user[$mu][$pk] ?? 0);
+                                            $has_proc = !empty($member_has_proc[$mu][$pk]) || $p_achieved > 0 || $p_total_target > 0;
+
+                                            $p_percent = 0;
+                                            if ($p_total_target > 0) {
+                                                $p_percent = ($p_achieved / $p_total_target) * 100;
+                                                $sum_of_percentages += $p_percent;
+                                            } elseif ($p_achieved > 0) {
+                                                $p_percent = 100;
+                                                $sum_of_percentages += 100;
+                                            }
+                                            $emp_proc_datasets[$pk]['data'][] = round($p_percent, 1);
+                                            $emp_proc_datasets[$pk]['raw_achieved'][] = $p_achieved;
+                                            $emp_proc_datasets[$pk]['raw_target'][] = $p_total_target;
+                                            $cell_class = ($p_percent >= 100) ? 'text-success' : 'text-danger';
+                                        ?>
+                                        <td class="text-center">
+                                            <?php if ($has_proc): ?>
+                                                <div class="fw-bold <?= $cell_class ?>" style="font-size: 0.92rem;"><?= round($p_percent, 1) ?>%</div>
+                                                <div class="text-muted" style="font-size: 0.68rem; white-space: nowrap;">
+                                                    <?= number_format($p_achieved) ?> / <?= number_format($p_total_target) ?> * 100
+                                                </div>
+                                            <?php else: ?>
+                                                <span class="text-muted opacity-50">—</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <?php endforeach; ?>
+                                        <?php $emp_chart_percentages[] = round($sum_of_percentages, 1); ?>
+                                        <td class="text-center" style="background: #f8fafc;">
+                                            <div class="fw-bold text-dark" style="font-size: 0.95rem;"><?= round($sum_of_percentages, 1) ?>%</div>
+                                            <div class="text-muted" style="font-size: 0.68rem;">Sum of Process %</div>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <?php
+            $emp_proc_final_datasets = [];
+            foreach ($emp_proc_datasets as $ds) {
+                $has_any = false;
+                foreach ($ds['data'] as $idx => $dv) {
+                    if ($dv > 0 || ($ds['raw_achieved'][$idx] ?? 0) > 0 || ($ds['raw_target'][$idx] ?? 0) > 0) {
+                        $has_any = true;
+                        break;
+                    }
+                }
+                if ($has_any) $emp_proc_final_datasets[] = $ds;
+            }
+            $perf_period_label = date('d-M-Y', strtotime($range_start)) . ' to ' . date('d-M-Y', strtotime($range_end));
+            ?>
+
+            <!-- Employee Performance Charts Heading -->
+            <div class="page-title-container mt-4 mb-3">
+                <h5 class="mb-0 text-white"><i class="fas fa-chart-bar me-2"></i>Employee Performance Charts</h5>
+            </div>
+
+            <div class="row">
+                <!-- Chart 1: Bar Chart -->
+                <div class="col-12 mb-4">
+                    <div class="card border-primary shadow-sm">
+                        <div class="card-header bg-white border-primary">
+                            <h6 class="mb-0 text-primary fw-bold d-flex align-items-center flex-wrap gap-2">
+                                <span><i class="fas fa-bars me-2"></i>Employee Process Performance (Bar Chart)</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 11.5px;">
+                                    <i class="fas fa-calendar-alt me-1"></i><?= h($perf_period_label) ?>
+                                </span>
+                            </h6>
+                            <small class="text-muted">Stacked bars representing individual process calculation: (Achieved / Target) * 100</small>
+                        </div>
+                        <div class="card-body" style="position: relative; height: 330px; width: 100%; padding: 15px;">
+                            <?php if (empty($emp_chart_labels) || empty($emp_proc_final_datasets)): ?>
+                                <div class="d-flex justify-content-center align-items-center h-100 text-muted">
+                                    <div><i class="fas fa-chart-bar fa-3x mb-3 d-block text-center"></i>No data available.</div>
+                                </div>
+                            <?php else: ?>
+                                <canvas id="employeeBarChart"></canvas>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Line Chart -->
+                <div class="col-12 mb-4">
+                    <div class="card border-primary shadow-sm">
+                        <div class="card-header bg-white border-primary">
+                            <h6 class="mb-0 text-primary fw-bold d-flex align-items-center flex-wrap gap-2">
+                                <span><i class="fas fa-chart-line me-2"></i>Overall Employee Performance (Line Chart)</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold" style="font-size: 11.5px;">
+                                    <i class="fas fa-calendar-alt me-1"></i><?= h($perf_period_label) ?>
+                                </span>
+                            </h6>
+                            <small class="text-muted">Summing the percentages: SUM(ARRAYFORMULA(Achieved / Target * 100))</small>
+                        </div>
+                        <div class="card-body" style="position: relative; height: 330px; width: 100%; padding: 15px;">
+                            <?php if (empty($emp_chart_labels)): ?>
+                                <div class="d-flex justify-content-center align-items-center h-100 text-muted">
+                                    <div><i class="fas fa-chart-line fa-3x mb-3 d-block text-center"></i>No data available.</div>
+                                </div>
+                            <?php else: ?>
+                                <canvas id="employeeLineChart"></canvas>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="tab-pane fade" id="tab-res" role="tabpanel">
             <div style="max-width: 960px; margin: 0 auto;">
             <div class="row g-2 mb-3">
@@ -1073,8 +1412,200 @@ unset($m);
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
 const PERIOD_KEY = <?= json_encode($period_key) ?>;
+
+let perfChartsInitialized = false;
+function initProcessPerfCharts() {
+    if (perfChartsInitialized) return;
+    <?php if (!empty($emp_chart_labels)): ?>
+    const barCanvas = document.getElementById('employeeBarChart');
+    const lineCanvas = document.getElementById('employeeLineChart');
+    const empOverallPercentages = <?= json_encode($emp_chart_percentages) ?>;
+    const empChartLabels = <?= json_encode($emp_chart_labels) ?>;
+    const empProcDatasets = <?= json_encode($emp_proc_final_datasets) ?>;
+
+    if (barCanvas && empProcDatasets.length > 0) {
+        const topLabelPlugin = {
+            id: 'topLabelPlugin',
+            afterDatasetsDraw(chart) {
+                const ctx = chart.ctx;
+                const metaList = chart.data.datasets.map((d, i) => chart.getDatasetMeta(i));
+                chart.data.labels.forEach((label, i) => {
+                    let topY = null;
+                    let barX = null;
+                    metaList.forEach(meta => {
+                        if (meta && meta.data && meta.data[i] && !meta.hidden) {
+                            const bar = meta.data[i];
+                            if (bar.y !== undefined && (topY === null || bar.y < topY)) {
+                                topY = bar.y;
+                                barX = bar.x;
+                            }
+                        }
+                    });
+                    const totalVal = empOverallPercentages[i];
+                    if (topY !== null && barX !== null && totalVal !== undefined && totalVal > 0) {
+                        ctx.save();
+                        ctx.font = 'bold 11px sans-serif';
+                        ctx.fillStyle = '#1e293b';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(totalVal + '%', barX, topY - 5);
+                        ctx.restore();
+                    }
+                });
+            }
+        };
+
+        new Chart(barCanvas.getContext('2d'), {
+            type: 'bar',
+            plugins: [topLabelPlugin],
+            data: { labels: empChartLabels, datasets: empProcDatasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { top: 20 } },
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.dataset.label || '';
+                                const percent = context.raw;
+                                const achieved = context.dataset.raw_achieved[context.dataIndex];
+                                const target = context.dataset.raw_target[context.dataIndex];
+                                if (target === 0 && achieved === 0) return null;
+                                return `${label}: ${percent}% (${achieved} / ${target} * 100)`;
+                            }
+                        },
+                        filter: function(tooltipItem) {
+                            const achieved = tooltipItem.dataset.raw_achieved[tooltipItem.dataIndex];
+                            const target = tooltipItem.dataset.raw_target[tooltipItem.dataIndex];
+                            return (target > 0 || achieved > 0);
+                        }
+                    }
+                },
+                scales: {
+                    x: { stacked: true },
+                    y: {
+                        stacked: true,
+                        beginAtZero: true,
+                        suggestedMax: 100,
+                        ticks: { stepSize: 20 },
+                        grace: '10%',
+                        title: { display: true, text: 'Percentage (%)' }
+                    }
+                }
+            }
+        });
+    }
+
+    if (lineCanvas) {
+        const lineDataLabelPlugin = {
+            id: 'lineDataLabelPlugin',
+            afterDatasetsDraw(chart) {
+                const ctx = chart.ctx;
+                const meta = chart.getDatasetMeta(0);
+                if (meta && meta.data) {
+                    meta.data.forEach((point, i) => {
+                        const val = chart.data.datasets[0].data[i];
+                        if (val !== undefined) {
+                            ctx.save();
+                            ctx.font = 'bold 11px sans-serif';
+                            ctx.fillStyle = '#000000';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(val + '%', point.x, point.y - 8);
+                            ctx.restore();
+                        }
+                    });
+                }
+            }
+        };
+
+        const targetLine100Plugin = {
+            id: 'targetLine100Plugin',
+            afterDraw(chart) {
+                const yScale = chart.scales.y;
+                if (!yScale) return;
+                const y100 = yScale.getPixelForValue(100);
+                const left = chart.chartArea.left;
+                const right = chart.chartArea.right;
+                if (y100 !== undefined && y100 >= chart.chartArea.top && y100 <= chart.chartArea.bottom) {
+                    const ctx = chart.ctx;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(left, y100);
+                    ctx.lineTo(right, y100);
+                    ctx.strokeStyle = '#0f5132';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.fillStyle = '#0f5132';
+                    ctx.textAlign = 'right';
+                    ctx.fillText('100% Target', right - 6, y100 - 6);
+                    ctx.restore();
+                }
+            }
+        };
+
+        new Chart(lineCanvas.getContext('2d'), {
+            type: 'line',
+            plugins: [lineDataLabelPlugin, targetLine100Plugin],
+            data: {
+                labels: empChartLabels,
+                datasets: [{
+                    label: 'Sum of Process Percentages (%)',
+                    data: empOverallPercentages,
+                    backgroundColor: 'rgba(13, 110, 253, 0.18)',
+                    borderColor: 'rgb(13, 110, 253)',
+                    borderWidth: 3,
+                    pointBackgroundColor: 'rgb(13, 110, 253)',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 1.5,
+                    pointRadius: 5.5,
+                    pointHoverRadius: 7.5,
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { top: 20 } },
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `Total Overall: ${context.raw}%`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        suggestedMax: 100,
+                        ticks: { stepSize: 20 },
+                        grace: '10%',
+                        title: { display: true, text: 'Overall Summed %' }
+                    }
+                }
+            }
+        });
+    }
+    <?php endif; ?>
+    perfChartsInitialized = true;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const perfTabBtn = document.getElementById('tab-perf-btn');
+    if (perfTabBtn) {
+        perfTabBtn.addEventListener('shown.bs.tab', function() {
+            setTimeout(initProcessPerfCharts, 50);
+        });
+    }
+});
 function saveResource(inputEl) {
     const tr = inputEl.closest('tr');
     const dept = inputEl.getAttribute('data-dept');
@@ -1172,6 +1703,7 @@ function exportProductionExcel() {
     <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('CL')">CL</button>
     <button type="button" class="btn btn-sm fw-bold" style="background:#fde68a;color:#92400e;" onclick="applyDailyLeave('SL')">SL</button>
     <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('1/2-CL')">1/2-CL</button>
+    <button type="button" class="btn btn-sm fw-bold" style="background:#9333ea;color:#fff;" onclick="applyDailyLeave('MBL')">MBL</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyDailyLeave('')">Clear</button>
 </div>
 <script>
@@ -1206,9 +1738,9 @@ function applyDailyLeave(code) {
         .then(r => r.json())
         .then(d => {
             if (!d.success) return;
-            cell.classList.remove('cell-leave', 'cell-leave-cl', 'cell-leave-sl', 'cell-val', 'cell-zero');
+            cell.classList.remove('cell-leave', 'cell-leave-cl', 'cell-leave-sl', 'cell-leave-mbl', 'cell-val', 'cell-zero');
             if (code !== '' && pts === 0) {
-                cell.classList.add(code.includes('CL') ? 'cell-leave-cl' : (code === 'SL' ? 'cell-leave-sl' : 'cell-leave'));
+                cell.classList.add(code === 'MBL' ? 'cell-leave-mbl' : (code.includes('CL') ? 'cell-leave-cl' : (code === 'SL' ? 'cell-leave-sl' : 'cell-leave')));
                 cell.textContent = code;
             } else if (pts > 0) {
                 cell.classList.add('cell-val');
@@ -1216,6 +1748,20 @@ function applyDailyLeave(code) {
             } else {
                 cell.classList.add('cell-zero');
                 cell.textContent = '0';
+            }
+            const tr = cell.closest('tr');
+            if (tr) {
+                const lvCell = tr.querySelector('.td-leave-count');
+                if (lvCell) {
+                    let lvTot = 0;
+                    tr.querySelectorAll('.prod-day-cell').forEach(dc => {
+                        if (dc.classList.contains('cell-leave') || dc.classList.contains('cell-leave-cl') || dc.classList.contains('cell-leave-sl')) {
+                            const txt = (dc.textContent || '').trim().toUpperCase();
+                            lvTot += txt.includes('1/2') ? 0.5 : 1;
+                        }
+                    });
+                    lvCell.textContent = (lvTot % 1 === 0) ? String(lvTot) : lvTot.toFixed(1);
+                }
             }
         });
 }
