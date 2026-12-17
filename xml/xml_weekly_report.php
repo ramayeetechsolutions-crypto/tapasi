@@ -807,6 +807,10 @@ if (!empty($employee_id)) {
             white-space: normal !important;
             word-break: normal !important;
         }
+        .table td.exp-nowrap,
+        .table tbody td.exp-nowrap {
+            white-space: nowrap !important;
+        }
 
         /* Alternating mild ash and white rows matching UQ Process */
         .table tbody tr:nth-child(even) td:not(.bg-warning):not(.bg-danger) {
@@ -1073,7 +1077,7 @@ if (!empty($employee_id)) {
                                     <td class="fw-bold sticky-col-1 text-nowrap"><?= $counter++ ?></td>
                                     <td class="text-nowrap"><?= h($emp['employee_username']) ?></td>
                                     <td class="text-start" style="min-width: 95px;"><?= h($emp['employee_name']) ?></td>
-                                    <td class="text-nowrap"><?= h($emp['experience']) ?></td>
+                                    <td class="text-nowrap exp-nowrap"><?= h($emp['experience']) ?></td>
                                     <td style="max-width: 120px; font-size: 0.68rem; line-height: 1.2;"><?= h($emp['process_display_name'] ?? 'Unassigned') ?></td>
                                     <td><?= number_format($emp['target_pages']) ?></td>
                                     <td><?= number_format($emp['achieved_pages']) ?></td>

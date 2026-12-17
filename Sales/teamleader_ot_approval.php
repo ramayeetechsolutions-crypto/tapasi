@@ -377,6 +377,11 @@ include 'header.php';
                 </h1>
                 <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
             </div>
+            <div class="d-flex gap-2">
+                <a href="ot_claims.php" class="btn btn-light btn-sm fw-semibold shadow-sm px-3 py-2">
+                    <i class="fas fa-clock me-1 text-primary"></i> OT Claims
+                </a>
+            </div>
         </div>
 
         <!-- Feedback Message -->

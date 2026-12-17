@@ -456,6 +456,9 @@ include 'header.php';
             <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
         </div>
         <div class="d-flex gap-2">
+            <a href="ot_claims.php" class="btn btn-light btn-sm fw-semibold shadow-sm px-3 py-2 d-flex align-items-center">
+                <i class="fas fa-clock me-1 text-primary"></i> OT Claims
+            </a>
             <!-- Excel Download Button -->
             <a href="?download=excel&status=<?= urlencode($status_filter) . $type_param . $emp_param . $month_param ?>" class="btn btn-success shadow-sm">
                 <i class="fa fa-file-excel-o"></i> Download Excel
@@ -561,6 +564,7 @@ include 'header.php';
 
                 <!-- Filter Controls Form -->
                 <form method="GET" action="" class="d-flex flex-wrap flex-xl-nowrap align-items-center gap-2 m-0" id="filterForm">
+                    <input type="hidden" name="status" value="<?= htmlspecialchars($status_filter) ?>">
                     <!-- Type Filter -->
                     <div class="d-flex align-items-center gap-1">
                         <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
@@ -569,17 +573,6 @@ include 'header.php';
                             <option value="Leave" <?= ($type_filter == 'Leave' || $type_filter == 'leave') ? 'selected' : '' ?>>Leave</option>
                             <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                             <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
-                        </select>
-                    </div>
-
-                    <!-- Status Filter -->
-                    <div class="d-flex align-items-center gap-1">
-                        <label class="small text-muted fw-bold mb-0 text-nowrap">Status:</label>
-                        <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
-                            <option value="all" <?= $status_filter == 'all' ? 'selected' : '' ?>>All Status</option>
-                            <option value="pending" <?= $status_filter == 'pending' ? 'selected' : '' ?>>Pending</option>
-                            <option value="approved" <?= $status_filter == 'approved' ? 'selected' : '' ?>>Approved</option>
-                            <option value="rejected" <?= $status_filter == 'rejected' ? 'selected' : '' ?>>Rejected</option>
                         </select>
                     </div>
 
