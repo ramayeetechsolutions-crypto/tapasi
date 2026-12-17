@@ -399,6 +399,14 @@ $sql = "
             background-color: #ecf0f1;
             border-radius: 6px;
         }
+        .team-process-pill {
+            font-size: 0.75rem;
+            padding: 0.35em 0.8em;
+            background-color: #f8f9fa;
+            color: #495057;
+            border: 1px solid #ced4da;
+            border-radius: 50rem;
+        }
         
         .team-size-badge {
             font-size: 14px;
@@ -523,7 +531,7 @@ $sql = "
                             <th class="text-center" style="width: 50px;"></th> 
                             <th style="width: 25%;" title="Click to sort by Team Leader">Team Leader</th>
                             <th style="width: 18%;" title="Click to sort by Team Size">Team Size</th>
-                            <th style="width: 57%;" title="Team Details (Non-sortable)">Team Details</th>
+                            <th style="width: 57%;" title="Team Processes (Non-sortable)">Team Processes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -730,38 +738,20 @@ $sql = "
                             var executivesArray = data.split('|||').filter(function(item) {
                                 return item.trim() !== '';
                             });
-                            
-                            var teamSize = executivesArray.length;
-                            
-                            if (teamSize > 0) {
-                                // Show sample of team members
-                                var sampleNames = [];
-                                executivesArray.slice(0, 2).forEach(function(executive) {
-                                    var execParts = executive.split('::');
-                                    var execName = execParts[0] ? execParts[0].trim() : '';
-                                    if (execName) {
-                                        sampleNames.push(execName.split(' ')[0]); // First name only
-                                    }
-                                });
-                                
-                                var details = '';
-                                if (sampleNames.length > 0) {
-                                    details = '<small>Includes: ' + sampleNames.join(', ');
-                                    if (teamSize > 2) {
-                                        details += ' +' + (teamSize - 2) + ' more';
-                                    }
-                                    details += '</small>';
-                                }
-                                
-                                return '<div>' +
-                                    '<small class="text-muted">' +
-                                        '<i class="fas fa-mouse-pointer me-1"></i>Click to expand' +
-                                    '</small>' +
-                                    '<div class="mt-1">' + details + '</div>' +
-                                '</div>';
+                            var teamProcesses = [];
+                            executivesArray.forEach(function(executive) {
+                                var execParts = executive.split('::');
+                                var memberProcesses = getMappedProcesses(execParts[2], execParts[3]);
+                                teamProcesses = teamProcesses.concat(memberProcesses);
+                            });
+                            teamProcesses = [...new Set(teamProcesses)];
+                            if (teamProcesses.length > 0) {
+                                var badges = teamProcesses.map(function(p) {
+                                    return '<span class="team-process-pill me-1 mb-1 d-inline-block">' + p + '</span>';
+                                }).join('');
+                                return '<div class="d-flex flex-wrap align-items-center" style="max-width: 100%;">' + badges + '</div>';
                             }
-                            
-                            return '<small class="text-muted">No details available</small>';
+                            return '<span class="text-muted small">None</span>';
                         }
                     }
                 ],

@@ -500,7 +500,7 @@ $where_conditions = [
     "pag.status != 'Completed'", 
     "pag.status != 'Done'",
     "p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML', 'Direct TS')",
-    "((p.job_name NOT LIKE '%CE%' AND (p.job_name != 'Direct TS' OR ce.id IS NULL)) OR ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved' OR ce.status IN ('Completed', 'Done') OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
+    "((p.job_name NOT LIKE '%CE%' AND (p.job_name != 'Direct TS' OR ce.id IS NULL)) OR le.status_button = 'Moved' OR EXISTS (SELECT 1 FROM job_uploads ju WHERE ju.job_id = pag.job_id))"
 ];
 $params = [];
 $types = '';
