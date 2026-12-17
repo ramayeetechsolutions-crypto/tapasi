@@ -347,7 +347,7 @@ $sort = $_GET['sort'] ?? 'created_date';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 
 // Build query
-$sql = "SELECT id, week, date, 'UQ' AS team, 'UQ' AS department, COALESCE(NULLIF(internal_external, ''), 'Internal') AS internal_external, client, article, type_of_errors, error_subtype, '' AS yn, team_error_made_by, error_taken_by, reason_for_errors, error_photo, status, created_date 
+$sql = "SELECT id, week, date, 'UQ' AS team, COALESCE(NULLIF((SELECT em.department FROM employee_master em WHERE (em.employee_name COLLATE utf8mb4_unicode_ci = article_errors.team_error_made_by COLLATE utf8mb4_unicode_ci OR em.employee_username COLLATE utf8mb4_unicode_ci = article_errors.team_error_made_by COLLATE utf8mb4_unicode_ci) LIMIT 1), ''), 'UQ') AS department, COALESCE(NULLIF(internal_external, ''), 'Internal') AS internal_external, client, article, type_of_errors, error_subtype, '' AS yn, team_error_made_by, error_taken_by, reason_for_errors, error_photo, status, created_date 
         FROM article_errors";
 $cond = [];
 $params = [];
@@ -373,7 +373,7 @@ if ($filter_team !== '') {
 }
 
 if ($filter_department !== '') {
-    $cond[] = "'UQ' = ?";
+    $cond[] = "EXISTS (SELECT 1 FROM employee_master em WHERE (em.employee_name COLLATE utf8mb4_unicode_ci = article_errors.team_error_made_by COLLATE utf8mb4_unicode_ci OR em.employee_username COLLATE utf8mb4_unicode_ci = article_errors.team_error_made_by COLLATE utf8mb4_unicode_ci) AND em.department = ?)";
     $params[] = $filter_department;
     $types .= 's';
 }
@@ -452,8 +452,16 @@ if (!empty($types)) {
 $unique_clients = $mysqli->query("SELECT DISTINCT client FROM article_errors WHERE client != '' ORDER BY client");
 $unique_weeks = $mysqli->query("SELECT DISTINCT week FROM article_errors WHERE week != '' ORDER BY week");
 $unique_error_types = $mysqli->query("SELECT DISTINCT type_of_errors FROM article_errors WHERE type_of_errors != '' ORDER BY type_of_errors");
-$unique_teams = $mysqli->query("SELECT DISTINCT team_error_made_by FROM article_errors WHERE team_error_made_by != '' ORDER BY team_error_made_by");
-$unique_error_takers = $mysqli->query("SELECT DISTINCT error_taken_by FROM article_errors WHERE error_taken_by != '' ORDER BY error_taken_by");
+$uq_team_members = [];
+$uq_mem_res = $mysqli->query("SELECT employee_name FROM employee_master WHERE status = 'Active' AND (reporting_manager LIKE '%Bragadeeshwaran%' OR reporting_manager = 'T.G. Bragadeeshwaran' OR employee_username IN ('TPS002', 'TPS004', 'TPS005', 'TPS032')) ORDER BY employee_name ASC");
+if ($uq_mem_res) {
+    while ($um = $uq_mem_res->fetch_assoc()) {
+        if (!empty(trim((string)$um['employee_name']))) {
+            $uq_team_members[] = trim((string)$um['employee_name']);
+        }
+    }
+}
+$dept_options = ['CE', 'LE', 'TS', 'QC', 'AP'];
 $unique_articles = $mysqli->query("SELECT DISTINCT article FROM article_errors WHERE article != '' ORDER BY article");
 $unique_months = $mysqli->query("SELECT DISTINCT DATE_FORMAT(date, '%Y-%m') as ym, DATE_FORMAT(date, '%M (%Y)') as label FROM article_errors WHERE date IS NOT NULL AND YEAR(date) > 0 ORDER BY ym DESC");
 
@@ -863,7 +871,7 @@ if (!$entries) {
 
         <!-- View Mode -->
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
-            <h4 class="mb-0 text-white" style="color: #ffffff !important;"><i class="fas fa-file-alt me-2"></i>Error Logs </h4>
+            <h4 class="mb-0 text-white" style="color: #ffffff !important;"><i class="fas fa-file-alt me-2"></i>UQ Error Logs </h4>
         </div>
 
         <!-- Search and Filter Form -->
@@ -903,7 +911,9 @@ if (!$entries) {
                     <div class="col-md-2">
                         <select name="department" class="form-select form-select-sm">
                             <option value="">Sort by Dept</option>
-                            <option value="UQ" <?= $filter_department === 'UQ' ? 'selected' : '' ?>>UQ</option>
+                            <?php foreach ($dept_options as $d_opt): ?>
+                                <option value="<?= h($d_opt) ?>" <?= $filter_department === $d_opt ? 'selected' : '' ?>><?= h($d_opt) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -930,29 +940,21 @@ if (!$entries) {
                     <div class="col-md-2">
                         <select name="error_made_by" class="form-select form-select-sm">
                             <option value="">Sort by Error Made By</option>
-                            <?php if($unique_teams && $unique_teams->num_rows > 0): ?>
-                                <?php $unique_teams->data_seek(0); ?>
-                                <?php while($mb = $unique_teams->fetch_assoc()): ?>
-                                <option value="<?= h($mb['team_error_made_by']) ?>" 
-                                    <?= $filter_error_made_by === $mb['team_error_made_by'] ? 'selected' : '' ?>>
-                                    <?= h($mb['team_error_made_by']) ?>
+                            <?php foreach($uq_team_members as $u_name): ?>
+                                <option value="<?= h($u_name) ?>" <?= $filter_error_made_by === $u_name ? 'selected' : '' ?>>
+                                    <?= h($u_name) ?>
                                 </option>
-                                <?php endwhile; ?>
-                            <?php endif; ?>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="col-md-2">
                         <select name="error_taken_by" class="form-select form-select-sm">
                             <option value="">Sort by Error Taken By</option>
-                            <?php if($unique_error_takers && $unique_error_takers->num_rows > 0): ?>
-                                <?php $unique_error_takers->data_seek(0); ?>
-                                <?php while($tb = $unique_error_takers->fetch_assoc()): ?>
-                                <option value="<?= h($tb['error_taken_by']) ?>" 
-                                    <?= $filter_error_taken_by === $tb['error_taken_by'] ? 'selected' : '' ?>>
-                                    <?= h($tb['error_taken_by']) ?>
+                            <?php foreach($uq_team_members as $u_name): ?>
+                                <option value="<?= h($u_name) ?>" <?= $filter_error_taken_by === $u_name ? 'selected' : '' ?>>
+                                    <?= h($u_name) ?>
                                 </option>
-                                <?php endwhile; ?>
-                            <?php endif; ?>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -1045,8 +1047,8 @@ if (!$entries) {
                                 <th>Department</th>
                                 <th>Error Taken By</th>
                                 <th>Internal / External</th>
-                                <th>Client Name</th>
-                                <th>Article</th>
+                                <th class="text-start" style="text-align: left !important;">Client Name</th>
+                                <th class="text-start" style="text-align: left !important;">Article</th>
                                 <th>Error Type</th>
                                 <th>Error Subtype</th>
                                 <th>Y/N</th>
@@ -1067,8 +1069,8 @@ if (!$entries) {
                                     <td><span class="badge bg-secondary"><?= h($row['department'] ?? 'UQ') ?></span></td>
                                     <td><?= h($row['error_taken_by'] ?: '—') ?></td>
                                     <td><?= h($row['internal_external'] ?: '—') ?></td>
-                                    <td><span class="fw-semibold"><?= h($row['client']) ?></span></td>
-                                    <td>
+                                    <td class="text-start" style="text-align: left !important;"><span class="fw-semibold"><?= h($row['client']) ?></span></td>
+                                    <td class="text-start" style="text-align: left !important;">
                                         <?php if(!empty($row['article'])): ?>
                                             <span class="text-primary fw-medium"><?= h($row['article']) ?></span>
                                         <?php else: ?>

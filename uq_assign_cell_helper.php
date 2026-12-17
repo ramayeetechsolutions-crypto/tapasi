@@ -568,7 +568,7 @@ if (!function_exists('renderUqAssignCellInner')) {
         $is_inprogress  = ($status === 'In Progress');
 
         $h = function ($v) {
-            return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+            return htmlspecialchars2((string)$v, ENT_QUOTES, 'UTF-8');
         };
 
         $fill_cls = 'uq-fill-unassigned';

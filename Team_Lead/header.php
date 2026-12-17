@@ -876,7 +876,14 @@ if ($row = $result->fetch_assoc()) {
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
                 <ul class="nav-menu">
-                    <li><a href="dashboard_tl.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+                    <li>
+                        <a href="dashboard_tl.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_tl.php', 'wk_ce.php', 'wk_ts.php', 'wk_ap.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="wk_ce.php" class="<?= $currentPage === 'wk_ce.php' ? 'active' : '' ?>"><i class="fas fa-tachometer-alt"></i> WK-CE</a></li>
+                            <li><a href="wk_ts.php" class="<?= $currentPage === 'wk_ts.php' ? 'active' : '' ?>"><i class="fas fa-tachometer-alt"></i> WK-TS</a></li>
+                            <li><a href="wk_ap.php" class="<?= $currentPage === 'wk_ap.php' ? 'active' : '' ?>"><i class="fas fa-tachometer-alt"></i> WK-AP</a></li>
+                        </ul>
+                    </li>
                     
                     <!-- Master Main Menu -->
                      <!--li>

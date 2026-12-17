@@ -568,9 +568,14 @@ if ($result && $row = $result->fetch_assoc()) {
                     $jobsPages = ['client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                     ?>
                     <li>
-                        <a href="<?= $dash_url ?>" class="<?php echo ($currentPage == 'dashboard_exec.php' || $currentPage == 'dashboard_tl.php') ? 'active' : ''; ?>">
+                        <a href="<?= $dash_url ?>" class="<?php echo in_array($currentPage, ['dashboard_exec.php', 'dashboard_tl.php', 'wk_ce.php', 'wk_ts.php', 'wk_ap.php']) ? 'active' : ''; ?>">
                             <i class="fas fa-tachometer-alt"></i> Dashboard
                         </a>
+                        <ul class="nav-dropdown">
+                            <li><a href="wk_ce.php" class="<?= $currentPage === 'wk_ce.php' ? 'active' : '' ?>"><i class="fas fa-tachometer-alt"></i> WK-CE</a></li>
+                            <li><a href="wk_ts.php" class="<?= $currentPage === 'wk_ts.php' ? 'active' : '' ?>"><i class="fas fa-tachometer-alt"></i> WK-TS</a></li>
+                            <li><a href="wk_ap.php" class="<?= $currentPage === 'wk_ap.php' ? 'active' : '' ?>"><i class="fas fa-tachometer-alt"></i> WK-AP</a></li>
+                        </ul>
                     </li>
                     <!-- Masters -->
                     <li>
