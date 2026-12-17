@@ -81,7 +81,9 @@ function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES);
 }
 
-// Calculate TAT helper (date-only for exact calendar days)
+require_once __DIR__ . '/../includes/ap_tat_helper.php';
+
+// Calculate TAT helper (working days excluding Sundays & Government Holidays)
 function calculateTAT($received_date, $dispatch_date) {
     if (empty($received_date) || $received_date === '0000-00-00') return '';
     try {
@@ -91,8 +93,7 @@ function calculateTAT($received_date, $dispatch_date) {
         } else {
             $end = new DateTime(date('Y-m-d'));
         }
-        $diff = $start->diff($end);
-        $days = (int)$diff->format('%r%a');
+        $days = calculateApWorkingDays($start, $end);
         return (string)$days;
     } catch (Exception $e) {
         return '';
@@ -755,6 +756,23 @@ require 'header.php';
             background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%) !important;
             background-color: #fdf2f8 !important;
         }
+        html body select.form-select.remark-select-plain,
+        html body table select.remark-select-plain {
+            background-color: #ffffff !important;
+            color: #212529 !important;
+            border-color: #ced4da !important;
+        }
+        html body input.form-control.article-priority-red,
+        html body table input.article-priority-red,
+        .article-priority-red {
+            background-color: #dc3545 !important;
+            color: #ffffff !important;
+            border-color: #b02a37 !important;
+            font-weight: 700 !important;
+        }
+        .article-priority-red::placeholder {
+            color: rgba(255, 255, 255, 0.75) !important;
+        }
     </style>
 <?php
 require_once __DIR__ . '/../uq_assign_cell_helper.php';
@@ -985,8 +1003,17 @@ renderUqAssignAssets();
                                     </td>
 
                                     <!-- 5. Articles (Editable) -->
+                                    <?php
+                                        $is_priority_remark = in_array(
+                                            strtolower(trim((string)($row['remarks'] ?? ''))),
+                                            ['urgent', 'send today', 'client priority', 'before 11 am', 'before 1 pm', 'before 5 pm'],
+                                            true
+                                        );
+                                    ?>
                                     <td>
-                                        <input type="text" class="form-control form-control-sm editable-input text-center" style="width: 70px;"
+                                        <input type="text" id="article-input-<?= $row['id'] ?>"
+                                               class="form-control form-control-sm editable-input text-center <?= $is_priority_remark ? 'article-priority-red' : '' ?>"
+                                               style="width: 70px;<?= $is_priority_remark ? ' background-color: #dc3545 !important; color: #ffffff !important; border-color: #b02a37 !important; font-weight: 700 !important;' : '' ?>"
                                                value="<?= h($row['articles'] ?? '') ?>" 
                                                placeholder="Articles"
                                                onchange="updateField(<?= $row['id'] ?>, 'articles', this.value)">
@@ -1130,8 +1157,8 @@ renderUqAssignAssets();
 
                                     <!-- 12. Remarks (Editable Dropdown) -->
                                     <td>
-                                        <select class="form-select form-select-sm editable-input" style="width: 110px;"
-                                                onchange="updateField(<?= $row['id'] ?>, 'remarks', this.value)">
+                                        <select class="form-select form-select-sm editable-input remark-select-plain" style="width: 110px; background-color: #ffffff !important; color: #212529 !important;"
+                                                onchange="updateField(<?= $row['id'] ?>, 'remarks', this.value); toggleArticlePriorityColor(<?= $row['id'] ?>, this.value);">
                                             <option value="">Select</option>
                                             <?php foreach ($REMARKS_OPTIONS as $o): ?>
                                                 <option value="<?= h($o) ?>" <?= (($row['remarks'] ?? '') === $o) ? 'selected' : '' ?>>
@@ -1242,6 +1269,25 @@ renderUqAssignAssets();
                 btn.title = joined || 'Select';
             }
             updateField(id, 'supplements', joined);
+        }
+
+        function toggleArticlePriorityColor(rowId, remarkVal) {
+            const artEl = document.getElementById('article-input-' + rowId);
+            if (!artEl) return;
+            const prioritySet = ['urgent', 'send today', 'client priority', 'before 11 am', 'before 1 pm', 'before 5 pm'];
+            if (prioritySet.includes(String(remarkVal || '').trim().toLowerCase())) {
+                artEl.classList.add('article-priority-red');
+                artEl.style.setProperty('background-color', '#dc3545', 'important');
+                artEl.style.setProperty('color', '#ffffff', 'important');
+                artEl.style.setProperty('border-color', '#b02a37', 'important');
+                artEl.style.setProperty('font-weight', '700', 'important');
+            } else {
+                artEl.classList.remove('article-priority-red');
+                artEl.style.removeProperty('background-color');
+                artEl.style.removeProperty('color');
+                artEl.style.removeProperty('border-color');
+                artEl.style.removeProperty('font-weight');
+            }
         }
 
         function updateField(id, field, value, callback) {
