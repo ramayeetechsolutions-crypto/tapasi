@@ -328,14 +328,15 @@ if ($to_date) {
 
 // Employee filter (QC Assign / CRX Assign / Uploaded By)
 if ($filter_emp) {
-    $where[] = "(qc.assigned_to_qc = ? OR qc_crx.assigned_to_qc = ? OR qc_crx.pag_crx_assigned_to = ? OR qc.upload_by = ? OR qc_crx.upload_by = ? OR j.assigned_to = ?)";
+    $where[] = "(qc.assigned_to_qc = ? OR qc.assigned_to_qc_fqa = ? OR qc_crx.assigned_to_qc = ? OR qc_crx.pag_crx_assigned_to = ? OR qc.upload_by = ? OR qc_crx.upload_by = ? OR j.assigned_to = ?)";
     $params[] = $filter_emp;
     $params[] = $filter_emp;
     $params[] = $filter_emp;
     $params[] = $filter_emp;
     $params[] = $filter_emp;
     $params[] = $filter_emp;
-    $types .= "ssssss";
+    $params[] = $filter_emp;
+    $types .= "sssssss";
 }
 
 // Get unique clients for search dropdown
@@ -352,6 +353,7 @@ $sql = "SELECT
     j.assigned_ce, j.assigned_le, j.assigned_pag,
     
     qc.status AS qc_status, qc.assigned_to_qc, qc.qc_start_time, qc.qc_end_time, qc.qc_date,
+    qc.qc_fqa_status, qc.assigned_to_qc_fqa, qc.qc_fqa_start_time, qc.qc_fqa_end_time,
     qc.rtat, qc.atat, COALESCE(NULLIF(TRIM(qc_crx.path), ''), NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS path, qc.priority, qc.dispatch_date as qc_dispatch_date, qc.upload_by as qc_upload_by,
     
     ce.status as ce_status, ce.ce_date as ce_moved_date, ce.done_by as ce_done_by, ce.assigned_to_content as ce_assigned_to,
@@ -848,7 +850,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     $st = trim((string)$status);
     if (empty($st)) $st = 'Pending';
     
-    $is_done = (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0 || strcasecmp($st, 'LE Done') === 0 || strcasecmp($st, 'LE-QC Done') === 0 || strcasecmp($st, 'LE & LE-QC Done') === 0 || strcasecmp($st, 'PAG_CRX_Compelete') === 0);
+    $is_done = (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0 || strcasecmp($st, 'LE Done') === 0 || strcasecmp($st, 'LE-QC Done') === 0 || strcasecmp($st, 'LE & LE-QC Done') === 0 || strcasecmp($st, 'PAG_CRX_Compelete') === 0 || strcasecmp($st, 'FQA completed') === 0);
     if ($is_done) {
         $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
@@ -1129,7 +1131,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             </td>
                             <!-- QC Process & Times -->
                             <?php $qc_comp_dt = !empty($row['qc_date']) ? $row['qc_date'] : (!empty($row['qc_dispatch_date']) ? $row['qc_dispatch_date'] : ($row['crx_dispatch_date'] ?? ($row['upload_date'] ?? ''))); ?>
-                            <td><?= getStatusBadge($row['qc_status'] ?? 'Need to Assign', $row['assigned_to_qc'] ?? '', $emp_map, $qc_comp_dt) ?></td>
+                            <td>
+                                <?= getStatusBadge($row['qc_status'] ?? 'Need to Assign', $row['assigned_to_qc'] ?? '', $emp_map, $qc_comp_dt) ?>
+                                <?php
+                                    $qc_fqa_emp = trim((string)($row['assigned_to_qc_fqa'] ?? ''));
+                                    $qc_fqa_stat = trim((string)($row['qc_fqa_status'] ?? ''));
+                                    if ($qc_fqa_emp !== '') {
+                                        $qcf_is_done = in_array($qc_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed', 'Done']);
+                                        $qcf_badge_stat = $qcf_is_done ? 'Completed' : 'In Progress';
+                                        echo '<div class="mt-1"><small class="fw-bold d-block" style="font-size:0.65rem;color:#ffffff;">QC_FQA</small>' . getStatusBadge($qcf_badge_stat, $qc_fqa_emp, $emp_map, $qc_comp_dt) . '</div>';
+                                    }
+                                ?>
+                            </td>
                             <td><?= !empty($row['qc_start_time']) ? date('H:i', strtotime($row['qc_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '—' ?></td>
                             

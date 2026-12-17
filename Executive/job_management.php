@@ -182,6 +182,7 @@ if (!in_array($sort, $valid_sorts)) $sort = 'j.job_date';
 // Process stage mapping (Includes both PAG and TS processes)
 $processStageMap = [
     'CE' => ['CE', 'LE'],
+    'COMBINED+CE' => ['CE', 'LE'],
     'PAG' => ['PAG', 'QC'],
     'TS' => ['PAG', 'QC'],
     'CE+PAG' => ['CE', 'LE', 'PAG', 'QC'],
@@ -246,6 +247,10 @@ while ($row = $res->fetch_assoc()) {
 
     if (strpos($pname, 'CE') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [1,4,5,37]);
+        $comb_res = $mysqli->query("SELECT job_id FROM job_master WHERE UPPER(REPLACE(job_name, ' ', '')) = 'COMBINED+CE' LIMIT 1");
+        if ($comb_res && ($comb_row = $comb_res->fetch_assoc())) {
+            $allowed_process_ids[] = (int)$comb_row['job_id'];
+        }
     }
     if (strpos($pname, 'PAG') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [2,4,5]);
@@ -284,9 +289,9 @@ $qc_crx_path_expr = $has_qc_crx
     : "NULL";
 
 $where[] = "(
-    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML') AND (le.status_button = 'Moved' OR le.status IN ('Completed', 'Done', 'LE & LE-QC Done')))
+    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML', 'COMBINED+CE') AND (le.status_button = 'Moved' OR le.status IN ('Completed', 'Done', 'LE & LE-QC Done')))
     OR (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS') AND $qc_crx_moved_cond)
-    OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS'))
+    OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'COMBINED+CE', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS'))
 )";
 
 // Fetch distinct client names visible on this page for the Client filter dropdown
@@ -516,9 +521,9 @@ if ($results->num_rows > 0) {
             $status_field = strtolower($stage) . '_status';
             $stage_status = $row[$status_field] ?? 'Need to Assign';
             
-            // For CE process, LE stage is ONLY considered completed if status_button is 'Moved'
+            // For CE / Combined + CE process, LE stage is ONLY considered completed if status_button is 'Moved'
             $stage_is_done = isStageDone($stage_status);
-            if ($stage === 'LE' && $normalized_process === 'CE' && ($row['le_status_button'] ?? '') !== 'Moved') {
+            if ($stage === 'LE' && in_array($normalized_process, ['CE', 'COMBINED+CE'], true) && ($row['le_status_button'] ?? '') !== 'Moved') {
                 $stage_is_done = false;
             }
             

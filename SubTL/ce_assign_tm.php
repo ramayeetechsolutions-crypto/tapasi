@@ -690,11 +690,12 @@ $res_ce_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em
                                 FROM employee_master em 
                                 WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                   AND em.status = 'Active' 
-                                  AND em.employee_username != 'TPS026'
-                                  AND (
-                                      FIND_IN_SET('1', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))
-                                      OR FIND_IN_SET('11', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))
-                                      OR FIND_IN_SET('12', REPLACE(REPLACE(em.process, ', ', ','), ' ,', ','))
+AND (
+                                      EXISTS (
+                                          SELECT 1 FROM process_master pm
+                                          WHERE pm.process_name IN ('CE', 'Front Matter-CE', 'Content-CE', 'Equation-CE', 'Table-CE', 'Image-CE', 'Reference-CE', 'FQA-CE', 'CE-REF')
+                                            AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
+                                      )
                                   )
                                 ORDER BY em.employee_name ASC");
 if ($res_ce_filter) {
@@ -805,6 +806,8 @@ $search = isset($_GET['search']) ? trim($_GET['search']) : '';
 $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
 $content_tm_filter = isset($_GET['content_tm']) ? trim($_GET['content_tm']) : '';
 $images_tm_filter = isset($_GET['images_tm']) ? trim($_GET['images_tm']) : '';
+$from_date = isset($_GET['from_date']) ? trim($_GET['from_date']) : '';
+$to_date = isset($_GET['to_date']) ? trim($_GET['to_date']) : '';
 $sort = isset($_GET['sort']) ? trim($_GET['sort']) : 'ce.created_at';
 $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC';
 
@@ -842,6 +845,18 @@ if (!empty($content_tm_filter)) {
 if (!empty($images_tm_filter)) {
     $where_conditions[] = "ce.assigned_to_img = ?";
     $params[] = $images_tm_filter;
+    $types .= 's';
+}
+
+if (!empty($from_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, ce.created_at)) >= ?";
+    $params[] = $from_date;
+    $types .= 's';
+}
+
+if (!empty($to_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, ce.created_at)) <= ?";
+    $params[] = $to_date;
     $types .= 's';
 }
 
@@ -1650,20 +1665,27 @@ renderUqAssignAssets();
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="ce.created_at" <?= $sort == 'ce.created_at' ? 'selected' : '' ?>>Created Date</option>
-                        <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
-                        <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
-                    </select>
+                    <label class="form-label small">From Date</label>
+                    <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <!-- <div class="col-md-1">
-                    <label class="form-label small">Dir</label>
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>Desc</option>
-                        <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
-                    </select>
-                </div> -->
+                <div class="col-md-2">
+                    <label class="form-label small">To Date</label>
+                    <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Sort By</label>
+                    <div class="d-flex gap-1">
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="ce.created_at" <?= $sort == 'ce.created_at' ? 'selected' : '' ?>>Created Date</option>
+                            <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
+                            <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
+                        </select>
+                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                            <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>DESC</option>
+                            <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>ASC</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="col-12 mt-2">
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="fas fa-filter me-1"></i> Apply Filters
@@ -1927,6 +1949,8 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Rework TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $rework_comp_dm,
+                                            'allow_self_assign' => true,
+                                            'show_all_members'  => true,
                                         ]) ?>
                                     </td>
 

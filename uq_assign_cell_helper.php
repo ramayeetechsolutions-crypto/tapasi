@@ -604,7 +604,7 @@ if (!function_exists('renderUqAssignCellInner')) {
                             $u = trim((string)($tm['employee_username'] ?? ''));
                             $n = trim((string)($tm['employee_name'] ?? $u));
                             if ($u === '') continue;
-                            if (!$is_tl_or_subtl && $u !== $current_username) continue;
+                            if (!$is_tl_or_subtl && !$show_all_members && $u !== $current_username) continue;
                         ?>
                             <option value="<?= $h($u) ?>" data-name="<?= $h($n) ?>" style="background-color:#ffffff !important;color:#000000 !important;"><?= $h($n) ?> (<?= $h($u) ?>)</option>
                         <?php endforeach; ?>

@@ -937,10 +937,10 @@ for ($w = 1; $w <= 53; $w++) {
     </div>
 
     <!-- Main 2-Column Layout -->
-    <div class="row g-3">
+    <div class="row g-3 align-items-start">
         <!-- Left: Daily & Weekly Production Table -->
         <div class="col-lg-8">
-            <div class="card tat-panel-card">
+            <div class="card tat-panel-card" id="leftProdCard">
                 <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <ul class="nav nav-pills nav-pills-sm" id="prodTabs" role="tablist">
                         <li class="nav-item" role="presentation">
@@ -955,7 +955,7 @@ for ($w = 1; $w <= 53; $w++) {
                     <div class="tab-content">
                         <!-- Daily View -->
                         <div class="tab-pane fade show active" id="dailyPane">
-                            <div style="overflow-x: hidden;">
+                            <div id="dailyScrollWrap" style="max-height: 760px; overflow-y: auto; overflow-x: hidden;">
                                 <table id="summaryProdTable" class="table table-bordered table-hover summary-table sticky-col-table mb-0 w-100">
                                     <thead class="sticky-top bg-light">
                                         <tr>
@@ -1128,7 +1128,7 @@ for ($w = 1; $w <= 53; $w++) {
         </div>
 
         <!-- Right: Client TAT, Individual TAT, Resources Required -->
-        <div class="col-lg-4 d-flex flex-column gap-3">
+        <div class="col-lg-4 d-flex flex-column gap-3" id="rightTatCol">
             <!-- Client TAT Report -->
             <div class="card tat-panel-card">
                 <div class="card-header bg-white fw-bold">
@@ -1222,6 +1222,24 @@ for ($w = 1; $w <= 53; $w++) {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const PERIOD_KEY = <?= json_encode($period_key) ?>;
+
+function syncDailyHeightToTat() {
+    const rightCol = document.getElementById('rightTatCol');
+    const leftCard = document.getElementById('leftProdCard');
+    const dailyWrap = document.getElementById('dailyScrollWrap');
+    if (!rightCol || !leftCard || !dailyWrap) return;
+    if (window.innerWidth < 992) {
+        dailyWrap.style.maxHeight = '600px';
+        return;
+    }
+    const header = leftCard.querySelector('.card-header');
+    const headerH = header ? header.offsetHeight : 0;
+    const targetH = Math.max(400, rightCol.offsetHeight - headerH - 2);
+    dailyWrap.style.maxHeight = targetH + 'px';
+}
+window.addEventListener('load', syncDailyHeightToTat);
+window.addEventListener('resize', syncDailyHeightToTat);
+document.addEventListener('DOMContentLoaded', syncDailyHeightToTat);
 
 function updateOverallTargetCard(val) {
     const num = Math.max(0, parseInt(val || '0', 10) || 0);

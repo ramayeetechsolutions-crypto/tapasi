@@ -250,7 +250,15 @@ if ($is_uq_team) {
     $res = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
                            FROM employee_master em 
                            WHERE em.status = 'Active' 
-                             AND em.employee_username IN ('TPS026', 'TPS047', 'TPS063', 'TPSC50') 
+                             AND (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran')
+                             AND (
+                                 EXISTS (
+                                     SELECT 1 FROM process_master pm
+                                     WHERE pm.process_name IN ('AP', 'AP_CRX')
+                                       AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
+                                 )
+                                 OR em.department = 'AP'
+                             )
                            ORDER BY em.employee_name");
     if ($res) {
         while ($tm = $res->fetch_assoc()) {
@@ -530,6 +538,9 @@ $process_filter      = trim($_GET['process'] ?? '');
 $process_tm          = trim($_GET['process_tm'] ?? '');
 $supplements_tm      = trim($_GET['supplements_tm'] ?? '');
 $sort                = trim($_GET['sort'] ?? 'id');
+$dir                 = (isset($_GET['dir']) && strtoupper($_GET['dir']) === 'ASC') ? 'ASC' : 'DESC';
+$from_date           = trim($_GET['from_date'] ?? '');
+$to_date             = trim($_GET['to_date'] ?? '');
 
 // Hide completed rows from assign page
 $where = ["(status != 'Completed' OR status IS NULL)"];
@@ -580,15 +591,27 @@ if (!empty($supplements_tm)) {
     $types .= 's';
 }
 
+if ($from_date !== '') {
+    $where[] = "DATE(COALESCE(date, created_at)) >= ?";
+    $params[] = $from_date;
+    $types .= 's';
+}
+
+if ($to_date !== '') {
+    $where[] = "DATE(COALESCE(date, created_at)) <= ?";
+    $params[] = $to_date;
+    $types .= 's';
+}
+
 $where_sql = implode(' AND ', $where);
 
 $allowed_sorts = [
-    'id'            => 'id DESC',
-    'date'          => 'date DESC',
-    'dispatch_date' => 'dispatch_date DESC',
-    'client'        => 'client ASC'
+    'id'            => "id $dir",
+    'date'          => "date $dir",
+    'dispatch_date' => "dispatch_date $dir",
+    'client'        => "client $dir"
 ];
-$order_sql = "ORDER BY " . ($allowed_sorts[$sort] ?? 'id DESC');
+$order_sql = "ORDER BY " . ($allowed_sorts[$sort] ?? "id $dir");
 
 $stmt_list = $mysqli->prepare("SELECT *, (SELECT word_count FROM jobs WHERE jobs.job_id = ap_assign.job_id) as article_count FROM ap_assign WHERE $where_sql $order_sql");
 if (!empty($params)) {
@@ -860,13 +883,27 @@ renderUqAssignAssets();
                     </select>
                 </div>
                 <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">From Date</label>
+                    <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">To Date</label>
+                    <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
                     <label class="form-label small fw-semibold text-muted mb-1">Sort By</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="id" <?= ($sort === 'id') ? 'selected' : '' ?>>Created Date</option>
-                        <option value="date" <?= ($sort === 'date') ? 'selected' : '' ?>>Date</option>
-                        <option value="dispatch_date" <?= ($sort === 'dispatch_date') ? 'selected' : '' ?>>Dispatch Date</option>
-                        <option value="client" <?= ($sort === 'client') ? 'selected' : '' ?>>Client</option>
-                    </select>
+                    <div class="d-flex gap-1">
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="id" <?= ($sort === 'id') ? 'selected' : '' ?>>Created Date</option>
+                            <option value="date" <?= ($sort === 'date') ? 'selected' : '' ?>>Date</option>
+                            <option value="dispatch_date" <?= ($sort === 'dispatch_date') ? 'selected' : '' ?>>Dispatch Date</option>
+                            <option value="client" <?= ($sort === 'client') ? 'selected' : '' ?>>Client</option>
+                        </select>
+                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                            <option value="DESC" <?= ($dir === 'DESC') ? 'selected' : '' ?>>DESC</option>
+                            <option value="ASC" <?= ($dir === 'ASC') ? 'selected' : '' ?>>ASC</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="col-md-auto d-flex gap-2">
                     <button type="submit" class="btn btn-primary btn-sm">

@@ -639,6 +639,11 @@ require 'header.php';
                     <div class="section-title">Process Assignment</div>
                     <div class="row">
                         <?php
+                        // Ensure TEMPLATE process exists in process_master
+                        $chk_tpl = $mysqli->query("SELECT 1 FROM process_master WHERE UPPER(TRIM(process_name)) = 'TEMPLATE' LIMIT 1");
+                        if ($chk_tpl && $chk_tpl->num_rows === 0) {
+                            $mysqli->query("INSERT INTO process_master (process_name, status) VALUES ('TEMPLATE', 'Active')");
+                        }
                         // Fetch all processes
                         $processes = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status='Active' ORDER BY process_id");
                         $saved = [];
@@ -652,7 +657,7 @@ require 'header.php';
                             $name = $row['process_name'];
                             if ($name === "CE" || str_ends_with($name, "-CE") || $name === "LE" || $name === "Sub TL") {
                                 $ce[] = $row;
-                            } elseif ($name === "PAG" || str_ends_with($name, "-PAG") || $name === "QC") {
+                            } elseif ($name === "PAG" || str_ends_with($name, "-PAG") || $name === "QC" || strcasecmp($name, "TEMPLATE") === 0) {
                                 $pag[] = $row;
                             } else {
                                 $others[] = $row;

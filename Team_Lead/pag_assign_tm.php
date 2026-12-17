@@ -66,7 +66,12 @@ if (empty($_SESSION['pag_schema_checked_v1']) && $_SERVER['REQUEST_METHOD'] !== 
         'assigned_to_table_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
         'table_fqa_start_time' => "TIME NULL DEFAULT NULL",
         'table_fqa_end_time' => "TIME NULL DEFAULT NULL",
-        'wp_count' => "VARCHAR(50) NULL DEFAULT '0'",
+        'wp_count' => "VARCHAR(50) NULL DEFAULT '1'",
+        'template_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
+        'assigned_to_template' => "VARCHAR(100) NULL DEFAULT NULL",
+        'template_start_time' => "TIME NULL DEFAULT NULL",
+        'template_end_time' => "TIME NULL DEFAULT NULL",
+        'template_count' => "VARCHAR(50) NULL DEFAULT '0'",
         'ts_fqa_status' => "VARCHAR(100) DEFAULT 'Need to Assign'",
         'assigned_to_ts_fqa' => "VARCHAR(100) NULL DEFAULT NULL",
         'ts_fqa_start_time' => "TIME NULL DEFAULT NULL",
@@ -178,6 +183,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $col = 'word_status';
         $col_start = 'img_start_time';
         $col_end = 'img_end_time';
+    } elseif ($target_type === 'template') {
+        $col = 'template_status';
+        $col_start = 'template_start_time';
+        $col_end = 'template_end_time';
     } elseif ($target_type === 'ts_fqa') {
         $col = 'ts_fqa_status';
         $col_start = 'ts_fqa_start_time';
@@ -258,7 +267,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['eq', 'images', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
+    $allowed_fields = ['eq', 'images', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'template_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
     if (in_array($field, $allowed_fields)) {
         if (($field === 'assigned_to_table' || $field === 'assigned_to_ts_fqa' || $field === 'assigned_to_table_fqa') && !$is_tl_or_subtl && $val !== '') {
             $chk_stmt = $mysqli->prepare("SELECT $field FROM pag WHERE id = ?");
@@ -369,7 +378,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         
         // Permission check: Executives can only self-assign to unassigned jobs. Only SubTL/TL can assign others or reassign.
         if (!$is_tl_or_subtl) {
-            $chk_stmt = $mysqli->prepare("SELECT assigned_to_pag, assigned_to_img, assigned_to_ts_fqa FROM pag WHERE id = ?");
+            $chk_stmt = $mysqli->prepare("SELECT assigned_to_pag, assigned_to_img, assigned_to_ts_fqa, assigned_to_template FROM pag WHERE id = ?");
             $chk_stmt->bind_param("i", $pag_id);
             $chk_stmt->execute();
             $chk_res = $chk_stmt->get_result()->fetch_assoc();
@@ -378,6 +387,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $existing_assigned = '';
             if ($type === 'pag') $existing_assigned = $chk_res['assigned_to_pag'] ?? '';
             elseif ($type === 'ts_fqa') $existing_assigned = $chk_res['assigned_to_ts_fqa'] ?? '';
+            elseif ($type === 'template') $existing_assigned = $chk_res['assigned_to_template'] ?? '';
             else $existing_assigned = $chk_res['assigned_to_img'] ?? '';
             
             if (!empty($existing_assigned)) {
@@ -400,6 +410,11 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $status_col = 'ts_fqa_status';
             $col_start = 'ts_fqa_start_time';
             $col_end = 'ts_fqa_end_time';
+        } elseif ($type == 'template') {
+            $field = 'assigned_to_template';
+            $status_col = 'template_status';
+            $col_start = 'template_start_time';
+            $col_end = 'template_end_time';
         } else {
             $field = 'assigned_to_img';
             $status_col = 'word_status';
@@ -451,16 +466,15 @@ $res_ts_filter = $mysqli->query("SELECT em.employee_id, em.employee_username, em
                                 WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran') 
                                   AND em.status = 'Active' 
                                   AND (
-                                      FIND_IN_SET('3', em.process) 
-                                      OR FIND_IN_SET('20', em.process) 
-                                      OR FIND_IN_SET('68', em.process) 
-                                      OR FIND_IN_SET('67', em.process) 
-                                      OR FIND_IN_SET('9', em.process) 
-                                      OR em.process = 'TS' 
+                                      EXISTS (
+                                          SELECT 1 FROM process_master pm
+                                          WHERE pm.process_name IN ('TS', 'QC', 'PRE-PAG', 'TAB/IMG', 'PAG', 'TEMPLATE', 'Table-CE', 'Paginator-TS', 'Word Process-TS', 'Table-TS', 'Image-TS', 'AP_CRX')
+                                            AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
+                                      )
+                                      OR em.process = 'TS'
                                       OR em.team_id = 5
                                   ) 
-                                  AND em.employee_username != 'TPS026' 
-                                ORDER BY em.employee_name ASC");
+ORDER BY em.employee_name ASC");
 if ($res_ts_filter) {
     while ($ts_row = $res_ts_filter->fetch_assoc()) {
         $ts_filter_tms[] = $ts_row;
@@ -473,6 +487,8 @@ $status_filter = isset($_GET['status']) ? trim($_GET['status']) : '';
 $employee_filter = isset($_GET['employee']) ? trim($_GET['employee']) : '';
 $pag_tm_filter = isset($_GET['pag_tm']) ? trim($_GET['pag_tm']) : '';
 $images_tm_filter = isset($_GET['images_tm']) ? trim($_GET['images_tm']) : '';
+$from_date = isset($_GET['from_date']) ? trim($_GET['from_date']) : '';
+$to_date = isset($_GET['to_date']) ? trim($_GET['to_date']) : '';
 $sort = isset($_GET['sort']) ? trim($_GET['sort']) : 'pag.created_at';
 $dir = isset($_GET['dir']) && strtoupper($_GET['dir']) == 'ASC' ? 'ASC' : 'DESC';
 
@@ -539,6 +555,18 @@ if (!empty($employee_filter)) {
         $params[] = $employee_filter;
     }
     $types .= 'sssss';
+}
+
+if (!empty($from_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, pag.created_at)) >= ?";
+    $params[] = $from_date;
+    $types .= 's';
+}
+
+if (!empty($to_date)) {
+    $where_conditions[] = "DATE(COALESCE(j.job_date, pag.created_at)) <= ?";
+    $params[] = $to_date;
+    $types .= 's';
 }
 
 $where_sql = implode(' AND ', $where_conditions);
@@ -1097,21 +1125,28 @@ renderUqAssignAssets();
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="pag.created_at" <?= $sort == 'pag.created_at' ? 'selected' : '' ?>>Created Date</option>
-                        <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
-                        <option value="pag.status" <?= $sort == 'pag.status' ? 'selected' : '' ?>>Status</option>
-                        <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
-                    </select>
+                    <label class="form-label small">From Date</label>
+                    <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <!-- <div class="col-md-1">
-                    <label class="form-label small">Dir</label>
-                    <select name="dir" class="form-select form-select-sm">
-                        <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>Desc</option>
-                        <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
-                    </select>
-                </div> -->
+                <div class="col-md-2">
+                    <label class="form-label small">To Date</label>
+                    <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Sort By</label>
+                    <div class="d-flex gap-1">
+                        <select name="sort" class="form-select form-select-sm">
+                            <option value="pag.created_at" <?= $sort == 'pag.created_at' ? 'selected' : '' ?>>Created Date</option>
+                            <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
+                            <option value="pag.status" <?= $sort == 'pag.status' ? 'selected' : '' ?>>Status</option>
+                            <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
+                        </select>
+                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                            <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>DESC</option>
+                            <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>ASC</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="col-12 mt-2">
                     <button type="submit" class="btn btn-primary btn-sm">
                         <i class="fas fa-filter me-1"></i> Apply Filters
@@ -1145,6 +1180,7 @@ renderUqAssignAssets();
                             <th>FQA Status</th>
                             <th>LE Status</th>
                             <th style="width: 140px; min-width: 140px;">Word process</th>
+                            <th style="width: 140px; min-width: 140px;">Template</th>
                             <th style="width: 140px; min-width: 140px;">TS</th>
                             <th style="width: 140px; min-width: 140px;">TS_FQA</th>
                             <th>NOTE</th>
@@ -1350,7 +1386,7 @@ renderUqAssignAssets();
                                     ?>
                                     <td class="assignment-cell uq-assign-cell <?= $word_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_word, $word_curr_status) ?>" data-stage="word" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
                                         <div class="mb-1">
-                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['wp_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'wp_count', this.value)">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100 bg-light" style="height: 22px; font-size: 11px; cursor: not-allowed;" value="1" readonly tabindex="-1">
                                         </div>
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $assigned_word,
@@ -1364,6 +1400,36 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-Complete')",
                                             'placeholder'      => 'Select Word TM',
                                             'completed_clean'  => true,
+                                        ]) ?>
+                                    </td>
+
+                                    <!-- Template Column -->
+                                    <?php
+                                        $assigned_template = trim($row['assigned_to_template'] ?? '');
+                                        $tpl_stat = $row['template_status'] ?? 'Need to Assign';
+                                        $tpl_done = ($tpl_stat === 'Completed');
+                                        $tpl_inprogress = (!$tpl_done && ($tpl_stat === 'In Progress'));
+                                        $tpl_curr_status = $tpl_done ? 'Completed' : ($tpl_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $tpl_state_cls = getUqAssignCellStateClass($assigned_template, $tpl_curr_status);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $tpl_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_template, $tpl_curr_status) ?>" data-stage="template" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                        <div class="mb-1">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['template_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'template_count', this.value)">
+                                        </div>
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $assigned_template,
+                                            'status'           => $tpl_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $ts_filter_tms,
+                                            'select_class'     => 'assign-select template-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'template', this)",
+                                            'ip_onchange'      => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'template', 'In Progress')",
+                                            'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'template', 'Completed')",
+                                            'placeholder'      => 'Select Template TM',
+                                            'completed_clean'  => true,
+                                            'allow_self_assign' => true,
+                                            'show_all_members'  => true,
                                         ]) ?>
                                     </td>
 
@@ -1897,7 +1963,7 @@ renderUqAssignAssets();
             
             const selectedOption = selectElement.options[selectElement.selectedIndex];
             const tmName = selectedOption.getAttribute('data-name') || selectedValue;
-            const typeLabel = type === 'pag' ? 'TS' : (type === 'ts_fqa' ? 'TS_FQA' : 'Word Process');
+            const typeLabel = type === 'pag' ? 'TS' : (type === 'ts_fqa' ? 'TS_FQA' : (type === 'template' ? 'Template' : 'Word Process'));
             
             showLoading();
             selectElement.disabled = true;

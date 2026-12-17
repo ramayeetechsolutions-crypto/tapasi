@@ -1061,7 +1061,7 @@ if (!function_exists('h')) {
         $required_processes = [
             'CE', 'LE', 'Front Matter-CE', 'Content-CE', 'Equation-CE', 'Table-CE', 
             'Image-CE', 'Reference-CE', 'FQA-CE', 'Sub TL', 
-            'QC', 'AP', 'TAB/IMG', 'PRE-PAG', 'AP_CRX', 'CE-REF', 'PAG'
+            'QC', 'AP', 'TAB/IMG', 'PRE-PAG', 'AP_CRX', 'CE-REF', 'PAG', 'TEMPLATE'
         ];
         
         $proc_db_res = $mysqli->query("SELECT process_id, process_name FROM process_master");
