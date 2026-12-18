@@ -69,6 +69,10 @@ $img_cols = [
     'img_member_status'     => "VARCHAR(50) DEFAULT 'Need to Assign' AFTER img_member",
     'img_member_start_time' => "TIME DEFAULT NULL AFTER img_member_status",
     'img_member_end_time'   => "TIME DEFAULT NULL AFTER img_member_start_time",
+    'img_member_2'            => "VARCHAR(100) DEFAULT NULL AFTER img_member_end_time",
+    'img_member_status_2'     => "VARCHAR(50) DEFAULT 'Need to Assign' AFTER img_member_2",
+    'img_member_start_time_2' => "TIME DEFAULT NULL AFTER img_member_status_2",
+    'img_member_end_time_2'   => "TIME DEFAULT NULL AFTER img_member_start_time_2",
 ];
 foreach ($img_cols as $col_name => $col_def) {
     $chk_col = $mysqli->query("SHOW COLUMNS FROM ap_assign LIKE '$col_name'");
@@ -336,6 +340,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
         $col_status = 'supplements_status_2';
         $col_start  = 'supplements_start_time_2';
         $col_end    = 'supplements_end_time_2';
+    } elseif ($stage === 'img_member_2') {
+        $col_status = 'img_member_status_2';
+        $col_start  = 'img_member_start_time_2';
+        $col_end    = 'img_member_end_time_2';
     } elseif ($stage === 'img_member') {
         $chk_img_stmt = $mysqli->prepare("SELECT img_member FROM ap_assign WHERE id = ?");
         $chk_img_stmt->bind_param("i", $id);
@@ -386,6 +394,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'inline_edit') {
         'supplements', 'supplements_start_time', 'supplements_end_time',
         'supplements_start_time_2', 'supplements_end_time_2',
         'img_member_start_time', 'img_member_end_time',
+        'img_member_start_time_2', 'img_member_end_time_2',
         'note', 'path', 'status', 'remarks',
         'start_time', 'end_time', 'total_hrs', 'dispatch_date', 'tat'
     ];
@@ -459,6 +468,9 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
     } elseif ($type === 'supplements_2') {
         $col_member = 'supplements_member_2';
         $col_status = 'supplements_status_2';
+    } elseif ($type === 'img_member_2') {
+        $col_member = 'img_member_2';
+        $col_status = 'img_member_status_2';
     } elseif ($type === 'img_member') {
         $col_member = 'img_member';
         $col_status = 'img_member_status';
@@ -482,8 +494,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
     }
 
     if ($assigned_to === '' || $assigned_to === '__UNASSIGN__') {
-        $col_start = ($type === 'process') ? 'process_start_time' : (($type === 'supplements_2') ? 'supplements_start_time_2' : (($type === 'img_member') ? 'img_member_start_time' : 'supplements_start_time'));
-        $col_end   = ($type === 'process') ? 'process_end_time'   : (($type === 'supplements_2') ? 'supplements_end_time_2'   : (($type === 'img_member') ? 'img_member_end_time'   : 'supplements_end_time'));
+        $col_start = ($type === 'process') ? 'process_start_time' : (($type === 'supplements_2') ? 'supplements_start_time_2' : (($type === 'img_member') ? 'img_member_start_time' : (($type === 'img_member_2') ? 'img_member_start_time_2' : 'supplements_start_time')));
+        $col_end   = ($type === 'process') ? 'process_end_time'   : (($type === 'supplements_2') ? 'supplements_end_time_2'   : (($type === 'img_member') ? 'img_member_end_time'   : (($type === 'img_member_2') ? 'img_member_end_time_2'   : 'supplements_end_time')));
         $stmt = $mysqli->prepare("UPDATE ap_assign SET `$col_member` = NULL, `$col_status` = 'Need to Assign', `$col_start` = NULL, `$col_end` = NULL, last_updated = NOW() WHERE id = ?");
         $stmt->bind_param("i", $id);
     } else {
@@ -569,9 +581,9 @@ if ($mail_subject_filter !== '') {
 }
 
 if (!empty($status_filter)) {
-    $where[] = "(status = ? OR process_status = ? OR supplements_status = ? OR img_member_status = ?)";
-    $params[] = $status_filter; $params[] = $status_filter; $params[] = $status_filter; $params[] = $status_filter;
-    $types .= 'ssss';
+    $where[] = "(status = ? OR process_status = ? OR supplements_status = ? OR img_member_status = ? OR img_member_status_2 = ?)";
+    $params[] = $status_filter; $params[] = $status_filter; $params[] = $status_filter; $params[] = $status_filter; $params[] = $status_filter;
+    $types .= 'sssss';
 }
 
 if (!empty($process_filter)) {
@@ -938,6 +950,7 @@ renderUqAssignAssets();
                             <th>Article Count</th>
                             <th>Supplements</th>
                             <th style="min-width: 170px;">IMG Members</th>
+                            <th style="min-width: 170px;">IMG Member 2 (AP)</th>
                             <th style="min-width: 170px;">Suppl. Member 1</th>
                             <th style="min-width: 170px;">Suppl. Member 2</th>
                             <th>Note</th>
@@ -1074,6 +1087,29 @@ renderUqAssignAssets();
                                             'completed_clean'            => true,
                                             'allow_self_assign'          => true,
                                             'only_assigned_can_complete' => true,
+                                        ]) ?>
+                                    </td>
+
+                                    <!-- 7c. IMG Member 2 - AP Team (Assign Cell) -->
+                                    <?php 
+                                        $img2_m = trim($row['img_member_2'] ?? '');
+                                        $img2_st = $row['img_member_status_2'] ?? 'Need to Assign';
+                                        $img2_state_cls = getUqAssignCellStateClass($img2_m, $img2_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $img2_state_cls ?>" data-stage="img_member_2" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $img2_m,
+                                            'status'           => $img2_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select img-member-2-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'img_member_2', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member_2', 'In Progress')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member_2', 'Completed')",
+                                            'placeholder'                => 'Select AP TM',
+                                            'completed_clean'            => true,
+                                            'allow_self_assign'          => true,
                                         ]) ?>
                                     </td>
 
@@ -1223,7 +1259,7 @@ renderUqAssignAssets();
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="20" class="text-center py-4 text-muted">
+                                <td colspan="21" class="text-center py-4 text-muted">
                                     <i class="fas fa-layer-group fa-2x mb-2 d-block"></i>
                                     No AP entries found. Click "Add AP Job" to create your first entry.
                                 </td>
