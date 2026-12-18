@@ -761,7 +761,7 @@ if (!empty($user_employee_name)) {
                 if ($target > 0) {
                     $production_points = round($production / ($target / 100), 2);
                 } else {
-                    $production_points = round($production, 2);
+                    $production_points = 0.0;
                 }
 
                 // Extra Points (editable multiplier in Main Box, default 1) & Total Points = Points * Extra Points

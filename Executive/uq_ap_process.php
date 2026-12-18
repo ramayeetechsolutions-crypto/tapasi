@@ -1003,6 +1003,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'process', 'Completed')",
                                             'placeholder'      => 'Select Process TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1078,6 +1079,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements', 'Completed')",
                                             'placeholder'      => 'Select Suppl. TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1100,6 +1102,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements_2', 'Completed')",
                                             'placeholder'      => 'Select Suppl. TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 

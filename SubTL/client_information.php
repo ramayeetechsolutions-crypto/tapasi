@@ -168,7 +168,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Filters
 $search_inst = trim($_GET['q_inst'] ?? '');
 $filter_ci_client = trim($_GET['ci_client'] ?? '');
-if (isset($_GET['ci_client'])) {
+$filter_ci_dept = trim($_GET['ci_dept'] ?? '');
+if (isset($_GET['ci_client']) || isset($_GET['ci_dept'])) {
     $active_tab = '#tabClientInfo';
 }
 
@@ -198,15 +199,29 @@ if ($cl_res) {
 
 // Fetch Client Information entries
 $ci_rows = [];
+$ci_where = [];
+$ci_types = '';
+$ci_params = [];
 if ($filter_ci_client !== '') {
-    $st2 = $mysqli->prepare("SELECT * FROM client_info_entries WHERE client_name = ? ORDER BY received_date DESC, id DESC");
-    $st2->bind_param("s", $filter_ci_client);
+    $ci_where[] = 'client_name = ?';
+    $ci_types .= 's';
+    $ci_params[] = $filter_ci_client;
+}
+if ($filter_ci_dept !== '') {
+    $ci_where[] = 'department = ?';
+    $ci_types .= 's';
+    $ci_params[] = $filter_ci_dept;
+}
+$ci_sql = 'SELECT * FROM client_info_entries' . (!empty($ci_where) ? ' WHERE ' . implode(' AND ', $ci_where) : '') . ' ORDER BY received_date DESC, id DESC';
+if (!empty($ci_params)) {
+    $st2 = $mysqli->prepare($ci_sql);
+    $st2->bind_param($ci_types, ...$ci_params);
     $st2->execute();
     $res_ci = $st2->get_result();
     while ($r = $res_ci->fetch_assoc()) $ci_rows[] = $r;
     $st2->close();
 } else {
-    $res_ci = $mysqli->query("SELECT * FROM client_info_entries ORDER BY received_date DESC, id DESC");
+    $res_ci = $mysqli->query($ci_sql);
     if ($res_ci) {
         while ($r = $res_ci->fetch_assoc()) $ci_rows[] = $r;
     }
@@ -251,7 +266,7 @@ require 'header.php';
     </style>
 </head>
 <body>
-<div class="container-fluid px-3 py-2">
+<div class="container-fluid px-4 py-3" style="max-width: 1400px; margin: 0 auto;">
     <div class="page-title-container">
         <h4><i class="fas fa-book-open me-2"></i>Client Information</h4>
     </div>
@@ -359,12 +374,21 @@ require 'header.php';
             <div class="card border-0 shadow-sm mb-3">
                 <div class="card-body py-2">
                     <form method="get" class="row g-2 align-items-end">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label small fw-bold text-muted mb-1">Filter: Client Name</label>
                             <select name="ci_client" class="form-select form-select-sm" onchange="this.form.submit()">
                                 <option value="">All Clients</option>
                                 <?php foreach ($clients_list as $cl): ?>
                                     <option value="<?= h($cl) ?>" <?= $filter_ci_client === $cl ? 'selected' : '' ?>><?= h($cl) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold text-muted mb-1">Filter: Department</label>
+                            <select name="ci_dept" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">All Departments</option>
+                                <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP'] as $d): ?>
+                                    <option value="<?= $d ?>" <?= $filter_ci_dept === $d ? 'selected' : '' ?>><?= $d ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -384,13 +408,13 @@ require 'header.php';
             <div class="card border-0 shadow-sm">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-bordered table-hover mb-0">
+                        <table class="table table-bordered table-hover mb-0" style="table-layout: fixed; width: 100%;">
                             <thead>
                                 <tr>
-                                    <th style="width: 140px;">Received Date</th>
-                                    <th style="width: 240px;">Client</th>
-                                    <th>Instruction</th>
-                                    <th style="width: 160px;">Department</th>
+                                    <th style="width: 12%;">Received Date</th>
+                                    <th style="width: 28%;">Client</th>
+                                    <th style="width: 45%;">Instruction</th>
+                                    <th style="width: 15%;">Department</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -400,7 +424,7 @@ require 'header.php';
                                     <tr>
                                         <td><?= h(date('d-m-Y', strtotime($cr['received_date']))) ?></td>
                                         <td class="fw-semibold text-primary"><?= h($cr['client_name']) ?></td>
-                                        <td><?= nl2br(h($cr['instruction'])) ?></td>
+                                        <td style="white-space: normal; word-break: break-word;"><?= nl2br(h($cr['instruction'])) ?></td>
                                         <td><span class="badge bg-secondary"><?= h($cr['department'] ?: '—') ?></span></td>
                                     </tr>
                                 <?php endforeach; endif; ?>
