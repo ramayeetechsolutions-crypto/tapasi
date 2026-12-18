@@ -151,6 +151,40 @@ if ($today_stmt) {
 
 // Total jobs count
 $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_count;
+
+// Safe helper to count rows from a table if it exists
+function saDashCountTable($mysqli, $table) {
+    $chk = @$mysqli->query("SHOW TABLES LIKE '" . $mysqli->real_escape_string($table) . "'");
+    if ($chk && $chk->num_rows > 0) {
+        $res = @$mysqli->query("SELECT COUNT(*) AS cnt FROM `$table`");
+        if ($res) {
+            $r = $res->fetch_assoc();
+            return (int)($r['cnt'] ?? 0);
+        }
+    }
+    return 0;
+}
+
+// WK Overview counts (CE, TS, AP, XML)
+$wk_ce_count  = saDashCountTable($mysqli, 'wk_cs');
+$wk_ts_count  = saDashCountTable($mysqli, 'wk_ts');
+$wk_ap_count  = saDashCountTable($mysqli, 'wk_ap');
+$wk_xml_count = saDashCountTable($mysqli, 'wk_xml');
+$wk_overview_total = $wk_ce_count + $wk_ts_count + $wk_ap_count + $wk_xml_count;
+
+// UQ Overview counts (CE, TS, AP, XML)
+$uq_ce_count  = saDashCountTable($mysqli, 'ce');
+$uq_ts_count  = saDashCountTable($mysqli, 'pag');
+$uq_ap_count  = saDashCountTable($mysqli, 'ap_assign');
+$uq_xml_count = saDashCountTable($mysqli, 'xml');
+if ($uq_xml_count === 0) {
+    $xml_job_res = @$mysqli->query("SELECT COUNT(*) AS cnt FROM jobs j JOIN job_master jm ON j.process_id = jm.job_id WHERE UPPER(jm.job_name) LIKE '%XML%'");
+    if ($xml_job_res) {
+        $xr = $xml_job_res->fetch_assoc();
+        $uq_xml_count = (int)($xr['cnt'] ?? 0);
+    }
+}
+$uq_overview_total = $uq_ce_count + $uq_ts_count + $uq_ap_count + $uq_xml_count;
 ?>
 
 <main class="main-content">
@@ -172,8 +206,39 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         </div>
     </div>
 
-    <!-- Quick Stats Row (5 Cards) -->
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+    <!-- Row 1: Client Overview (4 Cards) -->
+    <div class="dash-section-heading mb-2">
+        <i class="fas fa-users me-2 text-primary"></i>Client Overview
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
+        <div class="col">
+            <div class="stat-card stat-total-clients elevated">
+                <div class="stat-header">
+                    <i class="fas fa-users stat-icon"></i>
+                    <h6>Total Clients</h6>
+                </div>
+                <div class="stat-body">
+                    <h2><?= number_format($client_count) ?></h2>
+                    <div class="stat-trend">
+                        <span>All registered clients</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="stat-card stat-active-clients elevated">
+                <div class="stat-header">
+                    <i class="fas fa-user-check stat-icon"></i>
+                    <h6>Active Clients</h6>
+                </div>
+                <div class="stat-body">
+                    <h2><?= number_format($active_clients_count) ?></h2>
+                    <div class="stat-trend">
+                        <span><?= $client_count > 0 ? round(($active_clients_count / $client_count) * 100, 1) : 0 ?>% of clients</span>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div class="col">
             <div class="stat-card stat-passive elevated">
                 <div class="stat-header">
@@ -188,7 +253,27 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 </div>
             </div>
         </div>
-        
+        <div class="col">
+            <div class="stat-card stat-inactive-clients elevated">
+                <div class="stat-header">
+                    <i class="fas fa-user-times stat-icon"></i>
+                    <h6>Inactive Clients</h6>
+                </div>
+                <div class="stat-body">
+                    <h2><?= number_format($left_clients_count) ?></h2>
+                    <div class="stat-trend">
+                        <span><?= $client_count > 0 ? round(($left_clients_count / $client_count) * 100, 1) : 0 ?>% of clients</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: Job Overview (4 Cards) -->
+    <div class="dash-section-heading mb-2">
+        <i class="fas fa-briefcase me-2 text-primary"></i>Job Overview
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
         <div class="col">
             <div class="stat-card stat-total-jobs elevated">
                 <div class="stat-header">
@@ -203,37 +288,6 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 </div>
             </div>
         </div>
-        
-        <div class="col">
-            <div class="stat-card stat-pending elevated">
-                <div class="stat-header">
-                    <i class="fas fa-clock stat-icon"></i>
-                    <h6>Pending</h6>
-                </div>
-                <div class="stat-body">
-                    <h2><?= number_format($need_to_assign_count) ?></h2>
-                    <div class="stat-trend">
-                        <span><?= $total_jobs_count > 0 ? round(($need_to_assign_count / $total_jobs_count) * 100, 1) : 0 ?>% of total</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="col">
-            <div class="stat-card stat-completed elevated">
-                <div class="stat-header">
-                    <i class="fas fa-check-circle stat-icon"></i>
-                    <h6>Completed</h6>
-                </div>
-                <div class="stat-body">
-                    <h2><?= number_format($completed_count) ?></h2>
-                    <div class="stat-trend">
-                        <span><?= $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 100, 1) : 0 ?>% completion rate</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <div class="col">
             <div class="stat-card stat-today-jobs elevated">
                 <div class="stat-header">
@@ -248,9 +302,37 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 </div>
             </div>
         </div>
+        <div class="col">
+            <div class="stat-card stat-completed elevated">
+                <div class="stat-header">
+                    <i class="fas fa-check-circle stat-icon"></i>
+                    <h6>Completed</h6>
+                </div>
+                <div class="stat-body">
+                    <h2><?= number_format($completed_count) ?></h2>
+                    <div class="stat-trend">
+                        <span><?= $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 100, 1) : 0 ?>% completion rate</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="stat-card stat-pending elevated">
+                <div class="stat-header">
+                    <i class="fas fa-clock stat-icon"></i>
+                    <h6>Pending</h6>
+                </div>
+                <div class="stat-body">
+                    <h2><?= number_format($need_to_assign_count) ?></h2>
+                    <div class="stat-trend">
+                        <span><?= $total_jobs_count > 0 ? round(($need_to_assign_count / $total_jobs_count) * 100, 1) : 0 ?>% of total</span>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Team Overview Row (Below 5 Cards) -->
+    <!-- Team Overview Row (Below 8 Cards) -->
     <div class="row">
         <div class="col-12 mb-4">
             <div class="dashboard-card elevated">
@@ -287,206 +369,120 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         </div>
     </div>
 
-    <!-- Main Content Row -->
+    <!-- Row 4: WK Overview & UQ Overview (Original Clients Overview Card Style) -->
+    <?php
+        $wk_items = [
+            ['label' => 'CE',  'count' => $wk_ce_count,  'icon' => 'fas fa-user-edit',    'bg' => 'bg-primary', 'bar' => 'bg-primary', 'text' => 'text-primary', 'cls' => 'mini-stat-ce'],
+            ['label' => 'TS',  'count' => $wk_ts_count,  'icon' => 'fas fa-exchange-alt', 'bg' => 'bg-success', 'bar' => 'bg-success', 'text' => 'text-success', 'cls' => 'mini-stat-ts'],
+            ['label' => 'AP',  'count' => $wk_ap_count,  'icon' => 'fas fa-file-alt',     'bg' => 'bg-warning', 'bar' => 'bg-warning', 'text' => 'text-warning', 'cls' => 'mini-stat-ap'],
+            ['label' => 'XML', 'count' => $wk_xml_count, 'icon' => 'fas fa-code',         'bg' => 'bg-danger',  'bar' => 'bg-danger',  'text' => 'text-danger',  'cls' => 'mini-stat-xml'],
+        ];
+        $uq_items = [
+            ['label' => 'CE',  'count' => $uq_ce_count,  'icon' => 'fas fa-user-edit',    'bg' => 'bg-primary', 'bar' => 'bg-primary', 'text' => 'text-primary', 'cls' => 'mini-stat-ce'],
+            ['label' => 'TS',  'count' => $uq_ts_count,  'icon' => 'fas fa-exchange-alt', 'bg' => 'bg-success', 'bar' => 'bg-success', 'text' => 'text-success', 'cls' => 'mini-stat-ts'],
+            ['label' => 'AP',  'count' => $uq_ap_count,  'icon' => 'fas fa-file-alt',     'bg' => 'bg-warning', 'bar' => 'bg-warning', 'text' => 'text-warning', 'cls' => 'mini-stat-ap'],
+            ['label' => 'XML', 'count' => $uq_xml_count, 'icon' => 'fas fa-code',         'bg' => 'bg-danger',  'bar' => 'bg-danger',  'text' => 'text-danger',  'cls' => 'mini-stat-xml'],
+        ];
+    ?>
     <div class="row">
-        <!-- Clients Section -->
+        <!-- WK Overview -->
         <div class="col-lg-6 mb-4">
             <div class="dashboard-card elevated">
                 <div class="card-header">
-                    <h5><i class="fas fa-users me-2"></i>Clients Overview</h5>
-                    <span class="badge bg-primary"><?= $client_count ?> total</span>
+                    <h5><i class="fas fa-building me-2"></i>WK Overview</h5>
+                    <span class="badge bg-primary"><?= number_format($wk_overview_total) ?> total</span>
                 </div>
                 <div class="card-body">
                     <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <div class="mini-stat">
+                        <?php foreach ($wk_items as $idx => $item):
+                            $pct = $wk_overview_total > 0 ? round(($item['count'] / $wk_overview_total) * 100, 1) : 0;
+                        ?>
+                        <div class="col-md-6 <?= $idx < 2 ? 'mb-3' : '' ?>">
+                            <div class="mini-stat <?= $item['cls'] ?>">
                                 <div class="d-flex align-items-center">
-                                    <div class="mini-stat-icon bg-primary">
-                                        <i class="fas fa-users"></i>
+                                    <div class="mini-stat-icon <?= $item['bg'] ?>">
+                                        <i class="<?= $item['icon'] ?>"></i>
                                     </div>
                                     <div class="ms-3">
-                                        <h4><?= number_format($client_count) ?></h4>
-                                        <p class="text-muted mb-0 editable-term" id="term-total-clients" data-original="Total Clients">Total Clients</p>
-                                        <small class="text-primary">All Time</small>
+                                        <h4><?= number_format($item['count']) ?></h4>
+                                        <p class="text-muted mb-0"><?= $item['label'] ?></p>
+                                        <small class="<?= $item['text'] ?>"><?= $pct ?>%</small>
                                     </div>
                                 </div>
                             </div>
                         </div>
-
-                        <div class="col-md-6 mb-3">
-                            <div class="mini-stat">
-                                <div class="d-flex align-items-center">
-                                    <div class="mini-stat-icon bg-success">
-                                        <i class="fas fa-user-check"></i>
-                                    </div>
-                                    <div class="ms-3">
-                                        <h4><?= number_format($active_clients_count) ?></h4>
-                                        <p class="text-muted mb-0 editable-term" id="term-active-clients" data-original="Active Clients">Active Clients</p>
-                                        <small class="text-success">
-                                            <?= $client_count > 0 ? round(($active_clients_count / $client_count) * 100, 1) : 0 ?>%
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <div class="mini-stat">
-                                <div class="d-flex align-items-center">
-                                    <div class="mini-stat-icon bg-warning">
-                                        <i class="fas fa-user-clock"></i>
-                                    </div>
-                                    <div class="ms-3">
-                                        <h4><?= number_format($inactive_clients_count) ?></h4>
-                                        <p class="text-muted mb-0 editable-term" id="term-without-jobs" data-original="Without Jobs">Without Jobs</p>
-                                        <small class="text-warning">
-                                            <?= $client_count > 0 ? round(($inactive_clients_count / $client_count) * 100, 1) : 0 ?>%
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="col-md-6">
-                            <div class="mini-stat">
-                                <div class="d-flex align-items-center">
-                                    <div class="mini-stat-icon bg-danger">
-                                        <i class="fas fa-user-times"></i>
-                                    </div>
-                                    <div class="ms-3">
-                                        <h4><?= number_format($left_clients_count) ?></h4>
-                                        <p class="text-muted mb-0 editable-term" id="term-left-clients" data-original="Left Clients">Left Clients</p>
-                                        <small class="text-danger">
-                                            <?= $client_count > 0 ? round(($left_clients_count / $client_count) * 100, 1) : 0 ?>%
-                                        </small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <?php endforeach; ?>
                     </div>
-                    
-                    <!-- Client Distribution Chart -->
+
                     <div class="mt-4">
-                        <h6 class="section-subtitle">Client Distribution</h6>
+                        <h6 class="section-subtitle">WK Distribution</h6>
                         <div class="distribution-chart">
-                            <div class="distribution-item">
+                            <?php foreach ($wk_items as $idx => $item):
+                                $pct = $wk_overview_total > 0 ? round(($item['count'] / $wk_overview_total) * 100, 1) : 0;
+                            ?>
+                            <div class="distribution-item <?= $idx > 0 ? 'mt-3' : '' ?>">
                                 <div class="d-flex justify-content-between mb-1">
-                                    <span class="editable-term" id="chart-active-clients" data-original="Active Clients">Active Clients</span>
-                                    <span><?= $client_count > 0 ? round(($active_clients_count / $client_count) * 100, 1) : 0 ?>%</span>
+                                    <span><?= $item['label'] ?></span>
+                                    <span><?= $pct ?>%</span>
                                 </div>
                                 <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-success" style="width: <?= $client_count > 0 ? ($active_clients_count / $client_count) * 100 : 0 ?>%"></div>
+                                    <div class="progress-bar <?= $item['bar'] ?>" style="width: <?= $pct ?>%"></div>
                                 </div>
                             </div>
-                            
-                            <div class="distribution-item mt-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="editable-term" id="chart-without-jobs" data-original="Clients Without Jobs">Clients Without Jobs</span>
-                                    <span><?= $client_count > 0 ? round(($inactive_clients_count / $client_count) * 100, 1) : 0 ?>%</span>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-warning" style="width: <?= $client_count > 0 ? ($inactive_clients_count / $client_count) * 100 : 0 ?>%"></div>
-                                </div>
-                            </div>
-                            
-                            <div class="distribution-item mt-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="editable-term" id="chart-left-clients" data-original="Left Clients">Left Clients</span>
-                                    <span><?= $client_count > 0 ? round(($left_clients_count / $client_count) * 100, 1) : 0 ?>%</span>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-danger" style="width: <?= $client_count > 0 ? ($left_clients_count / $client_count) * 100 : 0 ?>%"></div>
-                                </div>
-                            </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Jobs Section -->
+        <!-- UQ Overview -->
         <div class="col-lg-6 mb-4">
             <div class="dashboard-card elevated">
                 <div class="card-header">
-                    <h5><i class="fas fa-tasks me-2"></i>Jobs Overview</h5>
-                    <span class="badge bg-primary"><?= $total_jobs_count ?> total</span>
+                    <h5><i class="fas fa-layer-group me-2"></i>UQ Overview</h5>
+                    <span class="badge bg-primary"><?= number_format($uq_overview_total) ?> total</span>
                 </div>
                 <div class="card-body">
-                    <!-- Job Status Cards -->
-                    <div class="row mb-4">
-                        <div class="col-4">
-                            <div class="job-status-card status-pending">
-                                <div class="status-icon">
-                                    <i class="fas fa-clock"></i>
-                                </div>
-                                <div class="status-info">
-                                    <h3><?= number_format($need_to_assign_count) ?></h3>
-                                    <p>To Assign</p>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="col-4">
-                            <div class="job-status-card status-progress">
-                                <div class="status-icon">
-                                    <i class="fas fa-spinner"></i>
-                                </div>
-                                <div class="status-info">
-                                    <h3><?= number_format($in_progress_count) ?></h3>
-                                    <p>In Progress</p>
+                    <div class="row">
+                        <?php foreach ($uq_items as $idx => $item):
+                            $pct = $uq_overview_total > 0 ? round(($item['count'] / $uq_overview_total) * 100, 1) : 0;
+                        ?>
+                        <div class="col-md-6 <?= $idx < 2 ? 'mb-3' : '' ?>">
+                            <div class="mini-stat <?= $item['cls'] ?>">
+                                <div class="d-flex align-items-center">
+                                    <div class="mini-stat-icon <?= $item['bg'] ?>">
+                                        <i class="<?= $item['icon'] ?>"></i>
+                                    </div>
+                                    <div class="ms-3">
+                                        <h4><?= number_format($item['count']) ?></h4>
+                                        <p class="text-muted mb-0"><?= $item['label'] ?></p>
+                                        <small class="<?= $item['text'] ?>"><?= $pct ?>%</small>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        
-                        <div class="col-4">
-                            <div class="job-status-card status-completed">
-                                <div class="status-icon">
-                                    <i class="fas fa-check-circle"></i>
-                                </div>
-                                <div class="status-info">
-                                    <h3><?= number_format($completed_count) ?></h3>
-                                    <p>Completed</p>
-                                </div>
-                            </div>
-                        </div>
+                        <?php endforeach; ?>
                     </div>
-                    
-                    <!-- Job Status Distribution -->
+
                     <div class="mt-4">
-                        <h6 class="section-subtitle">Job Status Distribution</h6>
+                        <h6 class="section-subtitle">UQ Distribution</h6>
                         <div class="distribution-chart">
-                            <div class="distribution-item">
+                            <?php foreach ($uq_items as $idx => $item):
+                                $pct = $uq_overview_total > 0 ? round(($item['count'] / $uq_overview_total) * 100, 1) : 0;
+                            ?>
+                            <div class="distribution-item <?= $idx > 0 ? 'mt-3' : '' ?>">
                                 <div class="d-flex justify-content-between mb-1">
-                                    <span>Need to Assign</span>
-                                    <span><?= $total_jobs_count > 0 ? round(($need_to_assign_count / $total_jobs_count) * 100, 1) : 0 ?>%</span>
+                                    <span><?= $item['label'] ?></span>
+                                    <span><?= $pct ?>%</span>
                                 </div>
                                 <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-warning" style="width: <?= $total_jobs_count > 0 ? ($need_to_assign_count / $total_jobs_count) * 100 : 0 ?>%"></div>
+                                    <div class="progress-bar <?= $item['bar'] ?>" style="width: <?= $pct ?>%"></div>
                                 </div>
                             </div>
-                            
-                            <div class="distribution-item mt-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span>In Progress</span>
-                                    <span><?= $total_jobs_count > 0 ? round(($in_progress_count / $total_jobs_count) * 100, 1) : 0 ?>%</span>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-info" style="width: <?= $total_jobs_count > 0 ? ($in_progress_count / $total_jobs_count) * 100 : 0 ?>%"></div>
-                                </div>
-                            </div>
-                            
-                            <div class="distribution-item mt-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span>Completed</span>
-                                    <span><?= $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 100, 1) : 0 ?>%</span>
-                                </div>
-                                <div class="progress" style="height: 8px;">
-                                    <div class="progress-bar bg-success" style="width: <?= $total_jobs_count > 0 ? ($completed_count / $total_jobs_count) * 100 : 0 ?>%"></div>
-                                </div>
-                            </div>
+                            <?php endforeach; ?>
                         </div>
                     </div>
-                    
                 </div>
             </div>
         </div>
@@ -643,11 +639,102 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     border-left: 4px solid var(--card-accent);
 }
 
+.stat-card.stat-total-clients { --card-accent: #3b82f6; --card-accent-end: #2563eb; }
+.stat-card.stat-active-clients { --card-accent: #10b981; --card-accent-end: #059669; }
 .stat-card.stat-passive { --card-accent: #8b5cf6; --card-accent-end: #6d28d9; }
+.stat-card.stat-inactive-clients { --card-accent: #ef4444; --card-accent-end: #dc2626; }
 .stat-card.stat-total-jobs { --card-accent: #4361ee; --card-accent-end: #3f37c9; }
 .stat-card.stat-pending { --card-accent: #f59e0b; --card-accent-end: #d97706; }
 .stat-card.stat-completed { --card-accent: #10b981; --card-accent-end: #059669; }
 .stat-card.stat-today-jobs { --card-accent: #06b6d4; --card-accent-end: #0891b2; }
+
+.dash-section-heading {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+}
+.stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+.stat-top h6 {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 6px;
+}
+.stat-top h2 {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 4px 0;
+}
+.stat-circle-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+    transition: transform 0.3s ease;
+}
+.stat-card:hover .stat-circle-icon {
+    transform: scale(1.12) rotate(5deg);
+}
+.bg-primary-soft { background: #dbeafe; }
+.bg-success-soft { background: #d1fae5; }
+.bg-purple-soft { background: #ede9fe; }
+.text-purple { color: #7c3aed; }
+.bg-danger-soft { background: #fee2e2; }
+.bg-indigo-soft { background: #e0e7ff; }
+.text-indigo { color: #4361ee; }
+.bg-cyan-soft { background: #cffafe; }
+.text-cyan { color: #0891b2; }
+.bg-warning-soft { background: #fef3c7; }
+
+.overview-bar-row {
+    margin-bottom: 18px;
+}
+.overview-bar-row:last-child {
+    margin-bottom: 0;
+}
+.ov-icon-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+}
+.ov-progress {
+    height: 8px;
+    background-color: #eef2f7;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.ov-progress-fill {
+    border-radius: 999px;
+    transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes dashFadeSlideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.dash-anim {
+    opacity: 1;
+    animation: dashFadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--anim-delay, 0s);
+}
 
 .stat-header {
     display: flex;
@@ -700,7 +787,19 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
     padding: 20px;
     border-radius: 10px;
     border-left: 4px solid;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
+
+.mini-stat:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--box-shadow-hover);
+}
+.mini-stat.mini-stat-ce { border-left-color: #0d6efd; }
+.mini-stat.mini-stat-ts { border-left-color: #198754; }
+.mini-stat.mini-stat-ap { border-left-color: #ffc107; }
+.mini-stat.mini-stat-xml { border-left-color: #dc3545; }
+.mini-stat h4 { color: #0f172a !important; }
+.mini-stat p { color: #64748b !important; }
 
 .mini-stat-icon {
     width: 50px;
