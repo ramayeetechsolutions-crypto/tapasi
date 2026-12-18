@@ -1276,6 +1276,7 @@ renderUqAssignAssets();
                                         'done_onchange'    => "uqPagToggleInlineStatus(this, " . $row['id'] . ", 'table_status', 'Completed')",
                                         'placeholder'      => 'Select Table TM',
                                         'completed_clean'  => true,
+                                        'allow_self_assign' => true,
                                     ]) ?>
                                 </td>
                                     
@@ -1304,6 +1305,7 @@ renderUqAssignAssets();
                                         'done_onchange'    => "uqPagToggleInlineStatus(this, " . $row['id'] . ", 'table_fqa_status', 'FQA completed')",
                                         'placeholder'      => 'Select Table FQA TM',
                                         'completed_clean'  => true,
+                                        'allow_self_assign' => true,
                                     ]) ?>
                                 </td>
                                     
@@ -1447,7 +1449,6 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Template TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
-                                            'show_all_members'  => true,
                                         ]) ?>
                                     </td>
 
@@ -1472,6 +1473,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'pag', 'Completed')",
                                             'placeholder'      => 'Select TS TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1500,6 +1502,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'ts_fqa', 'FQA completed')",
                                             'placeholder'      => 'Select TS FQA TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
                                     

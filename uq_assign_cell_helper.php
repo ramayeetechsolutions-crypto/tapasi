@@ -514,10 +514,32 @@ if (!function_exists('renderUqAssignAssets')) {
                     });
                 });
             }
+            function uqLeftAlignTextColumns() {
+                document.querySelectorAll('table.table').forEach(function(tbl) {
+                    var ths = tbl.querySelectorAll('thead th');
+                    var targetIdx = [];
+                    ths.forEach(function(th, idx) {
+                        var txt = (th.textContent || '').trim().toLowerCase();
+                        if (txt === 'client' || txt === 'journal' || txt === 'journals' || txt === 'article' || txt === 'articles') {
+                            targetIdx.push(idx);
+                            th.style.setProperty('text-align', 'left', 'important');
+                        }
+                    });
+                    if (!targetIdx.length) return;
+                    tbl.querySelectorAll('tbody tr').forEach(function(tr) {
+                        targetIdx.forEach(function(idx) {
+                            var td = tr.children[idx];
+                            if (td) td.style.setProperty('text-align', 'left', 'important');
+                        });
+                    });
+                });
+            }
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', uqInitRemarkColors);
+                document.addEventListener('DOMContentLoaded', uqLeftAlignTextColumns);
             } else {
                 uqInitRemarkColors();
+                uqLeftAlignTextColumns();
             }
         </script>
         <?php
@@ -560,6 +582,7 @@ if (!function_exists('renderUqAssignCellInner')) {
         $completed_clean  = !empty($opts['completed_clean']);
         $completed_date   = trim((string)($opts['completed_date'] ?? ''));
         $allow_self_assign = !empty($opts['allow_self_assign']);
+        $show_all_members  = !empty($opts['show_all_members']);
         $only_assigned_can_complete = !empty($opts['only_assigned_can_complete']);
         $can_update_status = !$only_assigned_can_complete || ($assigned_user !== '' && strcasecmp($assigned_user, $current_username) === 0);
 

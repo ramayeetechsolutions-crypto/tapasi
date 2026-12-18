@@ -71,12 +71,19 @@ if ($stmt_u) {
     $stmt_u->close();
 }
 
+$current_folder = basename(__DIR__);
+$is_view_only = ($current_folder === 'Executive') || (isset($_SESSION['role_name']) && $_SESSION['role_name'] === 'TM');
+
 $success_message = '';
 $errors = [];
 $active_tab = '#assignedPane';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_view_only) {
+    $errors[] = "View-only access: only Team Lead and SubTL can modify targets.";
+}
+
 // Handle Matrix Save
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_matrix') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_matrix' && !$is_view_only) {
     $targets_data = $_POST['targets'] ?? [];
     $mysqli->begin_transaction();
     try {
@@ -127,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         $mysqli->rollback();
         $errors[] = "Error saving targets: " . $e->getMessage();
     }
-} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_revisions') {
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_revisions' && !$is_view_only) {
     $active_tab = '#revisionPane';
     $tm_ids = $_POST['tm_id_rev'] ?? [];
     $rev_months = $_POST['rev_month'] ?? [];
@@ -163,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         }
     }
     $success_message = "$success_count Target Revisions saved successfully!";
-} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_team_revisions') {
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_team_revisions' && !$is_view_only) {
     $active_tab = '#teamRevisionPane';
     $team_codes = $_POST['tr_id'] ?? [];
     $tr_months = $_POST['tr_month'] ?? [];
@@ -202,28 +209,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     $success_message = "$saved_cnt Team Revision(s) saved successfully!";
 }
 
-// Fetch active UQ Team Members
+// Load process_master map for department inference
+$proc_map = [];
+if ($pr = $mysqli->query("SELECT process_id, process_name FROM process_master")) {
+    while ($p = $pr->fetch_assoc()) {
+        $proc_map[(string)$p['process_id']] = trim((string)$p['process_name']);
+    }
+    $pr->free();
+}
+
+// Fetch active UQ Team Members with Department
+$hasDeptCol = ($chkDept = $mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'department'")) && $chkDept->num_rows > 0;
+if ($chkDept) $chkDept->free();
+$deptSelect = $hasDeptCol ? ", department" : "";
+
 $tms = [];
-$tm_res = $mysqli->query("SELECT employee_id, employee_username, employee_name
+$tm_res = $mysqli->query("SELECT employee_id, employee_username, employee_name, process, user_role_id{$deptSelect}
                           FROM employee_master
                           WHERE status = 'Active'
                             AND (reporting_manager LIKE '%Bragadeeshwaran%' OR reporting_manager = 'T.G. Bragadeeshwaran')
                           ORDER BY employee_name ASC");
 if ($tm_res) {
     while ($r = $tm_res->fetch_assoc()) {
+        $dept = strtoupper(trim((string)($r['department'] ?? '')));
+        if ($dept === 'PAG') $dept = 'TS';
+
+        $proc_names = [];
+        $pids = array_filter(array_map('trim', explode(',', (string)($r['process'] ?? ''))));
+        foreach ($pids as $pid) {
+            if (isset($proc_map[$pid])) $proc_names[] = $proc_map[$pid];
+        }
+        $proc_str = !empty($proc_names) ? implode(', ', $proc_names) : ($dept ?: '');
+
+        if ($dept === '') {
+            if ((int)$r['user_role_id'] === 3) $dept = 'TL';
+            elseif ((int)$r['user_role_id'] === 11) $dept = 'Sub TL';
+            else {
+                $p_low = strtolower($proc_str);
+                if (strpos($p_low, 'le') !== false) $dept = 'LE';
+                elseif (strpos($p_low, 'pag') !== false || strpos($p_low, 'ts') !== false) $dept = 'TS';
+                elseif (strpos($p_low, 'qc') !== false) $dept = 'QC';
+                elseif (strpos($p_low, 'ap') !== false) $dept = 'AP';
+                else $dept = 'CE';
+            }
+        }
+        $r['department_display'] = $dept;
         $tms[] = $r;
     }
 }
 
-$selected_tm_username = trim((string)($_GET['tm_id'] ?? ''));
+// Order members by Department in the same order as Production page (CE, LE, TS, QC, AP, TL, Sub TL)
+$team_order = ['CE' => 1, 'LE' => 2, 'TS' => 3, 'QC' => 4, 'AP' => 5, 'TL' => 6, 'SUB TL' => 7];
+usort($tms, function ($a, $b) use ($team_order) {
+    $oa = $team_order[strtoupper($a['department_display'] ?? '')] ?? 99;
+    $ob = $team_order[strtoupper($b['department_display'] ?? '')] ?? 99;
+    if ($oa !== $ob) return $oa <=> $ob;
+    return strcmp($a['employee_username'], $b['employee_username']);
+});
 
-// Filter displayed TMs if a specific TM is selected
-$display_tms = $tms;
-if ($selected_tm_username !== '') {
-    $display_tms = array_values(array_filter($tms, function ($t) use ($selected_tm_username) {
-        return $t['employee_username'] === $selected_tm_username;
-    }));
+$selected_tm_username = trim((string)($_GET['tm_id'] ?? ''));
+$filter_week = trim((string)($_GET['week'] ?? ''));
+$filter_month = trim((string)($_GET['month'] ?? ''));
+$filter_year = trim((string)($_GET['year'] ?? ''));
+$filter_dept = trim((string)($_GET['dept'] ?? ''));
+
+$cur_cal_yr = (int)date('Y');
+$week_options = [];
+for ($w = 1; $w <= 53; $w++) {
+    $week_options[(string)$w] = 'W' . $w;
 }
+
+// Filter displayed TMs by Team Member and Department
+$display_tms = array_values(array_filter($tms, function ($t) use ($selected_tm_username, $filter_dept) {
+    if ($selected_tm_username !== '' && $t['employee_username'] !== $selected_tm_username) return false;
+    if ($filter_dept !== '' && strtoupper($t['department_display'] ?? '') !== strtoupper($filter_dept)) return false;
+    return true;
+}));
 
 // UQ Processes (ordered cleanly)
 $uq_process_names = [
@@ -232,7 +293,7 @@ $uq_process_names = [
     'QC', 'PRE-PAG', 'PAG', 'TEMPLATE', 'TAB/IMG', 'AP', 'AP_CRX', 'CE-REF'
 ];
 
-// Fetch latest target per (tm_id, process_name) from weekly_targets
+// Fetch targets from weekly_targets (filtered by Week / Month / Year if selected, else latest)
 $matrix_data = [];
 $row_totals = [];
 $revision_rows = [];
@@ -240,7 +301,20 @@ $emp_name_map = [];
 foreach ($tms as $t) {
     $emp_name_map[$t['employee_username']] = $t['employee_name'];
 }
-$wt_res = $mysqli->query("SELECT id, tm_id, process_name, target_limit, week_number, year, assigned_date, status FROM weekly_targets WHERE process_name IS NOT NULL AND process_name != '' ORDER BY id ASC");
+$wt_where = ["process_name IS NOT NULL", "process_name != ''"];
+if ($filter_week !== '' && is_numeric($filter_week)) {
+    $wt_where[] = "week_number = " . (int)$filter_week;
+}
+if ($filter_month !== '' && is_numeric($filter_month) && (int)$filter_month >= 1 && (int)$filter_month <= 12) {
+    $m_int = (int)$filter_month;
+    $wt_where[] = "(MONTH(from_date) = $m_int OR MONTH(assigned_date) = $m_int)";
+}
+if ($filter_year !== '' && is_numeric($filter_year)) {
+    $y_int = (int)$filter_year;
+    $wt_where[] = "(year = $y_int OR YEAR(from_date) = $y_int OR YEAR(assigned_date) = $y_int)";
+}
+$wt_sql = "SELECT id, tm_id, process_name, target_limit, week_number, year, assigned_date, status FROM weekly_targets WHERE " . implode(' AND ', $wt_where) . " ORDER BY id ASC";
+$wt_res = $mysqli->query($wt_sql);
 if ($wt_res) {
     while ($w = $wt_res->fetch_assoc()) {
         $u = trim((string)$w['tm_id']);
@@ -368,6 +442,18 @@ require 'header.php';
         }
         .col-sno { width: 42px; text-align: center; font-weight: 600; color: #555; }
         .col-total { width: 64px; text-align: center; font-weight: 700; color: #2c3e50; }
+        .col-dept { width: 90px; min-width: 82px; text-align: center; }
+        .dept-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+            white-space: nowrap;
+        }
         .col-name {
             width: 170px;
             min-width: 150px;
@@ -432,7 +518,7 @@ require 'header.php';
         <!-- Filter Panel -->
         <div class="filter-panel">
             <form method="get" class="row g-2 align-items-end">
-                <div class="col-md">
+                <div class="col-md-3 col-sm-6">
                     <label class="filter-label">Team Member</label>
                     <select name="tm_id" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">All Team Members (Latest Targets)</option>
@@ -443,11 +529,47 @@ require 'header.php';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-auto d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
+                <div class="col-md-2 col-sm-6">
+                    <label class="filter-label">Select Week</label>
+                    <select name="week" class="form-select form-select-sm">
+                        <option value="">Select Week</option>
+                        <?php foreach ($week_options as $wk_val => $wk_lbl): ?>
+                            <option value="<?= h($wk_val) ?>" <?= $filter_week === $wk_val ? 'selected' : '' ?>><?= h($wk_lbl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2 col-sm-6">
+                    <label class="filter-label">Select Month</label>
+                    <select name="month" class="form-select form-select-sm">
+                        <option value="">Select Month</option>
+                        <?php for ($m = 1; $m <= 12; $m++): ?>
+                            <option value="<?= $m ?>" <?= ((string)$filter_month === (string)$m) ? 'selected' : '' ?>><?= date('F', mktime(0, 0, 0, $m, 1)) ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="col-md-1 col-sm-6">
+                    <label class="filter-label">Year</label>
+                    <select name="year" class="form-select form-select-sm">
+                        <option value="">Year</option>
+                        <?php for ($y = $cur_cal_yr - 2; $y <= $cur_cal_yr + 1; $y++): ?>
+                            <option value="<?= $y ?>" <?= ((string)$filter_year === (string)$y) ? 'selected' : '' ?>><?= $y ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="col-md-2 col-sm-6">
+                    <label class="filter-label">Department</label>
+                    <select name="dept" class="form-select form-select-sm">
+                        <option value="">All Departments</option>
+                        <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP', 'TL', 'Sub TL'] as $d_opt): ?>
+                            <option value="<?= h($d_opt) ?>" <?= strtoupper($filter_dept) === strtoupper($d_opt) ? 'selected' : '' ?>><?= h($d_opt) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2 col-sm-12 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold flex-grow-1">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="target_assignment.php" class="btn btn-outline-secondary btn-sm px-4">
+                    <a href="target_assignment.php" class="btn btn-outline-secondary btn-sm px-3">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -489,6 +611,7 @@ require 'header.php';
                                     <tr>
                                         <th class="col-sno">S.No</th>
                                         <th class="col-total" title="Total Assigned Targets">Total</th>
+                                        <th class="col-dept">Department</th>
                                         <th class="col-name text-start ps-3">Team Member</th>
                                         <?php foreach ($uq_process_names as $proc_name): ?>
                                             <th title="<?= h($proc_name) ?>"><?= h($proc_name) ?></th>
@@ -505,6 +628,9 @@ require 'header.php';
                                             <td class="col-total row-total" id="total_<?= h($u) ?>">
                                                 <?= $emp_total > 0 ? $emp_total : '-' ?>
                                             </td>
+                                            <td class="col-dept">
+                                                <span class="dept-badge"><?= h($tm['department_display'] ?? '-') ?></span>
+                                            </td>
                                             <td class="col-name ps-3">
                                                 <div class="emp-name"><?= h($tm['employee_name']) ?></div>
                                                 <div class="emp-id"><?= h($u) ?></div>
@@ -514,13 +640,19 @@ require 'header.php';
                                                 $has_val = ($val !== '' && (int)$val > 0) ? 'has-value' : '';
                                             ?>
                                                 <td class="target-cell">
-                                                    <input type="number"
-                                                           name="targets[<?= h($u) ?>][<?= h($proc_name) ?>]"
-                                                           value="<?= h($val) ?>"
-                                                           class="target-input <?= $has_val ?>"
-                                                           min="0"
-                                                           placeholder="-"
-                                                           data-emp="<?= h($u) ?>">
+                                                    <?php if ($is_view_only): ?>
+                                                        <span class="d-inline-block fw-semibold <?= $has_val ? 'text-primary' : 'text-muted' ?>">
+                                                            <?= ($val !== '' && (int)$val > 0) ? (int)$val : '-' ?>
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <input type="number"
+                                                               name="targets[<?= h($u) ?>][<?= h($proc_name) ?>]"
+                                                               value="<?= h($val) ?>"
+                                                               class="target-input <?= $has_val ?>"
+                                                               min="0"
+                                                               placeholder="-"
+                                                               data-emp="<?= h($u) ?>">
+                                                    <?php endif; ?>
                                                 </td>
                                             <?php endforeach; ?>
                                         </tr>
@@ -529,6 +661,7 @@ require 'header.php';
                             </table>
                         </div>
 
+                        <?php if (!$is_view_only): ?>
                         <div class="action-footer">
                             <div class="text-muted small">
                                 <i class="fas fa-info-circle me-1 text-primary"></i>
@@ -538,6 +671,7 @@ require 'header.php';
                                 <i class="fas fa-save me-2"></i> Save Targets
                             </button>
                         </div>
+                        <?php endif; ?>
                     </form>
                 </div>
 

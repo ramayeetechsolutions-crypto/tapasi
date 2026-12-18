@@ -1846,6 +1846,7 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Content TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ce_comp_dm,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1885,6 +1886,7 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select REF TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ref_comp_dm,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1918,6 +1920,7 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select FQA TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $fqa_comp_dm,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1950,7 +1953,6 @@ renderUqAssignAssets();
                                             'completed_clean'  => true,
                                             'completed_date'   => $rework_comp_dm,
                                             'allow_self_assign' => true,
-                                            'show_all_members'  => true,
                                         ]) ?>
                                     </td>
 

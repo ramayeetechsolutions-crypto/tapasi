@@ -1348,6 +1348,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le', 'Completed')",
                                             'placeholder'      => 'Select LE TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
 
@@ -1373,6 +1374,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le_qc', 'Completed')",
                                             'placeholder'      => 'Select LE-QC TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                         ]) ?>
                                     </td>
                                 
