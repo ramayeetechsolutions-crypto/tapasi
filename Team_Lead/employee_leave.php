@@ -659,7 +659,9 @@ include 'header.php';
         const countGroup = document.getElementById('countGroup');
 
         function toggleRequestFields() {
-            const isLeave = reqType && reqType.value === 'Leave';
+            const val = reqType ? reqType.value : '';
+            const isLeave = val === 'Leave';
+            const isPermission = val === 'Permission';
             if (isLeave) {
                 if (otDate) otDate.removeAttribute('max');
                 if (toDateGroup) toDateGroup.classList.remove('d-none');
@@ -673,6 +675,20 @@ include 'header.php';
                 if (endTimeGroup) endTimeGroup.classList.add('d-none');
                 if (articleGroup) articleGroup.classList.add('d-none');
                 if (hoursGroup) hoursGroup.classList.add('d-none');
+                if (countGroup) countGroup.classList.add('d-none');
+            } else if (isPermission) {
+                if (otDate) otDate.setAttribute('max', today);
+                if (toDateGroup) toDateGroup.classList.add('d-none');
+                if (toDate) toDate.required = false;
+                if (dateLabel) dateLabel.innerHTML = 'Date <span class="text-danger">*</span>';
+                if (processSelect) processSelect.required = false;
+                if (processGroup) processGroup.classList.add('d-none');
+                if (startTime) startTime.required = true;
+                if (endTime) endTime.required = true;
+                if (startTimeGroup) startTimeGroup.classList.remove('d-none');
+                if (endTimeGroup) endTimeGroup.classList.remove('d-none');
+                if (articleGroup) articleGroup.classList.add('d-none');
+                if (hoursGroup) hoursGroup.classList.remove('d-none');
                 if (countGroup) countGroup.classList.add('d-none');
             } else {
                 if (otDate) otDate.setAttribute('max', today);

@@ -556,7 +556,7 @@ if ($result && $row = $result->fetch_assoc()) {
                 $employeePages = ['employee_master.php', 'target_assignment.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php'];
-                $jobsPages = ['client_data.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
+                $jobsPages = ['client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 ?>
                 <ul class="nav-menu">
                     <!-- Dashboard -->
@@ -746,6 +746,11 @@ if ($result && $row = $result->fetch_assoc()) {
                             <li>
                                 <a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>">
                                     <i class="fas fa-users"></i> Client Data
+                                </a>
+                            </li>
+                            <li>
+                                <a href="client_information.php" class="<?= $currentPage === 'client_information.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-book-open"></i> Client Information
                                 </a>
                             </li>
                             <li>
