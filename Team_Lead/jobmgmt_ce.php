@@ -363,6 +363,13 @@ if ($results->num_rows > 0) {
     }
 }
 
+// Handle Non Production AJAX before header output
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['np_action'] ?? '') === 'update_process') {
+    define('NP_AJAX_ONLY', true);
+    require __DIR__ . '/../ce_non_production_tab.php';
+    exit;
+}
+
 require 'header.php';
 ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css"/>
@@ -929,10 +936,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         </div>
     </div>
 
-    <!-- Filter Form -->
-    <div class="card mb-4">
+    <?php
+        $is_tps004_user = (strtoupper(trim((string)($current_user ?? ''))) === 'TPS004');
+        $active_ce_tab = ($is_tps004_user && ($_GET['active_tab'] ?? '') === 'nonProdPane') ? 'nonProdPane' : 'ceReportPane';
+        if ($is_tps004_user) {
+            $np_render_mode = 'init';
+            require __DIR__ . '/../ce_non_production_tab.php';
+        }
+    ?>
+    <!-- Filter Form (CE Report) -->
+    <div id="ceFilterCard" class="card mb-3" style="<?= $active_ce_tab === 'ceReportPane' ? '' : 'display:none;' ?>">
         <div class="card-body">
-            <form method="get" class="row gy-2 gx-3 align-items-center">
+            <form method="get" id="ceFilterForm" class="row gy-2 gx-3 align-items-center">
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Search</label>
                     <input type="text" name="q" placeholder="Client/Issue/Article" value="<?=h($q)?>" class="form-control form-control-sm">
@@ -1018,6 +1033,58 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         </div>
     </div>
 
+    <?php if ($is_tps004_user): ?>
+    <div id="npFilterCard" style="<?= $active_ce_tab === 'nonProdPane' ? '' : 'display:none;' ?>">
+        <?php
+            $np_render_mode = 'filter';
+            require __DIR__ . '/../ce_non_production_tab.php';
+        ?>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($is_tps004_user): ?>
+    <style>
+        #ceReportTabs.nav-pills {
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 8px;
+            gap: 4px;
+            display: inline-flex;
+        }
+        #ceReportTabs .nav-link {
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #475569;
+            padding: 5px 14px !important;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        #ceReportTabs .nav-link.active {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+        }
+    </style>
+    <div class="mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <ul class="nav nav-pills nav-pills-sm" id="ceReportTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $active_ce_tab === 'ceReportPane' ? 'active' : '' ?>" type="button" data-ce-tab="#ceReportPane">
+                    CE Report
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $active_ce_tab === 'nonProdPane' ? 'active' : '' ?>" type="button" data-ce-tab="#nonProdPane">
+                    Non Production
+                </button>
+            </li>
+        </ul>
+    </div>
+    <?php endif; ?>
+
+    <div class="tab-content">
+    <div class="tab-pane fade <?= $active_ce_tab === 'ceReportPane' ? 'show active' : '' ?>" id="ceReportPane" role="tabpanel">
     <!-- Table -->
     <div class="card">
         <div class="card-body p-0">
@@ -1261,6 +1328,17 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
             </div>
         </div>
     </div>
+    </div><!-- /#ceReportPane -->
+
+    <?php if ($is_tps004_user): ?>
+    <div class="tab-pane fade <?= $active_ce_tab === 'nonProdPane' ? 'show active' : '' ?>" id="nonProdPane" role="tabpanel">
+        <?php
+            $np_render_mode = 'body';
+            require __DIR__ . '/../ce_non_production_tab.php';
+        ?>
+    </div>
+    <?php endif; ?>
+    </div><!-- /.tab-content -->
 </div>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -1268,7 +1346,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
 <script>
 $(document).ready(function() {
     $('#clientSearchDropdown').select2({ width: '100%' });
-    const filterForm = document.querySelector('form[method="get"]');
+    const filterForm = document.getElementById('ceFilterForm');
     if (filterForm) {
         $(filterForm).find('select, input[type="date"]').on('change', function() {
             filterForm.submit();
@@ -1279,6 +1357,31 @@ $(document).ready(function() {
             searchTimer = setTimeout(() => filterForm.submit(), 450);
         });
     }
+
+    document.querySelectorAll('#ceReportTabs [data-ce-tab]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const targetSel = this.getAttribute('data-ce-tab');
+            document.querySelectorAll('#ceReportTabs .nav-link').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            document.querySelectorAll('#ceReportPane, #nonProdPane').forEach(p => p.classList.remove('show', 'active'));
+            const pane = document.querySelector(targetSel);
+            if (pane) pane.classList.add('show', 'active');
+            const ceFilterCard = document.getElementById('ceFilterCard');
+            const npFilterCard = document.getElementById('npFilterCard');
+            if (ceFilterCard && npFilterCard) {
+                if (targetSel === '#nonProdPane') {
+                    ceFilterCard.style.display = 'none';
+                    npFilterCard.style.display = '';
+                } else {
+                    ceFilterCard.style.display = '';
+                    npFilterCard.style.display = 'none';
+                }
+            }
+            const url = new URL(window.location.href);
+            url.searchParams.set('active_tab', targetSel.replace('#', ''));
+            window.history.replaceState({}, '', url.toString());
+        });
+    });
 });
 
 function updateHDays(el) {

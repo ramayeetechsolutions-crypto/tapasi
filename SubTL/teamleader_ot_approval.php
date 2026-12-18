@@ -481,6 +481,19 @@ include 'header.php';
     table tbody tr:hover td {
         background-color: #e9ecef !important;
     }
+    /* Highlight rows for employees with more than 2 permissions in a month */
+    .table tbody tr.row-permission-warning:nth-child(n) td,
+    table tbody tr.row-permission-warning:nth-child(n) td {
+        --bs-table-bg: #fff9c4 !important;
+        --bs-table-accent-bg: #fff9c4 !important;
+        background-color: #fff9c4 !important;
+    }
+    .table tbody tr.row-permission-warning:nth-child(n):hover td,
+    table tbody tr.row-permission-warning:nth-child(n):hover td {
+        --bs-table-bg: #fff3b0 !important;
+        --bs-table-accent-bg: #fff3b0 !important;
+        background-color: #fff3b0 !important;
+    }
     .card-header {
         background-color: var(--ash, #5e6b77) !important;
         color: white !important;
@@ -787,6 +800,23 @@ include 'header.php';
                    $month_condition
                                ORDER BY la.from_date DESC, la.id DESC";
                         
+                        $perm_minutes_by_emp_month = [];
+                        $perm_count_sql = "SELECT la.employee_username, DATE_FORMAT(la.from_date, '%Y-%m') AS perm_month,
+                                                  SUM(FLOOR(COALESCE(la.total_hours, 0)) * 60 + ROUND((COALESCE(la.total_hours, 0) - FLOOR(COALESCE(la.total_hours, 0))) * 100)) AS perm_minutes
+                                           FROM leave_applications la
+                                           JOIN employee_master em ON la.employee_username = em.employee_username
+                                           WHERE em.team_id = '$teamleader_team_id'
+                                           AND em.user_role_id IN (4, 11)
+                                           AND la.request_type = 'Permission'
+                                           AND la.status = 'Approved'
+                                           GROUP BY la.employee_username, DATE_FORMAT(la.from_date, '%Y-%m')";
+                        $perm_count_res = $mysqli->query($perm_count_sql);
+                        if ($perm_count_res) {
+                            while ($pc_row = $perm_count_res->fetch_assoc()) {
+                                $perm_minutes_by_emp_month[$pc_row['employee_username'] . '|' . $pc_row['perm_month']] = (int)$pc_row['perm_minutes'];
+                            }
+                        }
+
                         $result = $mysqli->query($query);
                         $table_total_minutes = 0;
 
@@ -798,9 +828,20 @@ include 'header.php';
                                 $ot_date = date('d-M-Y', strtotime($row['from_date']));
                                 $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
                                 $is_pending = ($row['status'] == 'Pending');
-                                $row_class = $is_pending ? '' : ($row['status'] == 'Approved' ? 'row-approved' : 'row-rejected');
+                                $row_month = !empty($row['from_date']) ? date('Y-m', strtotime($row['from_date'])) : '';
+                                $emp_perm_minutes = $perm_minutes_by_emp_month[$row['employee_username'] . '|' . $row_month] ?? 0;
+                                $is_over_permission_limit = ($row['request_type'] == 'Permission' && $row['status'] == 'Approved' && $emp_perm_minutes > 120);
+                                if ($is_over_permission_limit) {
+                                    $row_class = 'row-permission-warning';
+                                } else {
+                                    $row_class = $is_pending ? '' : ($row['status'] == 'Approved' ? 'row-approved' : 'row-rejected');
+                                }
+                                $total_perm_hrs_label = sprintf('%d.%02d', intdiv($emp_perm_minutes, 60), $emp_perm_minutes % 60);
+                                $row_title = $is_over_permission_limit
+                                    ? ' title="' . htmlspecialchars('Approved permissions in ' . date('M Y', strtotime($row['from_date'])) . " exceed 2 hrs ($total_perm_hrs_label hrs total)") . '"'
+                                    : '';
                                 ?>
-                                <tr id="row-<?= $row['id'] ?>" class="<?= $row_class ?>">
+                                <tr id="row-<?= $row['id'] ?>" class="<?= $row_class ?>"<?= $row_title ?>>
     <?php if ($status_filter == 'all' || $status_filter == 'pending'): ?>
     <td class="select-checkbox">
         <?php if ($is_pending): ?>

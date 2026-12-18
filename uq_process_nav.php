@@ -45,7 +45,7 @@ if (!function_exists('renderPnBadge')) {
     }
 }
 
-$cePages = ['mail_subject_master.php', 'jobs.php', 'ce_assign_tm.php', 'jobmgmt_ce.php', 'ce_meeting.php'];
+$cePages = ['mail_subject_master.php', 'jobs.php', 'ce_assign_tm.php', 'jobmgmt_ce.php', 'ce_non_production.php', 'ce_meeting.php'];
 $lePages = ['alljobs.php', 'le_assign_tm.php', 'jobmgmt_le.php', 'le_meeting.php'];
 $tsPages = ['ts_mail_subject_master.php', 'ts_jobs.php', 'pag_assign_tm.php', 'jobmgmt_pag.php', 'ts_meeting.php'];
 $qcPages = ['qc_assign_tm.php', 'qc_crx_assign_tm.php', 'jobmgmt_qc.php', 'qc_meeting.php'];

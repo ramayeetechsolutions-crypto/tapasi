@@ -937,7 +937,7 @@ for ($w = 1; $w <= 53; $w++) {
     </div>
 
     <!-- Main 2-Column Layout -->
-    <div class="row g-3 align-items-start">
+    <div class="row g-3 align-items-stretch">
         <!-- Left: Daily & Weekly Production Table -->
         <div class="col-lg-8">
             <div class="card tat-panel-card" id="leftProdCard">
@@ -955,7 +955,7 @@ for ($w = 1; $w <= 53; $w++) {
                     <div class="tab-content">
                         <!-- Daily View -->
                         <div class="tab-pane fade show active" id="dailyPane">
-                            <div id="dailyScrollWrap" style="max-height: 760px; overflow-y: auto; overflow-x: hidden;">
+                            <div id="dailyScrollWrap" style="overflow-x: auto;">
                                 <table id="summaryProdTable" class="table table-bordered table-hover summary-table sticky-col-table mb-0 w-100">
                                     <thead class="sticky-top bg-light">
                                         <tr>
@@ -1135,8 +1135,8 @@ for ($w = 1; $w <= 53; $w++) {
                     <i class="fas fa-clock me-1 text-primary"></i> Client TAT Report
                 </div>
                 <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table id="clientTatTable" class="table table-bordered summary-table mb-0">
+                    <div style="overflow: visible;">
+                        <table id="clientTatTable" class="table table-bordered summary-table mb-0" style="table-layout: fixed; width: 100%;">
                             <thead class="table-light">
                                 <tr>
                                     <th>Metric</th>
@@ -1177,8 +1177,8 @@ for ($w = 1; $w <= 53; $w++) {
                     <i class="fas fa-layer-group me-1"></i> Individual TAT Report
                 </div>
                 <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-bordered summary-table mb-0 indiv-tat-table">
+                    <div style="overflow: visible;">
+                        <table class="table table-bordered summary-table mb-0 indiv-tat-table" style="table-layout: fixed; width: 100%;">
                             <thead class="table-light">
                                 <tr>
                                     <th colspan="2"></th>
@@ -1215,6 +1215,47 @@ for ($w = 1; $w <= 53; $w++) {
                     </div>
                 </div>
             </div>
+
+            <?php
+                $sum_achieved = (int)($gt['pag_pages'] ?? 0);
+                $sum_balance = max(0, (int)$overall_target - $sum_achieved);
+                $end_dt_obj = new DateTime($range_end);
+                $today_dt_obj = new DateTime(date('Y-m-d'));
+                $rem_days = 1;
+                if ($today_dt_obj < $end_dt_obj) {
+                    $rem_days = max(1, (int)$today_dt_obj->diff($end_dt_obj)->days + 1);
+                }
+                $sum_per_day = $sum_balance > 0 ? (int)ceil($sum_balance / $rem_days) : 0;
+                $sum_approx_page = $sum_balance > 0 ? (int)ceil($sum_balance / 10) : 0;
+            ?>
+            <!-- Target Progress Box (Achieved / Balance / Per Day / Approximate Page) -->
+            <div class="card tat-panel-card flex-grow-1 d-flex flex-column overflow-hidden">
+                <div class="card-header text-center fw-bold" style="background:#1e3a8a !important; color:#ffffff !important;">
+                    <i class="fas fa-bullseye me-1"></i> Target Summary
+                </div>
+                <div class="card-body p-0 d-flex flex-column flex-grow-1">
+                    <table class="table table-bordered summary-table mb-0 h-100" style="table-layout: fixed; width: 100%;">
+                        <tbody>
+                            <tr>
+                                <td class="fw-bold ps-3 py-2 align-middle text-start" style="background-color: #ecfdf5 !important; color: #166534; border: 1px solid #cbd5e1 !important;">ACHIEVED</td>
+                                <td class="fw-bold text-end pe-3 py-2 align-middle" id="boxAchievedVal" style="background-color: #ecfdf5 !important; color: #15803d; border: 1px solid #cbd5e1 !important;"><?= number_format($sum_achieved) ?></td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold ps-3 py-2 align-middle text-start" style="background-color: #fffbeb !important; color: #92400e; border: 1px solid #cbd5e1 !important;">BALANCE</td>
+                                <td class="fw-bold text-end pe-3 py-2 align-middle" id="boxBalanceVal" style="background-color: #fffbeb !important; color: #b45309; border: 1px solid #cbd5e1 !important;"><?= number_format($sum_balance) ?></td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold ps-3 py-2 align-middle text-start" style="background-color: #eff6ff !important; color: #1e40af; border: 1px solid #cbd5e1 !important;">PER DAY</td>
+                                <td class="fw-bold text-end pe-3 py-2 align-middle" id="boxPerDayVal" style="background-color: #eff6ff !important; color: #1d4ed8; border: 1px solid #cbd5e1 !important;"><?= number_format($sum_per_day) ?></td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold ps-3 py-2 align-middle text-start" style="background-color: #dbeafe !important; color: #1e3a8a; border: 1px solid #cbd5e1 !important;">Approximate page</td>
+                                <td class="fw-bold text-end pe-3 py-2 align-middle" id="boxApproxPageVal" style="background-color: #dbeafe !important; color: #1e3a8a; border: 1px solid #cbd5e1 !important;"><?= number_format($sum_approx_page) ?></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -1224,18 +1265,10 @@ for ($w = 1; $w <= 53; $w++) {
 const PERIOD_KEY = <?= json_encode($period_key) ?>;
 
 function syncDailyHeightToTat() {
-    const rightCol = document.getElementById('rightTatCol');
-    const leftCard = document.getElementById('leftProdCard');
     const dailyWrap = document.getElementById('dailyScrollWrap');
-    if (!rightCol || !leftCard || !dailyWrap) return;
-    if (window.innerWidth < 992) {
-        dailyWrap.style.maxHeight = '600px';
-        return;
+    if (dailyWrap) {
+        dailyWrap.style.maxHeight = 'none';
     }
-    const header = leftCard.querySelector('.card-header');
-    const headerH = header ? header.offsetHeight : 0;
-    const targetH = Math.max(400, rightCol.offsetHeight - headerH - 2);
-    dailyWrap.style.maxHeight = targetH + 'px';
 }
 window.addEventListener('load', syncDailyHeightToTat);
 window.addEventListener('resize', syncDailyHeightToTat);
@@ -1245,6 +1278,17 @@ function updateOverallTargetCard(val) {
     const num = Math.max(0, parseInt(val || '0', 10) || 0);
     const el = document.getElementById('overallTargetCardVal');
     if (el) el.textContent = num.toLocaleString();
+    const achieved = <?= (int)($gt['pag_pages'] ?? 0) ?>;
+    const remDays = <?= (int)max(1, $rem_days ?? 1) ?>;
+    const bal = Math.max(0, num - achieved);
+    const perDay = bal > 0 ? Math.ceil(bal / remDays) : 0;
+    const approx = bal > 0 ? Math.ceil(bal / 10) : 0;
+    const balEl = document.getElementById('boxBalanceVal');
+    const pdEl = document.getElementById('boxPerDayVal');
+    const apEl = document.getElementById('boxApproxPageVal');
+    if (balEl) balEl.textContent = bal.toLocaleString();
+    if (pdEl) pdEl.textContent = perDay.toLocaleString();
+    if (apEl) apEl.textContent = approx.toLocaleString();
 }
 
 function saveOverallTarget(val) {
