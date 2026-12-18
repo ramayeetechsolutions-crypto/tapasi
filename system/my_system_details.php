@@ -53,7 +53,7 @@ function h($value)
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>System Details</title>
+<title>My System Details</title>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -201,7 +201,7 @@ body{
 
 <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
     <h1 class="mb-0 text-white" style="font-size: 1.25rem !important; color: #ffffff !important;">
-        <i class="fas fa-desktop me-2" style="color: #ffffff !important;"></i> System Details
+        <i class="fas fa-desktop me-2" style="color: #ffffff !important;"></i> My System Details
     </h1>
 </div>
 
@@ -385,7 +385,7 @@ else
 
 <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
     <h1 class="mb-0 text-white" style="font-size: 1.25rem !important; color: #ffffff !important;">
-        <i class="fas fa-desktop me-2" style="color: #ffffff !important;"></i> System Details
+        <i class="fas fa-desktop me-2" style="color: #ffffff !important;"></i> My System Details
     </h1>
 </div>
 

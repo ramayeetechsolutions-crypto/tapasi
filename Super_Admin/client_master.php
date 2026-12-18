@@ -1,5 +1,7 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'client_master');
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
@@ -193,6 +195,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // ---------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'client_master', 'client_id');
+    }
     $client_name = trim($_POST['client_name'] ?? '');
 
     if (($action === 'add' || $action === 'edit') && $client_name === '') {
@@ -495,10 +500,10 @@ if ($currencyResult) {
 // ---------------------------------------------------------
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
+$sort = $_GET['sort'] ?? 'display_order';
 $dir = strtolower($_GET['dir'] ?? 'desc');
-$sortable =['client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'gst_per', 'nda', 'date'];
-if (!in_array($sort, $sortable, true)) $sort = 'created_date';
+$sortable =['display_order','client_id','client_name','company_name','email','phone','status','created_date', 'word_rate', 'page_rate', 'math_rate', 'ref_rate', 'gst_per', 'nda', 'date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
 $dir = ($dir === 'asc') ? 'asc' : 'desc';
 
 $sql = "SELECT cm.client_id, cm.client_name, cm.company_name, cm.contact_person, cm.initial, cm.email_files, cm.email, cm.general_email, cm.invoice_email, cm.production_email, cm.phone, cm.additional_mobile, cm.address, cm.additional_address, cm.country, cm.gst_no, cm.preferred_communication, cm.preferred_language, cm.status, cm.created_date, cm.word_rate, cm.page_rate, cm.math_rate, cm.ref_rate, cm.gst_per, cm.cgst, cm.sgst, cm.currency, cm.paypal_email, cm.paypal_percentage, cm.nda, cm.date, cm.payment, cm.frequency, cm.link, cm.payment_mode
@@ -533,7 +538,11 @@ if ($isPassive) {
     $sql .= " GROUP BY cm.client_id";
 }
 
-$sql .= " ORDER BY cm.$sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (cm.display_order IS NULL) ASC, cm.display_order ASC, cm.created_date DESC, cm.client_id ASC";
+} else {
+    $sql .= " ORDER BY cm.$sort $dir";
+}
 
 $clients = false;
 $error = '';
@@ -993,7 +1002,7 @@ require 'header.php';
                 <div class="col-md-3">
                     <select name="sort" class="form-select form-select-sm">
                         <?php foreach($sortable as $s): ?>
-                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= ucwords(str_replace('_',' ',$s)) ?></option>
+                            <option value="<?= $s ?>" <?= $sort===$s?'selected':'' ?>><?= $s === 'display_order' ? 'Custom Order' : ucwords(str_replace('_',' ',$s)) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -1048,8 +1057,8 @@ require 'header.php';
                     <tbody>
                         <?php if($clients && $clients->num_rows):$i=0;
                             while($row = $clients->fetch_assoc()): $i=$i+1;?>
-                        <tr>
-                            <td class="text-muted text-center"><?= $i ?></td>
+                        <tr data-id="<?= (int)$row['client_id'] ?>" draggable="true" class="reorder-row">
+                            <td class="text-muted text-center sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                             <td><span class="badge bg-light text-dark border"><?= h($row['country']) ?></span></td>
                             <td><strong><?= h($row['currency'] ?? '') ?></strong></td>
                             <td><?= h($row['payment'] ?? '') ?></td>
@@ -1337,5 +1346,6 @@ require 'header.php';
         });
     });
     </script>
+    <?php tapasi_render_drag_drop_table('#clientTable', 'client_master.php'); ?>
 </body>
 </html>

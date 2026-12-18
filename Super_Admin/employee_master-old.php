@@ -5,6 +5,11 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php'; 
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'employee_master1');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reorder') {
+    tapasi_handle_reorder_post($mysqli, 'employee_master1', 'employee_id');
+}
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 // 1. CHECK LOGIN
@@ -100,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_sa_details']))
 }
 
 // 3. FETCH DATA
-$query = "SELECT * FROM employee_master1 ORDER BY employee_id DESC";
+$query = "SELECT * FROM employee_master1 ORDER BY (display_order IS NULL) ASC, display_order ASC, employee_id DESC";
 $result = $mysqli->query($query);
 
 require 'header.php';
@@ -131,11 +136,12 @@ require 'header.php';
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover table-bordered mb-0 align-middle text-center">
+                <table class="table table-hover table-bordered mb-0 align-middle text-center" id="empMasterOldTable">
                     <thead class="table-light">
                         <tr>
-                            <th>ID</th>
-                            <th class="text-start">Name</th>
+                            <th>S.No</th>
+                            <th>Emp ID</th>
+                            <th class="text-start">Employee Name</th>
                             <th>Role</th>
                             <th>Salary</th>
                             <th>PF/ESI</th>
@@ -144,9 +150,10 @@ require 'header.php';
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if ($result->num_rows > 0): ?>
-                            <?php while($row = $result->fetch_assoc()): ?>
-                            <tr>
+                        <?php if ($result->num_rows > 0): $sno = 0; ?>
+                            <?php while($row = $result->fetch_assoc()): $sno++; ?>
+                            <tr data-id="<?= (int)$row['employee_id'] ?>" draggable="true" class="reorder-row">
+                                <td class="fw-bold text-muted sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                 <td class="fw-bold"><?= htmlspecialchars($row['employee_username'] ?? '') ?></td>
                                 <td class="text-start">
                                     <div class="fw-bold"><?= htmlspecialchars($row['employee_name'] ?? '') ?></div>
@@ -358,5 +365,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<?php tapasi_render_drag_drop_table('#empMasterOldTable', 'employee_master-old.php'); ?>
 </body>
 </html>

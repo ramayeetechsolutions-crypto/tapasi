@@ -1,5 +1,7 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'tbl_systems_v2');
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
@@ -108,6 +110,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // ---------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     $action = $_POST['action'];
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'tbl_systems_v2', 'id');
+    }
     $remoteIp = $_SERVER['REMOTE_ADDR'] ?? '';
 
     if ($action === 'add' || $action === 'edit') {
@@ -197,7 +202,16 @@ if ($mode === 'edit') {
     $stmt->close();
 }
 
+$teamsList = [];
+$teamRes = $mysqli->query("SELECT team_id, team_name FROM team_master WHERE status = 'Active' ORDER BY team_name ASC");
+if ($teamRes) {
+    while ($tr = $teamRes->fetch_assoc()) {
+        $teamsList[] = $tr;
+    }
+}
+
 $q = trim($_GET['q'] ?? '');
+$teamFilter = isset($_GET['team_id']) && $_GET['team_id'] !== '' ? (int)$_GET['team_id'] : '';
 $cabinFilter = trim($_GET['cabin'] ?? '');
 $osFilter = trim($_GET['os'] ?? '');
 
@@ -207,26 +221,34 @@ $params = [];
 
 if ($q !== '') {
     $like = '%' . $q . '%';
-    $where[] = "(system_no LIKE ? OR id_no LIKE ? OR member_name LIKE ? OR cabin_no LIKE ? OR remarks LIKE ?)";
-    $types .= 'sssss';
-    array_push($params, $like, $like, $like, $like, $like);
+    $where[] = "(s.system_no LIKE ? OR s.id_no LIKE ? OR s.member_name LIKE ? OR s.cabin_no LIKE ? OR s.remarks LIKE ? OR tm.team_name LIKE ?)";
+    $types .= 'ssssss';
+    array_push($params, $like, $like, $like, $like, $like, $like);
+}
+if ($teamFilter !== '') {
+    $where[] = "em.team_id = ?";
+    $types .= 'i';
+    $params[] = $teamFilter;
 }
 if ($cabinFilter !== '') {
-    $where[] = "TRIM(cabin_no) = ?";
+    $where[] = "TRIM(s.cabin_no) = ?";
     $types .= 's';
     $params[] = $cabinFilter;
 }
 if ($osFilter !== '') {
-    $where[] = "TRIM(os) = ?";
+    $where[] = "TRIM(s.os) = ?";
     $types .= 's';
     $params[] = $osFilter;
 }
 
-$sql = "SELECT * FROM tbl_systems_v2";
+$sql = "SELECT s.*, tm.team_name
+        FROM tbl_systems_v2 s
+        LEFT JOIN employee_master em ON CONVERT(TRIM(s.id_no) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(TRIM(em.employee_username) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+        LEFT JOIN team_master tm ON em.team_id = tm.team_id";
 if (!empty($where)) {
     $sql .= " WHERE " . implode(" AND ", $where);
 }
-$sql .= " ORDER BY id DESC";
+$sql .= " ORDER BY (s.display_order IS NULL) ASC, s.display_order ASC, s.id DESC";
 
 if (!empty($params)) {
     $stmt = $mysqli->prepare($sql);
@@ -243,7 +265,7 @@ $filteredCount = $data ? $data->num_rows : 0;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>System Inventory - Super Admin</title>
+    <title>Team System Details - Super Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../custom_style.css?v=<?= file_exists(__DIR__ . '/../custom_style.css') ? filemtime(__DIR__ . '/../custom_style.css') : 1 ?>">
@@ -667,7 +689,7 @@ $filteredCount = $data ? $data->num_rows : 0;
                 <div class="page-hero-title">
                     <span class="page-hero-icon"><i class="fas fa-desktop"></i></span>
                     <div>
-                        <h4>System Inventory</h4>
+                        <h4>Team System Details</h4>
                         <p>Workstation hardware, peripherals, and employee system assignments</p>
                     </div>
                 </div>
@@ -728,11 +750,19 @@ $filteredCount = $data ? $data->num_rows : 0;
             <!-- Filter Bar -->
             <div class="filter-card">
                 <form method="get" class="row g-2 align-items-center">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <div class="search-input-wrap">
                             <i class="fas fa-search"></i>
                             <input type="text" name="q" class="form-control form-control-sm" placeholder="Search system no, ID, member, cabin, or remarks..." value="<?= h($q) ?>">
                         </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select name="team_id" class="form-select form-select-sm">
+                            <option value="">All Teams</option>
+                            <?php foreach ($teamsList as $tmOpt): ?>
+                                <option value="<?= (int)$tmOpt['team_id'] ?>" <?= $teamFilter === (int)$tmOpt['team_id'] ? 'selected' : '' ?>><?= h($tmOpt['team_name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <div class="col-6 col-md-2">
                         <select name="cabin" class="form-select form-select-sm">
@@ -768,11 +798,13 @@ $filteredCount = $data ? $data->num_rows : 0;
                     <span class="count-pill">Showing <?= $filteredCount ?> of <?= $stats['total'] ?></span>
                 </div>
                 <div class="inventory-table-wrap">
-                    <table class="table inventory-table align-middle">
+                    <table class="table inventory-table align-middle" id="systemInventoryTable">
                         <thead>
                             <tr>
-                                <th class="sticky-id">ID No</th>
-                                <th>Member Name</th>
+                                <th>S.No</th>
+                                <th class="sticky-id">Emp ID</th>
+                                <th>Employee Name</th>
+                                <th>Team</th>
                                 <th>Cabin</th>
                                 <th>System No</th>
                                 <th>OS</th>
@@ -791,13 +823,17 @@ $filteredCount = $data ? $data->num_rows : 0;
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if ($data && $data->num_rows > 0): ?>
-                                <?php while ($row = $data->fetch_assoc()): ?>
-                                <tr>
+                            <?php if ($data && $data->num_rows > 0): $sno = 0; ?>
+                                <?php while ($row = $data->fetch_assoc()): $sno++; ?>
+                                <tr data-id="<?= (int)$row['id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="col-nowrap text-muted fw-semibold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                     <td class="col-nowrap sticky-id">
                                         <?= trim((string)$row['id_no']) !== '' ? '<span class="badge-id">' . h($row['id_no']) . '</span>' : '<span class="text-muted">—</span>' ?>
                                     </td>
                                     <td class="col-member"><?= cellVal($row['member_name']) ?></td>
+                                    <td class="col-nowrap">
+                                        <?= trim((string)($row['team_name'] ?? '')) !== '' ? '<span class="badge bg-light text-dark border">' . h($row['team_name']) . '</span>' : '<span class="text-muted">—</span>' ?>
+                                    </td>
                                     <td class="col-nowrap">
                                         <?= trim((string)$row['cabin_no']) !== '' ? '<span class="badge-cabin">' . h($row['cabin_no']) . '</span>' : '<span class="text-muted">—</span>' ?>
                                     </td>
@@ -836,7 +872,7 @@ $filteredCount = $data ? $data->num_rows : 0;
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="17" class="text-center text-muted py-5">
+                                    <td colspan="19" class="text-center text-muted py-5">
                                         <i class="fas fa-desktop fa-2x mb-2 d-block opacity-50"></i>
                                         No systems matched your filter criteria.
                                     </td>
@@ -906,5 +942,6 @@ $filteredCount = $data ? $data->num_rows : 0;
         document.body.removeChild(link);
     }
     </script>
+<?php tapasi_render_drag_drop_table('#systemInventoryTable', 'system_inventory.php'); ?>
 </body>
 </html>

@@ -5,6 +5,11 @@
 // -------------------------------------------------------------
 
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'employee_master');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reorder') {
+    tapasi_handle_reorder_post($mysqli, 'employee_master', 'employee_id');
+}
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
@@ -127,13 +132,13 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
     <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
       <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-0" id="empOfficialTable">
                 <thead>
                 <tr>
                     <th style="width: 50px;"></th> 
-                    <th>#</th>
+                    <th>S.No</th>
                     <th>Emp ID</th>
-                    <th class="text-left-custom">Name</th>
+                    <th class="text-left-custom">Employee Name</th>
                     <th>DOJ</th>
                     <th>Salary (₹)</th>
                     <th>TDS %</th>
@@ -143,7 +148,7 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
             </thead>
                 <tbody>
                     <?php
-                    $query = "SELECT * FROM employee_master ORDER BY employee_id DESC LIMIT $offset, $results_per_page";
+                    $query = "SELECT * FROM employee_master ORDER BY (display_order IS NULL) ASC, display_order ASC, employee_id DESC LIMIT $offset, $results_per_page";
                     $run = $mysqli->query($query);
                     $i = $offset; 
 
@@ -190,13 +195,13 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
                             usort($salary_history, function($a, $b) { return strtotime($b['date']) - strtotime($a['date']); });
                             ?>
                             
-                            <tr>
+                            <tr data-id="<?= (int)$uniqueId ?>" draggable="true" class="reorder-row">
                                 <td>
                                     <button class="toggle-btn" type="button" data-bs-toggle="collapse" data-bs-target="#details_<?= $uniqueId ?>" onclick="toggleArrow(this)">
                                         <i class="fa fa-chevron-right toggle-icon"></i>
                                     </button>
                                 </td>
-                                <td class="text-muted"><?= $i ?></td>
+                                <td class="text-muted sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                                 <td class="fw-bold text-success"><?= $emp_code ?></td>
                                 <td class="text-left-custom fw-bold"><?= $name ?></td>
                                 <td><?= $doj ?></td>
@@ -309,3 +314,4 @@ $total_pages = ceil($count_row['total'] / $results_per_page);
         icon.style.transform = (icon.style.transform === "rotate(90deg)") ? "rotate(0deg)" : "rotate(90deg)";
     }
 </script>
+<?php tapasi_render_drag_drop_table('#empOfficialTable', 'employee_official_info.php'); ?>

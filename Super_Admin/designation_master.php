@@ -1,5 +1,7 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'designation_master');
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -24,6 +26,9 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'designation_master', 'designation_id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $designation_name = trim($_POST['designation_name'] ?? '');
@@ -157,7 +162,9 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
+$sort = $_GET['sort'] ?? 'display_order';
+$sortable = ['display_order', 'designation_name', 'created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 
 // Build query
@@ -183,7 +190,11 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, created_date DESC, designation_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 // Execute query
 if (!empty($types)) {
@@ -354,6 +365,7 @@ if (!$designations) {
                     </div>
                     <div class="col-md-2 col-sm-6">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="display_order" <?= $sort === 'display_order' ? 'selected' : '' ?>>Custom Order</option>
                             <option value="designation_name" <?= $sort === 'designation_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
                         </select>
@@ -380,7 +392,7 @@ if (!$designations) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="designationMasterTable">
                         <thead class="table-light">
                             <tr>
                                 <th width="50">S.NO</th>
@@ -393,8 +405,8 @@ if (!$designations) {
                         <tbody>
                             <?php if($designations && $designations->num_rows > 0): $i=0;?>
                                 <?php while($row = $designations->fetch_assoc()): $i=$i+1;?>
-                                <tr>
-                                    <td class="fw-bold"><?= $i ?></td>
+                                <tr data-id="<?= (int)$row['designation_id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                                     <td>
                                         <span class="fw-semibold"><?= h($row['designation_name']) ?></span>
                                     </td>
@@ -468,5 +480,6 @@ if (!$designations) {
             // Filters are submitted via the Apply Filters button.
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#designationMasterTable', 'designation_master.php'); ?>
 </body>
 </html>

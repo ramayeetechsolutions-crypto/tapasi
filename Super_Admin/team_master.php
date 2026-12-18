@@ -1,5 +1,7 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'team_master');
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -24,6 +26,9 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'team_master', 'team_id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $team_name = trim($_POST['team_name'] ?? '');
@@ -157,9 +162,9 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'team_id';
-$sortable = ['team_id', 'team_name', 'created_date'];
-if (!in_array($sort, $sortable, true)) $sort = 'team_id';
+$sort = $_GET['sort'] ?? 'display_order';
+$sortable = ['display_order', 'team_id', 'team_name', 'created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
 $defaultDir = ($sort === 'created_date') ? 'desc' : 'asc';
 $dir = strtolower($_GET['dir'] ?? $defaultDir);
 $dir = ($dir === 'desc') ? 'desc' : 'asc';
@@ -187,7 +192,11 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, team_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 // Execute query
 if (!empty($types)) {
@@ -362,6 +371,7 @@ if (!$teams) {
                     </div>
                     <div class="col-md-2 col-sm-6">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="display_order" <?= $sort === 'display_order' ? 'selected' : '' ?>>Custom Order</option>
                             <option value="team_id" <?= $sort === 'team_id' ? 'selected' : '' ?>>Default Order</option>
                             <option value="team_name" <?= $sort === 'team_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
@@ -402,8 +412,8 @@ if (!$teams) {
                         <tbody>
                             <?php if($teams && $teams->num_rows > 0): $i=0;?>
                                 <?php while($row = $teams->fetch_assoc()): $i=$i+1;?>
-                                <tr>
-                                    <td class="fw-bold"><?= $i ?></td>
+                                <tr data-id="<?= (int)$row['team_id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                                     <td>
                                         <span class="fw-semibold"><?= h($row['team_name']) ?></span>
                                     </td>
@@ -477,5 +487,6 @@ if (!$teams) {
             // Filters are submitted via the Apply Filters button.
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#teamMasterTable', 'team_master.php'); ?>
 </body>
 </html>

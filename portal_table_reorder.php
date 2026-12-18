@@ -8,7 +8,14 @@
 if (!function_exists('tapasi_ensure_display_order_column')) {
     function tapasi_ensure_display_order_column(mysqli $mysqli, string $table): void
     {
-        $allowedTables = ['language_master', 'currency_master', 'user_role_master'];
+        $allowedTables = [
+            'language_master', 'currency_master', 'user_role_master',
+            'team_master', 'designation_master', 'client_master',
+            'job_master', 'process_master', 'tds_members', 'expense_master',
+            'users', 'employee_master', 'employee_master1',
+            'employee_login_logs', 'employee_performance',
+            'tbl_systems_v2', 'tbl_complaints'
+        ];
         if (!in_array($table, $allowedTables, true)) {
             return;
         }
@@ -30,6 +37,20 @@ if (!function_exists('tapasi_handle_reorder_post')) {
             'language_master' => 'language_id',
             'currency_master' => 'currency_id',
             'user_role_master' => 'role_id',
+            'team_master' => 'team_id',
+            'designation_master' => 'designation_id',
+            'client_master' => 'client_id',
+            'job_master' => 'job_id',
+            'process_master' => 'process_id',
+            'tds_members' => 'id',
+            'expense_master' => 'expense_id',
+            'users' => 'id',
+            'employee_master' => 'employee_id',
+            'employee_master1' => 'employee_id',
+            'employee_login_logs' => 'id',
+            'employee_performance' => 'performance_id',
+            'tbl_systems_v2' => 'id',
+            'tbl_complaints' => 'id',
         ];
         if (!isset($allowed[$table]) || $allowed[$table] !== $pkCol) {
             http_response_code(400);

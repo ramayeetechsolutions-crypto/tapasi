@@ -1,5 +1,7 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'job_master');
 
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
@@ -18,6 +20,9 @@ function redirect_with($params =[]) {
 // ---------- Handle POST actions (Logic remains same) ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'job_master', 'job_id');
+    }
     $job_name = trim($_POST['job_name'] ?? '');
     $rate     = trim($_POST['rate'] ?? '');
     $desc     = trim($_POST['job_description'] ?? '');
@@ -63,7 +68,7 @@ $fstatus = $_GET['status'] ?? '';
 $sql = "SELECT * FROM job_master WHERE 1=1";
 if($q) $sql .= " AND (job_name LIKE '%$q%' OR job_description LIKE '%$q%')";
 if($fstatus) $sql .= " AND status='$fstatus'";
-$sql .= " ORDER BY job_id DESC";
+$sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, job_id DESC";
 $jobs = $mysqli->query($sql);
 ?>
 
@@ -304,7 +309,7 @@ $jobs = $mysqli->query($sql);
     <!-- Table Card -->
     <div class="card fade-in">
         <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover" id="jobMasterTable">
                 <thead>
                     <tr>
                         <th class="ps-4">S.No</th>
@@ -317,8 +322,8 @@ $jobs = $mysqli->query($sql);
                 </thead>
                 <tbody>
                     <?php if($jobs && $jobs->num_rows): $i=0; while($row=$jobs->fetch_assoc()): $i++; ?>
-                    <tr>
-                        <td class="ps-4 text-muted small"><?= $i ?></td>
+                    <tr data-id="<?= (int)$row['job_id'] ?>" draggable="true" class="reorder-row">
+                        <td class="ps-4 text-muted small sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                         <td>
                             <div class="fw-bold text-dark"><?= h($row['job_name']) ?></div>
                             <div class="text-muted small text-truncate" style="max-width: 250px;"><?= h($row['job_description'] ?: 'No description provided') ?></div>
@@ -372,5 +377,6 @@ $jobs = $mysqli->query($sql);
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<?php tapasi_render_drag_drop_table('#jobMasterTable', 'job_master.php'); ?>
 </body>
 </html>

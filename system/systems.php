@@ -1,5 +1,10 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'tbl_systems_v2');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reorder') {
+    tapasi_handle_reorder_post($mysqli, 'tbl_systems_v2', 'id');
+}
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
@@ -116,17 +121,52 @@ if ($mode === 'edit') {
     $res = $mysqli->query("SELECT * FROM tbl_systems_v2 WHERE id=".(int)$_GET['id']);
     $editItem = $res->fetch_assoc();
 }
+$teamsList = [];
+$teamRes = $mysqli->query("SELECT team_id, team_name FROM team_master WHERE status = 'Active' ORDER BY team_name ASC");
+if ($teamRes) {
+    while ($tr = $teamRes->fetch_assoc()) {
+        $teamsList[] = $tr;
+    }
+}
 $q = trim($_GET['q'] ?? '');
-$sql = "SELECT * FROM tbl_systems_v2";
-if($q) $sql .= " WHERE system_no LIKE '%$q%' OR id_no LIKE '%$q%' OR member_name LIKE '%$q%'";
-$data = $mysqli->query($sql . " ORDER BY id DESC");
+$teamFilter = isset($_GET['team_id']) && $_GET['team_id'] !== '' ? (int)$_GET['team_id'] : '';
+$where = [];
+$types = '';
+$params = [];
+if ($q !== '') {
+    $like = '%' . $q . '%';
+    $where[] = "(s.system_no LIKE ? OR s.id_no LIKE ? OR s.member_name LIKE ? OR s.cabin_no LIKE ? OR s.remarks LIKE ? OR tm.team_name LIKE ?)";
+    $types .= 'ssssss';
+    array_push($params, $like, $like, $like, $like, $like, $like);
+}
+if ($teamFilter !== '') {
+    $where[] = "em.team_id = ?";
+    $types .= 'i';
+    $params[] = $teamFilter;
+}
+$sql = "SELECT s.*, tm.team_name
+        FROM tbl_systems_v2 s
+        LEFT JOIN employee_master em ON CONVERT(TRIM(s.id_no) USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(TRIM(em.employee_username) USING utf8mb4) COLLATE utf8mb4_unicode_ci
+        LEFT JOIN team_master tm ON em.team_id = tm.team_id";
+if (!empty($where)) {
+    $sql .= " WHERE " . implode(" AND ", $where);
+}
+$sql .= " ORDER BY (s.display_order IS NULL) ASC, s.display_order ASC, s.id DESC";
+if (!empty($params)) {
+    $stmt = $mysqli->prepare($sql);
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    $data = $stmt->get_result();
+} else {
+    $data = $mysqli->query($sql);
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Systems V2</title>
+    <title>Team System Details</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -189,7 +229,7 @@ $data = $mysqli->query($sql . " ORDER BY id DESC");
 
             <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
                 <div>
-                    <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-desktop me-2" style="color: #ffffff !important;"></i>System Inventory</h4>
+                    <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-desktop me-2" style="color: #ffffff !important;"></i>Team System Details</h4>
                 </div>
                 <div>
                     <button type="button" class="btn btn-warning text-dark fw-bold btn-sm me-2" data-bs-toggle="modal" data-bs-target="#importModal">
@@ -205,6 +245,14 @@ $data = $mysqli->query($sql . " ORDER BY id DESC");
                 <div class="card-body p-2">
                     <form method="get" class="row g-2 align-items-center">
                         <div class="col-md-4"><input type="text" name="q" class="form-control form-control-sm" placeholder="Search system, ID, or member..." value="<?= h($q) ?>"></div>
+                        <div class="col-6 col-md-2">
+                            <select name="team_id" class="form-select form-select-sm">
+                                <option value="">All Teams</option>
+                                <?php foreach ($teamsList as $tmOpt): ?>
+                                    <option value="<?= (int)$tmOpt['team_id'] ?>" <?= $teamFilter === (int)$tmOpt['team_id'] ? 'selected' : '' ?>><?= h($tmOpt['team_name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                         <div class="col-auto d-flex align-items-center gap-2">
                             <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
                             <a href="systems.php" class="btn btn-outline-secondary btn-sm text-nowrap" style="padding: 5px 14px;"><i class="fas fa-undo me-1"></i> Reset</a>
@@ -215,17 +263,19 @@ $data = $mysqli->query($sql . " ORDER BY id DESC");
 
             <div class="card shadow-sm">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="sysAdminSystemsTable">
                         <thead style="background-color:#707981; color:#fff;">
                             <tr>
-                                <th>ID No</th><th>Member Name</th><th>Cabin</th><th>System No</th><th>OS</th><th>Processor</th><th>RAM</th><th>CPU</th><th>CPU No</th><th>Monitor</th><th>Monitor No</th><th>Keyboard</th><th>Keyboard No</th><th>Mouse</th><th>Mouse No</th><th>Remarks</th><th class="text-center">Actions</th>
+                                <th>S.No</th><th>Emp ID</th><th>Employee Name</th><th>Team</th><th>Cabin</th><th>System No</th><th>OS</th><th>Processor</th><th>RAM</th><th>CPU</th><th>CPU No</th><th>Monitor</th><th>Monitor No</th><th>Keyboard</th><th>Keyboard No</th><th>Mouse</th><th>Mouse No</th><th>Remarks</th><th class="text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php while($row = $data->fetch_assoc()): ?>
-                            <tr>
+                            <?php $sno = 0; while($row = $data->fetch_assoc()): $sno++; ?>
+                            <tr data-id="<?= (int)$row['id'] ?>" draggable="true" class="reorder-row">
+                                <td class="fw-bold text-muted sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                 <td><?= h($row['id_no']) ?></td>
                                 <td><?= h($row['member_name']) ?></td>
+                                <td><?= trim((string)($row['team_name'] ?? '')) !== '' ? '<span class="badge bg-light text-dark border">' . h($row['team_name']) . '</span>' : '<span class="text-muted">—</span>' ?></td>
                                 <td><?= h($row['cabin_no']) ?></td>
                                 <td class="fw-bold text-primary"><?= h($row['system_no']) ?></td>
                                 <td><?= h($row['os']) ?></td>
@@ -317,5 +367,6 @@ $data = $mysqli->query($sql . " ORDER BY id DESC");
         document.body.removeChild(link);
     }
     </script>
+<?php tapasi_render_drag_drop_table('#sysAdminSystemsTable', 'systems.php'); ?>
 </body>
 </html>

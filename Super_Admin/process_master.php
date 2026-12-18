@@ -3,6 +3,8 @@
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 require 'db.php'; 
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'process_master');
 
 // ---------- Helpers ----------
 function h($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -19,6 +21,9 @@ function redirect_with($params=[]){
 // ---------- Handle POST ----------
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'process_master', 'process_id');
+    }
     $name   = trim($_POST['process_name'] ?? '');
     $desc   = trim($_POST['process_description'] ?? '');
     $creator = 'Super Admin';
@@ -65,7 +70,7 @@ if($mode === 'edit' && isset($_GET['id'])){
     $editProcess = $stmt->get_result()->fetch_assoc(); 
 }
 
-$processes = $mysqli->query("SELECT * FROM process_master ORDER BY created_date DESC");
+$processes = $mysqli->query("SELECT * FROM process_master ORDER BY (display_order IS NULL) ASC, display_order ASC, created_date DESC");
 $process_rows = [];
 $active_processes = 0;
 $inactive_processes = 0;
@@ -479,8 +484,8 @@ require 'header.php';
                             $proc_creator = trim((string)($row['created_by'] ?? ''));
                             $search_blob = strtolower($proc_name . ' ' . $proc_desc . ' ' . $proc_creator);
                         ?>
-                            <tr class="process-data-row" data-search="<?= h($search_blob) ?>" data-status="<?= h($proc_status) ?>">
-                                <td class="text-center text-muted fw-semibold"><?= $i ?></td>
+                            <tr class="process-data-row reorder-row" data-id="<?= (int)$row['process_id'] ?>" draggable="true" data-search="<?= h($search_blob) ?>" data-status="<?= h($proc_status) ?>">
+                                <td class="text-center text-muted fw-semibold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                                 <td>
                                     <div class="pm-proc-cell">
                                         <span class="pm-proc-icon"><i class="fas fa-sliders-h"></i></span>
@@ -585,5 +590,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+<?php tapasi_render_drag_drop_table('#processMasterTable', 'process_master.php'); ?>
 </body>
 </html>

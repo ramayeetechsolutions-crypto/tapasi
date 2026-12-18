@@ -1,5 +1,7 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'tds_members');
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -28,6 +30,9 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'tds_members', 'id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $member_id = trim($_POST['member_id'] ?? '');
@@ -46,7 +51,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($full_name)) $errors[] = 'Full Name is required';
         if (empty($mobile)) $errors[] = 'Mobile is required';
         if (empty($category)) $errors[] = 'Category is required';
-        if (empty($address)) $errors[] = 'Address is required';
         if (empty($email_id)) $errors[] = 'Email ID is required';
         if (empty($registration_date)) $errors[] = 'Registration Date is required';
         
@@ -82,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'salary' => $salary,
                 'tds_per' => $tds_per
             ];
-            redirect_with(['msg' => implode(', ', $errors), 'type' => 'danger']);
+            redirect_with(['mode' => $action, 'id' => (int)($_POST['id'] ?? 0), 'msg' => implode(', ', $errors), 'type' => 'danger']);
         }
         
         if ($action === 'add') {
@@ -106,25 +110,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'salary' => $salary,
                         'tds_per' => $tds_per
                     ];
-                    redirect_with(['msg' => 'Member ID or Email already exists.', 'type' => 'danger']);
+                    redirect_with(['mode' => 'add', 'msg' => 'Member ID or Email already exists.', 'type' => 'danger']);
                 }
                 $check_stmt->close();
             }
             
             // Insert new member
-            $stmt = $mysqli->prepare("INSERT INTO tds_members (member_id, full_name, mobile, category, address, email_id, registration_date, salary, tds_per, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')");
-            if ($stmt) {
-                $stmt->bind_param("sssssssdd", $member_id, $full_name, $mobile, $category, $address, $email_id, $registration_date, $salary, $tds_per);
-                
-                if ($stmt->execute()) {
-                    unset($_SESSION['form_data']);
-                    redirect_with(['msg' => "Member '$full_name' added successfully", 'type' => 'success']);
+            try {
+                $stmt = $mysqli->prepare("INSERT INTO tds_members (member_id, full_name, mobile, category, address, email_id, registration_date, salary, tds_per, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')");
+                if ($stmt) {
+                    $stmt->bind_param("sssssssdd", $member_id, $full_name, $mobile, $category, $address, $email_id, $registration_date, $salary, $tds_per);
+                    
+                    if ($stmt->execute()) {
+                        unset($_SESSION['form_data']);
+                        redirect_with(['msg' => "Member '$full_name' added successfully", 'type' => 'success']);
+                    } else {
+                        $err = $stmt->error;
+                        $stmt->close();
+                        redirect_with(['mode' => 'add', 'msg' => 'Error adding member: ' . $err, 'type' => 'danger']);
+                    }
+                    $stmt->close();
                 } else {
-                    redirect_with(['msg' => 'Error adding member: ' . $stmt->error, 'type' => 'danger']);
+                    redirect_with(['mode' => 'add', 'msg' => 'Database preparation error: ' . $mysqli->error, 'type' => 'danger']);
                 }
-                $stmt->close();
-            } else {
-                redirect_with(['msg' => 'Database preparation error', 'type' => 'danger']);
+            } catch (Throwable $e) {
+                redirect_with(['mode' => 'add', 'msg' => 'Error adding member: ' . $e->getMessage(), 'type' => 'danger']);
             }
         }
         
@@ -141,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     if ($check_stmt->num_rows > 0) {
                         $check_stmt->close();
-                        redirect_with(['msg' => 'Member ID or Email already exists.', 'type' => 'danger']);
+                        redirect_with(['mode' => 'add', 'msg' => 'Member ID or Email already exists.', 'type' => 'danger']);
                     }
                     $check_stmt->close();
                 }
@@ -244,8 +254,11 @@ if ($mode === 'edit') {
 $q = trim($_GET['q'] ?? '');
 $fcategory = $_GET['category'] ?? '';
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_at';
+$sort = $_GET['sort'] ?? 'display_order';
+$sortable_tds = ['display_order', 'full_name', 'member_id', 'salary', 'created_at'];
+if (!in_array($sort, $sortable_tds, true)) $sort = 'display_order';
 $dir = strtolower($_GET['dir'] ?? 'desc');
+$dir = ($dir === 'asc') ? 'asc' : 'desc';
 
 // Build query
 $sql = "SELECT id, member_id, full_name, mobile, category, address, email_id, registration_date, salary, tds_per, status, created_at FROM tds_members";
@@ -279,7 +292,11 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, created_at DESC, id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 // Execute query
 if (!empty($types)) {
@@ -597,18 +614,18 @@ unset($_SESSION['form_data']);
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="member_id" class="form-label">Member ID <span class="text-danger">*</span></label>
+                                <label for="member_id" class="form-label">ID <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="member_id" name="member_id" 
                                        value="<?= h($editMember['member_id'] ?? $formData['member_id'] ?? '') ?>" 
-                                       placeholder="Enter member ID" required>
+                                       placeholder="Enter ID" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="full_name" class="form-label">Full Name <span class="text-danger">*</span></label>
+                                <label for="full_name" class="form-label">Name <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control" id="full_name" name="full_name" 
                                        value="<?= h($editMember['full_name'] ?? $formData['full_name'] ?? '') ?>" 
-                                       placeholder="Enter full name" required>
+                                       placeholder="Enter name" required>
                             </div>
                         </div>
                     </div>
@@ -668,12 +685,6 @@ unset($_SESSION['form_data']);
                                 <div class="form-text">0 to 100%</div>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="address" class="form-label">Address <span class="text-danger">*</span></label>
-                        <textarea class="form-control" id="address" name="address" rows="3" 
-                                  placeholder="Enter complete address" required><?= h($editMember['address'] ?? $formData['address'] ?? '') ?></textarea>
                     </div>
 
                     <?php if($mode === 'edit' && isset($editMember['salary']) && isset($editMember['tds_per'])): ?>
@@ -797,6 +808,7 @@ unset($_SESSION['form_data']);
                     </div>
                     <div class="col-md-2">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="display_order" <?= $sort === 'display_order' ? 'selected' : '' ?>>Custom Order</option>
                             <option value="full_name" <?= $sort === 'full_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="member_id" <?= $sort === 'member_id' ? 'selected' : '' ?>>Sort by ID</option>
                             <option value="salary" <?= $sort === 'salary' ? 'selected' : '' ?>>Sort by Salary</option>
@@ -815,16 +827,15 @@ unset($_SESSION['form_data']);
             </div>
 
             <div class="tds-table-wrap">
-                <table class="table table-hover tds-table align-middle mb-0">
+                <table class="table table-hover tds-table align-middle mb-0" id="tdsMasterTable">
                     <thead>
                         <tr>
                             <th width="60">S.No</th>
-                            <th>Member ID</th>
-                            <th>Full Name</th>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Email ID</th>
                             <th>Mobile</th>
                             <th>Category</th>
-                            <th>Email ID</th>
-                            <th>Address</th>
                             <th width="110">Salary (₹)</th>
                             <th width="130">TDS % & Amount</th>
                             <th class="col-date">Reg Date</th>
@@ -837,8 +848,8 @@ unset($_SESSION['form_data']);
                             <?php $sno = 0; foreach($member_rows as $row): $sno++;
                                 $tds_amount = ((float)$row['salary'] * (float)$row['tds_per']) / 100;
                             ?>
-                            <tr>
-                                <td class="fw-semibold text-muted"><?= $sno ?></td>
+                            <tr data-id="<?= (int)$row['id'] ?>" draggable="true" class="reorder-row">
+                                <td class="fw-semibold text-muted sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                 <td class="text-nowrap">
                                     <span class="member-id-chip">
                                         <span class="member-id-dot"><i class="fas fa-id-badge"></i></span>
@@ -848,17 +859,14 @@ unset($_SESSION['form_data']);
                                 <td class="text-nowrap">
                                     <span class="fw-semibold text-dark"><?= h($row['full_name']) ?></span>
                                 </td>
+                                <td>
+                                    <small><?= h($row['email_id']) ?></small>
+                                </td>
                                 <td class="text-nowrap"><?= h($row['mobile']) ?></td>
                                 <td class="text-nowrap">
                                     <span class="badge <?= $row['category'] === 'Audit' ? 'bg-warning text-dark' : 'bg-info text-dark' ?>">
                                         <?= h($row['category']) ?>
                                     </span>
-                                </td>
-                                <td>
-                                    <small><?= h($row['email_id']) ?></small>
-                                </td>
-                                <td class="address-cell" title="<?= h($row['address']) ?>">
-                                    <?= h($row['address']) ?>
                                 </td>
                                 <td class="salary-cell text-nowrap fw-semibold">
                                     ₹<?= number_format((float)$row['salary'], 2) ?>
@@ -899,7 +907,7 @@ unset($_SESSION['form_data']);
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="12" class="text-center py-5">
+                                <td colspan="11" class="text-center py-5">
                                     <div class="text-muted">
                                         <i class="fas fa-users fa-3x mb-3"></i>
                                         <h5>No TDS members found</h5>
@@ -980,5 +988,6 @@ unset($_SESSION['form_data']);
             if (tdsPerInput) tdsPerInput.addEventListener('input', calculateTDS);
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#tdsMasterTable', 'tds_master.php'); ?>
 </body>
 </html>

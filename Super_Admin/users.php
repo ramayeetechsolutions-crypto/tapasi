@@ -1,5 +1,8 @@
 <?php
 require_once 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'users');
+tapasi_ensure_display_order_column($mysqli, 'employee_master');
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 $message = '';
@@ -30,6 +33,48 @@ function resolve_team_id($mysqli, $posted_team_id, $reporting_manager, $role_id)
 
 // Handle form actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (($_POST['action'] ?? '') === 'reorder') {
+        $rawOrder = $_POST['order'] ?? '';
+        $decoded = is_string($rawOrder) ? json_decode($rawOrder, true) : (is_array($rawOrder) ? $rawOrder : []);
+        if (!is_array($decoded) || empty($decoded)) {
+            http_response_code(400);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'No valid IDs provided']);
+            exit;
+        }
+        $mysqli->begin_transaction();
+        try {
+            $stmtUsers = $mysqli->prepare("UPDATE `users` SET `display_order` = ? WHERE `id` = ?");
+            $stmtEmp = $mysqli->prepare("UPDATE `employee_master` SET `display_order` = ? WHERE `employee_id` = ?");
+            $pos = 1;
+            foreach ($decoded as $token) {
+                if (!is_string($token) || strpos($token, ':') === false) continue;
+                list($tbl, $idStr) = explode(':', $token, 2);
+                $intId = (int)$idStr;
+                if ($intId <= 0) continue;
+                if ($tbl === 'users' && $stmtUsers) {
+                    $stmtUsers->bind_param('ii', $pos, $intId);
+                    $stmtUsers->execute();
+                    $pos++;
+                } elseif ($tbl === 'employee_master' && $stmtEmp) {
+                    $stmtEmp->bind_param('ii', $pos, $intId);
+                    $stmtEmp->execute();
+                    $pos++;
+                }
+            }
+            if ($stmtUsers) $stmtUsers->close();
+            if ($stmtEmp) $stmtEmp->close();
+            $mysqli->commit();
+            header('Content-Type: application/json');
+            echo json_encode(['success' => true]);
+        } catch (Throwable $e) {
+            $mysqli->rollback();
+            http_response_code(500);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'error' => 'Failed to save order']);
+        }
+        exit;
+    }
     if (isset($_POST['create_user'])) {
         $employee_name = trim($_POST['employee_name'] ?? '');
         $username = trim($_POST['username'] ?? '');
@@ -224,7 +269,8 @@ if ($team_leaders_result && $team_leaders_result->num_rows > 0) {
 }
 
 // Get all users and all employees (unified list from users + employee_master)
-$users_query = "SELECT u.id, 'users' AS source_table, u.username, u.role_id, u.created_at,
+$users_query = "SELECT * FROM (
+                SELECT u.id, 'users' AS source_table, u.username, u.role_id, u.created_at, u.display_order,
                        CONVERT(COALESCE(NULLIF(e.created_by, ''), NULLIF(u.created_by, ''), '') USING utf8mb4) COLLATE utf8mb4_unicode_ci AS created_by,
                        r.role_name, r.role_description, r.status as role_status,
                        e.employee_name, e.email, e.phone, e.date_of_birth, e.joining_date, e.reporting_manager,
@@ -235,7 +281,7 @@ $users_query = "SELECT u.id, 'users' AS source_table, u.username, u.role_id, u.c
                 LEFT JOIN team_master t ON e.team_id = t.team_id
                 UNION ALL
                 SELECT e.employee_id AS id, 'employee_master' AS source_table, e.employee_username AS username, e.user_role_id AS role_id,
-                       COALESCE(e.created_date, e.joining_date) AS created_at,
+                       COALESCE(e.created_date, e.joining_date) AS created_at, e.display_order,
                        CONVERT(COALESCE(NULLIF(e.created_by, ''), '') USING utf8mb4) COLLATE utf8mb4_unicode_ci AS created_by,
                        r.role_name, r.role_description, r.status as role_status,
                        e.employee_name, e.email, e.phone, e.date_of_birth, e.joining_date, e.reporting_manager,
@@ -245,7 +291,24 @@ $users_query = "SELECT u.id, 'users' AS source_table, u.username, u.role_id, u.c
                 LEFT JOIN user_role_master r ON e.user_role_id = r.role_id
                 LEFT JOIN team_master t ON e.team_id = t.team_id
                 WHERE u.id IS NULL
-                ORDER BY created_at DESC, username ASC";
+                ) AS combined_users
+                ORDER BY
+                CASE
+                    WHEN LOWER(COALESCE(role_name, '')) LIKE '%super%' THEN 1
+                    WHEN LOWER(COALESCE(role_name, '')) = 'admin' THEN 2
+                    WHEN LOWER(COALESCE(role_name, '')) = 'hr' THEN 3
+                    WHEN LOWER(COALESCE(role_name, '')) LIKE '%system%' THEN 4
+                    WHEN LOWER(COALESCE(role_name, '')) = 'it' THEN 5
+                    WHEN LOWER(COALESCE(role_name, '')) IN ('sales tl', 'sm') OR LOWER(COALESCE(role_name, '')) LIKE '%sales%tl%' THEN 6
+                    WHEN LOWER(COALESCE(role_name, '')) IN ('sales tm', 'sales') OR LOWER(COALESCE(role_name, '')) LIKE '%sales%tm%'
+                         OR (LOWER(COALESCE(role_name, '')) = 'tm' AND (LOWER(COALESCE(reporting_manager, '')) LIKE '%sales%' OR LOWER(COALESCE(username, '')) LIKE '%sales%')) THEN 7
+                    WHEN LOWER(COALESCE(role_name, '')) IN ('tl', 'team lead') THEN 8
+                    WHEN LOWER(COALESCE(role_name, '')) IN ('sub tl', 'subtl') THEN 9
+                    WHEN LOWER(COALESCE(role_name, '')) IN ('tm', 'executive') THEN 10
+                    ELSE 11
+                END ASC,
+                (display_order IS NULL) ASC, display_order ASC,
+                created_at DESC, username ASC";
 $users_result = $mysqli->query($users_query);
 $users_list = [];
 $linked_profiles_count = 0;
@@ -269,6 +332,26 @@ if ($roles_result && $roles_result->num_rows > 0) {
         $roles_filter_list[] = $rf;
     }
     $roles_result->data_seek(0);
+    usort($roles_filter_list, function ($a, $b) {
+        $rank = function ($name) {
+            $r = strtolower(trim((string)$name));
+            if (strpos($r, 'super') !== false) return 1;
+            if ($r === 'admin') return 2;
+            if ($r === 'hr') return 3;
+            if (strpos($r, 'system') !== false) return 4;
+            if ($r === 'it') return 5;
+            if (in_array($r, ['sales tl', 'sm'], true) || (strpos($r, 'sales') !== false && strpos($r, 'tl') !== false)) return 6;
+            if (in_array($r, ['sales tm', 'sales'], true) || (strpos($r, 'sales') !== false && strpos($r, 'tm') !== false)) return 7;
+            if (in_array($r, ['tl', 'team lead'], true)) return 8;
+            if (in_array($r, ['sub tl', 'subtl'], true)) return 9;
+            if (in_array($r, ['tm', 'executive'], true)) return 10;
+            return 11;
+        };
+        $ra = $rank($a['role_name'] ?? '');
+        $rb = $rank($b['role_name'] ?? '');
+        if ($ra !== $rb) return $ra <=> $rb;
+        return strcasecmp((string)($a['role_name'] ?? ''), (string)($b['role_name'] ?? ''));
+    });
 }
 require 'header.php';
 ?>
@@ -612,7 +695,10 @@ require 'header.php';
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="col-md-auto">
+                            <div class="col-md-auto d-flex align-items-center gap-2">
+                                <button type="button" id="applyUserFiltersBtn" class="btn btn-primary btn-sm px-3">
+                                    <i class="fas fa-filter me-1"></i> Apply Filters
+                                </button>
                                 <button type="button" id="resetUserFiltersBtn" class="btn btn-outline-secondary btn-sm px-3">
                                     <i class="fas fa-undo me-1"></i> Reset
                                 </button>
@@ -625,8 +711,8 @@ require 'header.php';
                             <thead>
                                 <tr>
                                     <th>S.No</th>
-                                    <th>Employee Name</th>
                                     <th>Username</th>
+                                    <th>Employee Name</th>
                                     <th>Email</th>
                                     <th>Phone</th>
                                     <th>DOB</th>
@@ -670,10 +756,15 @@ require 'header.php';
                                             $user_row['created_by'] ?? ''
                                         ]));
                                     ?>
-                                        <tr class="user-data-row"
+                                        <tr class="user-data-row reorder-row"
+                                            data-id="<?php echo htmlspecialchars($user_row['source_table'] . ':' . (int)$user_row['id']); ?>"
+                                            draggable="true"
                                             data-search="<?php echo htmlspecialchars($search_blob); ?>"
                                             data-role="<?php echo htmlspecialchars($role_lower); ?>">
-                                            <td class="nowrap-cell text-muted fw-semibold"><?php echo $i; ?></td>
+                                            <td class="nowrap-cell text-muted fw-semibold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?php echo $i; ?></span></td>
+                                            <td class="nowrap-cell">
+                                                <span class="username-chip"><?php echo htmlspecialchars($user_row['username']); ?></span>
+                                            </td>
                                             <td>
                                                 <?php if ($emp_name !== ''): ?>
                                                     <div class="emp-cell">
@@ -683,9 +774,6 @@ require 'header.php';
                                                 <?php else: ?>
                                                     <span class="text-muted fst-italic">—</span>
                                                 <?php endif; ?>
-                                            </td>
-                                            <td class="nowrap-cell">
-                                                <span class="username-chip"><?php echo htmlspecialchars($user_row['username']); ?></span>
                                             </td>
                                             <td>
                                                 <?php if (!empty($user_row['email'])): ?>
@@ -1044,6 +1132,7 @@ require 'header.php';
             // Live Search & Role Filter for Users Table
             var searchInput = document.getElementById('userSearchInput');
             var roleSelect = document.getElementById('roleFilterSelect');
+            var applyBtn = document.getElementById('applyUserFiltersBtn');
             var resetBtn = document.getElementById('resetUserFiltersBtn');
             var badge = document.getElementById('visibleUsersBadge');
             var rows = document.querySelectorAll('#usersTable tbody tr.user-data-row');
@@ -1073,8 +1162,15 @@ require 'header.php';
                 }
             }
 
-            if (searchInput) searchInput.addEventListener('input', applyUserFilters);
-            if (roleSelect) roleSelect.addEventListener('change', applyUserFilters);
+            if (searchInput) {
+                searchInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        applyUserFilters();
+                    }
+                });
+            }
+            if (applyBtn) applyBtn.addEventListener('click', applyUserFilters);
             if (resetBtn) {
                 resetBtn.addEventListener('click', function() {
                     if (searchInput) searchInput.value = '';
@@ -1084,5 +1180,6 @@ require 'header.php';
             }
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#usersTable', 'users.php'); ?>
 </body>
 </html>
