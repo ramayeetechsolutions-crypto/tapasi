@@ -451,6 +451,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="num-col">Article Count</th>
                             <th class="num-col">Supplements</th>
                             <th>IMG Member</th>
+                            <th>IMG Member 2 (AP)</th>
                             <th>Suppl. TM 1</th>
                             <th>Suppl. TM 2</th>
                             <th>Note</th>
@@ -487,6 +488,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                            $s2_display = (!empty($s2_mem) && isset($emp_map[$s2_mem])) ? $emp_map[$s2_mem] . ' (' . $s2_mem . ')' : $s2_mem;
 
                            $img_mem = $row['img_member'] ?? '';
+                           $img2_mem = $row['img_member_2'] ?? '';
                        ?>
                         <tr>
                             <td><?=$i++?></td>
@@ -503,6 +505,11 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <!-- IMG Member -->
                             <td>
                                 <?= getStatusBadge($row['img_member_status'] ?? 'Need to Assign', $img_mem, $emp_map, $ap_comp_dt) ?>
+                            </td>
+
+                            <!-- IMG Member 2 (AP) -->
+                            <td>
+                                <?= getStatusBadge($row['img_member_status_2'] ?? 'Need to Assign', $img2_mem, $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <!-- Suppl TM 1 -->
@@ -582,7 +589,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><span id="tat_badge_<?= $ap_rec_id ?>" class="badge <?= $tat_badge ?>"><?= $tat_label ?></span></td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="22" class="text-center">No AP jobs found.</td></tr>
+                        <tr><td colspan="23" class="text-center">No AP jobs found.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
