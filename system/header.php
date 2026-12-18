@@ -800,7 +800,7 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
                         <ul class="nav-dropdown">
                             <li><a href="access_control.php"><i class="fa fa-lock"></i> Access Control Management</a></li>
                             <li><a href="backup.php"><i class="fas fa-database"></i> Backup Management</a></li>
-                            <li><a href="systems.php"><i class="fas fa-desktop"></i> System Inventory</a></li>
+                            <li><a href="systems.php"><i class="fas fa-desktop"></i> Team System Details</a></li>
                             <li><a href="ticketmanagementsystem.php"><i class="fa fa-ticket"></i> Ticket Management System</a></li>
                             
                             <li><a href="wfh.php"><i class="fas fa-house-laptop"></i> WFH Management</a></li>
@@ -814,7 +814,7 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
                             
                                <li><a href="access_control.php" class="<?= $currentPage === 'access_control.php' ? 'active' : '' ?>"><i class="fa fa-lock"></i> Access Card</a></li>
                             <li><a href="backup.php" class="<?= $currentPage === 'backup.php' ? 'active' : '' ?>"><i class="fas fa-database"></i> Backup</a></li>
-                            <li><a href="systems.php" class="<?= $currentPage === 'systems.php' ? 'active' : '' ?>"><i class="fas fa-desktop"></i> System Inventory</a></li>
+                            <li><a href="systems.php" class="<?= $currentPage === 'systems.php' ? 'active' : '' ?>"><i class="fas fa-desktop"></i> Team System Details</a></li>
                             <li><a href="ticketmanagementsystem.php" class="<?= $currentPage === 'ticketmanagementsystem.php' ? 'active' : '' ?>"><i class="fa fa-ticket"></i> System Support Management</a></li>
                             
                             <li><a href="wfh.php" class="<?= $currentPage === 'wfh.php' ? 'active' : '' ?>"><i class="fas fa-house-laptop"></i> WFH</a></li>

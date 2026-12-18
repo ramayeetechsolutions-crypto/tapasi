@@ -5,6 +5,8 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'employee_performance');
 
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
@@ -74,6 +76,9 @@ if ($check_table->num_rows == 0) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'employee_performance', 'performance_id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $employee_id = (int)($_POST['employee_id'] ?? 0);
@@ -259,7 +264,7 @@ $sort = $_GET['sort'] ?? 'review_date';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 
 // Build query
-$sql = "SELECT ep.*, em.employee_name, em.designation_id, em.process 
+$sql = "SELECT ep.*, em.employee_name, em.employee_username, em.designation_id, em.process 
         FROM employee_performance ep 
         JOIN employee_master em ON ep.employee_id = em.employee_id";
 $cond = [];
@@ -295,7 +300,7 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+$sql .= " ORDER BY (ep.display_order IS NULL) ASC, ep.display_order ASC, $sort $dir";
 
 // Execute query
 if (!empty($types)) {
@@ -704,11 +709,12 @@ if (!$performances) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="empPerformanceTable">
                         <thead class="table-light">
                             <tr>
                                 <th width="50">S.No</th>
-                                <th>Employee</th>
+                                <th>Emp ID</th>
+                                <th>Employee Name</th>
                                 <th width="80">Year</th>
                                 <th width="60">Quarter</th>
                                 <th width="80">Production</th>
@@ -722,14 +728,15 @@ if (!$performances) {
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if($performances && $performances->num_rows > 0): ?>
-                                <?php while($row = $performances->fetch_assoc()): 
+                            <?php if($performances && $performances->num_rows > 0): $sno = 0; ?>
+                                <?php while($row = $performances->fetch_assoc()): $sno++; 
                                     $attitude_total = $row['punctuality_score'] + $row['permission_score'] + $row['rules_regulation_score'] + 
                                                     $row['phone_usage_score'] + $row['training_score'] + $row['client_handling_score'] + 
                                                     $row['leadership_score'] + $row['self_discipline_score'] + $row['involvement_score'] + $row['commitment_score'];
                                 ?>
-                                <tr>
-                                    <td class="fw-bold"><?= (int)$row['performance_id'] ?></td>
+                                <tr data-id="<?= (int)$row['performance_id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
+                                    <td class="fw-semibold text-muted"><?= h($row['employee_username'] ?? '') ?></td>
                                     <td>
                                         <div class="fw-semibold"><?= h($row['employee_name']) ?></div>
                                         <small class="text-muted"><?= h($row['process'] ?? 'N/A') ?></small>
@@ -768,7 +775,7 @@ if (!$performances) {
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="12" class="text-center py-5">
+                                    <td colspan="13" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-chart-line fa-3x mb-3"></i>
                                             <h5>No performance records found</h5>
@@ -821,5 +828,6 @@ if (!$performances) {
             }
         });
     </script>
+<?php tapasi_render_drag_drop_table('#empPerformanceTable', 'employee_performance.php'); ?>
 </body>
 </html>

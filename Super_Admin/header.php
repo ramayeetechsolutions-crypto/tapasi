@@ -818,12 +818,12 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                         <ul class="nav-dropdown">
                             <li>
                                 <a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-desktop"></i>System Details
+                                    <i class="fas fa-desktop"></i>My System Details
                                 </a>
                             </li>
                             <li>
                                 <a href="system_inventory.php" class="<?= $currentPage === 'system_inventory.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-boxes"></i> System Inventory
+                                    <i class="fas fa-boxes"></i> Team System Details
                                 </a>
                             </li>
                             <li>

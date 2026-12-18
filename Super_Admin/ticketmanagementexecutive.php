@@ -1,6 +1,8 @@
 <?php
 ob_start();
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'tbl_complaints');
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
@@ -84,6 +86,9 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'tbl_complaints', 'id');
+    }
 
     if ($action === 'add' || $action === 'edit') {
         $complaint_date = trim($_POST['complaint_date'] ?? date('Y-m-d'));
@@ -253,7 +258,7 @@ if ($teamFilter !== '') {
     $types .= 's';
 }
 
-$sql .= " ORDER BY c.$sortBy $sortOrder";
+$sql .= " ORDER BY (c.display_order IS NULL) ASC, c.display_order ASC, c.$sortBy $sortOrder";
 
 // Execute query with error checking
 $stmt = $mysqli->prepare($sql);
@@ -803,13 +808,14 @@ if ($current_user_name) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="ticketMgmtTable">
                         <thead>
                             <tr>
+                                <th>S.No</th>
+                                <th>Emp ID</th>
+                                <th>Employee Name</th>
                                 <th>Ticket ID</th>
                                 <th>Date</th>
-                                <th>Employee ID</th>
-                                <th>Name</th>
                                 <th>Team</th>
                                 <th>System</th>
                                 <th>Cabin</th>
@@ -817,18 +823,18 @@ if ($current_user_name) {
                                 <th>Type</th>
                                 <th>Severity</th>
                                 <th>Assigned To</th>
+                                <th>Completed By</th>
                                 <th>Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <?php if($tickets && $tickets->num_rows > 0): ?>
-                                <?php while($row = $tickets->fetch_assoc()): 
+                            <?php if($tickets && $tickets->num_rows > 0): $sno = 0; ?>
+                                <?php while($row = $tickets->fetch_assoc()): $sno++; 
                                     $isOwnTicket = ($row['created_by'] === $current_user_name);
                                 ?>
-                                <tr>
-                                    <td><?= $row['id'] ?></td>
-                                    <td><?= formatDate($row['complaint_date']) ?></td>
+                                <tr data-id="<?= (int)$row['id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="text-muted fw-semibold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
                                     <td><?= h($row['employee_id'] ?? '') ?></td>
                                     <td>
                                         <?= h($row['created_by']) ?>
@@ -838,6 +844,8 @@ if ($current_user_name) {
                                             <span class="team-badge" style="background-color:#e8f5e8;color:#388e3c;">My Ticket</span>
                                         <?php endif; ?>
                                     </td>
+                                    <td><?= $row['id'] ?></td>
+                                    <td><?= formatDate($row['complaint_date']) ?></td>
                                     <td><?= h($row['department']) ?></td>
                                     <td><?= h($row['system_no']) ?></td>
                                     <td><?= h($row['cabin']) ?></td>
@@ -860,6 +868,7 @@ if ($current_user_name) {
                                         ?>
                                     </td>
                                     <td><?= h($row['assigned_to']) ?></td>
+                                    <td><?= trim((string)($row['resolved_by'] ?? '')) !== '' ? h($row['resolved_by']) : '<span class="text-muted">—</span>' ?></td>
                                     <td>
                                         <?php if($row['status'] === 'Closed'): ?>
                                             <span class="ui-pill st-closed">Closed</span>
@@ -885,7 +894,7 @@ if ($current_user_name) {
                                 <?php endwhile; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="13" class="text-center py-5">
+                                    <td colspan="15" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="fas fa-ticket-alt fa-3x mb-3"></i>
                                             <h5>No tickets found</h5>
@@ -1027,5 +1036,6 @@ if ($current_user_name) {
         }
     });
     </script>
+<?php tapasi_render_drag_drop_table('#ticketMgmtTable', 'ticketmanagementexecutive.php'); ?>
 </body>
 </html>

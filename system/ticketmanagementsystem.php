@@ -1,6 +1,8 @@
 <?php
 ob_start();
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'tbl_complaints');
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
@@ -45,6 +47,9 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'tbl_complaints', 'id');
+    }
     
     // DEBUG: Log all POST data
     error_log("=== FORM SUBMISSION DEBUG ===");
@@ -146,13 +151,13 @@ if (!in_array($sortBy, $allowedSorts)) { $sortBy = 'complaint_date'; }
 if ($sortOrder !== 'ASC' && $sortOrder !== 'DESC') { $sortOrder = 'DESC'; }
 
 // Build SQL query with filters
-$sql = "SELECT * FROM tbl_complaints WHERE 1=1";
+$sql = "SELECT c.*, (SELECT em.employee_username FROM employee_master em WHERE em.employee_name = c.created_by LIMIT 1) AS employee_id FROM tbl_complaints c WHERE 1=1";
 $params = [];
 $types = '';
 
 // Add search filter
 if ($q !== '') { 
-    $sql .= " AND (created_by LIKE ? OR issues LIKE ? OR cabin LIKE ? OR system_no LIKE ?)"; 
+    $sql .= " AND (c.created_by LIKE ? OR c.issues LIKE ? OR c.cabin LIKE ? OR c.system_no LIKE ?)"; 
     $like = "%$q%"; 
     $params[] = $like; 
     $params[] = $like; 
@@ -163,19 +168,19 @@ if ($q !== '') {
 
 // Add status filter
 if ($statusFilter !== '') { 
-    $sql .= " AND status = ?"; 
+    $sql .= " AND c.status = ?"; 
     $params[] = $statusFilter; 
     $types .= 's'; 
 }
 
 // Add team filter
 if ($teamFilter !== '') { 
-    $sql .= " AND department = ?"; 
+    $sql .= " AND c.department = ?"; 
     $params[] = $teamFilter; 
     $types .= 's'; 
 }
 
-$sql .= " ORDER BY $sortBy $sortOrder";
+$sql .= " ORDER BY (c.display_order IS NULL) ASC, c.display_order ASC, c.$sortBy $sortOrder";
 
 // Execute query with parameters if any
 if (!empty($params)) { 
@@ -588,11 +593,13 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="sysTicketTable">
                         <thead>
                             <tr>
+                                <th>S.No</th>
+                                <th>Emp ID</th>
+                                <th>Employee Name</th>
                                 <th class="col-date">Date</th>
-                                <th>Created By</th>
                                 <th>Team</th>
                                 <th>System No</th>
                                 <th>Cabin No</th>
@@ -600,8 +607,8 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                                 <th>Product</th>
                                 <th>Severity</th>
                                 <th>Assigned To</th>
+                                <th>Completed By</th>
                                 <th>Status</th>
-                                <th>Resolved By</th>
                                 <th class="col-date">Resolved Date</th>
                                 <th>TAT</th>
                                 <th>Comment</th>
@@ -609,11 +616,13 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                             </tr>
                         </thead>
                         <tbody>
-                        <?php if($tickets && $tickets->num_rows > 0): ?>
-                            <?php while($row = $tickets->fetch_assoc()): ?>
-                            <tr>
-                                <td><?= formatDate($row['complaint_date']) ?></td>
+                        <?php if($tickets && $tickets->num_rows > 0): $sno = 0; ?>
+                            <?php while($row = $tickets->fetch_assoc()): $sno++; ?>
+                            <tr data-id="<?= (int)$row['id'] ?>" draggable="true" class="reorder-row">
+                                <td class="text-muted fw-semibold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $sno ?></span></td>
+                                <td><?= h($row['employee_id'] ?? '') ?></td>
                                 <td><?= h($row['created_by']) ?></td>
+                                <td><?= formatDate($row['complaint_date']) ?></td>
                                 <td><?= h($row['department']) ?></td>
                                 <td><?= h($row['system_no']) ?></td>
                                 <td><?= h($row['cabin']) ?></td>
@@ -636,6 +645,7 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                                     ?>
                                 </td>
                                 <td><?= h($row['assigned_to']) ?></td>
+                                <td><?= trim((string)($row['resolved_by'] ?? '')) !== '' ? h($row['resolved_by']) : '<span class="text-muted">—</span>' ?></td>
                                 <td>
                                     <?php if($row['status'] === 'Closed'): ?>
                                         <span class="ui-pill st-closed">Closed</span>
@@ -647,7 +657,6 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                                         <span class="ui-pill st-pending">Pending</span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= h($row['resolved_by']) ?></td>
                                 <td><?= formatDate($row['resolved_date']) ?></td>
                                 <td><?= h($row['tat']) ?></td>
                                 <td><small><?= h($row['comments']) ?></small></td>
@@ -671,7 +680,7 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="15" class="text-center py-5">
+                                <td colspan="17" class="text-center py-5">
                                     <div class="text-muted">
                                         <i class="fas fa-ticket-alt fa-3x mb-3"></i>
                                         <h5>No tickets found</h5>
@@ -734,5 +743,6 @@ if ($systemsQuery && $systemsQuery->num_rows > 0) { while($system = $systemsQuer
             }, 5000);
         });
     </script>
+<?php tapasi_render_drag_drop_table('#sysTicketTable', 'ticketmanagementsystem.php'); ?>
 </body>
 </html>

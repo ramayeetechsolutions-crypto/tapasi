@@ -2,6 +2,8 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 require 'db.php';
+require_once __DIR__ . '/../portal_table_reorder.php';
+tapasi_ensure_display_order_column($mysqli, 'expense_master');
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -26,6 +28,9 @@ function redirect_with($params = []) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+    if ($action === 'reorder') {
+        tapasi_handle_reorder_post($mysqli, 'expense_master', 'expense_id');
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $expense_name = trim($_POST['expense_name'] ?? '');
@@ -159,7 +164,9 @@ if ($mode === 'edit') {
 // Get search and filter parameters
 $q = trim($_GET['q'] ?? '');
 $fstatus = $_GET['status'] ?? '';
-$sort = $_GET['sort'] ?? 'created_date';
+$sort = $_GET['sort'] ?? 'display_order';
+$sortable = ['display_order', 'expense_name', 'created_date'];
+if (!in_array($sort, $sortable, true)) $sort = 'display_order';
 $dir = strtolower($_GET['dir'] ?? 'desc');
 
 // Build query
@@ -185,7 +192,11 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " ORDER BY $sort $dir";
+if ($sort === 'display_order') {
+    $sql .= " ORDER BY (display_order IS NULL) ASC, display_order ASC, created_date DESC, expense_id ASC";
+} else {
+    $sql .= " ORDER BY $sort $dir";
+}
 
 // Execute query
 if (!empty($types)) {
@@ -356,6 +367,7 @@ if (!$expenses) {
                     </div>
                     <div class="col-md-3">
                         <select name="sort" class="form-select form-select-sm">
+                            <option value="display_order" <?= $sort === 'display_order' ? 'selected' : '' ?>>Custom Order</option>
                             <option value="expense_name" <?= $sort === 'expense_name' ? 'selected' : '' ?>>Sort by Name</option>
                             <option value="created_date" <?= $sort === 'created_date' ? 'selected' : '' ?>>Sort by Date</option>
                         </select>
@@ -382,7 +394,7 @@ if (!$expenses) {
         <div class="card">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
+                    <table class="table table-hover align-middle mb-0" id="expensesMasterTable">
                         <thead class="table-light">
                             <tr>
                                 <th width="50">S.No</th>
@@ -395,8 +407,8 @@ if (!$expenses) {
                         <tbody>
                             <?php if($expenses && $expenses->num_rows > 0): $i=0;?>
                                 <?php while($row = $expenses->fetch_assoc()): $i=$i+1;?>
-                                <tr>
-                                    <td class="fw-bold"><?= $i ?></td>
+                                <tr data-id="<?= (int)$row['expense_id'] ?>" draggable="true" class="reorder-row">
+                                    <td class="fw-bold sno-cell"><span class="drag-handle" title="Drag to reorder"><i class="fas fa-grip-vertical"></i></span><span class="sno-num"><?= $i ?></span></td>
                                     <td>
                                         <span class="fw-semibold"><?= h($row['expense_name']) ?></span>
                                     </td>
@@ -470,5 +482,6 @@ if (!$expenses) {
             // Filters are submitted via the Apply Filters button.
         });
     </script>
+    <?php tapasi_render_drag_drop_table('#expensesMasterTable', 'expenses_master.php'); ?>
 </body>
 </html>
