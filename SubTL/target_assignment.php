@@ -78,6 +78,56 @@ $success_message = '';
 $errors = [];
 $active_tab = '#assignedPane';
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_single_target') {
+    header('Content-Type: application/json');
+    if ($is_view_only) {
+        echo json_encode(['success' => false, 'message' => 'View-only access']);
+        exit;
+    }
+    $tm_username = trim((string)($_POST['tm_id'] ?? ''));
+    $proc_name = trim((string)($_POST['process_name'] ?? ''));
+    $limit_str = trim((string)($_POST['target_limit'] ?? ''));
+    $limit_val = ($limit_str === '') ? 0 : max(0, (int)$limit_str);
+
+    if ($tm_username === '' || $proc_name === '') {
+        echo json_encode(['success' => false, 'message' => 'Invalid input']);
+        exit;
+    }
+
+    try {
+        $chk = $mysqli->prepare("SELECT id, target_limit, week_number, year FROM weekly_targets WHERE tm_id = ? AND process_name = ? ORDER BY id DESC LIMIT 1");
+        $chk->bind_param("ss", $tm_username, $proc_name);
+        $chk->execute();
+        $latest = $chk->get_result()->fetch_assoc();
+        $chk->close();
+
+        if ($latest) {
+            if ((int)$latest['target_limit'] !== $limit_val) {
+                if ((int)$latest['week_number'] === $curr_week && (int)$latest['year'] === $curr_fy) {
+                    $upd = $mysqli->prepare("UPDATE weekly_targets SET target_limit = ?, assigned_by = ?, assigned_date = NOW(), status = 'Active' WHERE id = ?");
+                    $upd->bind_param("iii", $limit_val, $current_user_id, $latest['id']);
+                    $upd->execute();
+                    $upd->close();
+                } else {
+                    $ins = $mysqli->prepare("INSERT INTO weekly_targets (tl_id, tm_id, process_name, target_limit, from_date, to_date, assigned_by, assigned_date, status, week_number, year) VALUES (0, ?, ?, ?, ?, ?, ?, NOW(), 'Active', ?, ?)");
+                    $ins->bind_param("ssissiii", $tm_username, $proc_name, $limit_val, $curr_w_start, $curr_w_end, $current_user_id, $curr_week, $curr_fy);
+                    $ins->execute();
+                    $ins->close();
+                }
+            }
+        } elseif ($limit_val > 0) {
+            $ins = $mysqli->prepare("INSERT INTO weekly_targets (tl_id, tm_id, process_name, target_limit, from_date, to_date, assigned_by, assigned_date, status, week_number, year) VALUES (0, ?, ?, ?, ?, ?, ?, NOW(), 'Active', ?, ?)");
+            $ins->bind_param("ssissiii", $tm_username, $proc_name, $limit_val, $curr_w_start, $curr_w_end, $current_user_id, $curr_week, $curr_fy);
+            $ins->execute();
+            $ins->close();
+        }
+        echo json_encode(['success' => true]);
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_view_only) {
     $errors[] = "View-only access: only Team Lead and SubTL can modify targets.";
 }
@@ -440,9 +490,9 @@ require 'header.php';
             border-right: 1px solid var(--border-light);
             padding: 6px 4px;
         }
-        .col-sno { width: 42px; text-align: center; font-weight: 600; color: #555; }
-        .col-total { width: 64px; text-align: center; font-weight: 700; color: #2c3e50; }
-        .col-dept { width: 90px; min-width: 82px; text-align: center; }
+        .col-sno { width: 46px; min-width: 46px; text-align: center; font-weight: 600; color: #555; }
+        .col-total { width: 70px; min-width: 70px; text-align: center; font-weight: 700; color: #2c3e50; }
+        .col-dept { width: 108px; min-width: 108px; text-align: center; }
         .dept-badge {
             display: inline-block;
             padding: 2px 8px;
@@ -455,9 +505,41 @@ require 'header.php';
             white-space: nowrap;
         }
         .col-name {
-            width: 170px;
-            min-width: 150px;
+            width: 180px;
+            min-width: 180px;
             border-right: 2px solid var(--border-light) !important;
+        }
+        /* Sticky left columns up to Team Member */
+        #assignedPane table th.col-sno,
+        #assignedPane table td.col-sno { position: sticky !important; left: 0; }
+        #assignedPane table th.col-total,
+        #assignedPane table td.col-total { position: sticky !important; left: 46px; }
+        #assignedPane table th.col-dept,
+        #assignedPane table td.col-dept { position: sticky !important; left: 116px; }
+        #assignedPane table th.col-name,
+        #assignedPane table td.col-name { position: sticky !important; left: 224px; box-shadow: 2px 0 4px rgba(0,0,0,0.08); }
+        #assignedPane table thead th.col-sno,
+        #assignedPane table thead th.col-total,
+        #assignedPane table thead th.col-dept,
+        #assignedPane table thead th.col-name {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 300 !important;
+            background-color: #6c757d !important;
+        }
+        #assignedPane table tbody td.col-sno,
+        #assignedPane table tbody td.col-total,
+        #assignedPane table tbody td.col-dept,
+        #assignedPane table tbody td.col-name {
+            position: sticky !important;
+            z-index: 20 !important;
+            background-color: #ffffff !important;
+        }
+        #assignedPane table tbody tr:hover td.col-sno,
+        #assignedPane table tbody tr:hover td.col-total,
+        #assignedPane table tbody tr:hover td.col-dept,
+        #assignedPane table tbody tr:hover td.col-name {
+            background-color: #f8fafc !important;
         }
         .emp-name { font-weight: 600; color: #333; font-size: 0.88rem; line-height: 1.2; white-space: nowrap; }
         .emp-id { font-size: 0.72rem; color: #888; margin-top: 2px; }
@@ -651,7 +733,8 @@ require 'header.php';
                                                                class="target-input <?= $has_val ?>"
                                                                min="0"
                                                                placeholder="-"
-                                                               data-emp="<?= h($u) ?>">
+                                                               data-emp="<?= h($u) ?>"
+                                                               data-proc="<?= h($proc_name) ?>">
                                                     <?php endif; ?>
                                                 </td>
                                             <?php endforeach; ?>
@@ -660,18 +743,6 @@ require 'header.php';
                                 </tbody>
                             </table>
                         </div>
-
-                        <?php if (!$is_view_only): ?>
-                        <div class="action-footer">
-                            <div class="text-muted small">
-                                <i class="fas fa-info-circle me-1 text-primary"></i>
-                                Edit any cell directly and click Save. Totals update automatically.
-                            </div>
-                            <button type="submit" class="btn btn-primary px-5 py-2 fw-semibold">
-                                <i class="fas fa-save me-2"></i> Save Targets
-                            </button>
-                        </div>
-                        <?php endif; ?>
                     </form>
                 </div>
 
@@ -818,8 +889,56 @@ require 'header.php';
     </div>
 
     <script>
+        function syncAssignedStickyOffsets() {
+            const tbl = document.querySelector('#assignedPane table');
+            if (!tbl) return;
+            const clsList = ['col-sno', 'col-total', 'col-dept', 'col-name'];
+            let leftAcc = 0;
+            clsList.forEach(function(cls) {
+                const th = tbl.querySelector('thead th.' + cls);
+                if (!th) return;
+                const w = th.getBoundingClientRect().width;
+                tbl.querySelectorAll('th.' + cls + ', td.' + cls).forEach(function(cell) {
+                    cell.style.setProperty('left', leftAcc + 'px', 'important');
+                    cell.style.setProperty('position', 'sticky', 'important');
+                });
+                leftAcc += w;
+            });
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
+            syncAssignedStickyOffsets();
+            window.addEventListener('resize', syncAssignedStickyOffsets);
+            setTimeout(syncAssignedStickyOffsets, 150);
+            function autoSaveTarget(inp) {
+                const emp = inp.getAttribute('data-emp') || '';
+                const proc = inp.getAttribute('data-proc') || '';
+                if (!emp || !proc) return;
+                const fd = new FormData();
+                fd.append('action', 'save_single_target');
+                fd.append('tm_id', emp);
+                fd.append('process_name', proc);
+                fd.append('target_limit', inp.value);
+                fetch(window.location.pathname, {
+                    method: 'POST',
+                    body: fd
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.success) {
+                        inp.style.borderColor = '#198754';
+                        setTimeout(() => { inp.style.borderColor = ''; }, 1000);
+                    } else {
+                        inp.style.borderColor = '#dc3545';
+                    }
+                })
+                .catch(() => {
+                    inp.style.borderColor = '#dc3545';
+                });
+            }
+
             document.querySelectorAll('.target-input').forEach(function(inp) {
+                let saveTimer = null;
                 inp.addEventListener('input', function() {
                     const emp = this.getAttribute('data-emp');
                     const val = parseInt(this.value, 10) || 0;
@@ -834,6 +953,13 @@ require 'header.php';
                     });
                     const totalEl = document.getElementById('total_' + emp);
                     if (totalEl) totalEl.textContent = total > 0 ? total : '-';
+
+                    clearTimeout(saveTimer);
+                    saveTimer = setTimeout(() => autoSaveTarget(this), 600);
+                });
+                inp.addEventListener('change', function() {
+                    clearTimeout(saveTimer);
+                    autoSaveTarget(this);
                 });
             });
         });
