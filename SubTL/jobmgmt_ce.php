@@ -293,6 +293,7 @@ $sql = "SELECT
     COALESCE(NULLIF(ce.word_count, 0), j.word_count, 0) AS word_count,
     
     -- CE table fields
+    ce.id AS ce_id,
     COALESCE(ce.eq, j.equations, 0) as ce_eq, 
     COALESCE(ce.ref, j.ref, 0) as ce_ref, 
     COALESCE(ce.fqa_count, 0) as fqa_count,
@@ -325,6 +326,18 @@ if (!$stmt) die("Prepare failed: ".$mysqli->error);
 if ($params) $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $results = $stmt->get_result();
+
+// Load pause/resume working-time data for SubTL CE Report
+$ce_pauses_report = [];
+$chk_pause_tbl = @$mysqli->query("SHOW TABLES LIKE 'ce_stage_pauses'");
+if ($chk_pause_tbl && $chk_pause_tbl->num_rows > 0) {
+    $pr_res = $mysqli->query("SELECT ce_id, stage, is_paused, paused_at, total_paused_seconds, started_at, ended_at FROM ce_stage_pauses");
+    if ($pr_res) {
+        while ($pr_row = $pr_res->fetch_assoc()) {
+            $ce_pauses_report[(int)$pr_row['ce_id']][$pr_row['stage']] = $pr_row;
+        }
+    }
+}
 
 // Calculate final status counts for dashboard - now only based on CE
 $status_counts = [
@@ -1120,6 +1133,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">FQA End</th>
                             <th class="time-col" style="min-width: 72px !important;">Rework Start</th>
                             <th class="time-col" style="min-width: 72px !important;">Rework End</th>
+                            <th class="time-col" style="min-width: 78px !important;">Total Hrs</th>
                             <th>Priority</th>
                             <th>Status</th>
                             <th class="num-col">H</th>
@@ -1288,6 +1302,58 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= !empty($row['rework_start_time']) ? date('H:i', strtotime($row['rework_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['rework_end_time']) ? date('H:i', strtotime($row['rework_end_time'])) : '—' ?></td>
 
+                            <!-- Total Working Hrs (Excluding Pause Time) -->
+                            <?php
+                                $ce_row_id = (int)($row['ce_id'] ?? 0);
+                                $stage_defs = [
+                                    'ce'     => ['CE',     $row['ce_start_time'] ?? '',     $row['ce_end_time'] ?? ''],
+                                    'ref'    => ['REF',    $row['ref_start_time'] ?? '',    $row['ref_end_time'] ?? ''],
+                                    'fqa'    => ['FQA',    $row['fqa_start_time'] ?? '',    $row['fqa_end_time'] ?? ''],
+                                    'rework' => ['Rework', $row['rework_start_time'] ?? '', $row['rework_end_time'] ?? ''],
+                                ];
+                                $total_work_secs = 0;
+                                $total_paused_secs_all = 0;
+                                $has_any_duration = false;
+                                $tip_parts = [];
+                                foreach ($stage_defs as $st_key => [$st_lbl, $st_start_t, $st_end_t]) {
+                                    $p_info = $ce_pauses_report[$ce_row_id][$st_key] ?? null;
+                                    $elapsed = 0;
+                                    if ($p_info && !empty($p_info['started_at']) && !empty($p_info['ended_at'])) {
+                                        $s_ts = strtotime($p_info['started_at']);
+                                        $e_ts = strtotime($p_info['ended_at']);
+                                        if ($s_ts && $e_ts && $e_ts >= $s_ts) {
+                                            $elapsed = $e_ts - $s_ts;
+                                            $has_any_duration = true;
+                                        }
+                                    } elseif (!empty($st_start_t) && !empty($st_end_t) && $st_start_t !== '00:00:00' && $st_end_t !== '00:00:00') {
+                                        $s_ts = strtotime('2000-01-01 ' . $st_start_t);
+                                        $e_ts = strtotime('2000-01-01 ' . $st_end_t);
+                                        if ($s_ts && $e_ts) {
+                                            if ($e_ts < $s_ts) $e_ts += 86400;
+                                            $elapsed = $e_ts - $s_ts;
+                                            $has_any_duration = true;
+                                        }
+                                    }
+                                    if ($elapsed > 0 || ($p_info && (int)($p_info['total_paused_seconds'] ?? 0) > 0)) {
+                                        $p_secs = $p_info ? (int)($p_info['total_paused_seconds'] ?? 0) : 0;
+                                        $total_paused_secs_all += $p_secs;
+                                        $work_secs = max(0, $elapsed - $p_secs);
+                                        $total_work_secs += $work_secs;
+                                        $tip_parts[] = $st_lbl . ': ' . sprintf('%d:%02d', intdiv($work_secs, 3600), intdiv($work_secs % 3600, 60)) . ($p_secs > 0 ? ' (Paused ' . sprintf('%d:%02d', intdiv($p_secs, 3600), intdiv($p_secs % 3600, 60)) . ')' : '');
+                                    }
+                                }
+                                $total_hrs_display = $has_any_duration
+                                    ? sprintf('%d:%02d hrs', intdiv($total_work_secs, 3600), intdiv($total_work_secs % 3600, 60))
+                                    : '—';
+                            ?>
+                            <td title="<?= h(implode(' | ', $tip_parts)) ?>">
+                                <?php if ($has_any_duration): ?>
+                                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem; font-weight: 700;"><?= h($total_hrs_display) ?></span>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
+                            </td>
+
                             <!-- Priority -->
                             <td>
                                 <?php if (!empty($row['priority'])): ?>
@@ -1321,7 +1387,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= $tat_display ?></td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="24" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

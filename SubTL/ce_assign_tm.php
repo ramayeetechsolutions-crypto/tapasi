@@ -27,6 +27,19 @@ error_reporting(E_ALL);
 
 require 'db.php';
 
+// Ensure ce_stage_pauses table exists for SubTL CE Assign pause/resume tracking
+$mysqli->query("CREATE TABLE IF NOT EXISTS ce_stage_pauses (
+    ce_id INT NOT NULL,
+    stage VARCHAR(20) NOT NULL,
+    is_paused TINYINT(1) NOT NULL DEFAULT 0,
+    paused_at DATETIME NULL DEFAULT NULL,
+    total_paused_seconds INT NOT NULL DEFAULT 0,
+    started_at DATETIME NULL DEFAULT NULL,
+    ended_at DATETIME NULL DEFAULT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ce_id, stage)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 // Ensure journal & issue columns exist in jobs table
 $check_j_col = $mysqli->query("SHOW COLUMNS FROM jobs LIKE 'journal'");
 if ($check_j_col && $check_j_col->num_rows == 0) {
@@ -117,6 +130,46 @@ function getCeStats($mysqli) {
 // FAST AJAX HANDLERS (Execute without loading full page queries)
 // ==========================================
 
+// --- 0. Pause / Resume Stage AJAX (SubTL only) ---
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
+    header('Content-Type: application/json');
+    $ce_id = (int)($_POST['ce_id'] ?? 0);
+    $stage = trim((string)($_POST['stage'] ?? ''));
+    if ($ce_id <= 0 || !in_array($stage, ['ce', 'ref', 'fqa', 'rework'], true)) {
+        echo json_encode(['success' => false, 'message' => 'Invalid stage or CE ID.']);
+        exit;
+    }
+
+    $chk_p = $mysqli->prepare("SELECT is_paused, paused_at, total_paused_seconds FROM ce_stage_pauses WHERE ce_id = ? AND stage = ?");
+    $chk_p->bind_param("is", $ce_id, $stage);
+    $chk_p->execute();
+    $p_row = $chk_p->get_result()->fetch_assoc();
+    $chk_p->close();
+
+    if ($p_row && (int)$p_row['is_paused'] === 1) {
+        // Resume: accumulate paused duration
+        $upd_p = $mysqli->prepare("UPDATE ce_stage_pauses
+                                   SET total_paused_seconds = total_paused_seconds + GREATEST(0, COALESCE(TIMESTAMPDIFF(SECOND, paused_at, NOW()), 0)),
+                                       is_paused = 0,
+                                       paused_at = NULL
+                                   WHERE ce_id = ? AND stage = ?");
+        $upd_p->bind_param("is", $ce_id, $stage);
+        $ok = $upd_p->execute();
+        $upd_p->close();
+        echo json_encode(['success' => $ok, 'is_paused' => 0]);
+    } else {
+        // Pause: record paused_at = NOW()
+        $ins_p = $mysqli->prepare("INSERT INTO ce_stage_pauses (ce_id, stage, is_paused, paused_at, total_paused_seconds, started_at)
+                                   VALUES (?, ?, 1, NOW(), 0, NOW())
+                                   ON DUPLICATE KEY UPDATE is_paused = 1, paused_at = NOW(), started_at = COALESCE(started_at, NOW())");
+        $ins_p->bind_param("is", $ce_id, $stage);
+        $ok = $ins_p->execute();
+        $ins_p->close();
+        echo json_encode(['success' => $ok, 'is_paused' => 1]);
+    }
+    exit;
+}
+
 // --- 1. Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
@@ -135,6 +188,17 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             echo json_encode(['success' => false, 'message' => 'Please assign a Rework TM before marking Rework Assignment as Completed.']);
             exit;
         }
+        if ($new_status === 'Completed') {
+            $p_chk = $mysqli->prepare("SELECT is_paused FROM ce_stage_pauses WHERE ce_id = ? AND stage = 'rework'");
+            $p_chk->bind_param("i", $ce_id);
+            $p_chk->execute();
+            $p_r = $p_chk->get_result()->fetch_assoc();
+            $p_chk->close();
+            if ($p_r && (int)$p_r['is_paused'] === 1) {
+                echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+                exit;
+            }
+        }
         $rw_date_sql = ($new_status === 'Completed') ? "rework_comp_date = CURDATE(), " : "rework_comp_date = NULL, ";
         if ($new_status === 'In Progress') {
             $rw_time_sql = "rework_start_time = COALESCE(NULLIF(rework_start_time, '00:00:00'), CURTIME()), rework_end_time = NULL, ";
@@ -146,6 +210,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $rw_upd = $mysqli->prepare("UPDATE ce SET rework_status = ?, {$rw_date_sql} {$rw_time_sql} last_updated = NOW() WHERE id = ?");
         $rw_upd->bind_param("si", $new_status, $ce_id);
         if ($rw_upd->execute()) {
+            if ($new_status === 'In Progress') {
+                $mysqli->query("INSERT INTO ce_stage_pauses (ce_id, stage, started_at, ended_at) VALUES ($ce_id, 'rework', NOW(), NULL) ON DUPLICATE KEY UPDATE started_at = COALESCE(started_at, NOW()), ended_at = NULL");
+            } elseif ($new_status === 'Completed') {
+                $mysqli->query("INSERT INTO ce_stage_pauses (ce_id, stage, started_at, ended_at) VALUES ($ce_id, 'rework', NOW(), NOW()) ON DUPLICATE KEY UPDATE started_at = COALESCE(started_at, NOW()), ended_at = NOW()");
+            } else {
+                $mysqli->query("DELETE FROM ce_stage_pauses WHERE ce_id = $ce_id AND stage = 'rework'");
+            }
             echo json_encode(['success' => true, 'new_status' => $new_status, 'type' => 'rework', 'stats' => getCeStats($mysqli)]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -190,6 +261,15 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
 
     // Mandatory TM Validation for 'Completed' Status (Start/End times are auto-recorded)
     if ($new_status === 'Completed') {
+        $p_chk = $mysqli->prepare("SELECT is_paused FROM ce_stage_pauses WHERE ce_id = ? AND stage = ?");
+        $p_chk->bind_param("is", $ce_id, $target_type);
+        $p_chk->execute();
+        $p_r = $p_chk->get_result()->fetch_assoc();
+        $p_chk->close();
+        if ($p_r && (int)$p_r['is_paused'] === 1) {
+            echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+            exit;
+        }
         if ($target_type === 'ce') {
             if (empty(trim($curr_data['assigned_to_content'] ?? ''))) {
                 echo json_encode(['success' => false, 'message' => 'Please assign a Content TM before marking CE Assignment as Completed.']);
@@ -293,6 +373,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $stmt = $mysqli->prepare($update_query);
     $stmt->bind_param("ssssi", $db_status, $curr_ce_status, $curr_ref_status, $curr_fqa_status, $ce_id);
     if ($stmt->execute()) {
+        $safe_stage = $mysqli->real_escape_string($target_type);
+        if ($new_status === 'In Progress') {
+            $mysqli->query("INSERT INTO ce_stage_pauses (ce_id, stage, started_at, ended_at) VALUES ($ce_id, '$safe_stage', NOW(), NULL) ON DUPLICATE KEY UPDATE started_at = COALESCE(started_at, NOW()), ended_at = NULL");
+        } elseif ($new_status === 'Completed') {
+            $mysqli->query("INSERT INTO ce_stage_pauses (ce_id, stage, started_at, ended_at) VALUES ($ce_id, '$safe_stage', NOW(), NOW()) ON DUPLICATE KEY UPDATE started_at = COALESCE(started_at, NOW()), ended_at = NOW()");
+        } else {
+            $mysqli->query("DELETE FROM ce_stage_pauses WHERE ce_id = $ce_id AND stage = '$safe_stage'");
+        }
         echo json_encode([
             'success' => true, 
             'status' => $db_status, 
@@ -1728,6 +1816,15 @@ renderUqAssignAssets();
                         </tr>
                     </thead>
                     <tbody>
+                        <?php
+                            $ce_pause_map = [];
+                            $p_res = $mysqli->query("SELECT ce_id, stage, is_paused FROM ce_stage_pauses WHERE is_paused = 1");
+                            if ($p_res) {
+                                while ($pr = $p_res->fetch_assoc()) {
+                                    $ce_pause_map[(int)$pr['ce_id']][$pr['stage']] = 1;
+                                }
+                            }
+                        ?>
                         <?php if ($ce_result && $ce_result->num_rows > 0): $i=0;?>
                             <?php while ($row = $ce_result->fetch_assoc()): $i=$i+1;
                                 $has_content = !empty($row['assigned_to_content']);
@@ -1846,6 +1943,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Content TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ce_comp_dm,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ce']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ce')",
                                         ]) ?>
                                     </td>
 
@@ -1885,6 +1985,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select REF TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ref_comp_dm,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ref']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ref')",
                                         ]) ?>
                                     </td>
 
@@ -1918,6 +2021,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select FQA TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $fqa_comp_dm,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['fqa']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'fqa')",
                                         ]) ?>
                                     </td>
 
@@ -1951,6 +2057,9 @@ renderUqAssignAssets();
                                             'completed_date'   => $rework_comp_dm,
                                             'allow_self_assign' => true,
                                             'show_all_members'  => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['rework']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'rework')",
                                         ]) ?>
                                     </td>
 
@@ -2088,9 +2197,54 @@ renderUqAssignAssets();
             if (document.getElementById('stat-images')) document.getElementById('stat-images').textContent = stats.images_assigned ?? 0;
         }
 
+        // Pause / Resume toggle for CE / REF / FQA / Rework (SubTL only)
+        function uqCeTogglePause(btn, ceId, stage) {
+            const cell = btn.closest('td.uq-assign-cell');
+            const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+            btn.disabled = true;
+
+            fetch('ce_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=toggle_pause&ce_id=' + ceId + '&stage=' + encodeURIComponent(stage)
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        doneChk.closest('label').title = isPaused
+                            ? 'Paused - Resume first before marking Completed'
+                            : 'Completed (records End Time)';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Failed to toggle pause.');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                showNotification('danger', 'Network error toggling pause.');
+            });
+        }
+
         // Checkbox Status Toggle for CE / REF / FQA
         function uqCeToggleStatus(chk, ceId, type, targetStatus) {
             const cell = chk.closest('td.uq-assign-cell');
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (targetStatus === 'Completed' && chk.checked && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Please resume the task before marking it as Completed.');
+                return;
+            }
             const prevState = uqGetCellPrevState(cell);
             let newStatus = targetStatus;
             if (targetStatus === 'In Progress') {
@@ -2139,6 +2293,17 @@ renderUqAssignAssets();
                         const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                         const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    } else if (pauseBtn) {
+                        const isIp = (newStatus === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -2465,7 +2630,9 @@ renderUqAssignAssets();
                                 isTlOrSubtl,
                                 nextSt,
                                 `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'In Progress')`,
-                                `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'Completed')`
+                                `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'Completed')`,
+                                true,
+                                `uqCeTogglePause(this, ${ceId}, '${stageName}')`
                             );
                         }
                     }
