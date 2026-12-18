@@ -207,6 +207,31 @@ if (!function_exists('renderUqAssignAssets')) {
             .uq-chk-done {
                 accent-color: #198754;
             }
+            .uq-btn-pause {
+                width: 20px;
+                height: 20px;
+                padding: 0 !important;
+                border: 1px solid rgba(0, 0, 0, 0.25) !important;
+                border-radius: 4px !important;
+                background-color: #ffffff !important;
+                color: #495057 !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                font-size: 10px !important;
+                line-height: 1 !important;
+                cursor: pointer;
+                transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            }
+            .uq-btn-pause.is-paused {
+                background-color: #ffc107 !important;
+                border-color: #d39e00 !important;
+                color: #212529 !important;
+            }
+            .uq-btn-pause:disabled {
+                opacity: 0.45 !important;
+                cursor: not-allowed !important;
+            }
             html body table tbody td select.uq-remark-colored option,
             select.uq-remark-colored option {
                 background-color: #ffffff !important;
@@ -326,7 +351,7 @@ if (!function_exists('renderUqAssignAssets')) {
                 });
             }
 
-            function uqOnMemberAssigned(cell, assignedUser, assignedName, isTlOrSubtl, status, ipOnchange, doneOnchange, canUpdateStatus = true) {
+            function uqOnMemberAssigned(cell, assignedUser, assignedName, isTlOrSubtl, status, ipOnchange, doneOnchange, canUpdateStatus = true, pauseOnclick = '') {
                 if (!cell) return;
                 const container = cell.querySelector('.uq-cell-fill') || cell;
                 const ddWrap = container.querySelector('.uq-assign-dropdown-wrap');
@@ -367,6 +392,9 @@ if (!function_exists('renderUqAssignAssets')) {
                 const disAttr = canUpdateStatus ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"';
                 const ipTitle = canUpdateStatus ? 'In Progress (records Start Time)' : 'Only assigned member can update status';
                 const doneTitle = canUpdateStatus ? 'Completed (records End Time)' : 'Only assigned member can update status';
+                const pauseHtml = pauseOnclick
+                    ? `<button type="button" class="uq-btn-pause" title="Start In Progress first to Pause" ${isIp && !isDone ? '' : 'disabled'} onclick="${uqEscHtml(pauseOnclick)}"><i class="fas fa-pause"></i></button>`
+                    : '';
                 tmWrap.style.display = 'flex';
                 tmWrap.innerHTML =
                     `<span class="uq-tm-name ${isTlOrSubtl ? 'uq-clickable' : ''}" title="${uqEscHtml(assignedName)} (${uqEscHtml(assignedUser)})${isTlOrSubtl ? ' - Click to change or unassign' : ''}" ${isTlOrSubtl ? 'onclick="uqReassignClick(this)"' : ''}>${uqEscHtml(assignedName)}</span>` +
@@ -374,6 +402,7 @@ if (!function_exists('renderUqAssignAssets')) {
                         `<label class="uq-chk-label" title="${uqEscHtml(ipTitle)}">` +
                             `<input type="checkbox" class="uq-chk-box uq-chk-ip" ${isIp ? 'checked' : ''} ${disAttr} onchange="${uqEscHtml(ipOnchange)}">` +
                         `</label>` +
+                        pauseHtml +
                         `<label class="uq-chk-label" title="${uqEscHtml(doneTitle)}">` +
                             `<input type="checkbox" class="uq-chk-box uq-chk-done" ${isDone ? 'checked' : ''} ${disAttr} onchange="${uqEscHtml(doneOnchange)}">` +
                         `</label>` +
@@ -583,6 +612,9 @@ if (!function_exists('renderUqAssignCellInner')) {
         $completed_date   = trim((string)($opts['completed_date'] ?? ''));
         $allow_self_assign = !empty($opts['allow_self_assign']);
         $show_all_members  = !empty($opts['show_all_members']);
+        $show_pause_btn    = !empty($opts['show_pause_btn']);
+        $is_paused         = !empty($opts['is_paused']);
+        $pause_onclick     = (string)($opts['pause_onclick'] ?? '');
         $only_assigned_can_complete = !empty($opts['only_assigned_can_complete']);
         $can_update_status = !$only_assigned_can_complete || ($assigned_user !== '' && strcasecmp($assigned_user, $current_username) === 0);
 
@@ -693,10 +725,20 @@ if (!function_exists('renderUqAssignCellInner')) {
                                <?= $can_update_status ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"' ?>
                                onchange="<?= $h($ip_onchange) ?>">
                     </label>
-                    <label class="uq-chk-label" title="<?= $can_update_status ? 'Completed (records End Time)' : 'Only assigned member can update status' ?>">
+                    <?php if ($show_pause_btn): ?>
+                        <button type="button"
+                                class="uq-btn-pause <?= $is_paused ? 'is-paused' : '' ?>"
+                                data-paused="<?= $is_paused ? '1' : '0' ?>"
+                                title="<?= $is_paused ? 'Paused - Click to Resume' : ($is_inprogress ? 'Pause Timer' : 'Start In Progress first to Pause') ?>"
+                                <?= ($can_update_status && $is_inprogress && !$is_completed) ? '' : 'disabled' ?>
+                                onclick="<?= $h($pause_onclick) ?>">
+                            <i class="fas <?= $is_paused ? 'fa-play' : 'fa-pause' ?>"></i>
+                        </button>
+                    <?php endif; ?>
+                    <label class="uq-chk-label" title="<?= $is_paused ? 'Paused - Resume first before marking Completed' : ($can_update_status ? 'Completed (records End Time)' : 'Only assigned member can update status') ?>">
                         <input type="checkbox" class="uq-chk-box uq-chk-done"
                                <?= $is_completed ? 'checked' : '' ?>
-                               <?= $can_update_status ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"' ?>
+                               <?= ($can_update_status && !$is_paused) ? '' : 'disabled style="cursor:not-allowed;opacity:0.55;"' ?>
                                onchange="<?= $h($done_onchange) ?>">
                     </label>
                 </div>
