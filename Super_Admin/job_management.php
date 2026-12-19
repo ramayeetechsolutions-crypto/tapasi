@@ -35,6 +35,7 @@ function formatDateOnly($date, $format = 'd-m-Y') {
 }
 
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -45,6 +46,70 @@ $current_user = $_SESSION['username'] ?? '';
 $uid = $_SESSION['uid'] ?? '';
 if (!$current_user) {
     echo "<div class='alert alert-danger'>Session expired. Please log in again.</div>";
+    exit;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT j.job_id, j.job_date, cm.client_name, jm.job_name AS process_name, j.article, j.pages, j.assigned_to, j.due_date
+        FROM jobs j
+        LEFT JOIN client_master cm ON j.client_id = cm.client_id
+        LEFT JOIN job_master jm ON j.process_id = jm.job_id
+        ORDER BY j.job_date DESC, j.job_id DESC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['job_id'], formatDateOnly($r['job_date']), $r['client_name'] ?? '', $r['process_name'] ?? '', $r['article'] ?? '', $r['pages'] ?? '', $r['assigned_to'] ?? '', formatDateOnly($r['due_date'])];
+        }
+    }
+    tapasi_output_excel_xls('team_wise_jobs_' . date('Ymd') . '.xls', ['Job ID', 'Job Date', 'Client', 'Process', 'Article', 'Pages', 'Assigned To', 'Due Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('team_wise_jobs_sample.csv', ['Job Date (YYYY-MM-DD)', 'Client Name', 'Process Name', 'Article', 'Pages', 'Assigned To', 'Due Date (YYYY-MM-DD)'], [[date('Y-m-d'), 'Sample Client', 'XML', 'ART-001', '12', 'M. Selvarani', date('Y-m-d', strtotime('+3 days'))]]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        header("Location: job_management.php?msg=" . urlencode('Please select an Excel/CSV file.') . "&type=danger");
+        exit;
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        header("Location: job_management.php?msg=" . urlencode($parsed['error']) . "&type=danger");
+        exit;
+    }
+    $cMap = [];
+    $cres = $mysqli->query("SELECT client_id, client_name FROM client_master");
+    if ($cres) { while ($cr = $cres->fetch_assoc()) $cMap[strtolower(trim($cr['client_name']))] = (int)$cr['client_id']; }
+    $pMap = [];
+    $pres = $mysqli->query("SELECT job_id, job_name FROM job_master");
+    if ($pres) { while ($pr = $pres->fetch_assoc()) $pMap[strtolower(trim($pr['job_name']))] = (int)$pr['job_id']; }
+
+    $added = 0; $skipped = 0;
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $jdate = trim((string)($r[0] ?? '')) ?: date('Y-m-d');
+        $cname = strtolower(trim((string)($r[1] ?? '')));
+        $pname = strtolower(trim((string)($r[2] ?? '')));
+        $art   = trim((string)($r[3] ?? ''));
+        $pages = (int)($r[4] ?? 0);
+        $ass   = trim((string)($r[5] ?? ''));
+        $ddate = trim((string)($r[6] ?? '')) ?: $jdate;
+        $cid   = $cMap[$cname] ?? 0;
+        $pid   = $pMap[$pname] ?? 0;
+        if ($cid <= 0 || $pid <= 0 || $art === '') { $skipped++; continue; }
+        $ins = $mysqli->prepare("INSERT INTO jobs (job_date, client_id, process_id, article, pages, assigned_to, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        if ($ins) {
+            $ins->bind_param("siisiss", $jdate, $cid, $pid, $art, $pages, $ass, $ddate);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        } else {
+            $skipped++;
+        }
+    }
+    header("Location: job_management.php?msg=" . urlencode("Import completed: $added added, $skipped skipped.") . "&type=" . ($added > 0 ? 'success' : 'warning'));
     exit;
 }
 
@@ -527,7 +592,19 @@ html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0
 </style>
 
 <div class="container-fluid">
-    <div class="page-title-container"><h2 class="mb-0 text-white">Team-wise Job</h2></div>
+    <div class="page-title-container">
+        <h2 class="mb-0 text-white">Team-wise Job</h2>
+        <div class="d-flex gap-2">
+            <a href="job_management.php?export_excel=1" class="btn btn-success btn-sm fw-semibold"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+            <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importTeamJobsModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+        </div>
+    </div>
+    <?php if (!empty($_GET['msg'])): ?>
+    <div class="alert alert-<?= h($_GET['type'] ?? 'info') ?> alert-dismissible fade show" role="alert">
+        <?= h($_GET['msg']) ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <?php endif; ?>
 
     <!-- Dashboard Cards -->
     <div class="sys-kpi-grid">
@@ -851,6 +928,7 @@ html body .sys-kpi-card.kpi-rose { background: linear-gradient(135deg, #fef2f2 0
     </div>
 </div>
 
+<?php tapasi_render_import_modal('importTeamJobsModal', 'Import Team-wise Jobs', 'job_management.php?sample_excel=1', ['Job Date (YYYY-MM-DD)', 'Client Name', 'Process Name', 'Article', 'Pages', 'Assigned To', 'Due Date (YYYY-MM-DD)']); ?>
 <script>
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);

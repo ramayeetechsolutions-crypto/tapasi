@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -23,6 +24,55 @@ function redirect_with($params = []) {
     if (!empty($params)) $base .= '?' . http_build_query($params);
     header("Location: $base");
     exit;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT invoice_no, client_name, invoice_amount, transaction_ref, deposited_amount, tds_amount, net_amount, payment_date, status FROM payment_reconciliations ORDER BY id DESC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['invoice_no'] ?? '', $r['client_name'] ?? '', $r['invoice_amount'] ?? 0, $r['transaction_ref'] ?? '', $r['deposited_amount'] ?? 0, $r['tds_amount'] ?? 0, $r['net_amount'] ?? 0, formatDate($r['payment_date'] ?? ''), $r['status'] ?? ''];
+        }
+    }
+    tapasi_output_excel_xls('payment_reconciliation_' . date('Ymd') . '.xls', ['Invoice No', 'Client Name', 'Invoice Amount', 'Transaction Ref', 'Deposited Amount', 'TDS Amount', 'Net Amount', 'Payment Date', 'Status'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('payment_reconciliation_sample.csv', ['Client Name', 'Invoice No', 'Invoice Amount', 'Transaction Ref', 'Deposited Amount', 'TDS Amount', 'Payment Date (YYYY-MM-DD)', 'Status'], [['Sample Client', 'INV-2026-001', '10000', 'TXN12345', '9000', '1000', date('Y-m-d'), 'Paid']]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+    }
+    $added = 0; $skipped = 0;
+    $matched_by = (string)($_SESSION['username'] ?? 'Super Admin');
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $cname = trim((string)($r[0] ?? ''));
+        $ino   = trim((string)($r[1] ?? ''));
+        $iamt  = (float)($r[2] ?? 0);
+        $tref  = trim((string)($r[3] ?? ''));
+        $damt  = (float)($r[4] ?? 0);
+        $tds   = (float)($r[5] ?? 0);
+        $net   = $iamt - $tds;
+        $pdate = trim((string)($r[6] ?? '')) ?: date('Y-m-d');
+        $st    = trim((string)($r[7] ?? 'Paid')) ?: 'Paid';
+        if ($cname === '' || $ino === '') { $skipped++; continue; }
+        $ins = @$mysqli->prepare("INSERT INTO payment_reconciliations (client_id, client_name, invoice_id, invoice_no, invoice_amount, transaction_id, transaction_ref, transaction_date, transaction_remarks, deposited_amount, original_currency, original_amount, exchange_rate, converted_amount, tds_percentage, tds_amount, net_amount, payment_date, reconciled_date, status, matched_by) VALUES (0, ?, 0, ?, ?, 0, ?, ?, 'Excel Import', ?, 'INR', ?, 1, ?, 0, ?, ?, ?, NOW(), ?, ?)");
+        if ($ins) {
+            $ins->bind_param("ssdssdddddsss", $cname, $ino, $iamt, $tref, $pdate, $damt, $damt, $damt, $tds, $net, $pdate, $st, $matched_by);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        } else {
+            $skipped++;
+        }
+    }
+    redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
 }
 
 // Currency Conversion Functions
@@ -625,12 +675,16 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
 
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-money-check me-2" style="color: #ffffff !important;"></i>Payment Reconciliation</h4>
-            <form method="post" class="d-inline" style="margin-left: auto !important;">
-                <input type="hidden" name="action" value="reconcile">
-                <button type="submit" class="btn auto-match-btn text-white" style="margin-left: auto !important;" onclick="return confirm('Run auto-reconciliation? This will match payments based on client templates.')">
-                    <i class="fas fa-robot me-1"></i> Auto Reconcile Payments
-                </button>
-            </form>
+            <div class="d-flex gap-2" style="margin-left: auto !important;">
+                <a href="payment.php?export_excel=1" class="btn btn-success btn-sm fw-semibold"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importPaymentModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <form method="post" class="d-inline">
+                    <input type="hidden" name="action" value="reconcile">
+                    <button type="submit" class="btn auto-match-btn text-white btn-sm" onclick="return confirm('Run auto-reconciliation? This will match payments based on client templates.')">
+                        <i class="fas fa-robot me-1"></i> Auto Reconcile Payments
+                    </button>
+                </form>
+            </div>
         </div>
 
         <!-- Statistics Cards -->
@@ -942,6 +996,7 @@ $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augu
         </div>
     </div>
 
+    <?php tapasi_render_import_modal('importPaymentModal', 'Import Payment Reconciliations', 'payment.php?sample_excel=1', ['Client Name', 'Invoice No', 'Invoice Amount', 'Transaction Ref', 'Deposited Amount', 'TDS Amount', 'Payment Date (YYYY-MM-DD)', 'Status']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

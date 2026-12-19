@@ -204,7 +204,17 @@ foreach($paypal_transactions as $transaction) {
 </head>
 <body>
 <div class="container-fluid mt-3">
-    <div class="page-title-container"><h2 class="mb-0 text-white"><i class="bi bi-paypal"></i> PayPal Transactions</h2></div>
+    <div class="page-title-container">
+        <h2 class="mb-0 text-white"><i class="bi bi-paypal"></i> PayPal Transactions</h2>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" onclick="exportPayPalToExcel()" class="btn btn-success btn-sm px-3 fw-semibold">
+                <i class="bi bi-download me-1"></i> Export to Excel
+            </button>
+            <button type="button" class="btn btn-success btn-sm px-3 fw-semibold" onclick="window.location.href='paypal_test_upload.php'">
+                <i class="bi bi-paypal me-1"></i> Import PayPal
+            </button>
+        </div>
+    </div>
 
     <?php if (isset($_SESSION['message'])): ?>
         <div class="alert alert-info alert-dismissible fade show" role="alert">
@@ -293,23 +303,6 @@ foreach($paypal_transactions as $transaction) {
                     </a>
                 </div>
             </form>
-        </div>
-    </div>
-
-    <div class="row mb-3">
-        <div class="col-12 d-flex justify-content-between">
-            <div>
-                <!-- Empty for alignment -->
-            </div>
-            <div>
-                <button type="button" onclick="exportPayPalToExcel()" class="btn btn-success btn-sm me-2">
-                    <i class="bi bi-download"></i> Export to Excel
-                </button>
-                <!-- PayPal Import Button -->
-                <button type="button" class="btn btn-warning btn-sm text-white" onclick="window.location.href='paypal_test_upload.php'">
-    <i class="bi bi-paypal"></i> Import PayPal
-</button>
-            </div>
         </div>
     </div>
 

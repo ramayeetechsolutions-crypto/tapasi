@@ -287,7 +287,17 @@ html body .bs-card table#dataTable thead th.sticky-actions {
 </style>
 
 <div class="container-fluid px-4 mt-3 mb-4">
-    <div class="page-title-container"><h2 class="mb-0 text-white">Bank Transactions Management</h2></div>
+    <div class="page-title-container">
+        <h2 class="mb-0 text-white">Bank Transactions Management</h2>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" onclick="exportTableToExcel('dataTable','bank_transactions')" class="btn btn-success btn-sm px-3 fw-semibold">
+                <i class="bi bi-download me-1"></i> Export to Excel
+            </button>
+            <button type="button" class="btn btn-success btn-sm px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#importModal">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Excel
+            </button>
+        </div>
+    </div>
 
     <?php if (isset($_SESSION['message'])): ?>
         <div class="alert alert-info alert-dismissible fade show" role="alert">
@@ -375,14 +385,6 @@ html body .bs-card table#dataTable thead th.sticky-actions {
             <h5 class="mb-0 fw-semibold d-flex align-items-center gap-2 text-white" style="font-size: 1rem; color: #ffffff !important;">
                 <i class="fas fa-university" style="color: #ffffff !important;"></i> Bank Transactions
             </h5>
-            <div class="d-flex align-items-center gap-2">
-                <button type="button" onclick="exportTableToExcel('dataTable','bank_transactions')" class="btn btn-success btn-sm px-3 fw-semibold">
-                    <i class="bi bi-download me-1"></i> Export to Excel
-                </button>
-                <button type="button" class="btn btn-info btn-sm text-white px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#importModal">
-                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Excel
-                </button>
-            </div>
         </div>
         <div class="card-body p-3">
             <div class="bs-table-wrap">

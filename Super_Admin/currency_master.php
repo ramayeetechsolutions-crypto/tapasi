@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -23,6 +24,21 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT currency_code, currency_name, currency_symbol, exchange_rate, auto_update, status FROM currency_master ORDER BY display_order ASC, currency_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['currency_code'], $r['currency_name'], $r['currency_symbol'], $r['exchange_rate'], $r['auto_update'] ? 'Yes' : 'No', $r['status']];
+        }
+    }
+    tapasi_output_excel_xls('currency_master_' . date('Ymd') . '.xls', ['Currency Code', 'Currency Name', 'Currency Symbol', 'Exchange Rate', 'Auto Update', 'Status'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('currency_master_sample.csv', ['Currency Code', 'Currency Name', 'Currency Symbol', 'Exchange Rate', 'Auto Update (1/0)', 'Status'], [['USD', 'US Dollar', '$', '83.50', '1', 'Active']]);
+}
+
 // Debug function - remove in production
 function debugLog($message, $data = null) {
     file_put_contents('debug.log', date('Y-m-d H:i:s') . ' - ' . $message . ($data ? ': ' . print_r($data, true) : '') . PHP_EOL, FILE_APPEND);
@@ -42,6 +58,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         tapasi_handle_reorder_post($mysqli, 'currency_master', 'currency_id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $code = strtoupper(trim((string)($r[0] ?? '')));
+            $name = trim((string)($r[1] ?? ''));
+            $sym = trim((string)($r[2] ?? ''));
+            $rate = (float)($r[3] ?? 0);
+            $autoRaw = strtolower(trim((string)($r[4] ?? '0')));
+            $auto = ($autoRaw === '1' || $autoRaw === 'yes' || $autoRaw === 'true') ? 1 : 0;
+            $st = ucfirst(strtolower(trim((string)($r[5] ?? 'Active'))));
+            if ($st !== 'Inactive') $st = 'Active';
+            if (strlen($code) !== 3 || $name === '' || $sym === '' || $rate <= 0) { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT currency_id FROM currency_master WHERE currency_code = ? OR currency_name = ?");
+            $chk->bind_param("ss", $code, $name);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO currency_master (currency_code, currency_name, currency_symbol, exchange_rate, auto_update, status, created_date, last_updated) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())");
+            $ins->bind_param("sssdis", $code, $name, $sym, $rate, $auto, $st);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -542,9 +592,13 @@ if (!$currencies) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-money-bill-wave me-2"></i>Currency Master</h4>
-            <a href="currency_master.php?mode=add" class="btn btn-success btn-sm">
-                <i class="fas fa-plus me-1"></i> Add Currency
-            </a>
+            <div class="d-flex gap-2">
+                <a href="currency_master.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importCurrencyModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="currency_master.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Currency
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -682,6 +736,7 @@ if (!$currencies) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importCurrencyModal', 'Import Currencies', 'currency_master.php?sample_excel=1', ['Currency Code (3 chars)', 'Currency Name', 'Symbol', 'Exchange Rate', 'Auto Update (1/0)', 'Status']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         function validateForm() {

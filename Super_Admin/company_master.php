@@ -1,5 +1,6 @@
 <?php
 require '../db.php'; // db.php is one level above Admin
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 function h($s){ return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
@@ -11,13 +12,65 @@ function formatDateTime($dt) {
 $mode = $_GET['mode'] ?? 'view';
 
 $company = null;
-if ($mode === 'view' || $mode === 'edit') {
+if ($mode === 'view' || $mode === 'edit' || isset($_GET['export_excel']) || isset($_GET['sample_excel']) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel')) {
     $stmt = $mysqli->prepare("SELECT * FROM company_master ORDER BY id LIMIT 1");
     $stmt->execute();
     $company = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     if (!$company) {
         die("No company record found in the database.");
+    }
+}
+
+$companyHeaders = ['Company Name', 'PAN Number', 'GST Number', 'TAN Number', 'Bank Name', 'Bank Account Name', 'Bank Account Number', 'Bank IFSC Code', 'Bank Swift Code', 'Company Address', 'Reg Address', 'SAC', 'ESI Details', 'ESI Link', 'EPF Details', 'EPF Link'];
+
+if (isset($_GET['export_excel'])) {
+    $rowOut = [
+        $company['company_name'] ?? '', $company['pan_number'] ?? '', $company['gst_number'] ?? '', $company['tan_number'] ?? '',
+        $company['bank_name'] ?? '', $company['bank_account_name'] ?? '', $company['bank_account_number'] ?? '', $company['bank_ifsc_code'] ?? '',
+        $company['bank_swift_code'] ?? '', $company['company_address'] ?? '', $company['reg_address'] ?? '', $company['sac'] ?? '',
+        $company['esi_details'] ?? '', $company['esi_link'] ?? '', $company['epf_details'] ?? '', $company['epf_link'] ?? ''
+    ];
+    tapasi_output_excel_xls('company_master_' . date('Ymd') . '.xls', $companyHeaders, [$rowOut]);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('company_master_sample.csv', $companyHeaders, [[
+        $company['company_name'] ?? 'Tapasi Solutions LLP', $company['pan_number'] ?? '', $company['gst_number'] ?? '', $company['tan_number'] ?? '',
+        $company['bank_name'] ?? '', $company['bank_account_name'] ?? '', $company['bank_account_number'] ?? '', $company['bank_ifsc_code'] ?? '',
+        $company['bank_swift_code'] ?? '', $company['company_address'] ?? '', $company['reg_address'] ?? '', $company['sac'] ?? '',
+        $company['esi_details'] ?? '', $company['esi_link'] ?? '', $company['epf_details'] ?? '', $company['epf_link'] ?? ''
+    ]]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        header("Location: company_master.php?mode=view&msg=Please select an Excel/CSV file.&type=danger");
+        exit;
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        header("Location: company_master.php?mode=view&msg=" . urlencode($parsed['error']) . "&type=danger");
+        exit;
+    }
+    $rows = $parsed['rows'];
+    $dataRow = $rows[1] ?? null;
+    if (!$dataRow || trim((string)($dataRow[0] ?? '')) === '') {
+        header("Location: company_master.php?mode=view&msg=No valid company data row found in file.&type=warning");
+        exit;
+    }
+    $id = (int)($company['id'] ?? 0);
+    if ($id > 0) {
+        $vals = [];
+        for ($i = 0; $i < 16; $i++) {
+            $vals[$i] = trim((string)($dataRow[$i] ?? ''));
+        }
+        $stmt = $mysqli->prepare("UPDATE company_master SET company_name=?, pan_number=?, gst_number=?, tan_number=?, bank_name=?, bank_account_name=?, bank_account_number=?, bank_ifsc_code=?, bank_swift_code=?, company_address=?, reg_address=?, sac=?, esi_details=?, esi_link=?, epf_details=?, epf_link=? WHERE id=?");
+        $stmt->bind_param("ssssssssssssssssi", $vals[0], $vals[1], $vals[2], $vals[3], $vals[4], $vals[5], $vals[6], $vals[7], $vals[8], $vals[9], $vals[10], $vals[11], $vals[12], $vals[13], $vals[14], $vals[15], $id);
+        $stmt->execute();
+        $stmt->close();
+        header("Location: company_master.php?mode=view&msg=Company details imported successfully&type=success");
+        exit;
     }
 }
 
@@ -76,7 +129,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $mode === 'edit') {
 <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
     <h5 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-building me-2"></i>Company Master</h5>
     <?php if ($mode === 'view'): ?>
-        <a href="company_master.php?mode=edit" class="btn btn-sm btn-primary" style="margin-left: auto !important;"><i class="fas fa-edit me-1"></i> Edit</a>
+        <div class="d-flex gap-2" style="margin-left: auto !important;">
+            <a href="company_master.php?export_excel=1" class="btn btn-sm btn-success"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+            <button type="button" class="btn btn-sm btn-info text-white" data-bs-toggle="modal" data-bs-target="#importCompanyModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+            <a href="company_master.php?mode=edit" class="btn btn-sm btn-primary"><i class="fas fa-edit me-1"></i> Edit</a>
+        </div>
     <?php else: ?>
         <a href="company_master.php" class="btn btn-sm btn-secondary text-white" style="margin-left: auto !important;"><i class="fas fa-arrow-left me-1"></i> Back</a>
     <?php endif; ?>
@@ -252,5 +309,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $mode === 'edit') {
 <?php endif; ?>
 
 </div>
+
+<?php tapasi_render_import_modal('importCompanyModal', 'Import Company Details', 'company_master.php?sample_excel=1', $companyHeaders); ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

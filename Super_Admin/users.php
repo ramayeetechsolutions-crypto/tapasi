@@ -1,5 +1,6 @@
 <?php
 require_once 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'users');
 tapasi_ensure_display_order_column($mysqli, 'employee_master');
@@ -29,6 +30,28 @@ function resolve_team_id($mysqli, $posted_team_id, $reporting_manager, $role_id)
     if ($role_id === 10) return 8; // IT
     if ($role_id === 9 || $role_id === 18) return 9; // SM / Sales
     return 0;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT u.username, r.role_name, em.employee_name, em.email, em.phone, em.date_of_birth, em.joining_date, em.reporting_manager, tm.team_name, u.created_at
+        FROM users u
+        LEFT JOIN user_role_master r ON u.role_id = r.role_id
+        LEFT JOIN employee_master em ON u.username = em.employee_username
+        LEFT JOIN team_master tm ON em.team_id = tm.team_id
+        ORDER BY u.display_order ASC, u.id DESC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['employee_name'] ?? '', $r['username'], $r['role_name'] ?? '', $r['email'] ?? '', $r['phone'] ?? '', $r['date_of_birth'] ?? '', $r['joining_date'] ?? '', $r['reporting_manager'] ?? '', $r['team_name'] ?? '', $r['created_at'] ?? ''];
+        }
+    }
+    tapasi_output_excel_xls('users_master_' . date('Ymd') . '.xls', ['Employee Name', 'Username', 'Role', 'Email', 'Phone', 'DOB', 'Joining Date', 'Reporting Manager', 'Team', 'Created At'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('users_sample.csv', ['Employee Name', 'Username', 'Role Name', 'Password', 'Email', 'Phone', 'DOB (YYYY-MM-DD)', 'Joining Date (YYYY-MM-DD)', 'Reporting Manager', 'Team Name'], [['John Doe', 'TPS999', 'TM', 'Pass@123', 'john@example.com', '9876543210', '1998-05-10', date('Y-m-d'), 'priya', 'XML']]);
 }
 
 // Handle form actions
@@ -74,6 +97,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['success' => false, 'error' => 'Failed to save order']);
         }
         exit;
+    }
+    if (($_POST['action'] ?? '') === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            header("Location: users.php?msg=" . urlencode('Please select an Excel/CSV file.') . "&type=danger");
+            exit;
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            header("Location: users.php?msg=" . urlencode($parsed['error']) . "&type=danger");
+            exit;
+        }
+        $roleMap = [];
+        $rres = $mysqli->query("SELECT role_id, role_name FROM user_role_master");
+        if ($rres) { while ($rr = $rres->fetch_assoc()) $roleMap[strtolower(trim($rr['role_name']))] = (int)$rr['role_id']; }
+        $teamMap = [];
+        $tres = $mysqli->query("SELECT team_id, team_name FROM team_master");
+        if ($tres) { while ($tr = $tres->fetch_assoc()) $teamMap[strtolower(trim($tr['team_name']))] = (int)$tr['team_id']; }
+
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $ename = trim((string)($r[0] ?? ''));
+            $uname = trim((string)($r[1] ?? ''));
+            $rname = strtolower(trim((string)($r[2] ?? '')));
+            $pass  = trim((string)($r[3] ?? ''));
+            if ($pass === '') $pass = 'Tapasi@123';
+            $email = trim((string)($r[4] ?? ''));
+            $phone = trim((string)($r[5] ?? ''));
+            $dob   = trim((string)($r[6] ?? '')) ?: $default_dob;
+            $jdate = trim((string)($r[7] ?? '')) ?: $today;
+            $rm    = trim((string)($r[8] ?? ''));
+            $tname = strtolower(trim((string)($r[9] ?? '')));
+            $rid   = $roleMap[$rname] ?? 0;
+            $tid   = $teamMap[$tname] ?? 0;
+            if ($ename === '' || $uname === '' || $rid <= 0) { $skipped++; continue; }
+
+            $chk = $mysqli->prepare("SELECT id FROM users WHERE username = ?");
+            $chk->bind_param("s", $uname);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+
+            $phash = password_hash($pass, PASSWORD_DEFAULT);
+            $ins = $mysqli->prepare("INSERT INTO users (username, role_id, password_hash, created_at, created_by) VALUES (?, ?, ?, NOW(), ?)");
+            $ins->bind_param("siss", $uname, $rid, $phash, $added_by);
+            if ($ins->execute()) {
+                $ins->close();
+                $echk = $mysqli->prepare("SELECT employee_id FROM employee_master WHERE employee_username = ?");
+                $echk->bind_param("s", $uname);
+                $echk->execute();
+                $eex = $echk->get_result()->num_rows > 0;
+                $echk->close();
+                $tval = $tid > 0 ? $tid : null;
+                if (!$eex) {
+                    $emd5 = md5($pass);
+                    $eins = $mysqli->prepare("INSERT INTO employee_master (employee_name, employee_username, password_hash, email, phone, date_of_birth, joining_date, reporting_manager, user_role_id, team_id, created_by, created_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'Active')");
+                    $eins->bind_param("ssssssssiis", $ename, $uname, $emd5, $email, $phone, $dob, $jdate, $rm, $rid, $tval, $added_by);
+                    $eins->execute();
+                    $eins->close();
+                }
+                $added++;
+            } else {
+                $ins->close();
+                $skipped++;
+            }
+        }
+        $message = '<div class="alert alert-' . ($added > 0 ? 'success' : 'warning') . ' alert-dismissible fade show">Import completed: ' . $added . ' added, ' . $skipped . ' skipped.<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
     }
     if (isset($_POST['create_user'])) {
         $employee_name = trim($_POST['employee_name'] ?? '');
@@ -621,9 +712,13 @@ require 'header.php';
             <div class="col-12">
                 <div class="page-title-container">
                     <h2 class="mb-0 text-white"><i class="fas fa-users"></i> User Management</h2>
-                    <button type="button" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#createUserModal" style="margin-left: auto; border-radius: 8px;">
-                        <i class="fas fa-plus me-1"></i> Add New User
-                    </button>
+                    <div class="d-flex gap-2" style="margin-left: auto;">
+                        <a href="users.php?export_excel=1" class="btn btn-outline-light btn-sm px-3 py-2 fw-semibold" style="border-radius: 8px;"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                        <button type="button" class="btn btn-info btn-sm px-3 py-2 fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importUsersModal" style="border-radius: 8px;"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                        <button type="button" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#createUserModal" style="border-radius: 8px;">
+                            <i class="fas fa-plus me-1"></i> Add New User
+                        </button>
+                    </div>
                 </div>
 
                 <?php echo $message; ?>
@@ -1055,6 +1150,7 @@ require 'header.php';
         </div>
     </div>
 
+    <?php tapasi_render_import_modal('importUsersModal', 'Import Users', 'users.php?sample_excel=1', ['Employee Name', 'Username', 'Role Name', 'Password', 'Email', 'Phone', 'DOB', 'Joining Date', 'Reporting Manager', 'Team Name']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'client_master');
 ini_set('display_errors', 1);
@@ -20,6 +21,17 @@ function redirect_with($params =[]) {
     if (!empty($params)) $base .= '?' . http_build_query($params);
     header("Location: $base");
     exit;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT client_name, country, currency, payment_terms, frequency, year_of_join, gst_number, pan_number, address, status FROM client_master ORDER BY display_order ASC, client_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['client_name'], $r['country'], $r['currency'], $r['payment_terms'], $r['frequency'], $r['year_of_join'], $r['gst_number'] ?? '', $r['pan_number'] ?? '', $r['address'] ?? '', $r['status']];
+        }
+    }
+    tapasi_output_excel_xls('client_master_' . date('Ymd') . '.xls', ['Client Name', 'Country', 'Currency', 'Payment Terms', 'Frequency', 'Year of Join', 'GST', 'PAN', 'Address', 'Status'], $rows);
 }
 
 // ---------------------------------------------------------
@@ -962,9 +974,12 @@ require 'header.php';
             <h4 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-building me-2" style="color: #ffffff !important;"></i>Client Master <?= $isPassive ? '<span class="badge bg-warning text-dark shadow-sm ms-2">Passive Clients</span>' : '' ?></h4>
             <p class="mb-0 text-white opacity-75" style="color: rgba(255,255,255,0.85) !important;">Manage client directory and billing configurations</p>
         </div>
-        <div style="margin-left: auto !important;">
-            <button type="button" class="btn btn-warning text-dark fw-bold btn-sm shadow-sm me-2" data-bs-toggle="modal" data-bs-target="#importModal">
-                <i class="fas fa-file-excel me-2"></i> Import Excel
+        <div class="d-flex gap-2" style="margin-left: auto !important;">
+            <a href="client_master.php?export_excel=1" class="btn btn-success btn-sm shadow-sm">
+                <i class="fas fa-file-excel me-1"></i> Export Excel
+            </a>
+            <button type="button" class="btn btn-warning text-dark fw-bold btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#importModal">
+                <i class="fas fa-file-import me-1"></i> Import Excel
             </button>
             <a href="client_master.php?mode=add" class="btn btn-primary btn-sm shadow-sm">
                 <i class="fas fa-plus me-1"></i> Add Client

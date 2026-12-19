@@ -3,6 +3,7 @@
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 require 'db.php'; 
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'process_master');
 
@@ -18,11 +19,55 @@ function redirect_with($params=[]){
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT process_name, process_description, status, created_date FROM process_master ORDER BY display_order ASC, process_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['process_name'], $r['process_description'], $r['status'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('process_master_' . date('Ymd') . '.xls', ['Process Name', 'Description', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('process_master_sample.csv', ['Process Name', 'Description', 'Status'], [['XML Conversion', 'Convert input files to XML', 'Active']]);
+}
+
 // ---------- Handle POST ----------
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'process_master', 'process_id');
+    }
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0; $creator = 'Super Admin';
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $pname = trim((string)($r[0] ?? ''));
+            $pdesc = trim((string)($r[1] ?? ''));
+            $pstatus = ucfirst(strtolower(trim((string)($r[2] ?? 'Active'))));
+            if ($pstatus !== 'Inactive') $pstatus = 'Active';
+            if ($pname === '') { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT process_id FROM process_master WHERE process_name = ?");
+            $chk->bind_param("s", $pname);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO process_master (process_name, process_description, status, created_by, created_date) VALUES (?, ?, ?, ?, NOW())");
+            $ins->bind_param("ssss", $pname, $pdesc, $pstatus, $creator);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     $name   = trim($_POST['process_name'] ?? '');
     $desc   = trim($_POST['process_description'] ?? '');
@@ -401,9 +446,13 @@ require 'header.php';
                 <h3 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-cogs me-2" style="color: #ffffff !important;"></i>Process Master</h3>
                 <p class="small mb-0" style="color: rgba(255, 255, 255, 0.85) !important;">Manage production workflow processes and status</p>
             </div>
-            <a href="process_master.php?mode=add" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" style="margin-left: auto !important; border-radius: 8px;">
-                <i class="fa fa-plus me-1"></i> Add Process
-            </a>
+            <div class="d-flex gap-2" style="margin-left: auto !important;">
+                <a href="process_master.php?export_excel=1" class="btn btn-outline-light btn-sm px-3 py-2 fw-semibold shadow-sm" style="border-radius: 8px;"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm px-3 py-2 fw-semibold text-white shadow-sm" style="border-radius: 8px;" data-bs-toggle="modal" data-bs-target="#importProcessModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="process_master.php?mode=add" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" style="border-radius: 8px;">
+                    <i class="fa fa-plus me-1"></i> Add Process
+                </a>
+            </div>
         </div>
 
         <!-- KPI Summary Row -->
@@ -549,6 +598,7 @@ require 'header.php';
 
 </div>
 
+<?php tapasi_render_import_modal('importProcessModal', 'Import Processes', 'process_master.php?sample_excel=1', ['Process Name', 'Description', 'Status (Active/Inactive)']); ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {

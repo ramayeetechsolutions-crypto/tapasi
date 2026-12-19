@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -25,6 +26,21 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT member_id, member_name, commission_date, month, commission_amount, tds_percentage, tds_amount, net_amount, status FROM commission_master ORDER BY commission_date DESC, id DESC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['member_id'], $r['member_name'], formatDate($r['commission_date']), $r['month'], $r['commission_amount'], $r['tds_percentage'], $r['tds_amount'], $r['net_amount'], $r['status']];
+        }
+    }
+    tapasi_output_excel_xls('commission_' . date('Ymd') . '.xls', ['Member ID', 'Member Name', 'Date', 'Month', 'Commission Amount', 'TDS %', 'TDS Amount', 'Net Amount', 'Status'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('commission_sample.csv', ['Member ID', 'Commission Date (YYYY-MM-DD)', 'Month', 'Commission Amount', 'Status'], [['TDS001', date('Y-m-d'), date('F Y'), '5000', 'Pending']]);
+}
+
 // Get all TDS members for dropdown
 $members_result = $mysqli->query("SELECT member_id, full_name, tds_per FROM tds_members WHERE status = 'Active' ORDER BY full_name");
 $tds_members = [];
@@ -35,6 +51,35 @@ while($row = $members_result->fetch_assoc()) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $mid = trim((string)($r[0] ?? ''));
+            $cdate = trim((string)($r[1] ?? '')) ?: date('Y-m-d');
+            $mon = trim((string)($r[2] ?? '')) ?: date('F Y');
+            $camt = (float)($r[3] ?? 0);
+            $st = trim((string)($r[4] ?? 'Pending')) ?: 'Pending';
+            if ($mid === '' || $camt <= 0 || !isset($tds_members[$mid])) { $skipped++; continue; }
+            $mname = $tds_members[$mid]['full_name'] ?? '';
+            $tds_p = (float)($tds_members[$mid]['tds_per'] ?? 0);
+            $tds_a = ($camt * $tds_p) / 100;
+            $net_a = $camt - $tds_a;
+            $ins = $mysqli->prepare("INSERT INTO commission_master (member_id, member_name, commission_date, month, commission_amount, tds_percentage, tds_amount, net_amount, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $ins->bind_param("ssssdddds", $mid, $mname, $cdate, $mon, $camt, $tds_p, $tds_a, $net_a, $st);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $member_id = trim($_POST['member_id'] ?? '');
@@ -468,9 +513,13 @@ unset($_SESSION['form_data']);
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-money-bill-wave me-2"></i>Commission</h4>
-            <a href="commission.php?mode=add" class="btn btn-success">
-                <i class="fas fa-plus me-1"></i> Add Commission
-            </a>
+            <div class="d-flex gap-2">
+                <a href="commission.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importCommissionModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="commission.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Commission
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -689,6 +738,7 @@ unset($_SESSION['form_data']);
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importCommissionModal', 'Import Commissions', 'commission.php?sample_excel=1', ['Member ID', 'Commission Date (YYYY-MM-DD)', 'Month', 'Commission Amount', 'Status']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

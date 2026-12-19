@@ -19,6 +19,28 @@ foreach ($db_paths as $path) {
         break;
     }
 }
+require_once __DIR__ . '/../includes/master_excel_helper.php';
+if (isset($_GET['export_excel']) && isset($mysqli) && $mysqli instanceof mysqli) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT em.employee_username, em.employee_name, em.email, em.phone, em.gender, em.date_of_birth,
+               em.joining_date, em.marriage_date, tm.team_name, dm.designation_name, em.reporting_manager, em.status
+        FROM employee_master em
+        LEFT JOIN team_master tm ON em.team_id = tm.team_id
+        LEFT JOIN designation_master dm ON em.designation_id = dm.designation_id
+        ORDER BY em.display_order ASC, em.employee_id ASC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [
+                $r['employee_username'], $r['employee_name'], $r['email'], $r['phone'], $r['gender'],
+                $r['date_of_birth'], $r['joining_date'], $r['marriage_date'], $r['team_name'] ?? '',
+                $r['designation_name'] ?? '', $r['reporting_manager'], $r['status']
+            ];
+        }
+    }
+    tapasi_output_excel_xls('employee_master_' . date('Ymd') . '.xls', ['Username', 'Employee Name', 'Email', 'Phone', 'Gender', 'DOB', 'Joining Date', 'Marriage Date', 'Team', 'Designation', 'Reporting Manager', 'Status'], $rows);
+}
 if (!$db_connected) {
     die("<div style='margin-top:100px; color:red; text-align:center;'>CRITICAL ERROR: db.php not found.</div>");
 }
@@ -238,6 +260,20 @@ if (isset($_POST['import_btn'])) {
 <!-- HTML CONTENT -->
 <div class="container main-content" style="padding-top: 0 !important; margin-top: 0 !important; position: relative; z-index: 1;">
 
+    <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 18px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+        <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;">
+            <i class="fas fa-user-edit me-2" style="color: #ffffff !important;"></i>Employee Profile Management
+        </h4>
+        <div class="d-flex gap-2" style="margin-left: auto !important;">
+            <a href="employee_master.php?export_excel=1" class="btn btn-success btn-sm fw-semibold">
+                <i class="fas fa-file-excel me-1"></i> Export Excel
+            </a>
+            <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importEmployeeModal">
+                <i class="fas fa-file-import me-1"></i> Import Excel
+            </button>
+        </div>
+    </div>
+
     <?php if (!$libraryLoaded): ?>
     <div class="alert alert-danger shadow-sm mb-4">
         <h4><i class="fa fa-exclamation-triangle"></i> Library Missing</h4>
@@ -253,45 +289,7 @@ if (isset($_POST['import_btn'])) {
     <?php endif; ?>
 
     <div class="card shadow-lg border-0 rounded-4 overflow-hidden h-100">
-        <!-- <div class="card-header bg-primary text-white text-center py-3"> -->
-            <div class="card-header text-white text-center py-3" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important;">
-            <h3 class="mb-0 fw-bold"><i class="fas fa-file-import me-2"></i>Import Employees</h3>
-        </div>
-        
         <div class="card-body p-4 d-flex flex-column">
-            <!-- Upload Section (Top) -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <?php if ($libraryLoaded): ?>
-                        <div class="card border-primary shadow-sm h-100">
-                            <div class="card-body p-3">
-                                <h5 class="card-title text-primary mb-2">
-                                    <i class="fas fa-upload me-2"></i>Upload Excel File
-                                </h5>
-                                <form method="post" enctype="multipart/form-data">
-                                    <div class="input-group input-group-lg">
-                                        <input type="file" name="import_file" class="form-control" accept=".xlsx" required>
-                                        <!-- <button type="submit" name="import_btn" class="btn btn-primary px-4"> -->
-                                            <button type="submit" name="import_btn" class="btn px-4 text-white" style="background-color: #707981 !important;">
-                                            <i class="fas fa-cloud-upload-alt me-2"></i>Import
-                                        </button>
-                                    </div>
-                                    <small class="form-text text-muted mt-1">
-                                        <i class="fas fa-info-circle me-1"></i>
-                                        Upload .xlsx file with employee data
-                                    </small>
-                                </form>
-                            </div>
-                        </div>
-                    <?php else: ?>
-                        <div class="alert alert-warning text-center py-3 mb-0">
-                            <i class="fas fa-exclamation-circle fa-lg mb-2"></i>
-                            <h5 class="mb-2">Library Missing</h5>
-                            <p class="mb-0">Cannot process imports without SimpleXLSX library</p>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
 
             <!-- Quick Links Section (Bottom) -->
             <div class="row mt-auto">
@@ -437,6 +435,41 @@ if (isset($_POST['import_btn'])) {
         min-height: 300px;
     }
 </style>
+
+<!-- Import Employees Modal -->
+<div class="modal fade" id="importEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" enctype="multipart/form-data">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="fas fa-file-import me-2"></i>Import Employees</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <?php if ($libraryLoaded): ?>
+                        <div class="mb-2">
+                            <label class="form-label fw-semibold">Select Excel File (.xlsx) <span class="text-danger">*</span></label>
+                            <input type="file" name="import_file" class="form-control" accept=".xlsx" required>
+                            <small class="text-muted">Ensure Excel headers match database columns for successful import.</small>
+                        </div>
+                    <?php else: ?>
+                        <div class="alert alert-warning mb-0">
+                            Cannot process imports without SimpleXLSX library.
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <?php if ($libraryLoaded): ?>
+                        <button type="submit" name="import_btn" class="btn btn-success btn-sm fw-semibold">
+                            <i class="fas fa-file-import me-1"></i>Import Excel
+                        </button>
+                    <?php endif; ?>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <!-- Font Awesome for icons -->

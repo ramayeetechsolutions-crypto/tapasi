@@ -1,6 +1,7 @@
 <?php
 ob_start();
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'tbl_complaints');
 ini_set('display_errors', 1);
@@ -83,11 +84,57 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT id, complaint_date, created_by, department, system_no, cabin, issues, complaint_type, severity, assigned_to, resolved_by, status FROM tbl_complaints ORDER BY display_order ASC, id DESC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['id'], formatDate($r['complaint_date']), $r['created_by'], $r['department'], $r['system_no'], $r['cabin'], $r['issues'], $r['complaint_type'], $r['severity'], $r['assigned_to'], $r['resolved_by'], $r['status']];
+        }
+    }
+    tapasi_output_excel_xls('system_complaints_' . date('Ymd') . '.xls', ['Ticket ID', 'Date', 'Created By', 'Team', 'System No', 'Cabin', 'Issues', 'Type', 'Severity', 'Assigned To', 'Completed By', 'Status'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('system_complaints_sample.csv', ['Date (YYYY-MM-DD)', 'Employee Name', 'Team', 'System No', 'Cabin', 'Issues', 'Type', 'Severity', 'Assigned To', 'Status'], [[date('Y-m-d'), 'Sample Employee', 'XML', 'X01', '10', 'Keyboard not working', 'Keyboard', 'Medium', 'IT Support', 'Pending']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'tbl_complaints', 'id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $cdate = trim((string)($r[0] ?? '')) ?: date('Y-m-d');
+            $cby   = trim((string)($r[1] ?? ''));
+            $dept  = trim((string)($r[2] ?? ''));
+            $sysno = trim((string)($r[3] ?? ''));
+            $cab   = trim((string)($r[4] ?? ''));
+            $iss   = trim((string)($r[5] ?? ''));
+            $ctype = trim((string)($r[6] ?? ''));
+            $sev   = trim((string)($r[7] ?? 'Medium'));
+            $ass   = trim((string)($r[8] ?? 'IT Support'));
+            $st    = trim((string)($r[9] ?? 'Pending')) ?: 'Pending';
+            if ($cby === '' || $iss === '') { $skipped++; continue; }
+            $ins = $mysqli->prepare("INSERT INTO tbl_complaints (complaint_date, created_by, department, system_no, cabin, issues, complaint_type, severity, assigned_to, status, created_at, created_ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)");
+            $ins->bind_param("sssssssssss", $cdate, $cby, $dept, $sysno, $cab, $iss, $ctype, $sev, $ass, $st, $ip);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
 
     if ($action === 'add' || $action === 'edit') {
@@ -717,6 +764,8 @@ if ($current_user_name) {
                 <?php if($current_user_name): ?>
                 <span class="badge bg-light text-dark">Viewing: <?= h($current_user_name) ?>'s Team</span>
                 <?php endif; ?>
+                <a href="ticketmanagementexecutive.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importTicketModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
                 <a href="ticketmanagementexecutive.php?mode=add" class="btn btn-success btn-sm">
                     <i class="fas fa-plus me-1"></i> Create Ticket
                 </a>
@@ -1036,6 +1085,7 @@ if ($current_user_name) {
         }
     });
     </script>
+<?php tapasi_render_import_modal('importTicketModal', 'Import System Complaints', 'ticketmanagementexecutive.php?sample_excel=1', ['Date (YYYY-MM-DD)', 'Employee Name', 'Team', 'System No', 'Cabin', 'Issues', 'Type', 'Severity', 'Assigned To', 'Status']); ?>
 <?php tapasi_render_drag_drop_table('#ticketMgmtTable', 'ticketmanagementexecutive.php'); ?>
 </body>
 </html>

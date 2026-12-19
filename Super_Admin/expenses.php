@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -25,6 +26,26 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT e.date, e.payee, e.contact_person, em.expense_name, e.description, e.debit_amount, e.created_date
+        FROM expenses e
+        LEFT JOIN expense_master em ON e.purpose = em.expense_id
+        ORDER BY e.date DESC, e.id DESC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [formatDate($r['date']), $r['payee'], $r['contact_person'], $r['expense_name'] ?? '', $r['description'], $r['debit_amount'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('cash_expenses_' . date('Ymd') . '.xls', ['Date', 'Payee', 'Contact Person', 'Purpose', 'Description', 'Debit Amount', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('cash_expenses_sample.csv', ['Date (YYYY-MM-DD)', 'Payee', 'Contact Person', 'Purpose Name', 'Description', 'Debit Amount'], [[date('Y-m-d'), 'ABC Vendor', 'Ramesh', 'Office Supplies', 'Printer paper', '1200']]);
+}
+
 // Get all active expenses for dropdown
 function getExpenseTypes($mysqli) {
     $types = [];
@@ -38,6 +59,39 @@ function getExpenseTypes($mysqli) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $expTypes = getExpenseTypes($mysqli);
+        $expMap = [];
+        foreach ($expTypes as $eid => $ename) {
+            $expMap[strtolower(trim($ename))] = (int)$eid;
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $dt = trim((string)($r[0] ?? '')) ?: date('Y-m-d');
+            $payee = trim((string)($r[1] ?? ''));
+            $cp = trim((string)($r[2] ?? ''));
+            $pname = strtolower(trim((string)($r[3] ?? '')));
+            $desc = trim((string)($r[4] ?? ''));
+            $amt = (float)($r[5] ?? 0);
+            $pid = $expMap[$pname] ?? 0;
+            if ($payee === '' || $pid <= 0 || $amt <= 0) { $skipped++; continue; }
+            $mysql_dt = date('Y-m-d', strtotime($dt));
+            $ins = $mysqli->prepare("INSERT INTO expenses (date, payee, contact_person, purpose, description, debit_amount, created_date) VALUES (?, ?, ?, ?, ?, ?, NOW())");
+            $ins->bind_param("sssisd", $mysql_dt, $payee, $cp, $pid, $desc, $amt);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
+    }
     
     if ($action === 'add' || $action === 'edit') {
         $date = $_POST['date'] ?? '';
@@ -402,9 +456,13 @@ if ($expenses && $expenses->num_rows > 0) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-money-bill me-2"></i>Expenses Management</h4>
-            <a href="expenses.php?mode=add" class="btn btn-success btn-sm">
-                <i class="fas fa-plus me-1"></i> Add Expense
-            </a>
+            <div class="d-flex gap-2">
+                <a href="expenses.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importExpensesModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="expenses.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Expense
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -548,6 +606,7 @@ if ($expenses && $expenses->num_rows > 0) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importExpensesModal', 'Import Cash Expenses', 'expenses.php?sample_excel=1', ['Date (YYYY-MM-DD)', 'Payee', 'Contact Person', 'Purpose Name', 'Description', 'Debit Amount']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Auto-dismiss alerts after 5 seconds

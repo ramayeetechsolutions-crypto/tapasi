@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'tbl_systems_v2');
 ini_set('display_errors', 1);
@@ -32,6 +33,17 @@ function redirect_with($params = []) {
     }
     header("Location: $base");
     exit;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT id_no, member_name, team, system_no, cabin_no, cpu, monitor, keyboard, mouse, headset, status FROM tbl_systems_v2 ORDER BY display_order ASC, id DESC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['id_no'], $r['member_name'], $r['team'], $r['system_no'], $r['cabin_no'], $r['cpu'], $r['monitor'], $r['keyboard'], $r['mouse'], $r['headset'], $r['status']];
+        }
+    }
+    tapasi_output_excel_xls('team_system_details_' . date('Ymd') . '.xls', ['ID No', 'Member Name', 'Team', 'System No', 'Cabin No', 'CPU', 'Monitor', 'Keyboard', 'Mouse', 'Headset', 'Status'], $rows);
 }
 
 // ---------------------------------------------------------
@@ -694,10 +706,13 @@ $filteredCount = $data ? $data->num_rows : 0;
                     </div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    <a href="system_inventory.php?export_excel=1" class="btn btn-success btn-sm fw-semibold shadow-sm">
+                        <i class="fas fa-file-excel me-1"></i> Export Excel
+                    </a>
                     <button type="button" class="btn btn-import-excel btn-sm" data-bs-toggle="modal" data-bs-target="#importModal">
-                        <i class="fas fa-file-excel me-1"></i> Import Excel
+                        <i class="fas fa-file-import me-1"></i> Import Excel
                     </button>
-                    <a href="system_inventory.php?mode=add" class="btn btn-success btn-sm fw-semibold shadow-sm">
+                    <a href="system_inventory.php?mode=add" class="btn btn-primary btn-sm fw-semibold shadow-sm">
                         <i class="fas fa-plus me-1"></i> Add System
                     </a>
                 </div>
