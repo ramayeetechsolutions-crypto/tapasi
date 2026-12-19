@@ -354,6 +354,8 @@ if ($uq_jobs_query) {
 ?>
 
 <main class="main-content">
+<?php require_once __DIR__ . '/../includes/celebration_wish_banner.php'; tapasi_render_celebration_wish_banner($mysqli); ?>
+<?php require_once __DIR__ . '/../includes/team_message_banner.php'; tapasi_render_team_message_banner($mysqli); ?>
     
     <div class="page-title-container">
         <h1><i class="fas fa-chart-line me-2"></i>UQ Dashboard</h1>

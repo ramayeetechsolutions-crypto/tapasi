@@ -251,6 +251,8 @@ if ($empRes = $mysqli->query($empSql)) {
 </style>
 
 <div class="container-fluid px-4 mt-4 mb-5">
+<?php require_once __DIR__ . '/../includes/celebration_wish_banner.php'; tapasi_render_celebration_wish_banner($mysqli); ?>
+<?php require_once __DIR__ . '/../includes/team_message_banner.php'; tapasi_render_team_message_banner($mysqli); ?>
     <!-- Dashboard Header Banner -->
     <div class="page-title-container">
         <div>
