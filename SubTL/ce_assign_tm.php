@@ -188,6 +188,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             echo json_encode(['success' => false, 'message' => 'Please assign a Rework TM before marking Rework Assignment as Completed.']);
             exit;
         }
+        /* Pause feature commented out
         if ($new_status === 'Completed') {
             $p_chk = $mysqli->prepare("SELECT is_paused FROM ce_stage_pauses WHERE ce_id = ? AND stage = 'rework'");
             $p_chk->bind_param("i", $ce_id);
@@ -199,6 +200,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
                 exit;
             }
         }
+        */
         $rw_date_sql = ($new_status === 'Completed') ? "rework_comp_date = CURDATE(), " : "rework_comp_date = NULL, ";
         if ($new_status === 'In Progress') {
             $rw_time_sql = "rework_start_time = COALESCE(NULLIF(rework_start_time, '00:00:00'), CURTIME()), rework_end_time = NULL, ";
@@ -261,6 +263,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
 
     // Mandatory TM Validation for 'Completed' Status (Start/End times are auto-recorded)
     if ($new_status === 'Completed') {
+        /* Pause feature commented out
         $p_chk = $mysqli->prepare("SELECT is_paused FROM ce_stage_pauses WHERE ce_id = ? AND stage = ?");
         $p_chk->bind_param("is", $ce_id, $target_type);
         $p_chk->execute();
@@ -270,6 +273,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
             exit;
         }
+        */
         if ($target_type === 'ce') {
             if (empty(trim($curr_data['assigned_to_content'] ?? ''))) {
                 echo json_encode(['success' => false, 'message' => 'Please assign a Content TM before marking CE Assignment as Completed.']);
@@ -1943,9 +1947,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Content TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ce_comp_dm,
-                                            'show_pause_btn'   => true,
-                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ce']),
-                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ce')",
+                                            // 'show_pause_btn'   => true,
+                                            // 'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ce']),
+                                            // 'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ce')",
                                         ]) ?>
                                     </td>
 
@@ -1985,9 +1989,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select REF TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ref_comp_dm,
-                                            'show_pause_btn'   => true,
-                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ref']),
-                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ref')",
+                                            // 'show_pause_btn'   => true,
+                                            // 'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ref']),
+                                            // 'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ref')",
                                         ]) ?>
                                     </td>
 
@@ -2021,9 +2025,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select FQA TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $fqa_comp_dm,
-                                            'show_pause_btn'   => true,
-                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['fqa']),
-                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'fqa')",
+                                            // 'show_pause_btn'   => true,
+                                            // 'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['fqa']),
+                                            // 'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'fqa')",
                                         ]) ?>
                                     </td>
 
@@ -2057,9 +2061,9 @@ renderUqAssignAssets();
                                             'completed_date'   => $rework_comp_dm,
                                             'allow_self_assign' => true,
                                             'show_all_members'  => true,
-                                            'show_pause_btn'   => true,
-                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['rework']),
-                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'rework')",
+                                            // 'show_pause_btn'   => true,
+                                            // 'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['rework']),
+                                            // 'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'rework')",
                                         ]) ?>
                                     </td>
 
@@ -2631,8 +2635,8 @@ renderUqAssignAssets();
                                 nextSt,
                                 `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'In Progress')`,
                                 `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'Completed')`,
-                                true,
-                                `uqCeTogglePause(this, ${ceId}, '${stageName}')`
+                                true
+                                // ,`uqCeTogglePause(this, ${ceId}, '${stageName}')`
                             );
                         }
                     }

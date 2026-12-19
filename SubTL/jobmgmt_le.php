@@ -56,6 +56,10 @@ function formatDateOnly($date, $format = 'd-m-Y') {
 }
 
 require 'db.php';
+date_default_timezone_set('Asia/Kolkata');
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $mysqli->query("SET time_zone = '+05:30'");
+}
 session_start();
 
 // Ensure report_hold_days table exists & handle H-column AJAX update
@@ -223,7 +227,7 @@ if ($filter_client) {
 
 // Process filter
 if ($filter_process) {
-    $where[] = "jm.job_name = ?";
+    $where[] = "REPLACE(jm.job_name, ' ', '') = ?";
     $params[] = $filter_process;
     $types .= "s";
 }
@@ -263,7 +267,7 @@ $sql = "SELECT
     le.eq, ce.eq AS ce_eq, 
     le.images, ce.images AS ce_images, 
     le.tables_count, ce.tables_count AS ce_tables,
-    le.status AS le_status, le.le_date, le.assigned_to_le, le.assigned_to_le_qc,
+    le.status AS le_status, le.le_date, le.le_comp_date, le.leqc_comp_date, le.assigned_to_le, le.assigned_to_le_qc,
     le.le_start_time, le.le_end_time, le.le_qc_start_time, le.le_qc_end_time,
         le.wc_exref, le.status_button, le.priority, le.last_updated
 FROM jobs j
@@ -435,6 +439,7 @@ require 'header.php';
         .table-sticky-assign tbody td:first-child,
         #jobTable tbody td:first-child {
             border-left: 1px solid #dee2e6 !important;
+            font-weight: 400 !important;
         }
 
         .table th.sticky-assign-col-last,
@@ -896,9 +901,8 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     <label class="form-label small mb-1">Process</label>
                     <select name="process" class="form-select form-select-sm">
                         <option value="">All Processes</option>
-                        <option value="CE+PAG" <?=$filter_process==='CE+PAG'?'selected':''?>>CE+PAG</option>
+                        <option value="CE" <?=$filter_process==='CE'?'selected':''?>>CE</option>
                         <option value="CE+TS" <?=$filter_process==='CE+TS'?'selected':''?>>CE+TS</option>
-                        <option value="LE" <?=$filter_process==='LE'?'selected':''?>>LE Only</option>
                     </select>
                 </div>
                 
@@ -1047,8 +1051,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     $le_stat = 'Need to Assign';
                                 }
                         ?>
+                        <?php
+                            $le_final_comp_dt = '';
+                            if (!empty($row['le_comp_date']) && $row['le_comp_date'] !== '0000-00-00') {
+                                $le_final_comp_dt = $row['le_comp_date'];
+                            } elseif (!empty($row['leqc_comp_date']) && $row['leqc_comp_date'] !== '0000-00-00') {
+                                $le_final_comp_dt = $row['leqc_comp_date'];
+                            } elseif (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) {
+                                $le_final_comp_dt = (!empty($row['le_date']) && $row['le_date'] !== '0000-00-00') ? $row['le_date'] : ($row['last_updated'] ?? '');
+                            }
+                        ?>
                         <tr>
-                            <td><?= (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDateOnly($row['last_updated'], 'd M') : '—' ?></td>
+                            <td style="font-weight: 400 !important;"><?= $le_final_comp_dt !== '' ? formatDateOnly($le_final_comp_dt, 'd M') : '—' ?></td>
                             <td><?= formatDateOnly($row['ce_date'], 'd M') ?></td>
                             <td><?= formatDateOnly($row['job_date'], 'd M') ?></td>
                             <td class="client-name-cell"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>
@@ -1074,7 +1088,14 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= h(!empty($row['tables_count']) ? $row['tables_count'] : ($row['ce_tables'] ?? '0')) ?></td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
-                            <?php $le_comp_dt = !empty($row['le_date']) ? $row['le_date'] : ($row['last_updated'] ?? ''); ?>
+                            <?php
+                                $le_comp_dt = (!empty($row['le_comp_date']) && $row['le_comp_date'] !== '0000-00-00')
+                                    ? $row['le_comp_date']
+                                    : ((!empty($row['le_date']) && $row['le_date'] !== '0000-00-00') ? $row['le_date'] : ($row['last_updated'] ?? ''));
+                                $leqc_comp_dt = (!empty($row['leqc_comp_date']) && $row['leqc_comp_date'] !== '0000-00-00')
+                                    ? $row['leqc_comp_date']
+                                    : ((!empty($row['le_date']) && $row['le_date'] !== '0000-00-00') ? $row['le_date'] : ($row['last_updated'] ?? ''));
+                            ?>
                             <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map, $row['ce_date'] ?? '') ?></td>
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '0' ?></td>
                             <td><?= h($row['wc_exref'] ?? '—') ?></td>
@@ -1082,7 +1103,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= h($row['ref'] ?? '0') ?></td>
                             <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map, $row['ce_date'] ?? '') ?></td>
                             <td><?= ($le_stat === 'N/A') ? '<span class="badge bg-secondary" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">N/A</span>' : getStatusBadge($le_stat, $row['assigned_to_le'] ?? '', $emp_map, $le_comp_dt) ?></td>
-                            <td><?= getStatusBadge($leqc_stat, $row['assigned_to_le_qc'] ?? '', $emp_map, $le_comp_dt) ?></td>
+                            <td><?= getStatusBadge($leqc_stat, $row['assigned_to_le_qc'] ?? '', $emp_map, $leqc_comp_dt) ?></td>
                             <td><?= !empty($row['le_start_time']) ? date('H:i', strtotime($row['le_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_end_time']) ? date('H:i', strtotime($row['le_end_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_qc_start_time']) ? date('H:i', strtotime($row['le_qc_start_time'])) : '—' ?></td>

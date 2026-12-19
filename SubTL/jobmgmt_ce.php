@@ -327,7 +327,7 @@ if ($params) $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $results = $stmt->get_result();
 
-// Load pause/resume working-time data for SubTL CE Report
+/* Load pause/resume working-time data for SubTL CE Report (commented out)
 $ce_pauses_report = [];
 $chk_pause_tbl = @$mysqli->query("SHOW TABLES LIKE 'ce_stage_pauses'");
 if ($chk_pause_tbl && $chk_pause_tbl->num_rows > 0) {
@@ -338,6 +338,7 @@ if ($chk_pause_tbl && $chk_pause_tbl->num_rows > 0) {
         }
     }
 }
+*/
 
 // Calculate final status counts for dashboard - now only based on CE
 $status_counts = [
@@ -1133,7 +1134,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">FQA End</th>
                             <th class="time-col" style="min-width: 72px !important;">Rework Start</th>
                             <th class="time-col" style="min-width: 72px !important;">Rework End</th>
-                            <th class="time-col" style="min-width: 78px !important;">Total Hrs</th>
+                            <?php /* <th class="time-col" style="min-width: 78px !important;">Total Hrs</th> */ ?>
                             <th>Priority</th>
                             <th>Status</th>
                             <th class="num-col">H</th>
@@ -1302,7 +1303,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= !empty($row['rework_start_time']) ? date('H:i', strtotime($row['rework_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['rework_end_time']) ? date('H:i', strtotime($row['rework_end_time'])) : '—' ?></td>
 
-                            <!-- Total Working Hrs (Excluding Pause Time) -->
+                            <!-- Total Working Hrs (Excluding Pause Time) - commented out
                             <?php
                                 $ce_row_id = (int)($row['ce_id'] ?? 0);
                                 $stage_defs = [
@@ -1353,6 +1354,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     —
                                 <?php endif; ?>
                             </td>
+                            -->
 
                             <!-- Priority -->
                             <td>
@@ -1387,7 +1389,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= $tat_display ?></td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="24" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

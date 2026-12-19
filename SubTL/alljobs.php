@@ -23,6 +23,9 @@ error_reporting(E_ALL);
 
 require 'db.php';
 date_default_timezone_set('Asia/Kolkata');
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $mysqli->query("SET time_zone = '+05:30'");
+}
 
 // Ensure journal & issue columns exist in jobs table
 $check_j_col = $mysqli->query("SHOW COLUMNS FROM jobs LIKE 'journal'");
@@ -1119,7 +1122,7 @@ renderUqAssignAssets();
         <div class="filter-section">
             <form method="get" class="row g-2 align-items-end">
                 <input type="hidden" name="job" value="CE">
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label small">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
                            placeholder="Client, Journal, Article..." 
@@ -1167,11 +1170,11 @@ renderUqAssignAssets();
                         <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
                     </select>
                 </div> -->
-                <div class="col-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm">
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="alljobs.php?job=CE" class="btn btn-outline-secondary btn-sm">
+                    <a href="alljobs.php?job=CE" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -1635,8 +1638,8 @@ renderUqAssignAssets();
         function uqLeToggleStatus(checkbox, leId, type, targetStatus) {
             const cell = checkbox.closest('td.uq-assign-cell');
             const isChecked = checkbox.checked;
-            const inprogCb = cell ? cell.querySelector('.uq-inprog-cb') : null;
-            const compCb = cell ? cell.querySelector('.uq-comp-cb') : null;
+            const inprogCb = cell ? cell.querySelector('.uq-chk-ip') : null;
+            const compCb = cell ? cell.querySelector('.uq-chk-done') : null;
             let newStatus = 'Need to Assign';
             if (targetStatus === 'Completed') {
                 if (isChecked) {
@@ -1665,15 +1668,15 @@ renderUqAssignAssets();
                     showNotification('success', 'Status updated successfully!');
                     if (cell) {
                         if (newStatus === 'Completed') {
-                            const sel = cell.querySelector('select.uq-assign-select');
-                            const assignedId = sel ? (sel.getAttribute('data-assigned') || '') : '';
+                            const sel = cell.querySelector('.uq-assign-dropdown-wrap select');
+                            const assignedId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                             const nameEl = cell.querySelector('.uq-tm-name');
                             const dispName = nameEl ? nameEl.textContent.trim() : assignedId;
                             uqSetCompletedCleanView(cell, dispName, assignedId, <?= $is_tl_or_subtl ? 'true' : 'false' ?>);
                         } else if (newStatus === 'In Progress') {
-                            uqSetCellState(cell, 'in-progress');
+                            uqSetCellState(cell, 'In Progress');
                         } else {
-                            uqSetCellState(cell, 'assigned');
+                            uqSetCellState(cell, 'Assigned');
                         }
                     }
                 } else {
@@ -1830,7 +1833,18 @@ renderUqAssignAssets();
                     const row = document.getElementById('row-' + leId);
                     if (row) row.classList.add('assigned');
                     if (cell) {
-                        uqOnMemberAssigned(cell, selectedValue, leName, isTlOrSubtl, (isTlOrSubtl || selectedValue === currentUsername));
+                        const currSt = uqGetCellPrevState(cell);
+                        const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
+                        uqOnMemberAssigned(
+                            cell,
+                            selectedValue,
+                            leName,
+                            isTlOrSubtl,
+                            nextSt,
+                            `uqLeToggleStatus(this, ${leId}, '${type}', 'In Progress')`,
+                            `uqLeToggleStatus(this, ${leId}, '${type}', 'Completed')`,
+                            (isTlOrSubtl || selectedValue === currentUsername)
+                        );
                     }
                 } else {
                     showNotification('danger', data.message || 'Assignment failed');

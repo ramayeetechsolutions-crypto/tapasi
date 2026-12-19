@@ -1119,7 +1119,7 @@ renderUqAssignAssets();
         <div class="filter-section">
             <form method="get" class="row g-2 align-items-end">
                 <input type="hidden" name="job" value="CE">
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label small">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
                            placeholder="Client, Journal, Article..." 
@@ -1167,11 +1167,11 @@ renderUqAssignAssets();
                         <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
                     </select>
                 </div> -->
-                <div class="col-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm">
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="alljobs.php?job=CE" class="btn btn-outline-secondary btn-sm">
+                    <a href="alljobs.php?job=CE" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>

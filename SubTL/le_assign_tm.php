@@ -10,6 +10,9 @@ error_reporting(E_ALL);
 
 require 'db.php';
 date_default_timezone_set('Asia/Kolkata');
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $mysqli->query("SET time_zone = '+05:30'");
+}
 
 // Ensure journal & issue columns exist in jobs table
 $check_j_col = $mysqli->query("SHOW COLUMNS FROM jobs LIKE 'journal'");

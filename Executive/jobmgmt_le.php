@@ -223,7 +223,7 @@ if ($filter_client) {
 
 // Process filter
 if ($filter_process) {
-    $where[] = "jm.job_name = ?";
+    $where[] = "REPLACE(jm.job_name, ' ', '') = ?";
     $params[] = $filter_process;
     $types .= "s";
 }
@@ -435,6 +435,7 @@ require 'header.php';
         .table-sticky-assign tbody td:first-child,
         #jobTable tbody td:first-child {
             border-left: 1px solid #dee2e6 !important;
+            font-weight: 400 !important;
         }
 
         .table th.sticky-assign-col-last,
@@ -896,9 +897,8 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     <label class="form-label small mb-1">Process</label>
                     <select name="process" class="form-select form-select-sm">
                         <option value="">All Processes</option>
-                        <option value="CE+PAG" <?=$filter_process==='CE+PAG'?'selected':''?>>CE+PAG</option>
+                        <option value="CE" <?=$filter_process==='CE'?'selected':''?>>CE</option>
                         <option value="CE+TS" <?=$filter_process==='CE+TS'?'selected':''?>>CE+TS</option>
-                        <option value="LE" <?=$filter_process==='LE'?'selected':''?>>LE Only</option>
                     </select>
                 </div>
                 
@@ -1048,7 +1048,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 }
                         ?>
                         <tr>
-                            <td><?= (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDateOnly($row['last_updated'], 'd M') : '—' ?></td>
+                            <td style="font-weight: 400 !important;"><?= (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDateOnly($row['last_updated'], 'd M') : '—' ?></td>
                             <td><?= formatDateOnly($row['ce_date'], 'd M') ?></td>
                             <td><?= formatDateOnly($row['job_date'], 'd M') ?></td>
                             <td class="client-name-cell"><?= h(!empty($row['team_client_name']) ? $row['team_client_name'] : $row['client_name']) ?></td>

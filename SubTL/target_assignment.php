@@ -336,11 +336,13 @@ $display_tms = array_values(array_filter($tms, function ($t) use ($selected_tm_u
     return true;
 }));
 
-// UQ Processes (ordered cleanly)
+// UQ Processes (ordered cleanly matching grouped table headers)
 $uq_process_names = [
-    'CE', 'LE', 'Front Matter-CE', 'Content-CE', 'Equation-CE', 'Table-CE',
-    'Image-CE', 'Reference-CE', 'FQA-CE', 'Sub TL',
-    'QC', 'PRE-PAG', 'PAG', 'TEMPLATE', 'TAB/IMG', 'AP', 'AP_CRX', 'CE-REF'
+    'CE-Content', 'CE-FQA', 'CE-Ref', 'TAB/EQ',
+    'LE-Content', 'LE-FQA',
+    'PRE', 'PAG', 'TAB/IMG',
+    'AP-QC', 'AP-CRX',
+    'Trainning'
 ];
 
 // Fetch targets from weekly_targets (filtered by Week / Month / Year if selected, else latest)
@@ -527,6 +529,30 @@ require 'header.php';
             z-index: 300 !important;
             background-color: #6c757d !important;
         }
+        #assignedPane table thead tr.grp-head-row th {
+            height: 32px;
+            top: 0 !important;
+            z-index: 20;
+            font-weight: 700;
+            font-size: 0.78rem;
+            border-bottom: 1px solid #94a3b8 !important;
+        }
+        #assignedPane table thead tr.sub-head-row th {
+            top: 32px !important;
+            z-index: 15;
+            background-color: #6c757d !important;
+            color: #ffffff !important;
+            font-weight: 600;
+            font-size: 0.74rem;
+            border-bottom: 2px solid #94a3b8 !important;
+        }
+        #assignedPane table thead th.grp-ce,
+        #assignedPane table thead th.grp-le,
+        #assignedPane table thead th.grp-pag,
+        #assignedPane table thead th.grp-ap,
+        #assignedPane table thead th.grp-trainning { background-color: #6c757d !important; color: #ffffff !important; }
+        #assignedPane table thead th.grp-trainning { z-index: 25; border-bottom: 2px solid #94a3b8 !important; }
+        #assignedPane table .grp-sep-left { border-left: 3px solid #b4c6e7 !important; }
         #assignedPane table tbody td.col-sno,
         #assignedPane table tbody td.col-total,
         #assignedPane table tbody td.col-dept,
@@ -690,14 +716,29 @@ require 'header.php';
                         <div class="table-container">
                             <table class="table table-hover">
                                 <thead>
-                                    <tr>
-                                        <th class="col-sno">S.No</th>
-                                        <th class="col-total" title="Total Assigned Targets">Total</th>
-                                        <th class="col-dept">Department</th>
-                                        <th class="col-name text-start ps-3">Team Member</th>
-                                        <?php foreach ($uq_process_names as $proc_name): ?>
-                                            <th title="<?= h($proc_name) ?>"><?= h($proc_name) ?></th>
-                                        <?php endforeach; ?>
+                                    <tr class="grp-head-row">
+                                        <th class="col-sno" rowspan="2">S.No</th>
+                                        <th class="col-total" rowspan="2" title="Total Assigned Targets">Total</th>
+                                        <th class="col-dept" rowspan="2">Department</th>
+                                        <th class="col-name text-start ps-3" rowspan="2">Team Member</th>
+                                        <th colspan="4" class="grp-ce">CE</th>
+                                        <th colspan="2" class="grp-le grp-sep-left">LE</th>
+                                        <th colspan="3" class="grp-pag grp-sep-left">PAG</th>
+                                        <th colspan="2" class="grp-ap grp-sep-left">AP</th>
+                                        <th rowspan="2" class="grp-trainning" title="Trainning">Trainning</th>
+                                    </tr>
+                                    <tr class="sub-head-row">
+                                        <th title="CE-Content">CE-Content</th>
+                                        <th title="CE-FQA">CE-FQA</th>
+                                        <th title="CE-Ref">CE-Ref</th>
+                                        <th title="TAB/EQ">TAB/EQ</th>
+                                        <th class="grp-sep-left" title="LE-Content">LE-Content</th>
+                                        <th title="LE-FQA">LE-FQA</th>
+                                        <th class="grp-sep-left" title="PRE">PRE</th>
+                                        <th title="PAG">PAG</th>
+                                        <th title="TAB/IMG">TAB/IMG</th>
+                                        <th class="grp-sep-left" title="AP-QC">AP-QC</th>
+                                        <th title="AP-CRX">AP-CRX</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -720,8 +761,9 @@ require 'header.php';
                                             <?php foreach ($uq_process_names as $proc_name):
                                                 $val = $matrix_data[$u][$proc_name] ?? '';
                                                 $has_val = ($val !== '' && (int)$val > 0) ? 'has-value' : '';
+                                                $sep_cls = in_array($proc_name, ['LE-Content', 'PRE', 'AP-QC'], true) ? ' grp-sep-left' : '';
                                             ?>
-                                                <td class="target-cell">
+                                                <td class="target-cell<?= $sep_cls ?>">
                                                     <?php if ($is_view_only): ?>
                                                         <span class="d-inline-block fw-semibold <?= $has_val ? 'text-primary' : 'text-muted' ?>">
                                                             <?= ($val !== '' && (int)$val > 0) ? (int)$val : '-' ?>
@@ -761,9 +803,10 @@ require 'header.php';
                                     <table class="table table-hover align-middle mb-0" style="table-layout: fixed; width: 100%;">
                                         <thead>
                                             <tr>
-                                                <th style="width: 12%;">ID</th>
-                                                <th style="width: 26%;">Month with year</th>
-                                                <th class="text-start ps-3" style="width: 34%;">Team Member</th>
+                                                <th style="width: 10%;">ID</th>
+                                                <th style="width: 22%;">Month with year</th>
+                                                <th style="width: 12%;">Department</th>
+                                                <th class="text-start ps-3" style="width: 28%;">Team Member</th>
                                                 <th style="width: 14%;">Current Target</th>
                                                 <th style="width: 14%;">Target Revision</th>
                                             </tr>
@@ -793,6 +836,9 @@ require 'header.php';
                                                     <td>
                                                         <input type="month" class="form-control form-control-sm" name="rev_month[]" value="<?= h($saved_month) ?>">
                                                     </td>
+                                                    <td class="text-center">
+                                                        <span class="dept-badge"><?= h($tm['department_display'] ?? '-') ?></span>
+                                                    </td>
                                                     <td class="text-start ps-3">
                                                         <div class="fw-semibold"><?= h($tm['employee_name']) ?></div>
                                                     </td>
@@ -806,7 +852,7 @@ require 'header.php';
                                                 <?php endforeach; ?>
                                             <?php else: ?>
                                                 <tr>
-                                                    <td colspan="5" class="text-center py-4 text-muted">No team members found</td>
+                                                    <td colspan="6" class="text-center py-4 text-muted">No team members found</td>
                                                 </tr>
                                             <?php endif; ?>
                                         </tbody>
