@@ -6,6 +6,55 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT client_name, company_name, country, currency, template FROM client_master ORDER BY client_name ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['client_name'], $r['company_name'], $r['country'], $r['currency'], $r['template'] ?? ''];
+        }
+    }
+    tapasi_output_excel_xls('client_management_' . date('Ymd') . '.xls', ['Client Name', 'Company Name', 'Country', 'Currency', 'Template'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('client_management_sample.csv', ['Client Name', 'Template'], [['Sample Client', 'Standard Journal Template']]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        $_SESSION['message'] = 'Please select an Excel/CSV file.';
+        header("Location: " . $_SERVER['PHP_SELF']);
+        exit;
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        $_SESSION['message'] = $parsed['error'];
+        header("Location: " . $_SERVER['PHP_SELF']);
+        exit;
+    }
+    $updated = 0; $skipped = 0;
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $cname = trim((string)($r[0] ?? ''));
+        $tpl   = trim((string)($r[1] ?? ''));
+        if ($cname === '') { $skipped++; continue; }
+        $upd = $mysqli->prepare("UPDATE client_master SET template = ? WHERE client_name = ?");
+        if ($upd) {
+            $upd->bind_param("ss", $tpl, $cname);
+            $upd->execute();
+            if ($upd->affected_rows > 0) $updated++; else $skipped++;
+            $upd->close();
+        } else {
+            $skipped++;
+        }
+    }
+    $_SESSION['message'] = "Import completed: $updated updated, $skipped skipped.";
+    header("Location: " . $_SERVER['PHP_SELF']);
+    exit;
+}
 
 // Handle Template Update
 if (isset($_POST['update_template'])) {
@@ -143,6 +192,10 @@ require 'header.php';
     <div class="container-fluid mt-4">
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <h3 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="bi bi-people-fill me-2"></i> Client Management</h3>
+            <div class="d-flex gap-2">
+                <a href="client_templates.php?export_excel=1" class="btn btn-success btn-sm fw-semibold"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importClientTplModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+            </div>
         </div>
         <div class="card">
             <div class="card-body">
@@ -251,6 +304,7 @@ require 'header.php';
     </div>
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <?php tapasi_render_import_modal('importClientTplModal', 'Import Client Templates', 'client_templates.php?sample_excel=1', ['Client Name', 'Template']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>

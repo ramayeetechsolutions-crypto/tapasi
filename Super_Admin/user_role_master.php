@@ -1,8 +1,60 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 require_once 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'user_role_master');
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT role_name, role_description, permissions, status, created_date FROM user_role_master ORDER BY display_order ASC, role_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $d = (!empty($r['created_date']) && $r['created_date'] !== '0000-00-00') ? date('d-m-Y', strtotime($r['created_date'])) : '—';
+            $rows[] = [$r['role_name'], $r['role_description'], $r['permissions'], $r['status'], $d];
+        }
+    }
+    tapasi_output_excel_xls('user_role_master_' . date('Ymd') . '.xls', ['Role Name', 'Role Description', 'Permissions', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('user_role_master_sample.csv', ['Role Name', 'Role Description', 'Permissions', 'Status'], [['Reviewer', 'Reviews completed jobs', 'view_jobs,review_jobs', 'Active']]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        header("Location: user_role_master.php?msg=" . urlencode('Please select an Excel/CSV file.') . "&type=danger");
+        exit;
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        header("Location: user_role_master.php?msg=" . urlencode($parsed['error']) . "&type=danger");
+        exit;
+    }
+    $added = 0; $skipped = 0;
+    $created_by = (int)($_SESSION['uid'] ?? 0);
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $rname = trim((string)($r[0] ?? ''));
+        $rdesc = trim((string)($r[1] ?? ''));
+        $rperm = trim((string)($r[2] ?? ''));
+        $rst = ucfirst(strtolower(trim((string)($r[3] ?? 'Active'))));
+        if ($rst !== 'Inactive') $rst = 'Active';
+        if ($rname === '' || $rperm === '') { $skipped++; continue; }
+        $chk = $mysqli->prepare("SELECT role_id FROM user_role_master WHERE role_name = ?");
+        $chk->bind_param("s", $rname);
+        $chk->execute();
+        $chk->store_result();
+        if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+        $chk->close();
+        $ins = $mysqli->prepare("INSERT INTO user_role_master (role_name, role_description, permissions, created_by, status, created_date) VALUES (?, ?, ?, ?, ?, NOW())");
+        $ins->bind_param("sssis", $rname, $rdesc, $rperm, $created_by, $rst);
+        if ($ins->execute()) $added++; else $skipped++;
+        $ins->close();
+    }
+    header("Location: user_role_master.php?msg=" . urlencode("Import completed: $added added, $skipped skipped.") . "&type=" . ($added > 0 ? 'success' : 'warning'));
+    exit;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reorder') {
     if (!isset($_SESSION['supername'])) {
@@ -240,7 +292,11 @@ if ($types) {
 <!-- Roles List -->
 <div class="page-title-container">
   <h5 class="mb-0 text-white">User Role Master</h5>
-  <a href="user_role_master.php?mode=add" class="btn btn-sm btn-success"><i class="fa fa-plus"></i> Add</a>
+  <div class="d-flex gap-2">
+    <a href="user_role_master.php?export_excel=1" class="btn btn-sm btn-outline-light"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+    <button type="button" class="btn btn-sm btn-info text-white" data-bs-toggle="modal" data-bs-target="#importRoleModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+    <a href="user_role_master.php?mode=add" class="btn btn-sm btn-success"><i class="fa fa-plus"></i> Add</a>
+  </div>
 </div>
 
 <!-- Filter Form -->
@@ -323,5 +379,6 @@ if ($types) {
 <?php endif; ?>
 </div>
 
+<?php tapasi_render_import_modal('importRoleModal', 'Import User Roles', 'user_role_master.php?sample_excel=1', ['Role Name', 'Role Description', 'Permissions', 'Status (Active/Inactive)']); ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <?php tapasi_render_drag_drop_table('#userRoleMasterTable', 'user_role_master.php'); ?>

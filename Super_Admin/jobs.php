@@ -9,6 +9,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 
 function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES);
@@ -41,6 +42,67 @@ function formatDate($date, $format = 'd-m-Y') {
     if (!$date) return '';
     $dateObj = DateTime::createFromFormat('Y-m-d', $date);
     return $dateObj ? $dateObj->format($format) : $date;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT j.job_id, j.job_date, cm.client_name, jm.job_name AS process_name, j.article, j.pages, j.assigned_to, j.due_date
+        FROM jobs j
+        LEFT JOIN client_master cm ON j.client_id = cm.client_id
+        LEFT JOIN job_master jm ON j.process_id = jm.job_id
+        ORDER BY j.job_id DESC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['job_id'], formatDate($r['job_date']), $r['client_name'] ?? '', $r['process_name'] ?? '', $r['article'] ?? '', $r['pages'] ?? '', $r['assigned_to'] ?? '', formatDate($r['due_date'])];
+        }
+    }
+    tapasi_output_excel_xls('jobs_' . date('Ymd') . '.xls', ['Job ID', 'Job Date', 'Client', 'Process', 'Article', 'Pages', 'Assigned To', 'Due Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('jobs_sample.csv', ['Job Date (YYYY-MM-DD)', 'Client Name', 'Process Name', 'Article', 'Pages', 'Assigned To', 'Due Date (YYYY-MM-DD)'], [[date('Y-m-d'), 'Sample Client', 'XML', 'ART-001', '12', 'M. Selvarani', date('Y-m-d', strtotime('+3 days'))]]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        redirect_to(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        redirect_to(['msg' => $parsed['error'], 'type' => 'danger']);
+    }
+    $cMap = [];
+    $cres = $mysqli->query("SELECT client_id, client_name FROM client_master");
+    if ($cres) { while ($cr = $cres->fetch_assoc()) $cMap[strtolower(trim($cr['client_name']))] = (int)$cr['client_id']; }
+    $pMap = [];
+    $pres = $mysqli->query("SELECT job_id, job_name FROM job_master");
+    if ($pres) { while ($pr = $pres->fetch_assoc()) $pMap[strtolower(trim($pr['job_name']))] = (int)$pr['job_id']; }
+
+    $added = 0; $skipped = 0;
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $jdate = trim((string)($r[0] ?? '')) ?: date('Y-m-d');
+        $cname = strtolower(trim((string)($r[1] ?? '')));
+        $pname = strtolower(trim((string)($r[2] ?? '')));
+        $art   = trim((string)($r[3] ?? ''));
+        $pages = (int)($r[4] ?? 0);
+        $ass   = trim((string)($r[5] ?? ''));
+        $ddate = trim((string)($r[6] ?? '')) ?: $jdate;
+        $cid   = $cMap[$cname] ?? 0;
+        $pid   = $pMap[$pname] ?? 0;
+        if ($cid <= 0 || $pid <= 0 || $art === '') { $skipped++; continue; }
+        $ins = $mysqli->prepare("INSERT INTO jobs (job_date, client_id, process_id, article, pages, assigned_to, due_date) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        if ($ins) {
+            $ins->bind_param("siisiss", $jdate, $cid, $pid, $art, $pages, $ass, $ddate);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        } else {
+            $skipped++;
+        }
+    }
+    redirect_to(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
 }
 
 $processStageMap = [
@@ -388,7 +450,13 @@ require 'header.php';
         <?php endif; ?>
 
         <!-- Main job list display -->
-        <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;"><h5 class="mb-0 text-white flex-grow-1" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-briefcase me-2" style="color: #ffffff !important;"></i>Jobs</h5></div>
+        <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
+            <h5 class="mb-0 text-white flex-grow-1" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-briefcase me-2" style="color: #ffffff !important;"></i>Jobs</h5>
+            <div class="d-flex gap-2">
+                <a href="jobs.php?export_excel=1" class="btn btn-success btn-sm fw-semibold"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importJobsModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+            </div>
+        </div>
 
         <!-- Filter form -->
         <div class="card jobs-filter-card mb-3">
@@ -586,6 +654,7 @@ require 'header.php';
         </div>
     </div>
 
+    <?php tapasi_render_import_modal('importJobsModal', 'Import Jobs', 'jobs.php?sample_excel=1', ['Job Date (YYYY-MM-DD)', 'Client Name', 'Process Name', 'Article', 'Pages', 'Assigned To', 'Due Date (YYYY-MM-DD)']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

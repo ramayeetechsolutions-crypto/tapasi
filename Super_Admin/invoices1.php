@@ -3,6 +3,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -28,9 +29,72 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT i.invoice_no, cm.client_name, i.invoice_date, i.due_date, i.total_amount, i.tds_amount, i.net_amount, i.status
+        FROM invoices i
+        LEFT JOIN client_master cm ON i.client_id = cm.client_id
+        ORDER BY i.invoice_date DESC, i.invoice_id DESC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['invoice_no'], $r['client_name'] ?? '', formatDate($r['invoice_date']), formatDate($r['due_date']), $r['total_amount'] ?? 0, $r['tds_amount'] ?? 0, $r['net_amount'] ?? 0, $r['status'] ?? ''];
+        }
+    }
+    tapasi_output_excel_xls('invoices_' . date('Ymd') . '.xls', ['Invoice No', 'Client Name', 'Invoice Date', 'Due Date', 'Total Amount', 'TDS Amount', 'Net Amount', 'Status'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('invoices_sample.csv', ['Invoice No', 'Client Name', 'Invoice Date (YYYY-MM-DD)', 'Due Date (YYYY-MM-DD)', 'Total Amount', 'TDS Amount', 'Status'], [['INV-2026-001', 'Sample Client', date('Y-m-d'), date('Y-m-d', strtotime('+15 days')), '10000', '1000', 'Pending']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $cMap = [];
+        $cres = $mysqli->query("SELECT client_id, client_name FROM client_master");
+        if ($cres) { while ($cr = $cres->fetch_assoc()) $cMap[strtolower(trim($cr['client_name']))] = (int)$cr['client_id']; }
+
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $ino = trim((string)($r[0] ?? ''));
+            $cname = strtolower(trim((string)($r[1] ?? '')));
+            $idate = trim((string)($r[2] ?? '')) ?: date('Y-m-d');
+            $ddate = trim((string)($r[3] ?? '')) ?: $idate;
+            $tot = (float)($r[4] ?? 0);
+            $tds = (float)($r[5] ?? 0);
+            $net = $tot - $tds;
+            $st  = trim((string)($r[6] ?? 'Pending')) ?: 'Pending';
+            $cid = $cMap[$cname] ?? 0;
+            if ($ino === '' || $cid <= 0) { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT invoice_id FROM invoices WHERE invoice_no = ?");
+            $chk->bind_param("s", $ino);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = @$mysqli->prepare("INSERT INTO invoices (invoice_no, client_id, invoice_date, due_date, total_amount, tds_amount, net_amount, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            if ($ins) {
+                $ins->bind_param("sissddds", $ino, $cid, $idate, $ddate, $tot, $tds, $net, $st);
+                if ($ins->execute()) $added++; else $skipped++;
+                $ins->close();
+            } else {
+                $skipped++;
+            }
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
+    }
     
     if ($action === 'update_status') {
         $invoice_id = (int)($_POST['invoice_id'] ?? 0);
@@ -402,9 +466,13 @@ if (empty($unique_months)) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-file-invoice me-2"></i>Invoice Management</h4>
-            <a href="invoice_add.php" class="btn btn-success">
-                <i class="fas fa-plus me-1"></i> Create Invoice
-            </a>
+            <div class="d-flex gap-2">
+                <a href="invoices1.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importInvoicesModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="invoice_add.php" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Create Invoice
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -751,6 +819,7 @@ if (empty($unique_months)) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importInvoicesModal', 'Import Invoices', 'invoices1.php?sample_excel=1', ['Invoice No', 'Client Name', 'Invoice Date (YYYY-MM-DD)', 'Due Date (YYYY-MM-DD)', 'Total Amount', 'TDS Amount', 'Status']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

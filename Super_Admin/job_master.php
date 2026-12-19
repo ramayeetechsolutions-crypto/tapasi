@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'job_master');
 
@@ -17,11 +18,56 @@ function redirect_with($params =[]) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT job_name, rate, job_description, status, created_date FROM job_master ORDER BY display_order ASC, job_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['job_name'], $r['rate'], $r['job_description'], $r['status'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('job_master_' . date('Ymd') . '.xls', ['Job Name', 'Rate', 'Description', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('job_master_sample.csv', ['Job Name', 'Rate', 'Description', 'Status'], [['Copy Editing', '150', 'Standard copy editing service', 'Active']]);
+}
+
 // ---------- Handle POST actions (Logic remains same) ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'job_master', 'job_id');
+    }
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0; $uid = 'Super Admin';
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $jname = trim((string)($r[0] ?? ''));
+            $jrate = (float)($r[1] ?? 0);
+            $jdesc = trim((string)($r[2] ?? ''));
+            $jstatus = ucfirst(strtolower(trim((string)($r[3] ?? 'Active'))));
+            if ($jstatus !== 'Inactive') $jstatus = 'Active';
+            if ($jname === '') { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT job_id FROM job_master WHERE job_name = ?");
+            $chk->bind_param("s", $jname);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO job_master (job_name, rate, job_description, status, created_by, created_date) VALUES (?, ?, ?, ?, ?, NOW())");
+            $ins->bind_param("sdsss", $jname, $jrate, $jdesc, $jstatus, $uid);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     $job_name = trim($_POST['job_name'] ?? '');
     $rate     = trim($_POST['rate'] ?? '');
@@ -276,9 +322,13 @@ $jobs = $mysqli->query($sql);
             <h3 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-briefcase me-2"></i>Job Master</h3>
             <p class="small mb-0 text-white-50" style="color: rgba(255, 255, 255, 0.85) !important;">Manage your company's service catalog and roles.</p>
         </div>
-        <a href="job_master.php?mode=add" class="btn btn-success shadow-sm" style="margin-left: auto !important;">
-            <i class="fa fa-plus me-2"></i>Add New Job
-        </a>
+        <div class="d-flex gap-2" style="margin-left: auto !important;">
+            <a href="job_master.php?export_excel=1" class="btn btn-outline-light shadow-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+            <button type="button" class="btn btn-info text-white shadow-sm" data-bs-toggle="modal" data-bs-target="#importJobModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+            <a href="job_master.php?mode=add" class="btn btn-success shadow-sm">
+                <i class="fa fa-plus me-2"></i>Add New Job
+            </a>
+        </div>
     </div>
 
     <!-- Filter Card -->
@@ -376,6 +426,7 @@ $jobs = $mysqli->query($sql);
     <?php endif; ?>
 </div>
 
+<?php tapasi_render_import_modal('importJobModal', 'Import Jobs', 'job_master.php?sample_excel=1', ['Job Name', 'Rate', 'Description', 'Status (Active/Inactive)']); ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <?php tapasi_render_drag_drop_table('#jobMasterTable', 'job_master.php'); ?>
 </body>

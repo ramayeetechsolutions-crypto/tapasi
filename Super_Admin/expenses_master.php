@@ -2,6 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'expense_master');
 if (session_status() === PHP_SESSION_NONE) { 
@@ -25,11 +26,55 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT expense_name, status, created_date FROM expense_master ORDER BY display_order ASC, expense_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['expense_name'], $r['status'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('expenses_master_' . date('Ymd') . '.xls', ['Expense Name', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('expenses_master_sample.csv', ['Expense Name', 'Status'], [['Internet Bill', 'Active'], ['Office Supplies', 'Active']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'expense_master', 'expense_id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $ename = trim((string)($r[0] ?? ''));
+            $estatus = ucfirst(strtolower(trim((string)($r[1] ?? 'Active'))));
+            if ($estatus !== 'Inactive') $estatus = 'Active';
+            if ($ename === '') { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT expense_id FROM expense_master WHERE expense_name = ?");
+            $chk->bind_param("s", $ename);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO expense_master (expense_name, status, created_date) VALUES (?, ?, NOW())");
+            $ins->bind_param("ss", $ename, $estatus);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -345,9 +390,13 @@ if (!$expenses) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-money-bill me-2"></i>Expense Master</h4>
-            <a href="expenses_master.php?mode=add" class="btn btn-success btn-sm">
-                <i class="fas fa-plus me-1"></i> Add Expense
-            </a>
+            <div class="d-flex gap-2">
+                <a href="expenses_master.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importExpenseModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="expenses_master.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Expense
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -465,6 +514,7 @@ if (!$expenses) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importExpenseModal', 'Import Expenses', 'expenses_master.php?sample_excel=1', ['Expense Name', 'Status (Active/Inactive)']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Auto-dismiss alerts after 5 seconds

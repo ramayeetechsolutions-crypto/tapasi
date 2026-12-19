@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -18,6 +19,50 @@ function redirect_with($params = []) {
     if (!empty($params)) $base .= '?' . http_build_query($params);
     header("Location: $base");
     exit;
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('tds_salary_sample.csv', ['Employee Username', 'Salary Month', 'Basic Salary', 'Gross Salary', 'TDS %', 'Status'], [['TPS001', date('F'), '20000', '25000', '10', 'Paid']]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+    }
+    $empMap = [];
+    $eres = $mysqli->query("SELECT employee_id, employee_username, employee_name FROM employee_master");
+    if ($eres) { while ($er = $eres->fetch_assoc()) $empMap[strtolower(trim($er['employee_username']))] = $er; }
+
+    $added = 0; $skipped = 0;
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $uname = strtolower(trim((string)($r[0] ?? '')));
+        $smon  = trim((string)($r[1] ?? '')) ?: date('F');
+        $basic = (float)($r[2] ?? 0);
+        $gross = (float)($r[3] ?? 0);
+        $tdsp  = (float)($r[4] ?? 0);
+        $st    = trim((string)($r[5] ?? 'Pending')) ?: 'Pending';
+        if (!isset($empMap[$uname]) || $gross <= 0) { $skipped++; continue; }
+        $einfo = $empMap[$uname];
+        $eid   = (int)$einfo['employee_id'];
+        $ename = $einfo['employee_name'];
+        $euser = $einfo['employee_username'];
+        $tdsa  = ($gross * $tdsp) / 100;
+        $nets  = $gross - $tdsa;
+        $ins = @$mysqli->prepare("INSERT INTO employee_salary_tds (employee_id, employee_name, employee_username, salary_month, basic_salary, gross_salary, tds_percentage, tds_amount, net_salary, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        if ($ins) {
+            $ins->bind_param("isssddddds", $eid, $ename, $euser, $smon, $basic, $gross, $tdsp, $tdsa, $nets, $st);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        } else {
+            $skipped++;
+        }
+    }
+    redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
 }
 
 // Handle Excel Export
@@ -450,13 +495,22 @@ $years = range($current_year - 2, $current_year + 1);
     <div class="main-content">
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-file-invoice-dollar me-2" style="color: #ffffff !important;"></i>TDS Monthly Deduction Report</h4>
-            <div style="margin-left: auto !important;">
+            <div class="d-flex gap-2" style="margin-left: auto !important;">
                 <a href="tds.php?export=excel&month=<?= h($month) ?>&year=<?= h($year) ?>" 
-                   class="btn btn-success">
+                   class="btn btn-success btn-sm fw-semibold">
                     <i class="fas fa-file-excel me-1"></i> Export to Excel
                 </a>
+                <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importTdsReportModal">
+                    <i class="fas fa-file-import me-1"></i> Import Excel
+                </button>
             </div>
         </div>
+        <?php if (!empty($_GET['msg'])): ?>
+        <div class="alert alert-<?= h($_GET['type'] ?? 'info') ?> alert-dismissible fade show" role="alert">
+            <?= h($_GET['msg']) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <?php endif; ?>
 
         <!-- Filter Section -->
         <div class="card mb-4">
@@ -773,6 +827,7 @@ $years = range($current_year - 2, $current_year + 1);
         </div>
     </div>
 
+    <?php tapasi_render_import_modal('importTdsReportModal', 'Import Salary TDS', 'tds.php?sample_excel=1', ['Employee Username', 'Salary Month', 'Basic Salary', 'Gross Salary', 'TDS %', 'Status']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

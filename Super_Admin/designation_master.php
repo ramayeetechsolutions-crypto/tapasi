@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'designation_master');
 if (session_status() === PHP_SESSION_NONE) { 
@@ -23,11 +24,55 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT designation_name, status, created_date FROM designation_master ORDER BY display_order ASC, designation_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['designation_name'], $r['status'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('designation_master_' . date('Ymd') . '.xls', ['Designation Name', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('designation_master_sample.csv', ['Designation Name', 'Status'], [['Team Lead', 'Active'], ['Executive', 'Active']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'designation_master', 'designation_id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $dname = trim((string)($r[0] ?? ''));
+            $dstatus = ucfirst(strtolower(trim((string)($r[1] ?? 'Active'))));
+            if ($dstatus !== 'Inactive') $dstatus = 'Active';
+            if ($dname === '') { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT designation_id FROM designation_master WHERE designation_name = ?");
+            $chk->bind_param("s", $dname);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO designation_master (designation_name, status, created_date) VALUES (?, ?, NOW())");
+            $ins->bind_param("ss", $dname, $dstatus);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -343,9 +388,13 @@ if (!$designations) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-user-tie me-2"></i>Designation Master</h4>
-            <a href="designation_master.php?mode=add" class="btn btn-success btn-sm">
-                <i class="fas fa-plus me-1"></i> Add Designation
-            </a>
+            <div class="d-flex gap-2">
+                <a href="designation_master.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importDesignationModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="designation_master.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Designation
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -463,6 +512,7 @@ if (!$designations) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importDesignationModal', 'Import Designations', 'designation_master.php?sample_excel=1', ['Designation Name', 'Status (Active/Inactive)']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Auto-dismiss alerts after 5 seconds

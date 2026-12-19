@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
@@ -23,6 +24,21 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT language_name, status, created_date FROM language_master ORDER BY display_order ASC, language_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['language_name'], $r['status'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('language_master_' . date('Ymd') . '.xls', ['Language Name', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('language_master_sample.csv', ['Language Name', 'Status'], [['English', 'Active'], ['Tamil', 'Active']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
@@ -35,6 +51,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         tapasi_handle_reorder_post($mysqli, 'language_master', 'language_id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $lname = trim((string)($r[0] ?? ''));
+            $lstatus = ucfirst(strtolower(trim((string)($r[1] ?? 'Active'))));
+            if ($lstatus !== 'Inactive') $lstatus = 'Active';
+            if ($lname === '') { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT language_id FROM language_master WHERE language_name = ?");
+            $chk->bind_param("s", $lname);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO language_master (language_name, status, created_date) VALUES (?, ?, NOW())");
+            $ins->bind_param("ss", $lname, $lstatus);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -352,9 +397,13 @@ if (!$languages) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-language me-2"></i>Language Master</h4>
-            <a href="language_master.php?mode=add" class="btn btn-success btn-sm">
-                <i class="fas fa-plus me-1"></i> Add Language
-            </a>
+            <div class="d-flex gap-2">
+                <a href="language_master.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importLanguageModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="language_master.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Language
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -472,6 +521,7 @@ if (!$languages) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importLanguageModal', 'Import Languages', 'language_master.php?sample_excel=1', ['Language Name', 'Status (Active/Inactive)']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Auto-dismiss alerts after 5 seconds

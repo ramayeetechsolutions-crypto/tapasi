@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'tds_members');
 if (session_status() === PHP_SESSION_NONE) { 
@@ -27,11 +28,65 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT member_id, full_name, mobile, category, address, email_id, registration_date, salary, tds_per, status FROM tds_members ORDER BY display_order ASC, id DESC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['member_id'], $r['full_name'], $r['mobile'], $r['category'], $r['address'], $r['email_id'], formatDate($r['registration_date']), $r['salary'], $r['tds_per'], $r['status']];
+        }
+    }
+    tapasi_output_excel_xls('tds_members_' . date('Ymd') . '.xls', ['Member ID', 'Full Name', 'Mobile', 'Category', 'Address', 'Email ID', 'Registration Date', 'Salary', 'TDS %', 'Status'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('tds_members_sample.csv', ['Member ID', 'Full Name', 'Mobile (10 digits)', 'Category', 'Address', 'Email ID', 'Registration Date (YYYY-MM-DD)', 'Salary', 'TDS %', 'Status'], [['TDS001', 'Sample Member', '9876543210', 'Individual', 'Chennai', 'member@example.com', date('Y-m-d'), '25000', '10', 'Active']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'tds_members', 'id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $mid = trim((string)($r[0] ?? ''));
+            $fname = trim((string)($r[1] ?? ''));
+            $mob = trim((string)($r[2] ?? ''));
+            $cat = trim((string)($r[3] ?? 'Individual'));
+            $addr = trim((string)($r[4] ?? ''));
+            $email = trim((string)($r[5] ?? ''));
+            $regd = trim((string)($r[6] ?? '')) ?: date('Y-m-d');
+            $sal = (float)($r[7] ?? 0);
+            $tds = (float)($r[8] ?? 0);
+            $st = ucfirst(strtolower(trim((string)($r[9] ?? 'Active'))));
+            if ($st !== 'Inactive') $st = 'Active';
+            if ($mid === '' || $fname === '' || !preg_match('/^[0-9]{10}$/', $mob) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $skipped++; continue;
+            }
+            $chk = $mysqli->prepare("SELECT id FROM tds_members WHERE member_id = ? OR email_id = ?");
+            $chk->bind_param("ss", $mid, $email);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO tds_members (member_id, full_name, mobile, category, address, email_id, registration_date, salary, tds_per, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $ins->bind_param("sssssssdds", $mid, $fname, $mob, $cat, $addr, $email, $regd, $sal, $tds, $st);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -734,9 +789,13 @@ unset($_SESSION['form_data']);
                 <h4 class="mb-0 text-white" style="color: #ffffff !important;"><i class="fas fa-users me-2" style="color: #ffffff !important;"></i>TDS Members Master</h4>
                 <p class="small mb-0" style="color: rgba(255,255,255,0.85) !important;">Manage TDS members, salary deductions, and registration status</p>
             </div>
-            <a href="tds_master.php?mode=add" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" style="border-radius: 8px;">
-                <i class="fas fa-plus me-1"></i> Add Member
-            </a>
+            <div class="d-flex gap-2">
+                <a href="tds_master.php?export_excel=1" class="btn btn-outline-light btn-sm px-3 py-2 fw-semibold" style="border-radius: 8px;"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm px-3 py-2 fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importTdsModal" style="border-radius: 8px;"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="tds_master.php?mode=add" class="btn btn-success btn-sm px-3 py-2 fw-semibold shadow-sm" style="border-radius: 8px;">
+                    <i class="fas fa-plus me-1"></i> Add Member
+                </a>
+            </div>
         </div>
 
         <!-- KPI Summary Strip -->
@@ -927,6 +986,7 @@ unset($_SESSION['form_data']);
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importTdsModal', 'Import TDS Members', 'tds_master.php?sample_excel=1', ['Member ID', 'Full Name', 'Mobile (10 digits)', 'Category', 'Address', 'Email ID', 'Registration Date (YYYY-MM-DD)', 'Salary', 'TDS %', 'Status']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

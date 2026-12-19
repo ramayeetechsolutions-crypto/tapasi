@@ -5,6 +5,7 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'employee_performance');
 
@@ -34,6 +35,32 @@ function redirect_with($params = []) {
     if (!empty($params)) $base .= '?' . http_build_query($params);
     header("Location: $base");
     exit;
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("
+        SELECT em.employee_username, em.employee_name, ep.review_year, ep.quarter,
+               ep.production_score, ep.accuracy_score, ep.attendance_score,
+               ep.total_score, ep.grade, ep.review_date, ep.comments
+        FROM employee_performance ep
+        LEFT JOIN employee_master em ON ep.employee_id = em.employee_id
+        ORDER BY ep.display_order ASC, ep.review_year DESC, ep.quarter DESC, ep.performance_id DESC
+    ");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [
+                $r['employee_username'] ?? '', $r['employee_name'] ?? '', $r['review_year'], $r['quarter'],
+                $r['production_score'], $r['accuracy_score'], $r['attendance_score'],
+                $r['total_score'], $r['grade'], formatDate($r['review_date']), $r['comments'] ?? ''
+            ];
+        }
+    }
+    tapasi_output_excel_xls('employee_performance_' . date('Ymd') . '.xls', ['Username', 'Employee Name', 'Year', 'Quarter', 'Production (5)', 'Accuracy (5)', 'Attendance (5)', 'Total Score', 'Grade', 'Review Date', 'Comments'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('employee_performance_sample.csv', ['Employee Username', 'Year', 'Quarter (Q1-Q4)', 'Production (0-5)', 'Accuracy (0-5)', 'Attendance (0-5)', 'Attitude (0-5)', 'Comments'], [['TPS001', date('Y'), 'Q4', '4.5', '4.5', '4.5', '4.5', 'Good performance']]);
 }
 
 // Check and create table if not exists
@@ -78,6 +105,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'employee_performance', 'performance_id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $empMap = [];
+        $eres = $mysqli->query("SELECT employee_id, employee_username FROM employee_master");
+        if ($eres) { while ($er = $eres->fetch_assoc()) $empMap[strtolower(trim($er['employee_username']))] = (int)$er['employee_id']; }
+
+        $added = 0; $skipped = 0;
+        $revBy = (int)($_SESSION['uid'] ?? 0);
+        $revDate = date('Y-m-d');
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $uname = strtolower(trim((string)($r[0] ?? '')));
+            $eid = $empMap[$uname] ?? 0;
+            $yr = (int)($r[1] ?? date('Y'));
+            $qtr = strtoupper(trim((string)($r[2] ?? 'Q1')));
+            if (!in_array($qtr, ['Q1', 'Q2', 'Q3', 'Q4'], true)) $qtr = 'Q1';
+            $prod = min(5, max(0, (float)($r[3] ?? 0)));
+            $acc  = min(5, max(0, (float)($r[4] ?? 0)));
+            $att  = min(5, max(0, (float)($r[5] ?? 0)));
+            $attSubTotal = min(5, max(0, (float)($r[6] ?? 0)));
+            $subEach = round($attSubTotal / 10, 1);
+            $comm = trim((string)($r[7] ?? ''));
+            if ($eid <= 0 || $yr < 2000 || $yr > 2100) { $skipped++; continue; }
+
+            $chk = $mysqli->prepare("SELECT performance_id FROM employee_performance WHERE employee_id = ? AND review_year = ? AND quarter = ?");
+            $chk->bind_param("iis", $eid, $yr, $qtr);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+
+            $total = $prod + $acc + $att + ($subEach * 10);
+            $grade = calculateGrade($total);
+            $ins = $mysqli->prepare("INSERT INTO employee_performance (employee_id, review_year, quarter, production_score, accuracy_score, attendance_score, punctuality_score, permission_score, rules_regulation_score, phone_usage_score, training_score, client_handling_score, leadership_score, self_discipline_score, involvement_score, commitment_score, total_score, grade, comments, reviewed_by, review_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $ins->bind_param("iisddddddddddddddssis", $eid, $yr, $qtr, $prod, $acc, $att, $subEach, $subEach, $subEach, $subEach, $subEach, $subEach, $subEach, $subEach, $subEach, $subEach, $total, $grade, $comm, $revBy, $revDate);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -642,9 +716,13 @@ if (!$performances) {
         <!-- View Mode -->
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <h4 class="mb-0 text-white" style="font-size: 1.25rem !important; color: #ffffff !important;"><i class="fas fa-chart-line me-2"></i>Employee Performance Management</h4>
-            <a href="employee_performance.php?mode=add" class="btn btn-success btn-sm" style="margin-left: auto !important;">
-                <i class="fas fa-plus me-1"></i> Add Performance Record
-            </a>
+            <div class="d-flex gap-2" style="margin-left: auto !important;">
+                <a href="employee_performance.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importPerfModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="employee_performance.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Performance Record
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -796,6 +874,7 @@ if (!$performances) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importPerfModal', 'Import Employee Performance', 'employee_performance.php?sample_excel=1', ['Employee Username', 'Year', 'Quarter (Q1-Q4)', 'Production (0-5)', 'Accuracy (0-5)', 'Attendance (0-5)', 'Attitude (0-5)', 'Comments']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Auto-dismiss alerts after 5 seconds

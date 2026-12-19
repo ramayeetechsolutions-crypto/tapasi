@@ -1,8 +1,57 @@
 <?php
 // ap_progress.php - Display ALL AP Records
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
+}
+
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT ap_id, article_no, title, status, qc_status, tat_minutes, created_at FROM ap_progress ORDER BY id DESC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['ap_id'] ?? '', $r['article_no'] ?? '', $r['title'] ?? '', $r['status'] ?? '', $r['qc_status'] ?? '', $r['tat_minutes'] ?? '', $r['created_at'] ?? ''];
+        }
+    }
+    tapasi_output_excel_xls('ap_progress_' . date('Ymd') . '.xls', ['AP ID', 'Article No', 'Title', 'Status', 'QC Status', 'TAT (Minutes)', 'Created At'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('ap_progress_sample.csv', ['AP ID', 'Article No', 'Title', 'Status', 'QC Status', 'TAT (Minutes)'], [['1', 'ART-01', 'Sample Article Title', 'Completed', 'Passed', '45']]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+    if (empty($_FILES['excel_file']['tmp_name'])) {
+        header("Location: ap_progress.php?msg=" . urlencode('Please select an Excel/CSV file.') . "&type=danger");
+        exit;
+    }
+    $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+    if (!$parsed['ok']) {
+        header("Location: ap_progress.php?msg=" . urlencode($parsed['error']) . "&type=danger");
+        exit;
+    }
+    $added = 0; $skipped = 0;
+    foreach ($parsed['rows'] as $idx => $r) {
+        if ($idx === 0) continue;
+        $apid = (int)($r[0] ?? 0);
+        $artno = trim((string)($r[1] ?? ''));
+        $title = trim((string)($r[2] ?? ''));
+        $st = trim((string)($r[3] ?? 'Pending')) ?: 'Pending';
+        $qc = trim((string)($r[4] ?? 'Pending')) ?: 'Pending';
+        $tat = (int)($r[5] ?? 0);
+        if ($apid <= 0 || $artno === '') { $skipped++; continue; }
+        $ins = @$mysqli->prepare("INSERT INTO ap_progress (ap_id, article_no, title, status, qc_status, tat_minutes) VALUES (?, ?, ?, ?, ?, ?)");
+        if ($ins) {
+            $ins->bind_param("issssi", $apid, $artno, $title, $st, $qc, $tat);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        } else {
+            $skipped++;
+        }
+    }
+    header("Location: ap_progress.php?msg=" . urlencode("Import completed: $added added, $skipped skipped.") . "&type=" . ($added > 0 ? 'success' : 'warning'));
+    exit;
 }
 
 // Get employees for reference
@@ -283,8 +332,10 @@ include 'header.php';
                             Showing <?= count($all_ap_records) ?> AP records with <?= $total_articles ?> total articles
                         </p>
                     </div>
-                    <div class="d-flex align-items-center">
-                        <span class="view-only-badge me-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <a href="ap_progress.php?export_excel=1" class="btn btn-success btn-sm fw-semibold"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                        <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importApModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                        <span class="view-only-badge">
                             <i class="fas fa-eye me-1"></i> View Only Mode
                         </span>
                     </div>
@@ -646,6 +697,7 @@ include 'header.php';
         </div>
     </div>
 
+    <?php tapasi_render_import_modal('importApModal', 'Import AP Progress', 'ap_progress.php?sample_excel=1', ['AP ID', 'Article No', 'Title', 'Status', 'QC Status', 'TAT (Minutes)']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 <?php
 require 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
 require_once __DIR__ . '/../portal_table_reorder.php';
 tapasi_ensure_display_order_column($mysqli, 'team_master');
 if (session_status() === PHP_SESSION_NONE) { 
@@ -23,11 +24,55 @@ function redirect_with($params = []) {
     exit;
 }
 
+if (isset($_GET['export_excel'])) {
+    $rows = [];
+    $res = $mysqli->query("SELECT team_name, status, created_date FROM team_master ORDER BY display_order ASC, team_id ASC");
+    if ($res) {
+        while ($r = $res->fetch_assoc()) {
+            $rows[] = [$r['team_name'], $r['status'], formatDate($r['created_date'])];
+        }
+    }
+    tapasi_output_excel_xls('team_master_' . date('Ymd') . '.xls', ['Team Name', 'Status', 'Created Date'], $rows);
+}
+
+if (isset($_GET['sample_excel'])) {
+    tapasi_output_csv('team_master_sample.csv', ['Team Name', 'Status'], [['XML', 'Active'], ['Image', 'Active']]);
+}
+
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'reorder') {
         tapasi_handle_reorder_post($mysqli, 'team_master', 'team_id');
+    }
+
+    if ($action === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            redirect_with(['msg' => 'Please select an Excel/CSV file.', 'type' => 'danger']);
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            redirect_with(['msg' => $parsed['error'], 'type' => 'danger']);
+        }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $tname = trim((string)($r[0] ?? ''));
+            $tstatus = ucfirst(strtolower(trim((string)($r[1] ?? 'Active'))));
+            if ($tstatus !== 'Inactive') $tstatus = 'Active';
+            if ($tname === '') { $skipped++; continue; }
+            $chk = $mysqli->prepare("SELECT team_id FROM team_master WHERE team_name = ?");
+            $chk->bind_param("s", $tname);
+            $chk->execute();
+            $chk->store_result();
+            if ($chk->num_rows > 0) { $chk->close(); $skipped++; continue; }
+            $chk->close();
+            $ins = $mysqli->prepare("INSERT INTO team_master (team_name, status, created_date) VALUES (?, ?, NOW())");
+            $ins->bind_param("ss", $tname, $tstatus);
+            if ($ins->execute()) $added++; else $skipped++;
+            $ins->close();
+        }
+        redirect_with(['msg' => "Import completed: $added added, $skipped skipped.", 'type' => $added > 0 ? 'success' : 'warning']);
     }
     
     if ($action === 'add' || $action === 'edit') {
@@ -349,9 +394,13 @@ if (!$teams) {
         <!-- View Mode -->
         <div class="page-title-container">
             <h4 class="mb-0 text-white"><i class="fas fa-users me-2"></i>Team Master</h4>
-            <a href="team_master.php?mode=add" class="btn btn-success btn-sm">
-                <i class="fas fa-plus me-1"></i> Add Team
-            </a>
+            <div class="d-flex gap-2">
+                <a href="team_master.php?export_excel=1" class="btn btn-outline-light btn-sm"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm text-white" data-bs-toggle="modal" data-bs-target="#importTeamModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+                <a href="team_master.php?mode=add" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i> Add Team
+                </a>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -470,6 +519,7 @@ if (!$teams) {
         <?php endif; ?>
     </div>
 
+    <?php tapasi_render_import_modal('importTeamModal', 'Import Teams', 'team_master.php?sample_excel=1', ['Team Name', 'Status (Active/Inactive)']); ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Auto-dismiss alerts after 5 seconds

@@ -3,6 +3,62 @@
 // 1. DATABASE CONNECTION SETUP
 // ===============================================
 require_once 'db.php';
+require_once __DIR__ . '/../includes/master_excel_helper.php';
+
+if (isset($_GET['export_excel']) || isset($_GET['sample_excel']) || ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel')) {
+    if (session_status() === PHP_SESSION_NONE) { session_start(); }
+
+    if (isset($_GET['sample_excel'])) {
+        tapasi_output_csv('client_invoices_sample.csv', ['Client Folder Name'], [['Sample_Client_2026']]);
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_excel') {
+        if (empty($_FILES['excel_file']['tmp_name'])) {
+            header("Location: client_invoices.php?msg=" . urlencode('Please select an Excel/CSV file.') . "&type=danger");
+            exit;
+        }
+        $parsed = tapasi_parse_spreadsheet($_FILES['excel_file']['tmp_name'], $_FILES['excel_file']['name'] ?? '');
+        if (!$parsed['ok']) {
+            header("Location: client_invoices.php?msg=" . urlencode($parsed['error']) . "&type=danger");
+            exit;
+        }
+        $baseInv = __DIR__ . '/invoices';
+        if (!is_dir($baseInv)) { @mkdir($baseInv, 0777, true); }
+        $added = 0; $skipped = 0;
+        foreach ($parsed['rows'] as $idx => $r) {
+            if ($idx === 0) continue;
+            $fname = preg_replace('/[^a-zA-Z0-9 _.-]/', '', trim((string)($r[0] ?? '')));
+            if ($fname === '' || $fname === '.' || $fname === '..') { $skipped++; continue; }
+            $targetDir = $baseInv . '/' . $fname;
+            if (!is_dir($targetDir) && @mkdir($targetDir, 0777, true)) {
+                $added++;
+            } else {
+                $skipped++;
+            }
+        }
+        header("Location: client_invoices.php?msg=" . urlencode("Import completed: $added folder(s) created, $skipped skipped.") . "&type=" . ($added > 0 ? 'success' : 'warning'));
+        exit;
+    }
+
+    if (isset($_GET['export_excel'])) {
+        $rows = [];
+        $dir = __DIR__ . '/invoices';
+        if (is_dir($dir)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                if ($file->isFile() && strtolower($file->getExtension()) === 'pdf') {
+                    $rel = ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($dir))), '/');
+                    $folder = dirname($rel);
+                    $folderName = ($folder === '.') ? 'Root Directory' : basename($folder);
+                    $isInv = (stripos($file->getFilename(), 'invoice') !== false) ? 'Invoice' : 'Journal';
+                    $rows[] = [$folderName, $file->getFilename(), $isInv, $rel];
+                }
+            }
+        }
+        tapasi_output_excel_xls('client_invoices_' . date('Ymd') . '.xls', ['Folder', 'Filename', 'Type', 'Relative Path'], $rows);
+    }
+}
+
 require_once 'header.php';
 
 // ===============================================
@@ -289,7 +345,17 @@ if (isset($mysqli) && $mysqli) {
     <div class="container main-content" style="max-width: 1200px; margin: 0 auto; padding: 0;">
         <div class="page-title-container" style="background-color: #6c757d !important; background: #6c757d !important; color: #ffffff !important; padding: 12px 20px !important; border-radius: 12px !important; margin-bottom: 20px !important; display: flex !important; justify-content: space-between !important; align-items: center !important;">
             <h4 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-folder me-2"></i>Client Completed Journals & Invoice</h4>
+            <div class="d-flex gap-2">
+                <a href="client_invoices.php?export_excel=1" class="btn btn-success btn-sm fw-semibold"><i class="fas fa-file-excel me-1"></i> Export Excel</a>
+                <button type="button" class="btn btn-info btn-sm fw-semibold text-white" data-bs-toggle="modal" data-bs-target="#importClientInvModal"><i class="fas fa-file-import me-1"></i> Import Excel</button>
+            </div>
         </div>
+        <?php if (!empty($_GET['msg'])): ?>
+        <div class="alert alert-<?= htmlspecialchars($_GET['type'] ?? 'info') ?> alert-dismissible fade show" role="alert">
+            <?= htmlspecialchars($_GET['msg']) ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <?php endif; ?>
 
         <div class="invoices-card">
             <div class="search-section">
@@ -382,5 +448,7 @@ if (isset($mysqli) && $mysqli) {
         <?php endif; ?>
         </div>
     </div>
+    <?php tapasi_render_import_modal('importClientInvModal', 'Import Client Folders', 'client_invoices.php?sample_excel=1', ['Client Folder Name']); ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
