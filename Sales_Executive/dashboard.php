@@ -360,6 +360,8 @@ ob_end_flush();
     
     <!-- Dashboard -->
     <div class="container-fluid px-0">
+    <?php require_once __DIR__ . '/../includes/celebration_wish_banner.php'; tapasi_render_celebration_wish_banner($mysqli); ?>
+    <?php require_once __DIR__ . '/../includes/team_message_banner.php'; tapasi_render_team_message_banner($mysqli); ?>
         <!-- Header -->
         <div class="page-title-container">
             <div>

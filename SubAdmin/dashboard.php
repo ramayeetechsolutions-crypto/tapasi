@@ -182,6 +182,8 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
 ?>
 
 <main class="main-content" style="padding: 18px 24px 32px; background: #f4f6f9;">
+<?php require_once __DIR__ . '/../includes/celebration_wish_banner.php'; tapasi_render_celebration_wish_banner($mysqli); ?>
+<?php require_once __DIR__ . '/../includes/team_message_banner.php'; tapasi_render_team_message_banner($mysqli); ?>
     
     <!-- Dashboard Header Banner -->
     <div class="adm-dash-banner">

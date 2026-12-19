@@ -1,4 +1,5 @@
 <?php
+date_default_timezone_set('Asia/Kolkata');
 require 'db.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
@@ -18,6 +19,76 @@ function redirect_with($params = []) {
     $base = 'team_message.php';
     if (!empty($params)) $base .= '?' . http_build_query($params);
     header("Location: $base");
+    exit;
+}
+
+// Ensure message_views table exists
+@$mysqli->query("CREATE TABLE IF NOT EXISTS `message_views` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `message_id` INT NOT NULL,
+    `employee_id` INT NOT NULL,
+    `viewed_at` DATETIME NOT NULL,
+    UNIQUE KEY `uniq_msg_emp` (`message_id`, `employee_id`),
+    INDEX `idx_msg` (`message_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+// AJAX endpoint for Message Details + Viewed By list
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'view_message') {
+    header('Content-Type: application/json; charset=utf-8');
+    $mid = (int)($_GET['id'] ?? 0);
+    if ($mid <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Invalid message ID']);
+        exit;
+    }
+
+    $msgRow = null;
+    $ms = $mysqli->prepare("SELECT message_id, team_id, team_name, message_text, message_date, status FROM message_master WHERE message_id = ? LIMIT 1");
+    if ($ms) {
+        $ms->bind_param('i', $mid);
+        $ms->execute();
+        $msgRow = $ms->get_result()->fetch_assoc();
+        $ms->close();
+    }
+    if (!$msgRow) {
+        echo json_encode(['ok' => false, 'error' => 'Message not found']);
+        exit;
+    }
+
+    $viewers = [];
+    $vs = @$mysqli->prepare("
+        SELECT mv.employee_id, mv.viewed_at, em.employee_name, em.employee_username, tm.team_name
+        FROM message_views mv
+        LEFT JOIN employee_master em ON mv.employee_id = em.employee_id
+        LEFT JOIN team_master tm ON em.team_id = tm.team_id
+        WHERE mv.message_id = ?
+        ORDER BY mv.viewed_at DESC
+    ");
+    if ($vs) {
+        $vs->bind_param('i', $mid);
+        $vs->execute();
+        $vres = $vs->get_result();
+        while ($vr = $vres->fetch_assoc()) {
+            $viewers[] = [
+                'employee_name' => $vr['employee_name'] ?: ('Employee #' . $vr['employee_id']),
+                'employee_username' => $vr['employee_username'] ?? '',
+                'team_name' => $vr['team_name'] ?? '',
+                'viewed_at' => !empty($vr['viewed_at']) ? date('d-m-Y h:i A', strtotime($vr['viewed_at'])) : ''
+            ];
+        }
+        $vs->close();
+    }
+
+    echo json_encode([
+        'ok' => true,
+        'message' => [
+            'message_id' => (int)$msgRow['message_id'],
+            'team_name' => $msgRow['team_name'] ?: 'All Company',
+            'message_text' => $msgRow['message_text'],
+            'message_date' => formatDate($msgRow['message_date']),
+            'status' => $msgRow['status']
+        ],
+        'viewers' => $viewers
+    ]);
     exit;
 }
 
@@ -210,7 +281,7 @@ unset($_SESSION['form_data']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Company Messaging System</title>
+    <title>Team &amp; Company Messages</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -358,10 +429,92 @@ unset($_SESSION['form_data']);
 
         <!-- Header -->
         <div class="page-title-container">
-            <h4 class="mb-0 text-white"><i class="fas fa-comments me-2"></i>Company Messaging System</h4>
+            <h4 class="mb-0 text-white"><i class="fas fa-comments me-2"></i>Team &amp; Company Messages</h4>
             <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#messageModal">
                 <i class="fas fa-plus me-1"></i> New Message
             </button>
+        </div>
+
+        <?php
+            $total_messages = 0;
+            $active_messages = 0;
+            $archived_messages = 0;
+            $team_counts = [];
+            if ($messages && $messages->num_rows > 0) {
+                while ($srow = $messages->fetch_assoc()) {
+                    $total_messages++;
+                    if ($srow['status'] === 'Active') $active_messages++;
+                    if ($srow['status'] === 'Archived') $archived_messages++;
+                    $team_counts[$srow['team_name']] = ($team_counts[$srow['team_name']] ?? 0) + 1;
+                }
+                $messages->data_seek(0);
+            }
+            $unique_teams = count($team_counts);
+        ?>
+        <!-- Summary KPI Cards -->
+        <style>
+            .msg-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 16px;
+                margin-bottom: 18px;
+            }
+            @media (max-width: 992px) {
+                .msg-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @media (max-width: 576px) {
+                .msg-kpi-grid { grid-template-columns: 1fr; }
+            }
+            html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; }
+            html body .sys-kpi-card.kpi-cyan { background: linear-gradient(135deg, #ecfeff 0%, #cffafe 100%) !important; border-left: 4px solid #0891b2 !important; }
+            html body .sys-kpi-card.kpi-cyan .sys-kpi-icon { background: #0891b2 !important; color: #ffffff !important; }
+            html body .sys-kpi-card.kpi-cyan .sys-kpi-sub { color: #0e7490 !important; }
+            html body .sys-kpi-card.kpi-emerald { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%) !important; }
+            html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; }
+            html body .sys-kpi-card .sys-kpi-label { color: #64748b !important; }
+            html body .sys-kpi-card .sys-kpi-value { color: #0f172a !important; }
+        </style>
+        <div class="msg-kpi-grid">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-envelope"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Messages</div>
+                    <div class="sys-kpi-value"><?= $total_messages ?></div>
+                    <div class="sys-kpi-sub">All sent messages</div>
+                </div>
+            </div>
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Teams</div>
+                    <div class="sys-kpi-value"><?= $unique_teams ?></div>
+                    <div class="sys-kpi-sub">Teams messaged</div>
+                </div>
+            </div>
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active</div>
+                    <div class="sys-kpi-value"><?= $active_messages ?></div>
+                    <div class="sys-kpi-sub">Visible on dashboards</div>
+                </div>
+            </div>
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon">
+                    <i class="fas fa-archive"></i>
+                </div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Archived</div>
+                    <div class="sys-kpi-value"><?= $archived_messages ?></div>
+                    <div class="sys-kpi-sub">Hidden from dashboards</div>
+                </div>
+            </div>
         </div>
 
         <!-- Search and Filter Form -->
@@ -428,14 +581,14 @@ unset($_SESSION['form_data']);
                         </thead>
                         <tbody>
                             <?php if($messages && $messages->num_rows > 0): ?>
-                                <?php while($row = $messages->fetch_assoc()): ?>
+                                <?php $sno = 1; while($row = $messages->fetch_assoc()): ?>
                                 <?php
                                     $tName = trim((string)($row['team_name'] ?? ''));
                                     $isAllCompany = (strcasecmp($tName, 'All Company') === 0 || ($row['team_id'] ?? '') === 'all');
                                     $tInitial = $tName !== '' ? strtoupper(substr($tName, 0, 1)) : '?';
                                 ?>
                                 <tr>
-                                    <td class="fw-bold"><?= (int)$row['message_id'] ?></td>
+                                    <td class="fw-bold"><?= $sno++ ?></td>
                                     <td>
                                         <span class="team-chip <?= $isAllCompany ? 'is-all' : '' ?>">
                                             <span class="team-avatar-dot <?= $isAllCompany ? 'is-all' : getTeamToneClass($tName) ?>">
@@ -500,48 +653,6 @@ unset($_SESSION['form_data']);
                 </div>
             </div>
         </div>
-
-        <!-- Summary Card -->
-        <?php if($messages && $messages->num_rows > 0): ?>
-        <?php
-            // Reset pointer and calculate totals
-            $messages->data_seek(0);
-            $total_messages = 0;
-            $active_messages = 0;
-            $archived_messages = 0;
-            $team_counts = [];
-            
-            while($row = $messages->fetch_assoc()) {
-                $total_messages++;
-                if ($row['status'] === 'Active') $active_messages++;
-                if ($row['status'] === 'Archived') $archived_messages++;
-                $team_counts[$row['team_name']] = ($team_counts[$row['team_name']] ?? 0) + 1;
-            }
-            $unique_teams = count($team_counts);
-        ?>
-        <div class="card mt-4">
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-3">
-                        <h5 class="text-primary"><?= $total_messages ?></h5>
-                        <small class="text-muted">Total Messages</small>
-                    </div>
-                    <div class="col-md-3">
-                        <h5 class="text-success"><?= $active_messages ?></h5>
-                        <small class="text-muted">Active</small>
-                    </div>
-                    <div class="col-md-3">
-                        <h5 class="text-secondary"><?= $archived_messages ?></h5>
-                        <small class="text-muted">Archived</small>
-                    </div>
-                    <div class="col-md-3">
-                        <h5 class="text-info"><?= $unique_teams ?></h5>
-                        <small class="text-muted">Teams</small>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <?php endif; ?>
     </div>
 
     <!-- Message Modal -->
@@ -635,12 +746,84 @@ unset($_SESSION['form_data']);
                     charCount.textContent = this.value.length;
                 });
             }
+
+            const newMsgModal = document.getElementById('messageModal');
+            const msgDateInput = document.getElementById('messageDate');
+            if (newMsgModal && msgDateInput) {
+                newMsgModal.addEventListener('show.bs.modal', function() {
+                    const now = new Date();
+                    const pad = n => String(n).padStart(2, '0');
+                    const localVal = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) +
+                                     'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+                    msgDateInput.value = localVal;
+                });
+            }
         });
 
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, function(m) {
+                return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m];
+            });
+        }
+
         function viewMessage(messageId) {
-            // This would typically make an AJAX call to get message details
-            // For now, we'll redirect to a view page or show in modal
-            console.log('View message:', messageId);
+            const body = document.getElementById('viewMessageContent');
+            if (!body) return;
+            body.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Loading details...</div>';
+
+            fetch('team_message.php?ajax=view_message&id=' + encodeURIComponent(messageId))
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.ok || !data.message) {
+                        body.innerHTML = '<div class="alert alert-danger mb-0">' + escapeHtml(data.error || 'Failed to load message.') + '</div>';
+                        return;
+                    }
+                    const m = data.message;
+                    const viewers = data.viewers || [];
+                    const statusBadge = m.status === 'Active'
+                        ? '<span class="badge bg-success">Active</span>'
+                        : '<span class="badge bg-secondary">' + escapeHtml(m.status) + '</span>';
+
+                    let html = `
+                        <div class="mb-3 p-3 bg-light border rounded">
+                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                <div>
+                                    <span class="badge bg-primary me-1">${escapeHtml(m.team_name)}</span>
+                                    ${statusBadge}
+                                </div>
+                                <small class="text-muted"><i class="far fa-clock me-1"></i>${escapeHtml(m.message_date)}</small>
+                            </div>
+                            <div class="text-dark" style="white-space: pre-wrap;">${escapeHtml(m.message_text)}</div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="mb-0 fw-semibold"><i class="fas fa-users text-primary me-1"></i>Viewed By</h6>
+                            <span class="badge bg-info text-dark">${viewers.length}</span>
+                        </div>
+                    `;
+
+                    if (viewers.length === 0) {
+                        html += '<p class="text-muted small mb-0">No one has viewed this message yet.</p>';
+                    } else {
+                        html += '<div class="list-group list-group-flush" style="max-height: 240px; overflow-y: auto;">';
+                        viewers.forEach(v => {
+                            html += `
+                                <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong>${escapeHtml(v.employee_name)}</strong>
+                                        ${v.employee_username ? '<small class="text-muted ms-1">(' + escapeHtml(v.employee_username) + ')</small>' : ''}
+                                        ${v.team_name ? '<span class="badge bg-light text-dark border ms-1">' + escapeHtml(v.team_name) + '</span>' : ''}
+                                    </div>
+                                    <small class="text-muted">${escapeHtml(v.viewed_at)}</small>
+                                </div>
+                            `;
+                        });
+                        html += '</div>';
+                    }
+                    body.innerHTML = html;
+                })
+                .catch(() => {
+                    body.innerHTML = '<div class="alert alert-danger mb-0">Error loading message details.</div>';
+                });
         }
 
         function truncateMessage(message, length = 80) {

@@ -445,6 +445,7 @@ a.stat-card:hover {
 </style>
 
 <div class="dashboard-container">
+<?php require_once __DIR__ . '/../includes/celebration_wish_banner.php'; tapasi_render_celebration_wish_banner($mysqli); ?>
     <!-- Header -->
     <div class="dashboard-header">
         <div class="header-title">

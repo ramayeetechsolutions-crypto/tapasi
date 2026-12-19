@@ -273,6 +273,8 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
 ?>
 
 <main class="main-content">
+<?php require_once __DIR__ . '/../includes/celebration_wish_banner.php'; tapasi_render_celebration_wish_banner($mysqli); ?>
+<?php require_once __DIR__ . '/../includes/team_message_banner.php'; tapasi_render_team_message_banner($mysqli); ?>
     
     <!-- Dashboard Header (Matched to Super Admin) -->
     <div class="dashboard-header" style="background: linear-gradient(135deg, #6c757d 0%, #525960 100%) !important; color: #ffffff !important; padding: 18px 24px !important; border-radius: 14px !important; margin-bottom: 22px !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important; width: 100% !important;">

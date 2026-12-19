@@ -878,8 +878,8 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $messagingPages) ? 'active' : '' ?>"><i class="fas fa-comment-dots"></i> Messaging</a>
                         <ul class="nav-dropdown">
-                            <li><a href="birthday_templates.php" class="<?= $currentPage === 'birthday_templates.php' ? 'active' : '' ?>"><i class="fas fa-birthday-cake"></i> Birthday Templates</a></li>
-                            <li><a href="team_message.php" class="<?= $currentPage === 'team_message.php' ? 'active' : '' ?>"><i class="fas fa-comments"></i> Team Messages</a></li>
+                            <li><a href="birthday_templates.php" class="<?= $currentPage === 'birthday_templates.php' ? 'active' : '' ?>"><i class="fas fa-birthday-cake"></i> Birthday &amp; Wedding Templates</a></li>
+                            <li><a href="team_message.php" class="<?= $currentPage === 'team_message.php' ? 'active' : '' ?>"><i class="fas fa-comments"></i> Team &amp; Company Messages</a></li>
                             <li><a href="client_message.php" class="<?= $currentPage === 'client_message.php' ? 'active' : '' ?>"><i class="fas fa-envelope-open-text"></i> Client Messages</a></li>
                         </ul>
                     </li>
