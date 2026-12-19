@@ -771,7 +771,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
             <!-- Left Side Navigation with Improved Icons -->
             <nav class="main-nav" id="mainNav">
                 <?php
-                $masterPages = ['company_master.php', 'language_master.php', 'currency_master.php', 'user_role_master.php', 'team_master.php', 'designation_master.php', 'client_master.php', 'job_master.php', 'process_master.php', 'users.php', 'tds_master.php', 'expenses_master.php'];
+                $masterPages = ['company_master.php', 'language_master.php', 'currency_master.php', 'user_role_master.php', 'team_master.php', 'designation_master.php', 'client_master.php', 'job_master.php', 'process_master.php', 'users.php', 'tds_master.php', 'expenses_master.php', 'excel_notifications.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'employee_logs.php', 'employee_performance.php', 'ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'system_inventory.php', 'ticketmanagementexecutive.php'];
@@ -785,8 +785,21 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                     <li><a href="dashboard_md.php" class="<?php echo in_array($currentPage, ['dashboard', 'dashboard.php', 'dashboard_md.php']) ? 'active' : ''; ?>"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
                     
                     <!-- Master Main Menu -->
+                    <?php
+                        $excelTodayCount = 0;
+                        if (isset($mysqli) && $mysqli instanceof mysqli) {
+                            $chkTbl = @$mysqli->query("SHOW TABLES LIKE 'excel_activity_logs'");
+                            if ($chkTbl && $chkTbl->num_rows > 0) {
+                                $todayIst = date('Y-m-d');
+                                $cntRes = @$mysqli->query("SELECT COUNT(*) AS cnt FROM excel_activity_logs WHERE DATE(created_at) = '$todayIst' AND role_name != 'Super Admin'");
+                                if ($cntRes && $cntRow = $cntRes->fetch_assoc()) {
+                                    $excelTodayCount = (int)$cntRow['cnt'];
+                                }
+                            }
+                        }
+                    ?>
                     <li>
-                        <a href="#" class="<?= in_array($currentPage, $masterPages) ? 'active' : '' ?>"><i class="fas fa-cogs"></i> Master</a>
+                        <a href="#" class="<?= in_array($currentPage, $masterPages) ? 'active' : '' ?>"><i class="fas fa-cogs"></i> Master<?php if ($excelTodayCount > 0): ?><span class="excel-menu-badge"><?= $excelTodayCount ?></span><?php endif; ?></a>
                         <ul class="nav-dropdown">
                             <li><a href="company_master.php" class="<?= $currentPage === 'company_master.php' ? 'active' : '' ?>"><i class="fas fa-building"></i> Company</a></li>
                             <li><a href="language_master.php" class="<?= $currentPage === 'language_master.php' ? 'active' : '' ?>"><i class="fas fa-language"></i> Language</a></li>
@@ -800,6 +813,7 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
                             <li><a href="users.php" class="<?= $currentPage === 'users.php' ? 'active' : '' ?>"><i class="fas fa-user-shield"></i> Users</a></li>
                             <li><a href="tds_master.php" class="<?= $currentPage === 'tds_master.php' ? 'active' : '' ?>"><i class="fas fa-percentage"></i> TDS Members</a></li>
                             <li><a href="expenses_master.php" class="<?= $currentPage === 'expenses_master.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> Expenses</a></li>
+                            <li><a href="excel_notifications.php" class="<?= $currentPage === 'excel_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> Notification Excel Download<?php if ($excelTodayCount > 0): ?><span class="excel-menu-badge ms-auto"><?= $excelTodayCount ?></span><?php endif; ?></a></li>
                         </ul>
                     </li>
                     <!-- Employee Management -->
@@ -887,6 +901,30 @@ $currentPage = basename($_SERVER['PHP_SELF']); // e.g., job_master.php
             </nav>
             
             <!-- Right Side - User Menu and Logo -->
+            <style>
+                .excel-menu-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 20px;
+                    height: 20px;
+                    padding: 0 6px;
+                    margin-left: 6px;
+                    border-radius: 999px;
+                    background: #ef4444;
+                    color: #ffffff !important;
+                    font-size: 0.72rem;
+                    font-weight: 700;
+                    line-height: 20px;
+                    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+                    animation: tapasiRedBadgePulse 1.8s infinite;
+                }
+                @keyframes tapasiRedBadgePulse {
+                    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+                    70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+                    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+                }
+            </style>
             <div class="header-right">
                 <ul class="nav-menu">
                     <!-- Super Admin Dropdown -->

@@ -1088,5 +1088,6 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
         });
     </script>
     <?php include __DIR__ . '/../portal_popconfirm_toast.php'; ?>
+    <script src="../includes/excel_activity_tracker.js" defer></script>
 </body>
 </html>

@@ -452,3 +452,4 @@ $reportPages = ['error_entry_team.php', 'error_entry.php'];
 
         </div>
     </header>
+    <script src="../includes/excel_activity_tracker.js" defer></script>

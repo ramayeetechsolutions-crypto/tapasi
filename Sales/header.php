@@ -634,4 +634,5 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
         </div>
     </header>
 
+    <script src="../includes/excel_activity_tracker.js" defer></script>
     <!-- Scripts moved to footer.php -->
