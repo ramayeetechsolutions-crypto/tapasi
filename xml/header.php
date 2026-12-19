@@ -910,5 +910,6 @@ if ($row = $result->fetch_assoc()) {
             });
         });
     </script>
+    <script src="../includes/excel_activity_tracker.js" defer></script>
 </body>
 </html>

@@ -3,6 +3,7 @@
  * Shared Excel Import & Export Helper for Super Admin Master Pages
  * Supports .xlsx (via SimpleXLSX) and .csv for import, and .xls HTML-table export for Excel download.
  */
+require_once __DIR__ . '/excel_activity_logger.php';
 
 if (!function_exists('tapasi_parse_spreadsheet')) {
     function tapasi_parse_spreadsheet(string $tmpPath, string $originalName): array
@@ -18,6 +19,9 @@ if (!function_exists('tapasi_parse_spreadsheet')) {
             }
             if (empty($rows)) {
                 return ['ok' => false, 'error' => 'CSV file is empty or unreadable.'];
+            }
+            if (isset($GLOBALS['mysqli']) && $GLOBALS['mysqli'] instanceof mysqli) {
+                tapasi_log_excel_activity($GLOBALS['mysqli'], 'Import', basename((string)($_SERVER['PHP_SELF'] ?? '')), $originalName, max(0, count($rows) - 1));
             }
             return ['ok' => true, 'rows' => $rows];
         }
@@ -35,7 +39,11 @@ if (!function_exists('tapasi_parse_spreadsheet')) {
             if (!$xlsx) {
                 return ['ok' => false, 'error' => 'Failed to parse XLSX: ' . \Shuchkin\SimpleXLSX::parseError()];
             }
-            return ['ok' => true, 'rows' => $xlsx->rows()];
+            $parsedRows = $xlsx->rows();
+            if (isset($GLOBALS['mysqli']) && $GLOBALS['mysqli'] instanceof mysqli) {
+                tapasi_log_excel_activity($GLOBALS['mysqli'], 'Import', basename((string)($_SERVER['PHP_SELF'] ?? '')), $originalName, max(0, count($parsedRows) - 1));
+            }
+            return ['ok' => true, 'rows' => $parsedRows];
         }
 
         return ['ok' => false, 'error' => 'Please upload a valid .xlsx or .csv file.'];
@@ -49,6 +57,9 @@ if (!function_exists('tapasi_output_csv')) {
             @ob_end_clean();
         }
         $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $filename);
+        if (stripos($safeName, '_sample') === false && isset($GLOBALS['mysqli']) && $GLOBALS['mysqli'] instanceof mysqli) {
+            tapasi_log_excel_activity($GLOBALS['mysqli'], 'Export', basename((string)($_SERVER['PHP_SELF'] ?? '')), $safeName, count($rows));
+        }
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="' . $safeName . '"');
         header('Pragma: no-cache');
@@ -72,6 +83,9 @@ if (!function_exists('tapasi_output_excel_xls')) {
             @ob_end_clean();
         }
         $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', $filename);
+        if (isset($GLOBALS['mysqli']) && $GLOBALS['mysqli'] instanceof mysqli) {
+            tapasi_log_excel_activity($GLOBALS['mysqli'], 'Export', basename((string)($_SERVER['PHP_SELF'] ?? '')), $safeName, count($rows));
+        }
         header('Content-Type: application/vnd.ms-excel; charset=UTF-8');
         header('Content-Disposition: attachment; filename="' . $safeName . '"');
         header('Pragma: no-cache');
