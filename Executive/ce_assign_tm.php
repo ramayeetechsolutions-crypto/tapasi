@@ -223,9 +223,9 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             $fqa_tm = trim($curr_data['fqa_tm'] ?? '');
             $fqa_assigned = false;
             if (!empty($fqa_tm) && !in_array($fqa_tm, ['T.G. Bragadeeshwaran', 'TL- TPS004', 'TL- TPS032', 'TL- TPS002', 'TL- TPS005', 'TL'])) {
-                $emp_chk = $mysqli->prepare("SELECT 1 FROM employee_master WHERE employee_username = ? LIMIT 1");
+                $emp_chk = $mysqli->prepare("SELECT 1 FROM employee_master WHERE employee_username = ? OR employee_name = ? LIMIT 1");
                 if ($emp_chk) {
-                    $emp_chk->bind_param("s", $fqa_tm);
+                    $emp_chk->bind_param("ss", $fqa_tm, $fqa_tm);
                     $emp_chk->execute();
                     $fqa_assigned = ($emp_chk->get_result()->num_rows > 0);
                     $emp_chk->close();
@@ -353,14 +353,18 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $fqa_user = trim($check_row['fqa_tm'] ?? '');
             $fqa_assigned = false;
             if (!empty($fqa_user) && !in_array($fqa_user, ['T.G. Bragadeeshwaran', 'TL- TPS004', 'TL- TPS032', 'TL- TPS002', 'TL- TPS005', 'TL'])) {
-                $emp_chk = $mysqli->prepare("SELECT 1 FROM employee_master WHERE employee_username = ? LIMIT 1");
+                $emp_chk = $mysqli->prepare("SELECT 1 FROM employee_master WHERE employee_username = ? OR employee_name = ? LIMIT 1");
                 if ($emp_chk) {
-                    $emp_chk->bind_param("s", $fqa_user);
+                    $emp_chk->bind_param("ss", $fqa_user, $fqa_user);
                     $emp_chk->execute();
                     $fqa_assigned = ($emp_chk->get_result()->num_rows > 0);
                     $emp_chk->close();
                 }
             }
+
+            $fqa_completed = (($check_row['fqa_status'] ?? '') === 'Completed' || $check_row['status'] === 'Completed');
+            $fqa_has_times = (!empty($check_row['fqa_start_time']) && !empty($check_row['fqa_end_time']));
+            $fqa_ok = ($fqa_assigned && $fqa_completed && $fqa_has_times);
 
             $ce_assigned = !empty(trim($check_row['assigned_to_content'] ?? ''));
             $ce_completed = (($check_row['ce_status'] ?? '') === 'Completed' || in_array($check_row['status'], ['CE Done', 'CE & REF Done', 'Completed']));
@@ -463,9 +467,9 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
     $fqa_user = trim($check_row['fqa_tm'] ?? '');
     $fqa_assigned = false;
     if (!empty($fqa_user) && !in_array($fqa_user, ['T.G. Bragadeeshwaran', 'TL- TPS004', 'TL- TPS032', 'TL- TPS002', 'TL- TPS005', 'TL'])) {
-        $emp_chk = $mysqli->prepare("SELECT 1 FROM employee_master WHERE employee_username = ? LIMIT 1");
+        $emp_chk = $mysqli->prepare("SELECT 1 FROM employee_master WHERE employee_username = ? OR employee_name = ? LIMIT 1");
         if ($emp_chk) {
-            $emp_chk->bind_param("s", $fqa_user);
+            $emp_chk->bind_param("ss", $fqa_user, $fqa_user);
             $emp_chk->execute();
             $fqa_assigned = ($emp_chk->get_result()->num_rows > 0);
             $emp_chk->close();

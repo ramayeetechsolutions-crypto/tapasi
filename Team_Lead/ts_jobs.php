@@ -157,6 +157,12 @@ if ($chk_ct && $chk_ct->num_rows === 0) {
     $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
 }
 
+// Ensure 'Sample' client exists in client_master
+$chk_sample = $mysqli->query("SELECT client_id FROM client_master WHERE LOWER(TRIM(client_name)) = 'sample' OR LOWER(TRIM(team_client_name)) = 'sample' LIMIT 1");
+if ($chk_sample && $chk_sample->num_rows === 0) {
+    $mysqli->query("INSERT INTO client_master (client_name, team_client_name, client_team, status) VALUES ('Sample', 'Sample', 'Common', 'Active')");
+}
+
 // Get UQ, Common & UQ & XML clients
 $clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY client_name");
 if (!$clients_res) die('Error fetching clients: ' . $mysqli->error);
