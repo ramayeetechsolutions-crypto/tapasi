@@ -1300,7 +1300,184 @@ $(document).ready(function() {
             searchTimer = setTimeout(() => filterForm.submit(), 450);
         });
     }
+
+    initCeReportPaginationAndSticky();
 });
+
+function fixCeStickyColumns() {
+    var table = document.getElementById('jobTable');
+    if (!table || !table.offsetParent) return;
+    var thead = table.querySelector('thead');
+    var headerRow = thead ? thead.querySelector('tr:last-child') : null;
+    if (!headerRow) return;
+    var ths = Array.from(headerRow.children);
+    var freezeIndex = -1;
+    for (var i = 0; i < ths.length; i++) {
+        var t = ths[i].textContent.trim().toUpperCase();
+        if (t === 'ARTICLES' || t === 'ARTICLE' || (t.indexOf('ARTICLE') !== -1 && t.indexOf('COUNT') === -1)) {
+            freezeIndex = i;
+            break;
+        }
+    }
+    if (freezeIndex === -1) return;
+
+    table.style.setProperty('border-collapse', 'separate', 'important');
+    table.style.setProperty('border-spacing', '0', 'important');
+
+    for (var i = 0; i <= freezeIndex; i++) {
+        ths[i].style.removeProperty('left');
+    }
+    var leftOffsets = [];
+    var acc = 0;
+    for (var i = 0; i <= freezeIndex; i++) {
+        leftOffsets[i] = acc;
+        acc += ths[i].getBoundingClientRect().width;
+    }
+
+    for (var i = 0; i <= freezeIndex; i++) {
+        var th = ths[i];
+        th.classList.add('sticky-assign-col');
+        th.style.setProperty('position', 'sticky', 'important');
+        th.style.setProperty('top', '0', 'important');
+        th.style.setProperty('left', leftOffsets[i] + 'px', 'important');
+        th.style.setProperty('z-index', (i === freezeIndex ? '165' : '160'), 'important');
+        th.style.setProperty('background-color', '#5e6b77', 'important');
+        th.style.setProperty('color', '#ffffff', 'important');
+        if (i === freezeIndex) th.classList.add('sticky-assign-col-last');
+        else th.classList.remove('sticky-assign-col-last');
+    }
+
+    var rows = table.querySelectorAll('tbody tr');
+    var visIdx = 0;
+    rows.forEach(function(row) {
+        var isHidden = (row.style.display === 'none');
+        var isEven = ((isHidden ? 0 : visIdx) % 2 === 1);
+        if (!isHidden) visIdx++;
+        var rowBg = isEven ? '#f2f4f6' : '#ffffff';
+        var cells = row.children;
+        for (var i = 0; i <= freezeIndex && i < cells.length; i++) {
+            var cell = cells[i];
+            var cellBg = rowBg;
+            if (cell.classList.contains('cell-dark-purple')) cellBg = '#d8b4fe';
+            else if (cell.classList.contains('cell-light-purple')) cellBg = '#f3e8ff';
+            cell.classList.add('sticky-assign-col', 'sticky-assign-cell');
+            cell.style.setProperty('position', 'sticky', 'important');
+            cell.style.setProperty('left', leftOffsets[i] + 'px', 'important');
+            cell.style.setProperty('z-index', (i === freezeIndex ? '15' : '10'), 'important');
+            cell.style.setProperty('background-color', cellBg, 'important');
+            if (i === freezeIndex) cell.classList.add('sticky-assign-col-last');
+            else cell.classList.remove('sticky-assign-col-last');
+        }
+    });
+}
+window.fixCeStickyColumns = fixCeStickyColumns;
+if (typeof window.applyStickyAssignColumns === 'function') {
+    var __origApplySticky = window.applyStickyAssignColumns;
+    window.applyStickyAssignColumns = function() {
+        __origApplySticky();
+        fixCeStickyColumns();
+    };
+}
+
+function initCeReportPaginationAndSticky() {
+    var table = document.getElementById('jobTable');
+    if (!table) return;
+    var globalBar = document.getElementById('globalTablePaginationBar');
+    if (globalBar) globalBar.remove();
+    if (document.getElementById('ceReportPaginationBar')) return;
+
+    var tbody = table.querySelector('tbody');
+    if (!tbody) return;
+    var allRows = Array.from(tbody.children).filter(function(tr) {
+        return !(tr.children.length === 1 && tr.children[0].hasAttribute('colspan'));
+    });
+    if (allRows.length === 0) {
+        fixCeStickyColumns();
+        return;
+    }
+
+    var storageKey = 'ce_tbl_pag_' + window.location.pathname + window.location.search;
+    var sizeKey = 'ce_tbl_pag_size_' + window.location.pathname;
+    var pageSize = parseInt(sessionStorage.getItem(sizeKey) || '15', 10);
+    if (![10, 15, 25, 50].includes(pageSize)) pageSize = 15;
+    var currentPage = Math.max(1, parseInt(sessionStorage.getItem(storageKey) || '1', 10) || 1);
+
+    var bar = document.createElement('div');
+    bar.id = 'ceReportPaginationBar';
+    bar.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 bg-white border-top';
+    bar.style.fontSize = '0.82rem';
+    var card = table.closest('.card');
+    if (card) card.appendChild(bar);
+    else table.parentNode.appendChild(bar);
+
+    function renderCePage(scrollTop) {
+        var total = allRows.length;
+        var totalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        sessionStorage.setItem(storageKey, String(currentPage));
+
+        var startIdx = (currentPage - 1) * pageSize;
+        var endIdx = Math.min(startIdx + pageSize, total);
+        allRows.forEach(function(tr, idx) {
+            tr.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
+        });
+
+        var pageBtns = '';
+        var pStart = Math.max(1, currentPage - 2);
+        var pEnd = Math.min(totalPages, pStart + 4);
+        if (pEnd - pStart + 1 < 5) pStart = Math.max(1, pEnd - 4);
+        for (var p = pStart; p <= pEnd; p++) {
+            pageBtns += '<li class="page-item ' + (p === currentPage ? 'active' : '') + '"><a class="page-link" href="javascript:void(0)" data-ce-page="' + p + '">' + p + '</a></li>';
+        }
+
+        bar.innerHTML =
+            '<div class="d-flex align-items-center gap-2 text-muted">' +
+                '<span>Showing <strong>' + (startIdx + 1) + '–' + endIdx + '</strong> of <strong>' + total + '</strong></span>' +
+                '<select id="cePageSizeSel" class="form-select form-select-sm" style="width:auto; font-size:0.78rem;">' +
+                    '<option value="10" ' + (pageSize === 10 ? 'selected' : '') + '>10 / page</option>' +
+                    '<option value="15" ' + (pageSize === 15 ? 'selected' : '') + '>15 / page</option>' +
+                    '<option value="25" ' + (pageSize === 25 ? 'selected' : '') + '>25 / page</option>' +
+                    '<option value="50" ' + (pageSize === 50 ? 'selected' : '') + '>50 / page</option>' +
+                '</select>' +
+            '</div>' +
+            '<nav aria-label="CE Report pagination">' +
+                '<ul class="pagination pagination-sm mb-0">' +
+                    '<li class="page-item ' + (currentPage <= 1 ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-ce-page="' + (currentPage - 1) + '">Previous</a></li>' +
+                    pageBtns +
+                    '<li class="page-item ' + (currentPage >= totalPages ? 'disabled' : '') + '"><a class="page-link" href="javascript:void(0)" data-ce-page="' + (currentPage + 1) + '">Next</a></li>' +
+                '</ul>' +
+            '</nav>';
+
+        bar.querySelectorAll('a.page-link[data-ce-page]').forEach(function(a) {
+            a.addEventListener('click', function() {
+                var p = parseInt(this.getAttribute('data-ce-page'), 10);
+                if (!isNaN(p) && p >= 1 && p <= totalPages && p !== currentPage) {
+                    currentPage = p;
+                    renderCePage(true);
+                }
+            });
+        });
+        var sel = document.getElementById('cePageSizeSel');
+        if (sel) {
+            sel.addEventListener('change', function() {
+                pageSize = parseInt(this.value, 10) || 15;
+                sessionStorage.setItem(sizeKey, String(pageSize));
+                currentPage = 1;
+                renderCePage(true);
+            });
+        }
+        if (scrollTop) {
+            var resp = table.closest('.table-responsive');
+            if (resp) resp.scrollTop = 0;
+        }
+        fixCeStickyColumns();
+    }
+
+    renderCePage(false);
+    setTimeout(fixCeStickyColumns, 250);
+    setTimeout(fixCeStickyColumns, 650);
+}
 
 function updateHDays(el) {
   const recId = el.getAttribute('data-record-id');
