@@ -10,6 +10,7 @@ error_reporting(E_ALL);
 date_default_timezone_set('Asia/Kolkata');
 
 require 'db.php';
+require_once __DIR__ . '/../stage_pause_helper.php';
 
 function getWorkingDaysWithoutSunday($startDate, $endDate = null) {
     if (empty($startDate) || $startDate == '0000-00-00' || $startDate == '0000-00-00 00:00:00' || $startDate == '30-11--0001') {
@@ -154,6 +155,14 @@ if ($effective_manager) {
     }
 }
 
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
+    header('Content-Type: application/json');
+    $pag_id = (int)($_POST['pag_id'] ?? 0);
+    $stage = trim((string)($_POST['stage'] ?? ''));
+    echo json_encode(handleStagePauseAjax($mysqli, 'pag', $pag_id, $stage, ['table', 'table_fqa', 'word', 'template', 'pag', 'ts_fqa']));
+    exit;
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
@@ -169,6 +178,11 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $get_stat->close();
 
     // Auto-record Start/End times on status change (manual timing boxes removed)
+    $is_done_chk = in_array($new_status, ['Completed', 'W-Complete', 'ID_Complete', 'FQA Completed', 'FQA completed']);
+    if ($is_done_chk && isStagePaused($mysqli, 'pag', $pag_id, $target_type)) {
+        echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+        exit;
+    }
     // TS (PAG) can only be marked as Completed after both Tables and Word Process are Completed
     if ($target_type === 'pag' && $new_status === 'Completed') {
         $word_is_done = in_array($curr_data['word_status'] ?? '', ['Completed', 'W-Complete', 'ID_Complete']);
@@ -213,6 +227,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $stmt->bind_param("ssi", $new_status, $main_status, $pag_id);
 
     if ($stmt->execute()) {
+        $lifecycle_st = $is_done_st ? 'Completed' : ($is_ip_st ? 'In Progress' : 'Need to Assign');
+        syncStagePauseLifecycle($mysqli, 'pag', $pag_id, $target_type, $lifecycle_st);
         echo json_encode(['success' => true, 'status' => $new_status]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -310,6 +326,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $stmt = $mysqli->prepare("UPDATE pag SET assigned_to_table_fqa = ?, table_fqa_status = COALESCE(NULLIF(table_fqa_status, ''), 'Need to Assign'), last_updated = NOW() WHERE id = ?");
             $stmt->bind_param("si", $val, $pag_id);
         } elseif ($field === 'table_status') {
+            if ($val === 'Completed' && isStagePaused($mysqli, 'pag', $pag_id, 'table')) {
+                echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+                exit;
+            }
             if ($val === 'Completed') {
                 $stmt = $mysqli->prepare("UPDATE pag SET table_status = ?, table_start_time = COALESCE(NULLIF(table_start_time, '00:00:00'), CURTIME()), table_end_time = CURTIME(), last_updated = NOW() WHERE id = ?");
             } elseif ($val === 'In Progress') {
@@ -319,6 +339,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             }
             $stmt->bind_param("si", $val, $pag_id);
         } elseif ($field === 'table_fqa_status') {
+            if (in_array($val, ['Completed', 'FQA completed', 'FQA Completed']) && isStagePaused($mysqli, 'pag', $pag_id, 'table_fqa')) {
+                echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+                exit;
+            }
             if (in_array($val, ['Completed', 'FQA completed', 'FQA Completed'])) {
                 $stmt = $mysqli->prepare("UPDATE pag SET table_fqa_status = ?, table_fqa_start_time = COALESCE(NULLIF(table_fqa_start_time, '00:00:00'), CURTIME()), table_fqa_end_time = CURTIME(), last_updated = NOW() WHERE id = ?");
             } elseif (in_array($val, ['In Progress', 'FQA in progress', 'FQA In Progress'])) {
@@ -332,6 +356,12 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $stmt->bind_param("si", $val, $pag_id);
         }
         if ($stmt->execute()) {
+            if ($field === 'table_status') {
+                syncStagePauseLifecycle($mysqli, 'pag', $pag_id, 'table', ($val === 'Completed' ? 'Completed' : ($val === 'In Progress' ? 'In Progress' : 'Need to Assign')));
+            } elseif ($field === 'table_fqa_status') {
+                $tfs_lc = in_array($val, ['Completed', 'FQA completed', 'FQA Completed']) ? 'Completed' : (in_array($val, ['In Progress', 'FQA in progress', 'FQA In Progress']) ? 'In Progress' : 'Need to Assign');
+                syncStagePauseLifecycle($mysqli, 'pag', $pag_id, 'table_fqa', $tfs_lc);
+            }
             if ($field === 'remarks' && in_array(strtolower($val), ['query', 'query sent', 'query received'], true)) {
                 require_once __DIR__ . '/../query_sync_helper.php';
                 $q_job_stmt = $mysqli->prepare("SELECT j.job_date, COALESCE(NULLIF(c.team_client_name,''), c.client_name) AS client_name, j.journal_issue, j.article FROM pag JOIN jobs j ON pag.job_id = j.job_id LEFT JOIN client_master c ON j.client_id = c.client_id WHERE pag.id = ?");
@@ -1264,6 +1294,11 @@ renderUqAssignAssets();
                                     <div class="mb-1">
                                         <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['tables_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'tables_count', this.value)">
                                     </div>
+                                    <?php
+                                        if (!isset($pag_pause_map)) {
+                                            $pag_pause_map = loadStagePauseMap($mysqli, 'pag');
+                                        }
+                                    ?>
                                     <?= renderUqAssignCellInner([
                                         'assigned_user'    => $assigned_table,
                                         'status'           => $table_curr_status,
@@ -1277,6 +1312,9 @@ renderUqAssignAssets();
                                         'placeholder'      => 'Select Table TM',
                                         'completed_clean'  => true,
                                         'allow_self_assign' => true,
+                                        'show_pause_btn'   => true,
+                                        'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['table']),
+                                        'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'table')",
                                     ]) ?>
                                 </td>
                                     
@@ -1306,6 +1344,9 @@ renderUqAssignAssets();
                                         'placeholder'      => 'Select Table FQA TM',
                                         'completed_clean'  => true,
                                         'allow_self_assign' => true,
+                                        'show_pause_btn'   => true,
+                                        'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['table_fqa']),
+                                        'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'table_fqa')",
                                     ]) ?>
                                 </td>
                                     
@@ -1420,6 +1461,9 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-Complete')",
                                             'placeholder'      => 'Select Word TM',
                                             'completed_clean'  => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['word']),
+                                            'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'word')",
                                         ]) ?>
                                     </td>
 
@@ -1449,6 +1493,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Template TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['template']),
+                                            'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'template')",
                                         ]) ?>
                                     </td>
 
@@ -1474,6 +1521,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select TS TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['pag']),
+                                            'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'pag')",
                                         ]) ?>
                                     </td>
 
@@ -1503,6 +1553,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select TS FQA TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['ts_fqa']),
+                                            'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'ts_fqa')",
                                         ]) ?>
                                     </td>
                                     
@@ -1672,9 +1725,53 @@ renderUqAssignAssets();
             });
         }
 
+        function uqPagTogglePause(btn, pagId, stage) {
+            if (!btn) return;
+            btn.disabled = true;
+            fetch('pag_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=toggle_pause&pag_id=' + pagId + '&stage=' + encodeURIComponent(stage)
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    const cell = btn.closest('td.uq-assign-cell');
+                    const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        doneChk.closest('label').title = isPaused
+                            ? 'Paused - Resume first before marking Completed'
+                            : 'Completed';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Failed to toggle pause.');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                showNotification('danger', 'Network error toggling pause.');
+            });
+        }
+
         function uqPagToggleStatus(chk, pagId, type, targetStatus) {
             const cell = chk.closest('td.uq-assign-cell');
             const prevState = uqGetCellPrevState(cell);
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (chk.checked && targetStatus !== 'In Progress' && targetStatus !== 'W-In process' && targetStatus !== 'FQA in progress' && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStatus = targetStatus;
             let uiState = 'Assigned';
 
@@ -1735,6 +1832,17 @@ renderUqAssignAssets();
                         const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                         const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    } else if (pauseBtn) {
+                        const isIp = (uiState === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -1751,6 +1859,12 @@ renderUqAssignAssets();
         function uqPagToggleInlineStatus(chk, pagId, field, targetStatus) {
             const cell = chk.closest('td.uq-assign-cell');
             const prevState = uqGetCellPrevState(cell);
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (chk.checked && targetStatus !== 'In Progress' && targetStatus !== 'FQA in progress' && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStatus = targetStatus;
             let uiState = 'Assigned';
 
@@ -1796,6 +1910,17 @@ renderUqAssignAssets();
                         const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                         const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    } else if (pauseBtn) {
+                        const isIp = (uiState === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -1923,6 +2048,7 @@ renderUqAssignAssets();
                                 const ipVal = (field === 'assigned_to_table_fqa') ? 'FQA in progress' : 'In Progress';
                                 const doneVal = (field === 'assigned_to_table_fqa') ? 'FQA completed' : 'Completed';
                                 const statusField = (field === 'assigned_to_table_fqa') ? 'table_fqa_status' : 'table_status';
+                                const stKey = (field === 'assigned_to_table_fqa') ? 'table_fqa' : 'table';
                                 uqOnMemberAssigned(
                                     cell,
                                     value,
@@ -1930,7 +2056,9 @@ renderUqAssignAssets();
                                     isTlOrSubtl,
                                     nextSt,
                                     `uqPagToggleInlineStatus(this, ${pagId}, '${statusField}', '${ipVal}')`,
-                                    `uqPagToggleInlineStatus(this, ${pagId}, '${statusField}', '${doneVal}')`
+                                    `uqPagToggleInlineStatus(this, ${pagId}, '${statusField}', '${doneVal}')`,
+                                    true,
+                                    `uqPagTogglePause(this, ${pagId}, '${stKey}')`
                                 );
                             }
                         }
@@ -2023,7 +2151,9 @@ renderUqAssignAssets();
                                 isTlOrSubtl,
                                 nextSt,
                                 `uqPagToggleStatus(this, ${pagId}, '${type}', '${ipVal}')`,
-                                `uqPagToggleStatus(this, ${pagId}, '${type}', '${doneVal}')`
+                                `uqPagToggleStatus(this, ${pagId}, '${type}', '${doneVal}')`,
+                                true,
+                                `uqPagTogglePause(this, ${pagId}, '${type}')`
                             );
                         }
                     }

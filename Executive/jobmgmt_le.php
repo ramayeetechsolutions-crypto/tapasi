@@ -68,6 +68,12 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS report_hold_days (
 )");
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_h_days') {
     header('Content-Type: application/json');
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $h_allowed_users = ['TPS032', 'TPS005', 'TPS033'];
+    if (!in_array(strtoupper(trim((string)($_SESSION['username'] ?? ''))), $h_allowed_users, true)) {
+        echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+        exit;
+    }
     $rec_id = (int)($_POST['record_id'] ?? 0);
     $h_val = max(0, (int)($_POST['h_days'] ?? 0));
     if ($rec_id > 0) {
@@ -263,7 +269,7 @@ $sql = "SELECT
     le.eq, ce.eq AS ce_eq, 
     le.images, ce.images AS ce_images, 
     le.tables_count, ce.tables_count AS ce_tables,
-    le.status AS le_status, le.le_date, le.assigned_to_le, le.assigned_to_le_qc,
+    le.id AS le_id, le.status AS le_status, le.le_date, le.assigned_to_le, le.assigned_to_le_qc,
     le.le_start_time, le.le_end_time, le.le_qc_start_time, le.le_qc_end_time,
         le.wc_exref, le.status_button, le.priority, le.last_updated
 FROM jobs j
@@ -279,6 +285,9 @@ if (!$stmt) die("Prepare failed: ".$mysqli->error);
 if ($params) $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $results = $stmt->get_result();
+
+require_once __DIR__ . '/../stage_pause_helper.php';
+$le_pauses_report = loadStagePausesReport($mysqli, 'le');
 
 // Get unique clients for search dropdown
 $clients_query = "SELECT DISTINCT client_name, team_client_name FROM client_master ORDER BY client_name ASC";
@@ -814,6 +823,9 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
             <i class="fas fa-file-alt me-2" style="color: #ffffff !important;"></i>LE Report
         </h2>
+        <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="exportTableToExcel('jobTable', 'LE_Report')">
+            <i class="fas fa-file-excel me-1"></i> Export Excel
+        </button>
     </div>
 
     <!-- Dashboard Cards -->
@@ -983,6 +995,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">LE End</th>
                             <th class="time-col">LE-QC Start</th>
                             <th class="time-col">LE-QC End</th>
+                            <th class="time-col" style="min-width: 78px !important;">Total Hrs</th>
                             <th>Status</th>
                             <th>Priority</th>
 <th class="num-col">H</th>
@@ -1087,6 +1100,10 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= !empty($row['le_end_time']) ? date('H:i', strtotime($row['le_end_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_qc_start_time']) ? date('H:i', strtotime($row['le_qc_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_qc_end_time']) ? date('H:i', strtotime($row['le_qc_end_time'])) : '—' ?></td>
+                            <?= renderTotalHrsCell($le_pauses_report, (int)($row['le_id'] ?? 0), [
+                                'le'    => ['LE',    $row['le_start_time'] ?? '',    $row['le_end_time'] ?? ''],
+                                'le_qc' => ['LE-QC', $row['le_qc_start_time'] ?? '', $row['le_qc_end_time'] ?? ''],
+                            ]) ?>
                             <td>
                                 <?php if (!empty($row['status_button'])): ?>
                                     <span class="badge <?= $row['status_button'] === 'Moved' ? 'bg-success' : 'bg-info text-dark' ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= h($row['status_button']) ?></span>
@@ -1112,14 +1129,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     $bg = $le_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                                 ?>
                                 <td>
-                                    <input type="number" min="0" step="1"
-                                           class="form-control form-control-sm text-center"
-                                           style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
-                                           value="<?= $h_days ?>"
-                                           data-record-id="<?= $le_rec_id ?>"
-                                           data-raw-tat="<?= $raw_tat ?>"
-                                           data-done="<?= $le_done ? '1' : '0' ?>"
-                                           onchange="updateHDays(this)">
+                                    <?php if (in_array(strtoupper(trim((string)($current_user ?? ''))), ['TPS032', 'TPS005', 'TPS033'], true)): ?>
+                                        <input type="number" min="0" step="1"
+                                               class="form-control form-control-sm text-center"
+                                               style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
+                                               value="<?= $h_days ?>"
+                                               data-record-id="<?= $le_rec_id ?>"
+                                               data-raw-tat="<?= $raw_tat ?>"
+                                               data-done="<?= $le_done ? '1' : '0' ?>"
+                                               onchange="updateHDays(this)">
+                                    <?php else: ?>
+                                        <span class="fw-semibold text-muted" style="font-size: 0.75rem;"><?= (int)$h_days ?></span>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <span id="tat_badge_<?= $le_rec_id ?>" class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
@@ -1174,10 +1195,27 @@ function updateHDays(el) {
 
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
-  var html = table.outerHTML.replace(/ /g, '%20');
+  if (!table) return;
+  var esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+  var tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;font-family:Calibri,Arial,sans-serif;font-size:11pt;vertical-align:middle;';
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;">';
+  Array.from(table.rows).forEach(function(row, rIdx) {
+    if (row.style.display === 'none') return;
+    html += '<tr>';
+    Array.from(row.cells).forEach(function(cell) {
+      var isHeader = (cell.tagName === 'TH' || rIdx === 0);
+      var inp = cell.querySelector('input, select');
+      var txt = inp ? (inp.value || '') : (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+      var bg = isHeader ? 'background:#0f4c81;color:#ffffff;font-weight:bold;text-align:center;' : 'background:#ffffff;color:#000000;';
+      html += '<td style="' + tdStyle + bg + '">' + esc(txt) + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
   var downloadLink = document.createElement("a");
-  filename = filename ? filename + '.xls' : 'export.xls';
-  downloadLink.href = 'data:application/vnd.ms-excel,' + html;
+  filename = filename ? filename + '_' + new Date().toISOString().slice(0,10) + '.xls' : 'export.xls';
+  downloadLink.href = URL.createObjectURL(blob);
   downloadLink.download = filename;
   document.body.appendChild(downloadLink);
   downloadLink.click();

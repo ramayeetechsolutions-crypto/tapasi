@@ -26,6 +26,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php';
+require_once __DIR__ . '/../stage_pause_helper.php';
 
 // Ensure journal & issue columns exist in jobs table
 $check_j_col = $mysqli->query("SHOW COLUMNS FROM jobs LIKE 'journal'");
@@ -117,6 +118,15 @@ function getCeStats($mysqli) {
 // FAST AJAX HANDLERS (Execute without loading full page queries)
 // ==========================================
 
+// --- 0. Pause / Resume Stage AJAX ---
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
+    header('Content-Type: application/json');
+    $ce_id = (int)($_POST['ce_id'] ?? 0);
+    $stage = trim((string)($_POST['stage'] ?? ''));
+    echo json_encode(handleStagePauseAjax($mysqli, 'ce', $ce_id, $stage, ['ce', 'ref', 'fqa', 'rework']));
+    exit;
+}
+
 // --- 1. Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
@@ -135,6 +145,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             echo json_encode(['success' => false, 'message' => 'Please assign a Rework TM before marking Rework Assignment as Completed.']);
             exit;
         }
+        if ($new_status === 'Completed' && isStagePaused($mysqli, 'ce', $ce_id, 'rework')) {
+            echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+            exit;
+        }
         $rw_date_sql = ($new_status === 'Completed') ? "rework_comp_date = CURDATE(), " : "rework_comp_date = NULL, ";
         if ($new_status === 'In Progress') {
             $rw_time_sql = "rework_start_time = COALESCE(NULLIF(rework_start_time, '00:00:00'), CURTIME()), rework_end_time = NULL, ";
@@ -146,6 +160,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $rw_upd = $mysqli->prepare("UPDATE ce SET rework_status = ?, {$rw_date_sql} {$rw_time_sql} last_updated = NOW() WHERE id = ?");
         $rw_upd->bind_param("si", $new_status, $ce_id);
         if ($rw_upd->execute()) {
+            syncStagePauseLifecycle($mysqli, 'ce', $ce_id, 'rework', $new_status);
             echo json_encode(['success' => true, 'new_status' => $new_status, 'type' => 'rework', 'stats' => getCeStats($mysqli)]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -190,6 +205,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
 
     // Mandatory TM Validation for 'Completed' Status (Start/End times are auto-recorded)
     if ($new_status === 'Completed') {
+        if (isStagePaused($mysqli, 'ce', $ce_id, $target_type)) {
+            echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+            exit;
+        }
         if ($target_type === 'ce') {
             if (empty(trim($curr_data['assigned_to_content'] ?? ''))) {
                 echo json_encode(['success' => false, 'message' => 'Please assign a Content TM before marking CE Assignment as Completed.']);
@@ -217,11 +236,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
                 exit;
             }
 
-            // Either CE or REF must be Completed! If both are still in progress / need to assign, block FQA!
+            // Allow FQA Completed when CE & REF are unassigned, but block if either CE or REF is in process / assigned and not completed
             $ce_done = ($curr_ce_status === 'Completed');
             $ref_done = ($curr_ref_status === 'Completed');
-            if (!$ce_done && !$ref_done) {
-                echo json_encode(['success' => false, 'message' => 'Please complete either CE Assignment or REF Assignment before marking FQA as Completed.']);
+            $ce_in_process = (!$ce_done && ($curr_ce_status === 'In Progress' || trim((string)($curr_data['assigned_to_content'] ?? '')) !== ''));
+            $ref_in_process = (!$ref_done && ($curr_ref_status === 'In Progress' || trim((string)($curr_data['assigned_to_img'] ?? '')) !== ''));
+            if ($ce_in_process || $ref_in_process) {
+                echo json_encode(['success' => false, 'message' => 'Please complete the in-process CE / REF Assignment before marking FQA as Completed.']);
                 exit;
             }
         }
@@ -293,6 +314,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $stmt = $mysqli->prepare($update_query);
     $stmt->bind_param("ssssi", $db_status, $curr_ce_status, $curr_ref_status, $curr_fqa_status, $ce_id);
     if ($stmt->execute()) {
+        syncStagePauseLifecycle($mysqli, 'ce', $ce_id, $target_type, $new_status);
         echo json_encode([
             'success' => true, 
             'status' => $db_status, 
@@ -350,10 +372,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $ref_has_times = (!empty($check_row['ref_start_time']) && !empty($check_row['ref_end_time']));
             $ref_ok = ($ref_assigned && $ref_completed && $ref_has_times);
 
-            if (!$fqa_ok || (!$ce_ok && !$ref_ok)) {
+            $ce_in_process = (!$ce_completed && ($ce_assigned || ($check_row['ce_status'] ?? '') === 'In Progress'));
+            $ref_in_process = (!$ref_completed && ($ref_assigned || ($check_row['ref_status'] ?? '') === 'In Progress'));
+
+            if (!$fqa_ok || $ce_in_process || $ref_in_process) {
                 echo json_encode([
                     'success' => false, 
-                    'message' => 'Cannot move! FQA must be Completed, and either CE Assignment or REF Assignment must be Completed before moving.'
+                    'message' => 'Cannot move! FQA must be Completed, and any in-process CE or REF Assignment must be Completed before moving.'
                 ]);
                 exit;
             }
@@ -461,10 +486,13 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
     $ref_has_times = (!empty($check_row['ref_start_time']) && !empty($check_row['ref_end_time']));
     $ref_ok = ($ref_assigned && $ref_completed && $ref_has_times);
 
-    if (!$fqa_ok || (!$ce_ok && !$ref_ok)) {
+    $ce_in_process = (!$ce_completed && ($ce_assigned || ($check_row['ce_status'] ?? '') === 'In Progress'));
+    $ref_in_process = (!$ref_completed && ($ref_assigned || ($check_row['ref_status'] ?? '') === 'In Progress'));
+
+    if (!$fqa_ok || $ce_in_process || $ref_in_process) {
         echo json_encode([
             'success' => false, 
-            'message' => 'Cannot move! FQA must be Completed, and either CE Assignment or REF Assignment must be Completed before moving.'
+            'message' => 'Cannot move! FQA must be Completed, and any in-process CE or REF Assignment must be Completed before moving.'
         ]);
         exit;
     }
@@ -1825,6 +1853,9 @@ renderUqAssignAssets();
 
                                     <!-- 9. CE Assignment (Content) -->
                                     <?php
+                                        if (!isset($ce_pause_map)) {
+                                            $ce_pause_map = loadStagePauseMap($mysqli, 'ce');
+                                        }
                                         $assigned_content = trim($row['assigned_to_content'] ?? '');
                                         $ce_done = (($row['ce_status'] ?? '') === 'Completed') || (empty($row['ce_status']) && in_array($row['status'], ['CE Done', 'CE & REF Done', 'Completed']));
                                         $ce_inprogress = (!$ce_done && (($row['ce_status'] ?? '') === 'In Progress'));
@@ -1846,6 +1877,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select Content TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ce_comp_dm,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ce']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ce')",
                                         ]) ?>
                                     </td>
 
@@ -1885,6 +1919,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select REF TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $ref_comp_dm,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ref']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ref')",
                                         ]) ?>
                                     </td>
 
@@ -1918,6 +1955,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select FQA TM',
                                             'completed_clean'  => true,
                                             'completed_date'   => $fqa_comp_dm,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['fqa']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'fqa')",
                                         ]) ?>
                                     </td>
 
@@ -1951,6 +1991,9 @@ renderUqAssignAssets();
                                             'completed_date'   => $rework_comp_dm,
                                             'allow_self_assign' => true,
                                             'show_all_members'  => true,
+                                            'show_pause_btn'    => true,
+                                            'is_paused'         => !empty($ce_pause_map[(int)$row['id']]['rework']),
+                                            'pause_onclick'     => 'uqCeTogglePause(this, ' . $row['id'] . ", 'rework')",
                                         ]) ?>
                                     </td>
 
@@ -2088,10 +2131,54 @@ renderUqAssignAssets();
             if (document.getElementById('stat-images')) document.getElementById('stat-images').textContent = stats.images_assigned ?? 0;
         }
 
+        function uqCeTogglePause(btn, ceId, stage) {
+            if (!btn) return;
+            btn.disabled = true;
+            fetch('ce_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=toggle_pause&ce_id=' + ceId + '&stage=' + encodeURIComponent(stage)
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    const cell = btn.closest('td.uq-assign-cell');
+                    const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        doneChk.closest('label').title = isPaused
+                            ? 'Paused - Resume first before marking Completed'
+                            : 'Completed';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Failed to toggle pause.');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                showNotification('danger', 'Network error toggling pause.');
+            });
+        }
+
         // Checkbox Status Toggle for CE / REF / FQA
         function uqCeToggleStatus(chk, ceId, type, targetStatus) {
             const cell = chk.closest('td.uq-assign-cell');
             const prevState = uqGetCellPrevState(cell);
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (targetStatus === 'Completed' && chk.checked && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStatus = targetStatus;
             if (targetStatus === 'In Progress') {
                 newStatus = chk.checked ? 'In Progress' : 'Need to Assign';
@@ -2102,12 +2189,22 @@ renderUqAssignAssets();
             if (newStatus === 'Completed' && type === 'fqa') {
                 const row = document.getElementById('row-' + ceId);
                 if (row) {
+                    const isStageInProcess = (stCell) => {
+                        if (!stCell) return false;
+                        if (stCell.classList.contains('uq-state-completed')) return false;
+                        if (stCell.classList.contains('uq-state-inprogress')) return true;
+                        const ipChk = stCell.querySelector('.uq-chk-ip');
+                        if (ipChk && ipChk.checked) return true;
+                        const tmName = stCell.querySelector('.uq-tm-name');
+                        if (tmName && tmName.textContent.trim() !== '') return true;
+                        const sel = stCell.querySelector('.uq-assign-dropdown-wrap select');
+                        if (sel && ((sel.getAttribute('data-assigned') || '').trim() !== '' || (sel.value || '').trim() !== '')) return true;
+                        return false;
+                    };
                     const ceCell = row.querySelector('td[data-stage="ce"]');
                     const refCell = row.querySelector('td[data-stage="ref"]');
-                    const ceDone = ceCell && ceCell.classList.contains('uq-state-completed');
-                    const refDone = refCell && refCell.classList.contains('uq-state-completed');
-                    if (!ceDone && !refDone) {
-                        showNotification('danger', 'Please complete either CE Assignment or REF Assignment before marking FQA as Completed!');
+                    if (isStageInProcess(ceCell) || isStageInProcess(refCell)) {
+                        showNotification('warning', 'Please complete the in-process CE / REF Assignment before marking FQA as Completed!');
                         uqSyncCheckboxesFromState(cell, prevState);
                         return;
                     }
@@ -2139,6 +2236,17 @@ renderUqAssignAssets();
                         const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                         const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    } else if (pauseBtn) {
+                        const isIp = (newStatus === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -2258,15 +2366,23 @@ renderUqAssignAssets();
                     const refCell = rowEl.querySelector('td[data-stage="ref"]');
                     const fqaCell = rowEl.querySelector('td[data-stage="fqa"]');
 
-                    const ceOk = ceCell && ceCell.classList.contains('uq-state-completed');
-                    const refOk = refCell && refCell.classList.contains('uq-state-completed');
+                    const isCellInProcess = (stCell) => {
+                        if (!stCell || stCell.classList.contains('uq-state-completed')) return false;
+                        if (stCell.classList.contains('uq-state-inprogress')) return true;
+                        const ipChk = stCell.querySelector('.uq-chk-ip');
+                        if (ipChk && ipChk.checked) return true;
+                        const tmName = stCell.querySelector('.uq-tm-name');
+                        if (tmName && tmName.textContent.trim() !== '') return true;
+                        const sel = stCell.querySelector('.uq-assign-dropdown-wrap select');
+                        return !!(sel && ((sel.getAttribute('data-assigned') || '').trim() !== '' || (sel.value || '').trim() !== ''));
+                    };
                     const fqaOk = fqaCell && fqaCell.classList.contains('uq-state-completed');
 
-                    if (!fqaOk || (!ceOk && !refOk)) {
+                    if (!fqaOk || isCellInProcess(ceCell) || isCellInProcess(refCell)) {
                         if (element) {
                             element.value = element.getAttribute('data-prev') || '';
                         }
-                        showNotification('danger', 'Cannot move! FQA must be Completed, and either CE Assignment or REF Assignment must be Completed.');
+                        showNotification('danger', 'Cannot move! FQA must be Completed, and any in-process CE or REF Assignment must be Completed.');
                         return;
                     }
                 }
@@ -2339,12 +2455,20 @@ renderUqAssignAssets();
                 const refCell = rowEl.querySelector('td[data-stage="ref"]');
                 const fqaCell = rowEl.querySelector('td[data-stage="fqa"]');
 
-                const ceOk = ceCell && ceCell.classList.contains('uq-state-completed');
-                const refOk = refCell && refCell.classList.contains('uq-state-completed');
+                const isCellInProcess = (stCell) => {
+                    if (!stCell || stCell.classList.contains('uq-state-completed')) return false;
+                    if (stCell.classList.contains('uq-state-inprogress')) return true;
+                    const ipChk = stCell.querySelector('.uq-chk-ip');
+                    if (ipChk && ipChk.checked) return true;
+                    const tmName = stCell.querySelector('.uq-tm-name');
+                    if (tmName && tmName.textContent.trim() !== '') return true;
+                    const sel = stCell.querySelector('.uq-assign-dropdown-wrap select');
+                    return !!(sel && ((sel.getAttribute('data-assigned') || '').trim() !== '' || (sel.value || '').trim() !== ''));
+                };
                 const fqaOk = fqaCell && fqaCell.classList.contains('uq-state-completed');
 
-                if (!fqaOk || (!ceOk && !refOk)) {
-                    showNotification('danger', 'Cannot move! FQA must be Completed, and either CE Assignment or REF Assignment must be Completed.');
+                if (!fqaOk || isCellInProcess(ceCell) || isCellInProcess(refCell)) {
+                    showNotification('danger', 'Cannot move! FQA must be Completed, and any in-process CE or REF Assignment must be Completed.');
                     return;
                 }
             }
@@ -2465,7 +2589,9 @@ renderUqAssignAssets();
                                 isTlOrSubtl,
                                 nextSt,
                                 `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'In Progress')`,
-                                `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'Completed')`
+                                `uqCeToggleStatus(this, ${ceId}, '${stageName}', 'Completed')`,
+                                true,
+                                `uqCeTogglePause(this, ${ceId}, '${stageName}')`
                             );
                         }
                     }

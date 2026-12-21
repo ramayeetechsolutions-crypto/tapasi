@@ -231,7 +231,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
     for ($i = 0; $i < count($team_codes); $i++) {
         $tc = trim((string)($team_codes[$i] ?? ''));
         $rm = trim((string)($tr_months[$i] ?? ''));
-        $ct = ($tr_cts[$i] !== '' && $tr_cts[$i] !== null) ? (int)$tr_cts[$i] : 0;
+        $ct = (isset($tr_cts[$i]) && $tr_cts[$i] !== '' && $tr_cts[$i] !== null) ? (int)$tr_cts[$i] : 0;
         $rt = ($tr_rts[$i] !== '' && $tr_rts[$i] !== null) ? (int)$tr_rts[$i] : 0;
 
         if ($tc !== '' && $rm !== '') {
@@ -323,16 +323,40 @@ $filter_month = trim((string)($_GET['month'] ?? ''));
 $filter_year = trim((string)($_GET['year'] ?? ''));
 $filter_dept = trim((string)($_GET['dept'] ?? ''));
 
+$rev_filter_tm = trim((string)($_GET['rev_tm_id'] ?? ''));
+$rev_filter_dept = trim((string)($_GET['rev_dept'] ?? ''));
+$rev_filter_month = trim((string)($_GET['rev_month_filter'] ?? ''));
+
+$tr_filter_tm = trim((string)($_GET['tr_tm_id'] ?? ''));
+$tr_filter_dept = trim((string)($_GET['tr_dept'] ?? ''));
+$tr_filter_month = trim((string)($_GET['tr_month_filter'] ?? ''));
+
+if (isset($_GET['active_tab']) && in_array($_GET['active_tab'], ['#assignedPane', '#revisionPane', '#teamRevisionPane'], true)) {
+    $active_tab = $_GET['active_tab'];
+}
+
 $cur_cal_yr = (int)date('Y');
 $week_options = [];
 for ($w = 1; $w <= 53; $w++) {
     $week_options[(string)$w] = 'W' . $w;
 }
 
-// Filter displayed TMs by Team Member and Department
+// Filter displayed TMs independently per tab
 $display_tms = array_values(array_filter($tms, function ($t) use ($selected_tm_username, $filter_dept) {
     if ($selected_tm_username !== '' && $t['employee_username'] !== $selected_tm_username) return false;
     if ($filter_dept !== '' && strtoupper($t['department_display'] ?? '') !== strtoupper($filter_dept)) return false;
+    return true;
+}));
+
+$rev_display_tms = array_values(array_filter($tms, function ($t) use ($rev_filter_tm, $rev_filter_dept) {
+    if ($rev_filter_tm !== '' && $t['employee_username'] !== $rev_filter_tm) return false;
+    if ($rev_filter_dept !== '' && strtoupper($t['department_display'] ?? '') !== strtoupper($rev_filter_dept)) return false;
+    return true;
+}));
+
+$tr_display_tms = array_values(array_filter($tms, function ($t) use ($tr_filter_tm, $tr_filter_dept) {
+    if ($tr_filter_tm !== '' && $t['employee_username'] !== $tr_filter_tm) return false;
+    if ($tr_filter_dept !== '' && strtoupper($t['department_display'] ?? '') !== strtoupper($tr_filter_dept)) return false;
     return true;
 }));
 
@@ -341,6 +365,7 @@ $uq_process_names = [
     'CE-Content', 'CE-FQA', 'CE-Ref', 'TAB/EQ',
     'LE-Content', 'LE-FQA',
     'PRE', 'PAG', 'TAB/IMG',
+    'QC',
     'AP-QC', 'AP-CRX',
     'Trainning'
 ];
@@ -415,8 +440,8 @@ require 'header.php';
             color: var(--text-main);
         }
         .main-container {
-            padding: 4px 16px 24px 16px;
-            max-width: 100%;
+            padding: 12px 20px 24px 20px;
+            max-width: 1200px;
             margin: 0 auto;
         }
         .page-title-container {
@@ -492,9 +517,8 @@ require 'header.php';
             border-right: 1px solid var(--border-light);
             padding: 6px 4px;
         }
-        .col-sno { width: 46px; min-width: 46px; text-align: center; font-weight: 600; color: #555; }
-        .col-total { width: 70px; min-width: 70px; text-align: center; font-weight: 700; color: #2c3e50; }
-        .col-dept { width: 108px; min-width: 108px; text-align: center; }
+        .col-sno { width: 44px; min-width: 44px; text-align: center; font-weight: 600; color: #555; }
+        .col-dept { width: 92px; min-width: 92px; text-align: center; }
         .dept-badge {
             display: inline-block;
             padding: 2px 8px;
@@ -507,21 +531,18 @@ require 'header.php';
             white-space: nowrap;
         }
         .col-name {
-            width: 180px;
-            min-width: 180px;
+            width: 165px;
+            min-width: 165px;
             border-right: 2px solid var(--border-light) !important;
         }
         /* Sticky left columns up to Team Member */
         #assignedPane table th.col-sno,
         #assignedPane table td.col-sno { position: sticky !important; left: 0; }
-        #assignedPane table th.col-total,
-        #assignedPane table td.col-total { position: sticky !important; left: 46px; }
         #assignedPane table th.col-dept,
-        #assignedPane table td.col-dept { position: sticky !important; left: 116px; }
+        #assignedPane table td.col-dept { position: sticky !important; left: 44px; }
         #assignedPane table th.col-name,
-        #assignedPane table td.col-name { position: sticky !important; left: 224px; box-shadow: 2px 0 4px rgba(0,0,0,0.08); }
+        #assignedPane table td.col-name { position: sticky !important; left: 136px; box-shadow: 2px 0 4px rgba(0,0,0,0.08); }
         #assignedPane table thead th.col-sno,
-        #assignedPane table thead th.col-total,
         #assignedPane table thead th.col-dept,
         #assignedPane table thead th.col-name {
             position: sticky !important;
@@ -549,12 +570,13 @@ require 'header.php';
         #assignedPane table thead th.grp-ce,
         #assignedPane table thead th.grp-le,
         #assignedPane table thead th.grp-pag,
+        #assignedPane table thead th.grp-qc,
         #assignedPane table thead th.grp-ap,
         #assignedPane table thead th.grp-trainning { background-color: #6c757d !important; color: #ffffff !important; }
+        #assignedPane table thead th.grp-qc,
         #assignedPane table thead th.grp-trainning { z-index: 25; border-bottom: 2px solid #94a3b8 !important; }
         #assignedPane table .grp-sep-left { border-left: 3px solid #b4c6e7 !important; }
         #assignedPane table tbody td.col-sno,
-        #assignedPane table tbody td.col-total,
         #assignedPane table tbody td.col-dept,
         #assignedPane table tbody td.col-name {
             position: sticky !important;
@@ -562,17 +584,16 @@ require 'header.php';
             background-color: #ffffff !important;
         }
         #assignedPane table tbody tr:hover td.col-sno,
-        #assignedPane table tbody tr:hover td.col-total,
         #assignedPane table tbody tr:hover td.col-dept,
         #assignedPane table tbody tr:hover td.col-name {
             background-color: #f8fafc !important;
         }
         .emp-name { font-weight: 600; color: #333; font-size: 0.88rem; line-height: 1.2; white-space: nowrap; }
         .emp-id { font-size: 0.72rem; color: #888; margin-top: 2px; }
-        .target-cell { padding: 4px 3px !important; min-width: 72px; }
+        .target-cell { padding: 4px 3px !important; min-width: 66px; }
         .target-input {
             width: 100%;
-            min-width: 60px;
+            min-width: 54px;
             height: 32px;
             border: 1px solid var(--border-input);
             border-radius: 4px;
@@ -623,74 +644,7 @@ require 'header.php';
             </div>
         <?php endif; ?>
 
-        <!-- Filter Panel -->
-        <div class="filter-panel">
-            <form method="get" class="row g-2 align-items-end">
-                <div class="col-md-3 col-sm-6">
-                    <label class="filter-label">Team Member</label>
-                    <select name="tm_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">All Team Members (Latest Targets)</option>
-                        <?php foreach ($tms as $tm): ?>
-                            <option value="<?= h($tm['employee_username']) ?>" <?= $selected_tm_username === $tm['employee_username'] ? 'selected' : '' ?>>
-                                <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-2 col-sm-6">
-                    <label class="filter-label">Select Week</label>
-                    <select name="week" class="form-select form-select-sm">
-                        <option value="">Select Week</option>
-                        <?php foreach ($week_options as $wk_val => $wk_lbl): ?>
-                            <option value="<?= h($wk_val) ?>" <?= $filter_week === $wk_val ? 'selected' : '' ?>><?= h($wk_lbl) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-2 col-sm-6">
-                    <label class="filter-label">Select Month</label>
-                    <select name="month" class="form-select form-select-sm">
-                        <option value="">Select Month</option>
-                        <?php for ($m = 1; $m <= 12; $m++): ?>
-                            <option value="<?= $m ?>" <?= ((string)$filter_month === (string)$m) ? 'selected' : '' ?>><?= date('F', mktime(0, 0, 0, $m, 1)) ?></option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
-                <div class="col-md-1 col-sm-6">
-                    <label class="filter-label">Year</label>
-                    <select name="year" class="form-select form-select-sm">
-                        <option value="">Year</option>
-                        <?php for ($y = $cur_cal_yr - 2; $y <= $cur_cal_yr + 1; $y++): ?>
-                            <option value="<?= $y ?>" <?= ((string)$filter_year === (string)$y) ? 'selected' : '' ?>><?= $y ?></option>
-                        <?php endfor; ?>
-                    </select>
-                </div>
-                <div class="col-md-2 col-sm-6">
-                    <label class="filter-label">Department</label>
-                    <select name="dept" class="form-select form-select-sm">
-                        <option value="">All Departments</option>
-                        <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP', 'TL', 'Sub TL'] as $d_opt): ?>
-                            <option value="<?= h($d_opt) ?>" <?= strtoupper($filter_dept) === strtoupper($d_opt) ? 'selected' : '' ?>><?= h($d_opt) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-md-2 col-sm-12 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold flex-grow-1">
-                        <i class="fas fa-filter me-1"></i> Apply Filters
-                    </button>
-                    <a href="target_assignment.php" class="btn btn-outline-secondary btn-sm px-3">
-                        <i class="fas fa-undo me-1"></i> Reset
-                    </a>
-                </div>
-            </form>
-        </div>
-
-        <?php if (empty($display_tms)): ?>
-            <div class="text-center p-5 bg-white rounded shadow-sm">
-                <i class="fas fa-users-slash fa-3x mb-3 text-muted"></i>
-                <h5 class="text-secondary">No Team Members Found</h5>
-            </div>
-        <?php else: ?>
-            <!-- Tabs: Assigned Targets | Target Revision -->
+            <!-- Tabs: Assigned Targets | Target Revision | Team Revision -->
             <ul class="nav nav-pills mb-3 gap-2" id="targetTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link <?= $active_tab === '#assignedPane' ? 'active' : '' ?> fw-semibold px-3 py-2" id="assigned-tab" data-bs-toggle="pill" data-bs-target="#assignedPane" type="button" role="tab">
@@ -711,6 +665,72 @@ require 'header.php';
 
             <div class="tab-content" id="targetTabsContent">
                 <div class="tab-pane fade <?= $active_tab === '#assignedPane' ? 'show active' : '' ?>" id="assignedPane" role="tabpanel">
+                    <div class="filter-panel">
+                        <form method="get" class="row g-2 align-items-end">
+                            <input type="hidden" name="active_tab" value="#assignedPane">
+                            <div class="col-md-3 col-sm-6">
+                                <label class="filter-label">Team Member</label>
+                                <select name="tm_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                                    <option value="">All Team Members (Latest Targets)</option>
+                                    <?php foreach ($tms as $tm): ?>
+                                        <option value="<?= h($tm['employee_username']) ?>" <?= $selected_tm_username === $tm['employee_username'] ? 'selected' : '' ?>>
+                                            <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-2 col-sm-6">
+                                <label class="filter-label">Select Week</label>
+                                <select name="week" class="form-select form-select-sm">
+                                    <option value="">Select Week</option>
+                                    <?php foreach ($week_options as $wk_val => $wk_lbl): ?>
+                                        <option value="<?= h($wk_val) ?>" <?= $filter_week === $wk_val ? 'selected' : '' ?>><?= h($wk_lbl) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-2 col-sm-6">
+                                <label class="filter-label">Select Month</label>
+                                <select name="month" class="form-select form-select-sm">
+                                    <option value="">Select Month</option>
+                                    <?php for ($m = 1; $m <= 12; $m++): ?>
+                                        <option value="<?= $m ?>" <?= ((string)$filter_month === (string)$m) ? 'selected' : '' ?>><?= date('F', mktime(0, 0, 0, $m, 1)) ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-1 col-sm-6">
+                                <label class="filter-label">Year</label>
+                                <select name="year" class="form-select form-select-sm">
+                                    <option value="">Year</option>
+                                    <?php for ($y = $cur_cal_yr - 2; $y <= $cur_cal_yr + 1; $y++): ?>
+                                        <option value="<?= $y ?>" <?= ((string)$filter_year === (string)$y) ? 'selected' : '' ?>><?= $y ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-2 col-sm-6">
+                                <label class="filter-label">Department</label>
+                                <select name="dept" class="form-select form-select-sm">
+                                    <option value="">All Departments</option>
+                                    <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP', 'TL', 'Sub TL'] as $d_opt): ?>
+                                        <option value="<?= h($d_opt) ?>" <?= strtoupper($filter_dept) === strtoupper($d_opt) ? 'selected' : '' ?>><?= h($d_opt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-2 col-sm-12 d-flex align-items-end gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold flex-grow-1">
+                                    <i class="fas fa-filter me-1"></i> Apply Filters
+                                </button>
+                                <a href="target_assignment.php?active_tab=%23assignedPane" class="btn btn-outline-secondary btn-sm px-3">
+                                    <i class="fas fa-undo me-1"></i> Reset
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+                    <?php if (empty($display_tms)): ?>
+                        <div class="text-center p-5 bg-white rounded shadow-sm">
+                            <i class="fas fa-users-slash fa-3x mb-3 text-muted"></i>
+                            <h5 class="text-secondary">No Team Members Found</h5>
+                        </div>
+                    <?php else: ?>
                     <form method="post" id="matrixForm">
                         <input type="hidden" name="action" value="save_matrix">
                         <div class="table-container">
@@ -718,12 +738,12 @@ require 'header.php';
                                 <thead>
                                     <tr class="grp-head-row">
                                         <th class="col-sno" rowspan="2">S.No</th>
-                                        <th class="col-total" rowspan="2" title="Total Assigned Targets">Total</th>
                                         <th class="col-dept" rowspan="2">Department</th>
                                         <th class="col-name text-start ps-3" rowspan="2">Team Member</th>
                                         <th colspan="4" class="grp-ce">CE</th>
                                         <th colspan="2" class="grp-le grp-sep-left">LE</th>
                                         <th colspan="3" class="grp-pag grp-sep-left">PAG</th>
+                                        <th colspan="1" class="grp-qc grp-sep-left">QC</th>
                                         <th colspan="2" class="grp-ap grp-sep-left">AP</th>
                                         <th rowspan="2" class="grp-trainning" title="Trainning">Trainning</th>
                                     </tr>
@@ -737,6 +757,7 @@ require 'header.php';
                                         <th class="grp-sep-left" title="PRE">PRE</th>
                                         <th title="PAG">PAG</th>
                                         <th title="TAB/IMG">TAB/IMG</th>
+                                        <th class="grp-sep-left" title="QC">QC</th>
                                         <th class="grp-sep-left" title="AP-QC">AP-QC</th>
                                         <th title="AP-CRX">AP-CRX</th>
                                     </tr>
@@ -748,9 +769,6 @@ require 'header.php';
                                     ?>
                                         <tr>
                                             <td class="col-sno"><?= $sno++ ?></td>
-                                            <td class="col-total row-total" id="total_<?= h($u) ?>">
-                                                <?= $emp_total > 0 ? $emp_total : '-' ?>
-                                            </td>
                                             <td class="col-dept">
                                                 <span class="dept-badge"><?= h($tm['department_display'] ?? '-') ?></span>
                                             </td>
@@ -761,7 +779,7 @@ require 'header.php';
                                             <?php foreach ($uq_process_names as $proc_name):
                                                 $val = $matrix_data[$u][$proc_name] ?? '';
                                                 $has_val = ($val !== '' && (int)$val > 0) ? 'has-value' : '';
-                                                $sep_cls = in_array($proc_name, ['LE-Content', 'PRE', 'AP-QC'], true) ? ' grp-sep-left' : '';
+                                                $sep_cls = in_array($proc_name, ['LE-Content', 'PRE', 'QC', 'AP-QC'], true) ? ' grp-sep-left' : '';
                                             ?>
                                                 <td class="target-cell<?= $sep_cls ?>">
                                                     <?php if ($is_view_only): ?>
@@ -786,12 +804,50 @@ require 'header.php';
                             </table>
                         </div>
                     </form>
+                    <?php endif; ?>
                 </div>
 
                 <div class="tab-pane fade <?= $active_tab === '#revisionPane' ? 'show active' : '' ?>" id="revisionPane" role="tabpanel">
+                    <div class="filter-panel mx-auto" style="max-width: 980px;">
+                        <form method="get" class="row g-2 align-items-end">
+                            <input type="hidden" name="active_tab" value="#revisionPane">
+                            <div class="col-md-4 col-sm-6">
+                                <label class="filter-label">Team Member</label>
+                                <select name="rev_tm_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                                    <option value="">All Team Members</option>
+                                    <?php foreach ($tms as $tm): ?>
+                                        <option value="<?= h($tm['employee_username']) ?>" <?= $rev_filter_tm === $tm['employee_username'] ? 'selected' : '' ?>>
+                                            <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <label class="filter-label">Department</label>
+                                <select name="rev_dept" class="form-select form-select-sm">
+                                    <option value="">All Departments</option>
+                                    <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP', 'TL', 'Sub TL'] as $d_opt): ?>
+                                        <option value="<?= h($d_opt) ?>" <?= strtoupper($rev_filter_dept) === strtoupper($d_opt) ? 'selected' : '' ?>><?= h($d_opt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <label class="filter-label">Month with Year</label>
+                                <input type="month" name="rev_month_filter" class="form-control form-control-sm" value="<?= h($rev_filter_month) ?>">
+                            </div>
+                            <div class="col-md-2 col-sm-12 d-flex align-items-end gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold flex-grow-1">
+                                    <i class="fas fa-filter me-1"></i> Apply
+                                </button>
+                                <a href="target_assignment.php?active_tab=%23revisionPane" class="btn btn-outline-secondary btn-sm px-2">
+                                    <i class="fas fa-undo"></i>
+                                </a>
+                            </div>
+                        </form>
+                    </div>
                     <form method="post">
                         <input type="hidden" name="action" value="save_revisions">
-                        <div class="card border-0 shadow-sm">
+                        <div class="card border-0 shadow-sm mx-auto" style="max-width: 980px;">
                             <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
                                 <h6 class="mb-0 fw-bold"><i class="fas fa-edit me-2 text-primary"></i>Target Revision</h6>
                                 <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold">
@@ -820,11 +876,14 @@ require 'header.php';
                                                         $revisions[$r_row['tm_id']] = $r_row;
                                                     }
                                                 }
+                                                $rev_rows_shown = 0;
                                             ?>
-                                            <?php if (!empty($display_tms)): ?>
-                                                <?php foreach ($display_tms as $tm):
+                                            <?php if (!empty($rev_display_tms)): ?>
+                                                <?php foreach ($rev_display_tms as $tm):
                                                     $tm_un = $tm['employee_username'];
                                                     $saved_month = isset($revisions[$tm_un]) ? ($revisions[$tm_un]['revision_month'] ?? '') : '';
+                                                    if ($rev_filter_month !== '' && $saved_month !== $rev_filter_month) continue;
+                                                    $rev_rows_shown++;
                                                     $saved_ct = isset($revisions[$tm_un]) ? ($revisions[$tm_un]['target_limit'] ?? '') : '';
                                                     $saved_rt = isset($revisions[$tm_un]) ? ($revisions[$tm_un]['revision_target'] ?? '') : '';
                                                 ?>
@@ -850,7 +909,8 @@ require 'header.php';
                                                     </td>
                                                 </tr>
                                                 <?php endforeach; ?>
-                                            <?php else: ?>
+                                            <?php endif; ?>
+                                            <?php if ($rev_rows_shown === 0): ?>
                                                 <tr>
                                                     <td colspan="6" class="text-center py-4 text-muted">No team members found</td>
                                                 </tr>
@@ -864,9 +924,46 @@ require 'header.php';
                 </div>
 
                 <div class="tab-pane fade <?= $active_tab === '#teamRevisionPane' ? 'show active' : '' ?>" id="teamRevisionPane" role="tabpanel">
+                    <div class="filter-panel mx-auto" style="max-width: 780px;">
+                        <form method="get" class="row g-2 align-items-end">
+                            <input type="hidden" name="active_tab" value="#teamRevisionPane">
+                            <div class="col-md-4 col-sm-6">
+                                <label class="filter-label">Team Member</label>
+                                <select name="tr_tm_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                                    <option value="">All Team Members</option>
+                                    <?php foreach ($tms as $tm): ?>
+                                        <option value="<?= h($tm['employee_username']) ?>" <?= $tr_filter_tm === $tm['employee_username'] ? 'selected' : '' ?>>
+                                            <?= h($tm['employee_name']) ?> (<?= h($tm['employee_username']) ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <label class="filter-label">Department</label>
+                                <select name="tr_dept" class="form-select form-select-sm">
+                                    <option value="">All Departments</option>
+                                    <?php foreach (['CE', 'LE', 'TS', 'QC', 'AP', 'TL', 'Sub TL'] as $d_opt): ?>
+                                        <option value="<?= h($d_opt) ?>" <?= strtoupper($tr_filter_dept) === strtoupper($d_opt) ? 'selected' : '' ?>><?= h($d_opt) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-sm-6">
+                                <label class="filter-label">Month with Year</label>
+                                <input type="month" name="tr_month_filter" class="form-control form-control-sm" value="<?= h($tr_filter_month) ?>">
+                            </div>
+                            <div class="col-md-2 col-sm-12 d-flex align-items-end gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold flex-grow-1">
+                                    <i class="fas fa-filter me-1"></i> Apply
+                                </button>
+                                <a href="target_assignment.php?active_tab=%23teamRevisionPane" class="btn btn-outline-secondary btn-sm px-2">
+                                    <i class="fas fa-undo"></i>
+                                </a>
+                            </div>
+                        </form>
+                    </div>
                     <form method="post">
                         <input type="hidden" name="action" value="save_team_revisions">
-                        <div class="card border-0 shadow-sm">
+                        <div class="card border-0 shadow-sm mx-auto" style="max-width: 780px;">
                             <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
                                 <h6 class="mb-0 fw-bold"><i class="fas fa-users-cog me-2 text-primary"></i>Team Revision</h6>
                                 <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold">
@@ -878,10 +975,8 @@ require 'header.php';
                                     <table class="table table-hover align-middle mb-0" style="table-layout: fixed; width: 100%;">
                                         <thead>
                                             <tr>
-                                                <th style="width: 18%;">ID</th>
-                                                <th style="width: 34%;">Month with year</th>
-                                                <th style="width: 24%;">Current Target</th>
-                                                <th style="width: 24%;">Target Revision</th>
+                                                <th style="width: 50%;">Month with year</th>
+                                                <th style="width: 50%;">Target Revision</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -894,33 +989,32 @@ require 'header.php';
                                                     }
                                                 }
                                             ?>
-                                            <?php if (!empty($display_tms)): ?>
-                                                <?php foreach ($display_tms as $tm):
+                                            <?php
+                                                $tr_rows_shown = 0;
+                                            ?>
+                                            <?php if (!empty($tr_display_tms)): ?>
+                                                <?php foreach ($tr_display_tms as $tm):
                                                     $tm_un = $tm['employee_username'];
                                                     $tr_saved_month = isset($team_revs[$tm_un]) ? ($team_revs[$tm_un]['rev_month'] ?? '') : '';
                                                     if (!preg_match('/^\d{4}-\d{2}$/', $tr_saved_month)) $tr_saved_month = '';
-                                                    $tr_saved_ct = isset($team_revs[$tm_un]) ? ($team_revs[$tm_un]['current_target'] ?? '') : '';
+                                                    if ($tr_filter_month !== '' && $tr_saved_month !== $tr_filter_month) continue;
+                                                    $tr_rows_shown++;
                                                     $tr_saved_rt = isset($team_revs[$tm_un]) ? ($team_revs[$tm_un]['target_revision'] ?? '') : '';
                                                 ?>
                                                 <tr>
-                                                    <td class="text-center fw-bold">
-                                                        <?= h($tm_un) ?>
+                                                    <td>
                                                         <input type="hidden" name="tr_id[]" value="<?= h($tm_un) ?>">
+                                                        <input type="month" class="form-control form-control-sm mx-auto" style="max-width: 220px;" name="tr_month[]" value="<?= h($tr_saved_month) ?>">
                                                     </td>
                                                     <td>
-                                                        <input type="month" class="form-control form-control-sm" name="tr_month[]" value="<?= h($tr_saved_month) ?>">
-                                                    </td>
-                                                    <td>
-                                                        <input type="number" class="form-control form-control-sm text-center mx-auto" style="max-width: 130px;" name="tr_current_target[]" placeholder="Enter Target" min="0" value="<?= h($tr_saved_ct) ?>">
-                                                    </td>
-                                                    <td>
-                                                        <input type="number" class="form-control form-control-sm text-center mx-auto" style="max-width: 130px;" name="tr_target_revision[]" placeholder="Enter Revision" min="0" value="<?= h($tr_saved_rt) ?>">
+                                                        <input type="number" class="form-control form-control-sm text-center mx-auto" style="max-width: 150px;" name="tr_target_revision[]" placeholder="Enter Revision" min="0" value="<?= h($tr_saved_rt) ?>">
                                                     </td>
                                                 </tr>
                                                 <?php endforeach; ?>
-                                            <?php else: ?>
+                                            <?php endif; ?>
+                                            <?php if ($tr_rows_shown === 0): ?>
                                                 <tr>
-                                                    <td colspan="4" class="text-center py-4 text-muted">No team members found</td>
+                                                    <td colspan="2" class="text-center py-4 text-muted">No team members found</td>
                                                 </tr>
                                             <?php endif; ?>
                                         </tbody>
@@ -931,14 +1025,13 @@ require 'header.php';
                     </form>
                 </div>
             </div>
-        <?php endif; ?>
     </div>
 
     <script>
         function syncAssignedStickyOffsets() {
             const tbl = document.querySelector('#assignedPane table');
             if (!tbl) return;
-            const clsList = ['col-sno', 'col-total', 'col-dept', 'col-name'];
+            const clsList = ['col-sno', 'col-dept', 'col-name'];
             let leftAcc = 0;
             clsList.forEach(function(cls) {
                 const th = tbl.querySelector('thead th.' + cls);

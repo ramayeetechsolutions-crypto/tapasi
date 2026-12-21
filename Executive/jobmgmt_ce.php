@@ -47,6 +47,12 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS report_hold_days (
 )");
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_h_days') {
     header('Content-Type: application/json');
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $h_allowed_users = ['TPS032', 'TPS005', 'TPS033'];
+    if (!in_array(strtoupper(trim((string)($_SESSION['username'] ?? ''))), $h_allowed_users, true)) {
+        echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+        exit;
+    }
     $rec_id = (int)($_POST['record_id'] ?? 0);
     $h_val = max(0, (int)($_POST['h_days'] ?? 0));
     if ($rec_id > 0) {
@@ -325,6 +331,9 @@ if (!$stmt) die("Prepare failed: ".$mysqli->error);
 if ($params) $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $results = $stmt->get_result();
+
+require_once __DIR__ . '/../stage_pause_helper.php';
+$ce_pauses_report = loadStagePausesReport($mysqli, 'ce');
 
 // Calculate final status counts for dashboard - now only based on CE
 $status_counts = [
@@ -883,6 +892,9 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
             <i class="fas fa-file-alt me-2" style="color: #ffffff !important;"></i>CE Report
         </h2>
+        <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="exportTableToExcel('jobTable', 'CE_Report')">
+            <i class="fas fa-file-excel me-1"></i> Export Excel
+        </button>
     </div>
 
     <!-- Dashboard Cards -->
@@ -932,13 +944,13 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     <!-- Filter Form -->
     <div class="card mb-4">
         <div class="card-body">
-            <form method="get" class="row gy-2 gx-3 align-items-center">
-                <div class="col-md-2">
+            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
+                <div style="flex: 1.3 1 140px; min-width: 120px;">
                     <label class="form-label small mb-1">Search</label>
                     <input type="text" name="q" placeholder="Client/Issue/Article" value="<?=h($q)?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 1.2 1 130px; min-width: 120px;">
                     <label class="form-label small mb-1">Client</label>
                     <select name="client" id="clientSearchDropdown" class="form-select form-select-sm">
                         <option value="">All Clients...</option>
@@ -961,7 +973,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 1 1 115px; min-width: 105px;">
                     <label class="form-label small mb-1">Process</label>
                     <select name="process" class="form-select form-select-sm">
                         <option value="">All Processes</option>
@@ -971,7 +983,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
 
-                <div class="col-md-2">
+                <div style="flex: 1.2 1 130px; min-width: 120px;">
                     <label class="form-label small mb-1">Employee</label>
                     <select name="filter_emp" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
@@ -983,17 +995,17 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 0.9 1 125px; min-width: 115px;">
                     <label class="form-label small mb-1">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 0.9 1 125px; min-width: 115px;">
                     <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 0.9 1 105px; min-width: 95px;">
                     <label class="form-label small mb-1">Sort By</label>
                     <select name="sort" class="form-select form-select-sm">
                         <option value="j.job_date" <?=$sort==='j.job_date'?'selected':''?>>Date</option>
@@ -1003,16 +1015,13 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
                 
-                <div class="col-md-2">
-                    <label class="form-label small mb-1 d-block">&nbsp;</label>
-                    <div class="d-flex gap-1">
-                        <button class="btn btn-primary btn-sm" type="submit">
-                            <i class="fas fa-filter me-1"></i> Apply Filters
-                        </button>
-                        <a href="jobmgmt_ce.php" class="btn btn-outline-secondary btn-sm">
-                            <i class="fas fa-undo me-1"></i> Reset
-                        </a>
-                    </div>
+                <div class="d-flex gap-1 flex-shrink-0">
+                    <button class="btn btn-primary btn-sm text-nowrap" type="submit">
+                        <i class="fas fa-filter me-1"></i> Apply Filters
+                    </button>
+                    <a href="jobmgmt_ce.php" class="btn btn-outline-secondary btn-sm text-nowrap">
+                        <i class="fas fa-undo me-1"></i> Reset
+                    </a>
                 </div>
             </form>
         </div>
@@ -1053,6 +1062,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th class="time-col">FQA End</th>
                             <th class="time-col" style="min-width: 72px !important;">Rework Start</th>
                             <th class="time-col" style="min-width: 72px !important;">Rework End</th>
+                            <th class="time-col" style="min-width: 78px !important;">Total Hrs</th>
                             <th>Priority</th>
                             <th>Status</th>
                             <th class="num-col">H</th>
@@ -1221,6 +1231,13 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= !empty($row['rework_start_time']) ? date('H:i', strtotime($row['rework_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['rework_end_time']) ? date('H:i', strtotime($row['rework_end_time'])) : '—' ?></td>
 
+                            <?= renderTotalHrsCell($ce_pauses_report, (int)($row['ce_id'] ?? 0), [
+                                'ce'     => ['CE',     $row['ce_start_time'] ?? '',     $row['ce_end_time'] ?? ''],
+                                'ref'    => ['REF',    $row['ref_start_time'] ?? '',    $row['ref_end_time'] ?? ''],
+                                'fqa'    => ['FQA',    $row['fqa_start_time'] ?? '',    $row['fqa_end_time'] ?? ''],
+                                'rework' => ['Rework', $row['rework_start_time'] ?? '', $row['rework_end_time'] ?? ''],
+                            ]) ?>
+
                             <!-- Priority -->
                             <td>
                                 <?php if (!empty($row['priority'])): ?>
@@ -1241,13 +1258,17 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
 
                             <!-- H -->
                             <td>
-                                <input type="number" min="0" step="1"
-                                       class="form-control form-control-sm text-center"
-                                       style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
-                                       value="<?= $h_days ?>"
-                                       data-record-id="<?= $ce_rec_id ?>"
-                                       data-raw-tat="<?= $raw_diff_days !== null ? $raw_diff_days : '' ?>"
-                                       onchange="updateHDays(this)">
+                                <?php if (in_array(strtoupper(trim((string)($current_user ?? ''))), ['TPS032', 'TPS005', 'TPS033'], true)): ?>
+                                    <input type="number" min="0" step="1"
+                                           class="form-control form-control-sm text-center"
+                                           style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
+                                           value="<?= $h_days ?>"
+                                           data-record-id="<?= $ce_rec_id ?>"
+                                           data-raw-tat="<?= $raw_diff_days !== null ? $raw_diff_days : '' ?>"
+                                           onchange="updateHDays(this)">
+                                <?php else: ?>
+                                    <span class="fw-semibold text-muted" style="font-size: 0.75rem;"><?= (int)$h_days ?></span>
+                                <?php endif; ?>
                             </td>
 
                             <!-- TAT -->
@@ -1309,10 +1330,27 @@ function updateHDays(el) {
 
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
-  var html = table.outerHTML.replace(/ /g, '%20');
+  if (!table) return;
+  var esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+  var tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;font-family:Calibri,Arial,sans-serif;font-size:11pt;vertical-align:middle;';
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;">';
+  Array.from(table.rows).forEach(function(row, rIdx) {
+    if (row.style.display === 'none') return;
+    html += '<tr>';
+    Array.from(row.cells).forEach(function(cell) {
+      var isHeader = (cell.tagName === 'TH' || rIdx === 0);
+      var inp = cell.querySelector('input, select');
+      var txt = inp ? (inp.value || '') : (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+      var bg = isHeader ? 'background:#0f4c81;color:#ffffff;font-weight:bold;text-align:center;' : 'background:#ffffff;color:#000000;';
+      html += '<td style="' + tdStyle + bg + '">' + esc(txt) + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
   var downloadLink = document.createElement("a");
-  filename = filename ? filename + '.xls' : 'export.xls';
-  downloadLink.href = 'data:application/vnd.ms-excel,' + html;
+  filename = filename ? filename + '_' + new Date().toISOString().slice(0,10) + '.xls' : 'export.xls';
+  downloadLink.href = URL.createObjectURL(blob);
   downloadLink.download = filename;
   document.body.appendChild(downloadLink);
   downloadLink.click();

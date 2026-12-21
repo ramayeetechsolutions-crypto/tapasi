@@ -67,6 +67,12 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS report_hold_days (
 )");
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_h_days') {
     header('Content-Type: application/json');
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $h_allowed_users = ['TPS032', 'TPS005', 'TPS033'];
+    if (!in_array(strtoupper(trim((string)($_SESSION['username'] ?? ''))), $h_allowed_users, true)) {
+        echo json_encode(['status' => 'error', 'message' => 'Unauthorized']);
+        exit;
+    }
     $rec_id = (int)($_POST['record_id'] ?? 0);
     $h_val = max(0, (int)($_POST['h_days'] ?? 0));
     if ($rec_id > 0) {
@@ -352,7 +358,7 @@ $sql = "SELECT
     jm.job_name AS process, j.file_path as jfile_path, j.assigned_to, j.due_date,
     j.assigned_ce, j.assigned_le, j.assigned_pag,
     
-    qc.status AS qc_status, qc.assigned_to_qc, qc.qc_start_time, qc.qc_end_time, qc.qc_date,
+    qc.id AS qc_id, qc.status AS qc_status, qc.assigned_to_qc, qc.qc_start_time, qc.qc_end_time, qc.qc_date,
     qc.qc_fqa_status, qc.assigned_to_qc_fqa, qc.qc_fqa_start_time, qc.qc_fqa_end_time,
     qc.rtat, qc.atat, COALESCE(NULLIF(TRIM(qc_crx.path), ''), NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS path, qc.priority, qc.dispatch_date as qc_dispatch_date, qc.upload_by as qc_upload_by,
     
@@ -361,7 +367,7 @@ $sql = "SELECT
     pag.status as pag_status, pag.created_at as pag_received_date, pag.done_by as pag_done_by, pag.assigned_to_pag as pag_assigned_to,
     pag.eq, pag.pages, pag.images, pag.tables_count, pag.table_status, pag.assigned_to_table, pag.assigned_to_table_fqa,
     
-    qc_crx.qc_crx_stage, qc_crx.pag_crx_stage, qc_crx.pag_crx_assigned_to, qc_crx.img_tab_stage, qc_crx.img_crx_stage, qc_crx.tab_crx_stage, qc_crx.upload_by as crx_upload_by, qc_crx.is_moved, qc_crx.assigned_to_qc as crx_assigned_to_qc, qc_crx.dispatch_date as crx_dispatch_date,
+    qc_crx.id AS qc_crx_id, qc_crx.pag_crx_start_time, qc_crx.pag_crx_end_time, qc_crx.qc_crx_stage, qc_crx.pag_crx_stage, qc_crx.pag_crx_assigned_to, qc_crx.img_tab_stage, qc_crx.img_crx_stage, qc_crx.tab_crx_stage, qc_crx.upload_by as crx_upload_by, qc_crx.is_moved, qc_crx.assigned_to_qc as crx_assigned_to_qc, qc_crx.dispatch_date as crx_dispatch_date,
     j.dispatch_date as j_dispatch_date,
     
     ju.upload_date, ju.file_path 
@@ -388,6 +394,10 @@ if (!$stmt) die("Prepare failed: ".$mysqli->error);
 if ($params) $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $results = $stmt->get_result();
+
+require_once __DIR__ . '/../stage_pause_helper.php';
+$qc_pauses_report = loadStagePausesReport($mysqli, 'qc');
+$qc_crx_pauses_report = loadStagePausesReport($mysqli, 'qc_crx');
 
 // Fetch employee names for mapping
 $emp_map = [];
@@ -887,6 +897,9 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
             <i class="fas fa-check-double me-2" style="color: #ffffff !important;"></i>QC Report
         </h2>
+        <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="exportTableToExcel('jobTable', 'QC_Report')">
+            <i class="fas fa-file-excel me-1"></i> Export Excel
+        </button>
     </div>
 
     <!-- Dashboard Cards -->
@@ -1054,6 +1067,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>QC Assign</th>
                             <th class="time-col">QC Start</th>
                             <th class="time-col">QC End</th>
+                            <th class="time-col" style="min-width: 78px !important;">Total Hrs</th>
                             <th class="date-col">Due Date</th>
                             <th>Path</th>
                             <th>Upload By</th>
@@ -1145,6 +1159,22 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             </td>
                             <td><?= !empty($row['qc_start_time']) ? date('H:i', strtotime($row['qc_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['qc_end_time']) ? date('H:i', strtotime($row['qc_end_time'])) : '—' ?></td>
+                            <?php
+                                $row_qc_id = (int)($row['qc_id'] ?? 0);
+                                $row_crx_id = (int)($row['qc_crx_id'] ?? 0);
+                                $row_qc_pauses = [
+                                    $row_qc_id => [
+                                        'qc'      => $qc_pauses_report[$row_qc_id]['qc'] ?? null,
+                                        'qc_fqa'  => $qc_pauses_report[$row_qc_id]['qc_fqa'] ?? null,
+                                        'pag_crx' => $qc_crx_pauses_report[$row_crx_id]['pag_crx'] ?? null,
+                                    ],
+                                ];
+                                echo renderTotalHrsCell($row_qc_pauses, $row_qc_id, [
+                                    'qc'      => ['QC',      $row['qc_start_time'] ?? '',      $row['qc_end_time'] ?? ''],
+                                    'qc_fqa'  => ['QC FQA',  $row['qc_fqa_start_time'] ?? '',  $row['qc_fqa_end_time'] ?? ''],
+                                    'pag_crx' => ['PAG CRX', $row['pag_crx_start_time'] ?? '', $row['pag_crx_end_time'] ?? ''],
+                                ]);
+                            ?>
                             
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
                             
@@ -1233,14 +1263,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 $bg = $qc_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                             ?>
                             <td>
-                                <input type="number" min="0" step="1"
-                                       class="form-control form-control-sm text-center"
-                                       style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
-                                       value="<?= $h_days ?>"
-                                       data-record-id="<?= $qc_rec_id ?>"
-                                       data-raw-tat="<?= $raw_tat ?>"
-                                       data-done="<?= $qc_done ? '1' : '0' ?>"
-                                       onchange="updateHDays(this)">
+                                <?php if (in_array(strtoupper(trim((string)($current_user ?? ''))), ['TPS032', 'TPS005', 'TPS033'], true)): ?>
+                                    <input type="number" min="0" step="1"
+                                           class="form-control form-control-sm text-center"
+                                           style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
+                                           value="<?= $h_days ?>"
+                                           data-record-id="<?= $qc_rec_id ?>"
+                                           data-raw-tat="<?= $raw_tat ?>"
+                                           data-done="<?= $qc_done ? '1' : '0' ?>"
+                                           onchange="updateHDays(this)">
+                                <?php else: ?>
+                                    <span class="fw-semibold text-muted" style="font-size: 0.75rem;"><?= (int)$h_days ?></span>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <span id="tat_badge_<?= $qc_rec_id ?>" class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
@@ -1295,10 +1329,27 @@ function updateHDays(el) {
 
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
-  var html = table.outerHTML.replace(/ /g, '%20');
+  if (!table) return;
+  var esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+  var tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;font-family:Calibri,Arial,sans-serif;font-size:11pt;vertical-align:middle;';
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;">';
+  Array.from(table.rows).forEach(function(row, rIdx) {
+    if (row.style.display === 'none') return;
+    html += '<tr>';
+    Array.from(row.cells).forEach(function(cell) {
+      var isHeader = (cell.tagName === 'TH' || rIdx === 0);
+      var inp = cell.querySelector('input, select');
+      var txt = inp ? (inp.value || '') : (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+      var bg = isHeader ? 'background:#0f4c81;color:#ffffff;font-weight:bold;text-align:center;' : 'background:#ffffff;color:#000000;';
+      html += '<td style="' + tdStyle + bg + '">' + esc(txt) + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
   var downloadLink = document.createElement("a");
-  filename = filename ? filename + '.xls' : 'export.xls';
-  downloadLink.href = 'data:application/vnd.ms-excel,' + html;
+  filename = filename ? filename + '_' + new Date().toISOString().slice(0,10) + '.xls' : 'export.xls';
+  downloadLink.href = URL.createObjectURL(blob);
   downloadLink.download = filename;
   document.body.appendChild(downloadLink);
   downloadLink.click();

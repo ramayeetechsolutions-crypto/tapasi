@@ -40,15 +40,16 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS ce_non_production (
     entry_date DATE NOT NULL,
     employee_username VARCHAR(50) NOT NULL DEFAULT 'TPS004',
     process_name VARCHAR(150) NOT NULL,
-    start_time TIME NOT NULL,
-    end_time TIME NOT NULL,
+    start_time TIME NULL DEFAULT NULL,
+    end_time TIME NULL DEFAULT NULL,
     remarks TEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_emp_date (employee_username, entry_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+@$mysqli->query("ALTER TABLE ce_non_production MODIFY COLUMN start_time TIME NULL DEFAULT NULL, MODIFY COLUMN end_time TIME NULL DEFAULT NULL");
 
-// Handle AJAX process update before any HTML output
+// Handle AJAX process or time update before any HTML output
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['np_action'] ?? '') === 'update_process') {
     header('Content-Type: application/json');
     $id = (int)($_POST['id'] ?? 0);
@@ -57,6 +58,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['np_action'] ?? '') === 'up
         $stmt = $mysqli->prepare("UPDATE ce_non_production SET process_name = ? WHERE id = ? AND employee_username = ?");
         if ($stmt) {
             $stmt->bind_param("sis", $process_name, $id, $np_target_emp_id);
+            $ok = $stmt->execute();
+            $stmt->close();
+            echo json_encode(['status' => $ok ? 'success' : 'error']);
+            exit;
+        }
+    }
+    echo json_encode(['status' => 'error']);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['np_action'] ?? '') === 'update_time') {
+    header('Content-Type: application/json');
+    $id = (int)($_POST['id'] ?? 0);
+    $field = trim((string)($_POST['field'] ?? ''));
+    $val = trim((string)($_POST['value'] ?? ''));
+    if ($id > 0 && in_array($field, ['start_time', 'end_time'], true)) {
+        $db_val = ($val !== '') ? $val : null;
+        $stmt = $mysqli->prepare("UPDATE ce_non_production SET $field = ? WHERE id = ? AND employee_username = ?");
+        if ($stmt) {
+            $stmt->bind_param("sis", $db_val, $id, $np_target_emp_id);
             $ok = $stmt->execute();
             $stmt->close();
             echo json_encode(['status' => $ok ? 'success' : 'error']);
@@ -91,16 +112,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['np_action'])) {
         $end_time = trim((string)($_POST['end_time'] ?? ''));
         $remarks = trim((string)($_POST['remarks'] ?? ''));
 
-        if ($entry_date === '' || $process_name === '' || $start_time === '' || $end_time === '') {
-            $np_flash_msg = 'Please fill Date, Process, Start Time, and End Time.';
+        if ($entry_date === '' || $process_name === '') {
+            $np_flash_msg = 'Please fill Date and Process.';
             $np_flash_type = 'danger';
         } elseif (!in_array($process_name, $np_process_options, true)) {
             $np_flash_msg = 'Invalid Process selected.';
             $np_flash_type = 'danger';
         } else {
+            $st_val = ($start_time !== '') ? $start_time : null;
+            $et_val = ($end_time !== '') ? $end_time : null;
             $stmt = $mysqli->prepare("INSERT INTO ce_non_production (entry_date, employee_username, process_name, start_time, end_time, remarks) VALUES (?, ?, ?, ?, ?, ?)");
             if ($stmt) {
-                $stmt->bind_param("ssssss", $entry_date, $np_target_emp_id, $process_name, $start_time, $end_time, $remarks);
+                $stmt->bind_param("ssssss", $entry_date, $np_target_emp_id, $process_name, $st_val, $et_val, $remarks);
                 if ($stmt->execute()) {
                     $np_flash_msg = 'Non-production entry added successfully.';
                     $np_flash_type = 'success';
@@ -168,17 +191,19 @@ $np_total_seconds = 0;
 $np_sql = "SELECT id, entry_date, employee_username, process_name, start_time, end_time, remarks
            FROM ce_non_production
            WHERE $np_where_sql
-           ORDER BY entry_date DESC, start_time DESC, id DESC";
+           ORDER BY entry_date ASC, id ASC";
 $np_stmt = $mysqli->prepare($np_sql);
 if ($np_stmt) {
     $np_stmt->bind_param($np_types, ...$np_params);
     $np_stmt->execute();
     $np_res = $np_stmt->get_result();
     while ($r = $np_res->fetch_assoc()) {
-        $st_ts = strtotime($r['entry_date'] . ' ' . $r['start_time']);
-        $et_ts = strtotime($r['entry_date'] . ' ' . $r['end_time']);
-        if ($st_ts && $et_ts && $et_ts > $st_ts) {
-            $np_total_seconds += ($et_ts - $st_ts);
+        if (strcasecmp(trim((string)($r['process_name'] ?? '')), 'Break') !== 0 && !empty($r['start_time']) && !empty($r['end_time'])) {
+            $st_ts = strtotime($r['entry_date'] . ' ' . $r['start_time']);
+            $et_ts = strtotime($r['entry_date'] . ' ' . $r['end_time']);
+            if ($st_ts && $et_ts && $et_ts > $st_ts) {
+                $np_total_seconds += ($et_ts - $st_ts);
+            }
         }
         $np_rows[] = $r;
     }
@@ -186,6 +211,26 @@ if ($np_stmt) {
 }
 
 $np_total_hours_fmt = sprintf('%d:%02d hrs', intdiv($np_total_seconds, 3600), intdiv($np_total_seconds % 3600, 60));
+
+// Pagination
+$np_per_page = 20;
+$np_total_records = count($np_rows);
+$np_total_pages = max(1, (int)ceil($np_total_records / $np_per_page));
+$np_page = max(1, min($np_total_pages, (int)($_GET['np_page'] ?? 1)));
+$np_offset = ($np_page - 1) * $np_per_page;
+$np_paged_rows = array_slice($np_rows, $np_offset, $np_per_page);
+
+$np_current_page_seconds = 0;
+foreach ($np_paged_rows as $r) {
+    if (strcasecmp(trim((string)($r['process_name'] ?? '')), 'Break') !== 0 && !empty($r['start_time']) && !empty($r['end_time'])) {
+        $st_ts = strtotime($r['entry_date'] . ' ' . $r['start_time']);
+        $et_ts = strtotime($r['entry_date'] . ' ' . $r['end_time']);
+        if ($st_ts && $et_ts && $et_ts > $st_ts) {
+            $np_current_page_seconds += ($et_ts - $st_ts);
+        }
+    }
+}
+$np_other_pages_seconds = max(0, $np_total_seconds - $np_current_page_seconds);
 $np_year_options = [];
 $np_cur_yr = (int)date('Y');
 for ($y = $np_cur_yr + 1; $y >= $np_cur_yr - 3; $y--) {
@@ -249,7 +294,7 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
                 </div>
                 <div class="d-flex gap-2">
                     <span class="badge bg-secondary">ID: <?= np_tab_h($np_target_emp_id) ?></span>
-                    <span class="badge bg-warning text-dark">Total: <?= np_tab_h($np_total_hours_fmt) ?></span>
+                    <span class="badge bg-warning text-dark" id="npTotalHoursBadge">Total: <?= np_tab_h($np_total_hours_fmt) ?></span>
                 </div>
             </div>
         </form>
@@ -258,6 +303,9 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
 <?php endif; ?>
 
 <?php if (!isset($np_render_mode) || $np_render_mode === 'body'): ?>
+<div style="max-width: 1200px; margin: 0 auto 14px auto; background: #6c757d; color: #ffffff !important; padding: 12px 20px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+    <h4 style="margin: 0; font-size: 1.2rem; font-weight: 600; color: #ffffff !important;"><i class="fas fa-clock me-2" style="color: #ffffff !important;"></i>Non Production</h4>
+</div>
 <?php if ($np_flash_msg !== ''): ?>
     <div class="alert alert-<?= np_tab_h($np_flash_type) ?> alert-dismissible fade show py-2 mb-3" role="alert">
         <?= np_tab_h($np_flash_msg) ?>
@@ -266,7 +314,7 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
 <?php endif; ?>
 
 <!-- Add Non Production Entry -->
-<div class="card mb-3">
+<div class="card mb-3" style="max-width: 1200px; margin: 0 auto;">
     <div class="card-body py-3">
         <form method="POST" action="jobmgmt_ce.php?active_tab=nonProdPane" class="row g-2 align-items-end">
             <input type="hidden" name="np_action" value="add_entry">
@@ -288,12 +336,12 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
                 </select>
             </div>
             <div class="col-md-1 col-sm-6">
-                <label class="form-label small fw-semibold mb-1">Start Time *</label>
-                <input type="time" name="start_time" class="form-control form-control-sm" required>
+                <label class="form-label small fw-semibold mb-1">Start Time</label>
+                <input type="time" name="start_time" class="form-control form-control-sm">
             </div>
             <div class="col-md-1 col-sm-6">
-                <label class="form-label small fw-semibold mb-1">End Time *</label>
-                <input type="time" name="end_time" class="form-control form-control-sm" required>
+                <label class="form-label small fw-semibold mb-1">End Time</label>
+                <input type="time" name="end_time" class="form-control form-control-sm">
             </div>
             <div class="col-md-3 col-sm-6">
                 <label class="form-label small fw-semibold mb-1">Remarks</label>
@@ -309,10 +357,10 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
 </div>
 
 <!-- Non Production Table -->
-<div class="card">
+<div class="card" style="max-width: 1200px; margin: 0 auto;">
     <div class="card-body p-0">
         <div class="table-responsive" style="max-height:650px; overflow:auto;">
-            <table class="table table-hover table-striped table-bordered align-middle mb-0">
+            <table id="npTable" class="table table-hover table-striped table-bordered align-middle mb-0" style="width: 100%;">
                 <thead>
                     <tr>
                         <th>Date</th>
@@ -325,13 +373,13 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (!empty($np_rows)): ?>
-                        <?php foreach ($np_rows as $row): ?>
+                    <?php if (!empty($np_paged_rows)): ?>
+                        <?php foreach ($np_paged_rows as $row): ?>
                             <tr>
                                 <td class="fw-semibold text-nowrap"><?= date('d-M-Y', strtotime($row['entry_date'])) ?></td>
                                 <td><span class="badge bg-secondary"><?= np_tab_h($row['employee_username']) ?></span></td>
                                 <td>
-                                    <select class="form-select form-select-sm" style="min-width: 210px;"
+                                    <select class="form-select form-select-sm np-proc-select" style="min-width: 185px;"
                                             onchange="updateNonProdProcess(<?= (int)$row['id'] ?>, this)">
                                         <?php foreach ($np_process_options as $opt): ?>
                                             <option value="<?= np_tab_h($opt) ?>" <?= ($row['process_name'] === $opt) ? 'selected' : '' ?>>
@@ -340,8 +388,16 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
                                         <?php endforeach; ?>
                                     </select>
                                 </td>
-                                <td class="text-nowrap"><?= date('g:i A', strtotime($row['start_time'])) ?></td>
-                                <td class="text-nowrap"><?= date('g:i A', strtotime($row['end_time'])) ?></td>
+                                <td class="text-nowrap">
+                                    <input type="time" class="form-control form-control-sm np-start-input" style="min-width: 105px;"
+                                           value="<?= !empty($row['start_time']) ? np_tab_h(substr($row['start_time'], 0, 5)) : '' ?>"
+                                           onchange="updateNonProdTime(<?= (int)$row['id'] ?>, 'start_time', this)">
+                                </td>
+                                <td class="text-nowrap">
+                                    <input type="time" class="form-control form-control-sm np-end-input" style="min-width: 105px;"
+                                           value="<?= !empty($row['end_time']) ? np_tab_h(substr($row['end_time'], 0, 5)) : '' ?>"
+                                           onchange="updateNonProdTime(<?= (int)$row['id'] ?>, 'end_time', this)">
+                                </td>
                                 <td><?= $row['remarks'] !== '' && $row['remarks'] !== null ? np_tab_h($row['remarks']) : '<span class="text-muted">-</span>' ?></td>
                                 <td>
                                     <form method="POST" action="jobmgmt_ce.php?active_tab=nonProdPane" onsubmit="return confirm('Delete this entry?');" class="d-inline">
@@ -363,9 +419,72 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
             </table>
         </div>
     </div>
+    <?php if ($np_total_records > 0): ?>
+        <?php
+            $np_q_base = array_filter([
+                'active_tab' => 'nonProdPane',
+                'np_date' => $np_filter_date,
+                'np_month' => $np_filter_month,
+                'np_year' => $np_filter_year,
+                'np_week' => $np_filter_week,
+            ], static fn($v) => $v !== '');
+            $np_start_num = $np_offset + 1;
+            $np_end_num = min($np_total_records, $np_offset + count($np_paged_rows));
+        ?>
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+            <div class="small text-muted">
+                Showing <?= $np_start_num ?> to <?= $np_end_num ?> of <?= $np_total_records ?> entries
+            </div>
+            <?php if ($np_total_records > 0): ?>
+                <nav aria-label="Non Production pagination" class="ms-auto">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item <?= $np_page <= 1 ? 'disabled' : '' ?>">
+                            <a class="page-link" href="?<?= http_build_query(array_merge($np_q_base, ['np_page' => max(1, $np_page - 1)])) ?>">Previous</a>
+                        </li>
+                        <?php
+                            $np_win_start = max(1, $np_page - 2);
+                            $np_win_end = min($np_total_pages, $np_page + 2);
+                            for ($p = $np_win_start; $p <= $np_win_end; $p++):
+                        ?>
+                            <li class="page-item <?= $p === $np_page ? 'active' : '' ?>">
+                                <a class="page-link" href="?<?= http_build_query(array_merge($np_q_base, ['np_page' => $p])) ?>"><?= $p ?></a>
+                            </li>
+                        <?php endfor; ?>
+                        <li class="page-item <?= $np_page >= $np_total_pages ? 'disabled' : '' ?>">
+                            <a class="page-link" href="?<?= http_build_query(array_merge($np_q_base, ['np_page' => min($np_total_pages, $np_page + 1)])) ?>">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <script>
+const npOtherPagesSecs = <?= (int)$np_other_pages_seconds ?>;
+function recalcNonProdTotal() {
+    let totalSecs = npOtherPagesSecs;
+    document.querySelectorAll('#npTable tbody tr').forEach(tr => {
+        const procSel = tr.querySelector('.np-proc-select');
+        const stInp = tr.querySelector('.np-start-input');
+        const etInp = tr.querySelector('.np-end-input');
+        if (!procSel || !stInp || !etInp) return;
+        if (procSel.value.trim().toLowerCase() === 'break') return;
+        if (!stInp.value || !etInp.value) return;
+        const [sh, sm] = stInp.value.split(':').map(Number);
+        const [eh, em] = etInp.value.split(':').map(Number);
+        const sSec = sh * 3600 + sm * 60;
+        const eSec = eh * 3600 + em * 60;
+        if (eSec > sSec) totalSecs += (eSec - sSec);
+    });
+    const hrs = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
+    const badge = document.getElementById('npTotalHoursBadge');
+    if (badge) {
+        badge.textContent = 'Total: ' + hrs + ':' + String(mins).padStart(2, '0') + ' hrs';
+    }
+}
+
 function updateNonProdProcess(id, selectEl) {
     const formData = new FormData();
     formData.append('np_action', 'update_process');
@@ -383,6 +502,7 @@ function updateNonProdProcess(id, selectEl) {
         if (data.status === 'success') {
             selectEl.classList.add('border-success');
             setTimeout(() => selectEl.classList.remove('border-success'), 1200);
+            recalcNonProdTotal();
         } else {
             alert('Failed to update process.');
         }
@@ -390,6 +510,35 @@ function updateNonProdProcess(id, selectEl) {
     .catch(() => {
         selectEl.disabled = false;
         alert('Error updating process.');
+    });
+}
+
+function updateNonProdTime(id, field, inputEl) {
+    const formData = new FormData();
+    formData.append('np_action', 'update_time');
+    formData.append('id', id);
+    formData.append('field', field);
+    formData.append('value', inputEl.value || '');
+
+    inputEl.disabled = true;
+    fetch('jobmgmt_ce.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        inputEl.disabled = false;
+        if (data.status === 'success') {
+            inputEl.classList.add('border-success');
+            setTimeout(() => inputEl.classList.remove('border-success'), 1200);
+            recalcNonProdTotal();
+        } else {
+            alert('Failed to update time.');
+        }
+    })
+    .catch(() => {
+        inputEl.disabled = false;
+        alert('Error updating time.');
     });
 }
 </script>
