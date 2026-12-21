@@ -870,7 +870,7 @@ if ($row = $result->fetch_assoc()) {
                 $masterPages = ['job_master.php', 'process_master.php', 'team_view.php', 'add_team_member.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
-                $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
+                $systemPages = ['my_system_details.php', 'team_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'production_report.php'];
                 $jobsPages = ['client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
@@ -922,7 +922,7 @@ if ($row = $result->fetch_assoc()) {
     <ul class="nav-dropdown">
         <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
         <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
-         <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Leave, Permission & OT Approvals</a></li>
+         <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Leave/OT/Permission Approval</a></li>
     </ul>
 </li>
 <!-- System -->
@@ -931,7 +931,12 @@ if ($row = $result->fetch_assoc()) {
     <ul class="nav-dropdown">
         <li>
             <a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>">
-                <i class="fas fa-desktop"></i>System Details
+                <i class="fas fa-desktop"></i>My System Details
+            </a>
+        </li>
+        <li>
+            <a href="team_system_details.php" class="<?= $currentPage === 'team_system_details.php' ? 'active' : '' ?>">
+                <i class="fas fa-boxes"></i>Team System Details
             </a>
         </li>
         <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>

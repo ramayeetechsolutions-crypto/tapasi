@@ -284,16 +284,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $status = trim($_POST['status'] ?? 'Active');
         $misc = trim($_POST['existing_misc'] ?? '');
 
-        if (isset($_FILES['misc_file']) && $_FILES['misc_file']['error'] === UPLOAD_ERR_OK && !empty($_FILES['misc_file']['name'])) {
-            $uploadDir = __DIR__ . '/uploads/journal_misc/';
-            if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0775, true);
-            }
-            $origName = basename($_FILES['misc_file']['name']);
-            $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $origName);
-            $destPath = $uploadDir . $safeName;
-            if (move_uploaded_file($_FILES['misc_file']['tmp_name'], $destPath)) {
-                $misc = 'uploads/journal_misc/' . $safeName;
+        if (isset($_FILES['misc_file']) && $_FILES['misc_file']['error'] !== UPLOAD_ERR_NO_FILE) {
+            if ($_FILES['misc_file']['error'] === UPLOAD_ERR_INI_SIZE || $_FILES['misc_file']['error'] === UPLOAD_ERR_FORM_SIZE) {
+                redirect_with(['mode' => $action, 'msg' => 'File is too large. Maximum allowed upload size is ' . ini_get('upload_max_filesize') . '.', 'type' => 'danger']);
+            } elseif ($_FILES['misc_file']['error'] !== UPLOAD_ERR_OK) {
+                redirect_with(['mode' => $action, 'msg' => 'File upload failed (Error code: ' . (int)$_FILES['misc_file']['error'] . ').', 'type' => 'danger']);
+            } elseif (!empty($_FILES['misc_file']['name'])) {
+                $uploadDir = __DIR__ . '/uploads/journal_misc/';
+                if (!is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0775, true);
+                }
+                $origName = basename($_FILES['misc_file']['name']);
+                $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $origName);
+                $destPath = $uploadDir . $safeName;
+                if (move_uploaded_file($_FILES['misc_file']['tmp_name'], $destPath)) {
+                    $misc = 'uploads/journal_misc/' . $safeName;
+                } else {
+                    redirect_with(['mode' => $action, 'msg' => 'Failed to save uploaded file. Please check folder permissions.', 'type' => 'danger']);
+                }
             }
         }
         
@@ -1226,10 +1234,11 @@ $months = getMonths();
 
             try {
                 const isLocalHost = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
+                const isIpHost = /^\d{1,3}(\.\d{1,3}){3}$/.test(window.location.hostname);
                 const fullFileUrl = new URL(fileUrl, window.location.href).href;
 
-                if (!isLocalHost && ['xlsx', 'xls', 'docx', 'doc', 'pptx', 'ppt'].includes(ext)) {
-                    // Live public server: use Microsoft Office Online Viewer for exact native look
+                if (!isLocalHost && !isIpHost && window.location.protocol === 'https:' && ['doc', 'pptx', 'ppt'].includes(ext)) {
+                    // Live public HTTPS domain: use Microsoft Office Online Viewer for legacy binary Office formats
                     const officeUrl = 'https://view.officeapps.live.com/op/embed.aspx?src=' + encodeURIComponent(fullFileUrl);
                     bodyEl.innerHTML = `<iframe src="${officeUrl}" style="width: 100%; height: 75vh; border: none;"></iframe>`;
                 } else if (['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ext)) {

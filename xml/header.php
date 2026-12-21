@@ -593,7 +593,7 @@ if ($row = $result->fetch_assoc()) {
                 $masterPages = ['job_master.php', 'process_master.php', 'pubcode.php', 'team_view.php', 'add_team_member.php'];
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'target_executive.php', 'teamleader_ot_approval.php', 'tl_production_entries.php'];
-                $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
+                $systemPages = ['my_system_details.php', 'team_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['client_report.php', 'team_summary.php', 'team_count_report.php', 'xml_weekly_report.php', 'error_entry_wk.php', 'error_entry_uq.php'];
                 $xmlPages = ['uq_summary.php', 'xml_clients.php', 'xml_unique_start.php', 'upload_xml.php'];
                 ?>
@@ -683,7 +683,7 @@ if ($row = $result->fetch_assoc()) {
                             <?php if ($is_tl): ?>
                                 <li><a href="employee_master.php" class="<?= $currentPage === 'employee_master.php' ? 'active' : '' ?>"><i class="fas fa-id-card"></i> Profile</a></li>
                                 <li><a href="target_assignment.php" class="<?= $currentPage === 'target_assignment.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Target</a></li>
-                                <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Permission & OT Approvals</a></li>
+                                <li><a href="teamleader_ot_approval.php" class="<?= $currentPage === 'teamleader_ot_approval.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Leave/OT/Permission Approval</a></li>
                                 <li><a href="tl_production_entries.php" class="<?= $currentPage === 'tl_production_entries.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-check"></i> Production Request<?php if ($unlock_req_count > 0): ?><span class="badge bg-danger rounded-pill ms-1 notif-badge-anim" style="font-size: 10px;"><?= $unlock_req_count ?></span><?php endif; ?></a></li>
                             <?php else: ?>
                                 <li><a href="target_executive.php" class="<?= $currentPage === 'target_executive.php' ? 'active' : '' ?>"><i class="fas fa-bullseye"></i> Production Entry</a></li>
@@ -695,9 +695,16 @@ if ($row = $result->fetch_assoc()) {
                         <ul class="nav-dropdown">
                             <li>
                                 <a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-desktop"></i>System Details
+                                    <i class="fas fa-desktop"></i>My System Details
                                 </a>
                             </li>
+                            <?php if ($is_tl): ?>
+                            <li>
+                                <a href="team_system_details.php" class="<?= $currentPage === 'team_system_details.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-boxes"></i>Team System Details
+                                </a>
+                            </li>
+                            <?php endif; ?>
                             <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
                         </ul>
                     </li>

@@ -535,6 +535,35 @@ if ($pw_achieved_res) {
     }
 }
 
+$employee_leave_counts = [];
+$leave_dates_by_user = [];
+$leave_stmt = $mysqli->prepare("SELECT employee_username, from_date, COALESCE(to_date, from_date) AS eff_to_date FROM leave_applications WHERE request_type = 'Leave' AND status = 'Approved' AND from_date <= ? AND COALESCE(to_date, from_date) >= ?");
+if ($leave_stmt) {
+    $leave_stmt->bind_param("ss", $end_date, $start_date);
+    $leave_stmt->execute();
+    $leave_res = $leave_stmt->get_result();
+    while ($lr = $leave_res->fetch_assoc()) {
+        $uname = trim((string)($lr['employee_username'] ?? ''));
+        $f_d = trim((string)($lr['from_date'] ?? ''));
+        $t_d = trim((string)($lr['eff_to_date'] ?? $f_d));
+        if ($uname === '' || $f_d === '') continue;
+        $ov_start = max($start_date, $f_d);
+        $ov_end   = min($end_date, $t_d);
+        if ($ov_start <= $ov_end) {
+            $cur_ts = strtotime($ov_start);
+            $end_ts = strtotime($ov_end);
+            while ($cur_ts <= $end_ts) {
+                $leave_dates_by_user[$uname][date('Y-m-d', $cur_ts)] = true;
+                $cur_ts = strtotime('+1 day', $cur_ts);
+            }
+        }
+    }
+    $leave_stmt->close();
+}
+foreach ($leave_dates_by_user as $uname => $dates_map) {
+    $employee_leave_counts[$uname] = count($dates_map);
+}
+
 $sts = strtotime($start_date);
 $ets = strtotime($end_date);
 $num_days = calculateWorkingDays($start_date, $end_date);
@@ -1104,8 +1133,13 @@ if (!empty($employee_id)) {
                                     
                                     <td class="fw-bold"><?= number_format($emp['net_prod_percentage'], 1) ?></td>
                                     <td class="fw-bold"><?= number_format($emp['accuracy_percentage'], 2) ?>%</td>
-                                    <td class="p-1">
-                                        <input type="text" class="form-control form-control-sm text-center" name="leave[<?= h($emp['employee_username']) ?>]" value="0" style="width: 44px; min-width: 44px; padding: 0.15rem 0.25rem; font-size: 0.75rem; margin: 0 auto;">
+                                    <td class="fw-bold">
+                                        <?php $leave_cnt = (int)($employee_leave_counts[$emp['employee_username']] ?? 0); ?>
+                                        <?php if ($leave_cnt > 0): ?>
+                                            <span class="badge bg-info text-dark" style="font-size: 0.76rem; padding: 0.3em 0.55em;"><?= $leave_cnt ?></span>
+                                        <?php else: ?>
+                                            0
+                                        <?php endif; ?>
                                     </td>
                                     <td class="p-1">
                                         <?php if (!empty($employee_prod_remarks[$emp['employee_id']])): ?>
