@@ -22,6 +22,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php';
+require_once __DIR__ . '/../stage_pause_helper.php';
 date_default_timezone_set('Asia/Kolkata');
 
 // Ensure journal & issue columns exist in jobs table
@@ -167,6 +168,14 @@ if ($res_le_filter) {
 }
 
 // --- START: Status Update AJAX ---
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
+    header('Content-Type: application/json');
+    $le_id = (int)($_POST['le_id'] ?? 0);
+    $stage = trim((string)($_POST['stage'] ?? ''));
+    echo json_encode(handleStagePauseAjax($mysqli, 'le', $le_id, $stage, ['le', 'le_qc']));
+    exit;
+}
+
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
     $le_id = (int)$_POST['le_id'];
@@ -174,7 +183,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $new_status = trim($_POST['status']);
 
     // Fetch current status and times to validate
-    $get_stat = $mysqli->prepare("SELECT status, le_start_time, le_end_time, le_qc_start_time, le_qc_end_time FROM le WHERE id = ?");
+    $get_stat = $mysqli->prepare("SELECT status, assigned_to_le, le_start_time, le_end_time, le_qc_start_time, le_qc_end_time FROM le WHERE id = ?");
     $get_stat->bind_param("i", $le_id);
     $get_stat->execute();
     $curr_data = $get_stat->get_result()->fetch_assoc();
@@ -189,6 +198,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
 
     if ($target_type === 'le') {
         if ($new_status === 'Completed') {
+            if (isStagePaused($mysqli, 'le', $le_id, 'le')) {
+                echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+                exit;
+            }
             $db_status = $qc_side_done ? 'Completed' : 'LE Done';
             $update_query = "UPDATE le SET status = ?, le_comp_date = CURDATE(), le_date = COALESCE(le_date, CURDATE()), le_start_time = COALESCE(NULLIF(le_start_time, '00:00:00'), CURTIME()), le_end_time = CURTIME(), last_updated = NOW() WHERE id = ?";
         } elseif ($new_status === 'In Progress') {
@@ -200,6 +213,16 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         }
     } elseif ($target_type === 'le_qc') {
         if ($new_status === 'Completed') {
+            if (isStagePaused($mysqli, 'le', $le_id, 'le_qc')) {
+                echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+                exit;
+            }
+            $le_assigned_db = trim((string)($curr_data['assigned_to_le'] ?? '')) !== '';
+            $le_has_start_db = !empty($curr_data['le_start_time']) && $curr_data['le_start_time'] !== '00:00:00';
+            if (!$le_side_done && ($le_assigned_db || $le_has_start_db)) {
+                echo json_encode(['success' => false, 'message' => 'Please complete the LE Assignment first before completing LE-QC Assignment.']);
+                exit;
+            }
             $db_status = $le_side_done ? 'Completed' : 'LE-QC Done';
             $update_query = "UPDATE le SET status = ?, leqc_comp_date = CURDATE(), le_date = COALESCE(le_date, CURDATE()), le_qc_start_time = COALESCE(NULLIF(le_qc_start_time, '00:00:00'), CURTIME()), le_qc_end_time = CURTIME(), last_updated = NOW() WHERE id = ?";
         } elseif ($new_status === 'In Progress') {
@@ -214,6 +237,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $stmt = $mysqli->prepare($update_query);
     $stmt->bind_param("si", $db_status, $le_id);
     if ($stmt->execute()) {
+        syncStagePauseLifecycle($mysqli, 'le', $le_id, $target_type, $new_status);
         echo json_encode(['success' => true, 'status' => $db_status]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -1335,6 +1359,9 @@ renderUqAssignAssets();
                                     
                                     <!-- LE Assignment Column -->
                                     <?php
+                                        if (!isset($le_pause_map)) {
+                                            $le_pause_map = loadStagePauseMap($mysqli, 'le');
+                                        }
                                         $assigned_le = trim($row['assigned_to_le'] ?? '');
                                         $le_done = in_array($row['status'], ['LE Done', 'Completed', 'LE & LE-QC Done']);
                                         $le_has_start = !empty($row['le_start_time']) && $row['le_start_time'] !== '00:00:00';
@@ -1355,6 +1382,9 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le', 'Completed')",
                                             'placeholder'      => 'Select LE TM',
                                             'completed_clean'  => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($le_pause_map[(int)$row['id']]['le']),
+                                            'pause_onclick'    => 'uqLeTogglePause(this, ' . $row['id'] . ", 'le')",
                                         ]) ?>
                                     </td>
 
@@ -1380,6 +1410,9 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqLeToggleStatus(this, ' . $row['id'] . ", 'le_qc', 'Completed')",
                                             'placeholder'      => 'Select LE-QC TM',
                                             'completed_clean'  => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($le_pause_map[(int)$row['id']]['le_qc']),
+                                            'pause_onclick'    => 'uqLeTogglePause(this, ' . $row['id'] . ", 'le_qc')",
                                         ]) ?>
                                     </td>
                                 
@@ -1571,15 +1604,80 @@ renderUqAssignAssets();
         });
         window.addEventListener('beforeunload', saveScrollPositions);
 
+        function uqLeTogglePause(btn, leId, stage) {
+            if (!btn) return;
+            btn.disabled = true;
+            fetch('alljobs.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=toggle_pause&le_id=' + leId + '&stage=' + encodeURIComponent(stage)
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    const cell = btn.closest('td.uq-assign-cell');
+                    const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        doneChk.closest('label').title = isPaused
+                            ? 'Paused - Resume first before marking Completed'
+                            : 'Completed';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Failed to toggle pause.');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                showNotification('danger', 'Network error toggling pause.');
+            });
+        }
+
         // Status Update Function (In-Place, No Reload)
         function uqLeToggleStatus(chk, leId, type, targetStatus) {
             const cell = chk.closest('td.uq-assign-cell');
             const prevState = uqGetCellPrevState(cell);
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (targetStatus === 'Completed' && chk.checked && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStatus = targetStatus;
             if (targetStatus === 'In Progress') {
                 newStatus = chk.checked ? 'In Progress' : 'Need to Assign';
             } else if (targetStatus === 'Completed') {
                 newStatus = chk.checked ? 'Completed' : 'In Progress';
+            }
+
+            if (type === 'le_qc' && newStatus === 'Completed') {
+                const rowEl = cell ? cell.closest('tr') : null;
+                const leCell = rowEl ? rowEl.querySelector('td[data-stage="le"]') : null;
+                const leDone = leCell ? leCell.classList.contains('uq-state-completed') : false;
+                const leIpChk = leCell ? leCell.querySelector('.uq-chk-ip') : null;
+                const leNameEl = leCell ? leCell.querySelector('.uq-tm-name') : null;
+                const leSel = leCell ? leCell.querySelector('.uq-assign-dropdown-wrap select') : null;
+                const leAssigned = (leNameEl && leNameEl.textContent.trim() !== '') ||
+                    (leSel && ((leSel.getAttribute('data-assigned') || '').trim() !== '' || (leSel.value || '').trim() !== ''));
+                const leInProcess = !leDone && (
+                    leAssigned ||
+                    (leCell && leCell.classList.contains('uq-state-inprogress')) ||
+                    (leIpChk && leIpChk.checked)
+                );
+                if (leInProcess) {
+                    uqSyncCheckboxesFromState(cell, prevState);
+                    showNotification('warning', 'Please complete the LE Assignment first before completing LE-QC Assignment.');
+                    return;
+                }
             }
 
             uqSyncCheckboxesFromState(cell, newStatus);
@@ -1606,6 +1704,17 @@ renderUqAssignAssets();
                         const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                         const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    } else if (pauseBtn) {
+                        const isIp = (newStatus === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -1826,7 +1935,9 @@ renderUqAssignAssets();
                                 isTlOrSubtl,
                                 nextSt,
                                 `uqLeToggleStatus(this, ${leId}, '${type}', 'In Progress')`,
-                                `uqLeToggleStatus(this, ${leId}, '${type}', 'Completed')`
+                                `uqLeToggleStatus(this, ${leId}, '${type}', 'Completed')`,
+                                true,
+                                `uqLeTogglePause(this, ${leId}, '${type}')`
                             );
                         }
                     }

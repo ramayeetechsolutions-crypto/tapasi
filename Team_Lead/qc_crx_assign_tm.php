@@ -9,6 +9,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php';
+require_once __DIR__ . '/../stage_pause_helper.php';
 
 // Get current user info
 $current_user_id = $_SESSION['uid'] ?? 0;
@@ -89,6 +90,14 @@ JOIN client_master c ON j.client_id = c.client_id
 JOIN job_master jm ON j.process_id = jm.job_id
 WHERE j.job_id NOT IN (SELECT job_id FROM qc_crx WHERE job_id IS NOT NULL)");
 
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
+    header('Content-Type: application/json');
+    $qc_id = (int)($_POST['qc_id'] ?? 0);
+    $stage = trim((string)($_POST['stage'] ?? ''));
+    echo json_encode(handleStagePauseAjax($mysqli, 'qc_crx', $qc_id, $stage, ['pag_crx']));
+    exit;
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
@@ -153,6 +162,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
                 $mysqli->query("UPDATE qc_crx SET is_moved = 1 WHERE id = $qc_id");
             }
             if ($field === 'pag_crx_stage') {
+                if (in_array($val, ['PAG_CRX_Compelete', 'Completed', 'Done']) && isStagePaused($mysqli, 'qc_crx', $qc_id, 'pag_crx')) {
+                    echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+                    exit;
+                }
                 if (in_array($val, ['PAG_CRX_Compelete', 'Completed', 'Done'])) {
                     $stmt = $mysqli->prepare("UPDATE qc_crx SET pag_crx_stage = ?, pag_crx_start_time = COALESCE(NULLIF(pag_crx_start_time, '00:00:00'), CURTIME()), pag_crx_end_time = CURTIME(), last_updated = NOW() WHERE id = ?");
                 } elseif ($val === 'PAG_CRX' || $val === 'In Progress') {
@@ -168,6 +181,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
         if ($stmt->execute()) {
             // Auto-sync PAG status and assigned TM to pag and jobs tables when updated in QC_CRX
             if ($field === 'pag_crx_stage') {
+                $pcrx_lc = in_array($val, ['PAG_CRX_Compelete', 'Completed', 'Done']) ? 'Completed' : (($val === 'PAG_CRX' || $val === 'In Progress') ? 'In Progress' : 'Need to Assign');
+                syncStagePauseLifecycle($mysqli, 'qc_crx', $qc_id, 'pag_crx', $pcrx_lc);
                 if (in_array($val, ['PAG_CRX_Compelete', 'Completed', 'Done'])) {
                     $j_res = $mysqli->query("SELECT job_id, pag_crx_assigned_to, pag_crx_start_time, pag_crx_end_time FROM qc_crx WHERE id = $qc_id");
                     if ($j_row = $j_res->fetch_assoc()) {
@@ -1273,6 +1288,11 @@ renderUqAssignAssets();
                                         <div class="mb-1">
                                             <input type="number" class="form-control form-control-sm p-1 text-center w-100" style="height: 22px; font-size: 11px;" placeholder="Count" value="<?= h($row['pag_crx_count'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pag_crx_count', this.value)">
                                         </div>
+                                        <?php
+                                            if (!isset($qc_crx_pause_map)) {
+                                                $qc_crx_pause_map = loadStagePauseMap($mysqli, 'qc_crx');
+                                            }
+                                        ?>
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $assigned_pag_crx,
                                             'status'           => $pag_crx_curr_status,
@@ -1287,6 +1307,9 @@ renderUqAssignAssets();
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
                                             'show_all_members'  => true,
+                                            'show_pause_btn'    => true,
+                                            'is_paused'         => !empty($qc_crx_pause_map[(int)$row['id']]['pag_crx']),
+                                            'pause_onclick'     => 'uqQcCrxTogglePause(this, ' . $row['id'] . ", 'pag_crx')",
                                         ]) ?>
                                     </td>
 
@@ -1562,9 +1585,53 @@ renderUqAssignAssets();
             });
         }
 
+        function uqQcCrxTogglePause(btn, qcId, stage) {
+            if (!btn) return;
+            btn.disabled = true;
+            fetch('qc_crx_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=toggle_pause&qc_id=' + qcId + '&stage=' + encodeURIComponent(stage)
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    const cell = btn.closest('td.uq-assign-cell');
+                    const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        doneChk.closest('label').title = isPaused
+                            ? 'Paused - Resume first before marking Completed'
+                            : 'Completed';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Failed to toggle pause.');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                showNotification('danger', 'Network error toggling pause.');
+            });
+        }
+
         function uqQcCrxTogglePagStage(chk, qcId, targetStage) {
             const cell = chk.closest('td.uq-assign-cell');
             const prevState = uqGetCellPrevState(cell);
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (chk.checked && targetStage !== 'PAG_CRX' && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStage = targetStage;
             let uiState = 'Assigned';
 
@@ -1609,6 +1676,17 @@ renderUqAssignAssets();
                         const nameEl = cell.querySelector('.uq-tm-name');
                         const dispName = nameEl ? nameEl.textContent.trim() : assignedId;
                         uqSetCompletedCleanView(cell, dispName, assignedId, <?= $is_tl_or_subtl ? 'true' : 'false' ?>);
+                    } else if (pauseBtn) {
+                        const isIp = (uiState === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -1674,7 +1752,9 @@ renderUqAssignAssets();
                                 isTlOrSubtl,
                                 nextSt,
                                 `uqQcCrxTogglePagStage(this, ${qcId}, 'PAG_CRX')`,
-                                `uqQcCrxTogglePagStage(this, ${qcId}, 'PAG_CRX_Compelete')`
+                                `uqQcCrxTogglePagStage(this, ${qcId}, 'PAG_CRX_Compelete')`,
+                                true,
+                                `uqQcCrxTogglePause(this, ${qcId}, 'pag_crx')`
                             );
                         }
                     }

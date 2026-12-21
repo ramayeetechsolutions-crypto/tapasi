@@ -27,19 +27,30 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `production_daily_leaves` (
     `employee_username` VARCHAR(50) NOT NULL,
     `leave_date` DATE NOT NULL,
     `leave_code` VARCHAR(20) NOT NULL,
+    `comment` TEXT NULL DEFAULT NULL,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`employee_username`, `leave_date`)
 )");
+$chk_dl_comm = @$mysqli->query("SHOW COLUMNS FROM `production_daily_leaves` LIKE 'comment'");
+if ($chk_dl_comm && $chk_dl_comm->num_rows === 0) {
+    @$mysqli->query("ALTER TABLE `production_daily_leaves` ADD COLUMN `comment` TEXT NULL DEFAULT NULL AFTER `leave_code`");
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_daily_leave') {
     header('Content-Type: application/json');
     $uname = trim((string)($_POST['username'] ?? ''));
     $ldate = trim((string)($_POST['leave_date'] ?? ''));
     $lcode = trim((string)($_POST['leave_code'] ?? ''));
-    $allowed_codes = ['', 'L', 'CL', 'SL', '1/2-CL', 'MBL'];
+    $lcomment = trim((string)($_POST['leave_comment'] ?? ''));
+    $allowed_codes = ['', 'L', 'CL', 'SL', '1/2-CL', '1/2-SL', '1/2-EL', '1/2-L', 'H', 'EL', 'MBL'];
     if ($uname === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ldate) || !in_array($lcode, $allowed_codes, true)) {
         http_response_code(400);
         echo json_encode(['success' => false]);
+        exit;
+    }
+    if (stripos($lcode, '1/2-') === 0 && $lcomment === '') {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Please enter a reason for half-day leave.']);
         exit;
     }
     if ($lcode === '') {
@@ -48,8 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         $ok = $stmt_dl->execute();
         $stmt_dl->close();
     } else {
-        $stmt_dl = $mysqli->prepare("INSERT INTO production_daily_leaves (employee_username, leave_date, leave_code) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE leave_code = VALUES(leave_code)");
-        $stmt_dl->bind_param("sss", $uname, $ldate, $lcode);
+        $stmt_dl = $mysqli->prepare("INSERT INTO production_daily_leaves (employee_username, leave_date, leave_code, comment) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE leave_code = VALUES(leave_code), comment = VALUES(comment)");
+        $stmt_dl->bind_param("ssss", $uname, $ldate, $lcode, $lcomment);
         $ok = $stmt_dl->execute();
         $stmt_dl->close();
     }
@@ -255,6 +266,7 @@ if ($er = $mysqli->query($emp_sql)) {
             'total_p' => 0,
             'daily' => [],
             'leaves' => [],
+            'leave_comments' => [],
         ];
     }
     $er->free();
@@ -549,7 +561,7 @@ if ($leave_stmt) {
 }
 
 // Merge manual daily leaves from production_daily_leaves
-$dl_stmt = $mysqli->prepare("SELECT employee_username, leave_date, leave_code FROM production_daily_leaves WHERE leave_date BETWEEN ? AND ?");
+$dl_stmt = $mysqli->prepare("SELECT employee_username, leave_date, leave_code, comment FROM production_daily_leaves WHERE leave_date BETWEEN ? AND ?");
 if ($dl_stmt) {
     $dl_stmt->bind_param("ss", $range_start, $range_end);
     $dl_stmt->execute();
@@ -558,6 +570,7 @@ if ($dl_stmt) {
         $u = trim((string)$dl_row['employee_username']);
         if (!isset($members[$u])) continue;
         $members[$u]['leaves'][$dl_row['leave_date']] = $dl_row['leave_code'];
+        $members[$u]['leave_comments'][$dl_row['leave_date']] = (string)($dl_row['comment'] ?? '');
     }
     $dl_stmt->close();
 }
@@ -614,9 +627,28 @@ unset($m);
         #productionTable tbody tr:hover td.cell-leave-sl { background-color: #fde68a !important; --bs-table-bg: #fde68a !important; --bs-table-accent-bg: #fde68a !important; box-shadow: inset 0 0 0 9999px #fde68a !important; color: #92400e !important; font-weight: 700 !important; text-align: center; }
         #productionTable tbody tr td.cell-leave-mbl,
         #productionTable tbody tr:hover td.cell-leave-mbl { background-color: #9333ea !important; --bs-table-bg: #9333ea !important; --bs-table-accent-bg: #9333ea !important; box-shadow: inset 0 0 0 9999px #9333ea !important; color: #ffffff !important; font-weight: 700 !important; text-align: center; }
-        .prod-day-cell { cursor: pointer; }
+        #productionTable tbody tr td.cell-leave-el,
+        #productionTable tbody tr:hover td.cell-leave-el { background-color: #bae6fd !important; --bs-table-bg: #bae6fd !important; --bs-table-accent-bg: #bae6fd !important; box-shadow: inset 0 0 0 9999px #bae6fd !important; color: #0369a1 !important; font-weight: 700 !important; text-align: center; }
+        #productionTable tbody tr td.cell-leave-h,
+        #productionTable tbody tr:hover td.cell-leave-h { background-color: #e2e8f0 !important; --bs-table-bg: #e2e8f0 !important; --bs-table-accent-bg: #e2e8f0 !important; box-shadow: inset 0 0 0 9999px #e2e8f0 !important; color: #334155 !important; font-weight: 700 !important; text-align: center; }
+        .prod-day-cell { cursor: pointer; position: relative; }
+        .prod-day-cell.has-leave-comment::after { content: ''; position: absolute; top: 0; right: 0; width: 0; height: 0; border-top: 8px solid #dc2626; border-left: 8px solid transparent; }
+        #excelCommentPopup {
+            position: fixed; z-index: 99999; display: none;
+            background: #fffbeb; color: #1e293b; border: 1px solid #d97706;
+            border-radius: 4px; padding: 5px 10px; font-size: 0.78rem; font-weight: 500;
+            box-shadow: 2px 4px 10px rgba(0,0,0,0.18); pointer-events: none;
+            max-width: 280px; white-space: pre-wrap; word-break: break-word;
+        }
+        #excelCommentPopup::after {
+            content: ''; position: absolute; top: 0; right: 0;
+            border-style: solid; border-width: 0 7px 7px 0;
+            border-color: transparent #dc2626 transparent transparent;
+        }
         .prod-day-cell:hover { outline: 1.5px solid #2563eb; outline-offset: -1.5px; }
-        #dailyLeaveMenu { position: fixed; z-index: 9999; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.18); padding: 6px; display: none; gap: 4px; flex-wrap: wrap; max-width: 240px; }
+        #dailyLeaveMenu { position: fixed; z-index: 9999; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.18); padding: 8px; display: none; flex-direction: column; gap: 6px; width: 270px; }
+        .dl-btn-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+        .td-meta-num { background-color: #f8fafc !important; font-weight: 600; color: #334155; text-align: center; }
         .cell-val { text-align: right; font-weight: 400 !important; color: #0f172a; }
         .cell-zero { text-align: center; color: #cbd5e1; }
         #productionTable tbody tr:nth-child(even) { background-color: #f8fafc; }
@@ -956,7 +988,13 @@ unset($m);
                             <th rowspan="2" class="sticky-col" data-sticky-idx="4">Process</th>
                             <th rowspan="2" class="sticky-col" data-sticky-idx="5">EXP</th>
                             <th rowspan="2" class="sticky-col th-total-p" data-sticky-idx="6">Total P</th>
-                            <th rowspan="2" class="sticky-col" data-sticky-idx="7" style="min-width: 54px; background-color: #dc2626 !important; color: #ffffff !important;">Leave</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="7" style="min-width:56px;">Shift</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="8" style="min-width:50px;" title="Total Working Days">Total</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="9" style="min-width:42px;">CL</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="10" style="min-width:42px;">SL</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="11" style="min-width:42px;">EL</th>
+                            <th rowspan="2" class="sticky-col" data-sticky-idx="12" style="min-width:46px;">LOP</th>
+                            <th rowspan="2" class="sticky-col th-leave" data-sticky-idx="13" style="min-width: 54px; background-color: #dc2626 !important; color: #ffffff !important;">Leave</th>
                             <?php foreach ($columns as $col): ?>
                                 <?php if ($col['type'] === 'day'): ?>
                                     <th><?= h($col['day_name']) ?></th>
@@ -976,7 +1014,7 @@ unset($m);
                     <tbody>
                         <?php if (empty($members)): ?>
                         <tr>
-                            <td colspan="<?= 8 + count($columns) ?>" class="text-center py-4 text-muted">No active team members found.</td>
+                            <td colspan="<?= 14 + count($columns) ?>" class="text-center py-4 text-muted">No active team members found.</td>
                         </tr>
                         <?php else: ?>
                             <?php foreach ($members as $m):
@@ -998,29 +1036,62 @@ unset($m);
                                 <td class="text-center sticky-col" data-sticky-idx="5" style="<?= $team_cell_style ?>"><?= h($m['exp']) ?></td>
                                 <?php
                                     $emp_lv_total = 0;
+                                    $emp_cl = 0; $emp_sl = 0; $emp_el = 0; $emp_lop = 0; $emp_h = 0;
                                     foreach (($m['leaves'] ?? []) as $ld => $lcode) {
                                         $uc = strtoupper(trim((string)$lcode));
-                                        if ($uc !== '' && $uc !== 'MBL') {
-                                            $emp_lv_total += (stripos($uc, '1/2') !== false) ? 0.5 : 1;
+                                        if ($uc === '') continue;
+                                        $w = (stripos($uc, '1/2') !== false) ? 0.5 : 1;
+                                        if ($uc === 'H') {
+                                            $emp_h += 1;
+                                        } elseif ($uc === 'CL' || $uc === '1/2-CL') {
+                                            $emp_cl += $w;
+                                            $emp_lv_total += $w;
+                                        } elseif ($uc === 'SL' || $uc === '1/2-SL') {
+                                            $emp_sl += $w;
+                                            $emp_lv_total += $w;
+                                        } elseif ($uc === 'EL' || $uc === '1/2-EL') {
+                                            $emp_el += $w;
+                                            $emp_lv_total += $w;
+                                        } elseif ($uc === 'L' || $uc === '1/2-L') {
+                                            $emp_lop += $w;
+                                            $emp_lv_total += $w;
+                                        } elseif ($uc !== 'MBL') {
+                                            $emp_lv_total += $w;
                                         }
                                     }
-                                    $emp_lv_disp = ($emp_lv_total == (int)$emp_lv_total) ? (int)$emp_lv_total : number_format($emp_lv_total, 1);
+                                    $fmtHalf = function($v) { return ($v == (int)$v) ? (int)$v : number_format($v, 1); };
+                                    $emp_work_days = max(0, count($dates_list) - $emp_h - $emp_lv_total);
+                                    $emp_lv_disp = $fmtHalf($emp_lv_total);
                                 ?>
                                 <td class="td-total-p sticky-col" data-sticky-idx="6"><?= number_format($m['total_p']) ?></td>
-                                <td class="text-center fw-bold sticky-col td-leave-count td-leave-cnt" data-sticky-idx="7"><?= $emp_lv_disp ?></td>
+                                <td class="text-center sticky-col" data-sticky-idx="7" style="<?= $team_cell_style ?>"><?= h($m['shift'] ?: '-') ?></td>
+                                <td class="td-meta-num sticky-col td-work-total" data-sticky-idx="8" data-base-days="<?= count($dates_list) ?>"><?= $fmtHalf($emp_work_days) ?></td>
+                                <td class="td-meta-num sticky-col td-cl-cnt" data-sticky-idx="9"><?= $fmtHalf($emp_cl) ?></td>
+                                <td class="td-meta-num sticky-col td-sl-cnt" data-sticky-idx="10"><?= $fmtHalf($emp_sl) ?></td>
+                                <td class="td-meta-num sticky-col td-el-cnt" data-sticky-idx="11"><?= $fmtHalf($emp_el) ?></td>
+                                <td class="td-meta-num sticky-col td-lop-cnt" data-sticky-idx="12"><?= $fmtHalf($emp_lop) ?></td>
+                                <td class="text-center fw-bold sticky-col td-leave-count td-leave-cnt" data-sticky-idx="13"><?= $emp_lv_disp ?></td>
                                 <?php foreach ($columns as $col): ?>
                                     <?php if ($col['type'] === 'day'):
                                         $dstr = $col['date'];
                                         $lv = $m['leaves'][$dstr] ?? null;
+                                        $lv_comm = trim((string)($m['leave_comments'][$dstr] ?? ''));
+                                        $comm_cls = ($lv_comm !== '') ? ' has-leave-comment' : '';
                                         $pts = $m['daily'][$dstr] ?? 0;
                                         if ($lv !== null && $pts == 0):
-                                            $lvClass = (strtoupper(trim((string)$lv)) === 'MBL') ? 'cell-leave-mbl' : ((stripos($lv, 'CL') !== false) ? 'cell-leave-cl' : (($lv === 'SL') ? 'cell-leave-sl' : 'cell-leave'));
+                                            $u_lv = strtoupper(trim((string)$lv));
+                                            $lvClass = ($u_lv === 'MBL') ? 'cell-leave-mbl'
+                                                : (($u_lv === 'H') ? 'cell-leave-h'
+                                                : ((strpos($u_lv, 'CL') !== false) ? 'cell-leave-cl'
+                                                : ((strpos($u_lv, 'SL') !== false) ? 'cell-leave-sl'
+                                                : ((strpos($u_lv, 'EL') !== false) ? 'cell-leave-el'
+                                                : 'cell-leave'))));
                                     ?>
-                                        <td class="prod-day-cell <?= $lvClass ?>" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" onclick="openDailyLeavePicker(this, event)"><?= h($lv) ?></td>
+                                        <td class="prod-day-cell <?= $lvClass ?><?= $comm_cls ?>" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" data-leave="<?= h($lv) ?>" data-comment="<?= h($lv_comm) ?>" onclick="openDailyLeavePicker(this, event)"><?= h($lv) ?></td>
                                     <?php elseif ($pts > 0): ?>
-                                        <td class="prod-day-cell cell-val" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" onclick="openDailyLeavePicker(this, event)"><?= number_format($pts) ?></td>
+                                        <td class="prod-day-cell cell-val<?= $comm_cls ?>" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="<?= (int)$pts ?>" data-leave="<?= h($lv ?? '') ?>" data-comment="<?= h($lv_comm) ?>" onclick="openDailyLeavePicker(this, event)"><?= number_format($pts) ?></td>
                                     <?php else: ?>
-                                        <td class="prod-day-cell cell-zero" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="0" onclick="openDailyLeavePicker(this, event)">0</td>
+                                        <td class="prod-day-cell cell-zero<?= $comm_cls ?>" data-user="<?= h($m['username']) ?>" data-date="<?= h($dstr) ?>" data-pts="0" data-leave="<?= h($lv ?? '') ?>" data-comment="<?= h($lv_comm) ?>" onclick="openDailyLeavePicker(this, event)">0</td>
                                     <?php endif; ?>
                                     <?php else:
                                         $wpts = $m['weekly'][$col['week_key']] ?? 0;
@@ -1699,27 +1770,87 @@ function exportProductionExcel() {
 }
 </script>
 <div id="dailyLeaveMenu">
-    <button type="button" class="btn btn-sm fw-bold" style="background:#ff0000;color:#fff;" onclick="applyDailyLeave('L')">L</button>
-    <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('CL')">CL</button>
-    <button type="button" class="btn btn-sm fw-bold" style="background:#fde68a;color:#92400e;" onclick="applyDailyLeave('SL')">SL</button>
-    <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('1/2-CL')">1/2-CL</button>
-    <button type="button" class="btn btn-sm fw-bold" style="background:#9333ea;color:#fff;" onclick="applyDailyLeave('MBL')">MBL</button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyDailyLeave('')">Clear</button>
+    <div class="dl-btn-grid">
+        <button type="button" class="btn btn-sm fw-bold" style="background:#ef4444;color:#fff;" onclick="applyDailyLeave('L')">L</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="applyDailyLeave('CL')">CL</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#fde68a;color:#92400e;" onclick="applyDailyLeave('SL')">SL</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#bae6fd;color:#0369a1;" onclick="applyDailyLeave('EL')">EL</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#bbf7d0;color:#166534;" onclick="promptHalfLeave('1/2-CL')">1/2-CL</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#fde68a;color:#92400e;" onclick="promptHalfLeave('1/2-SL')">1/2-SL</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#bae6fd;color:#0369a1;" onclick="promptHalfLeave('1/2-EL')">1/2-EL</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#ef4444;color:#fff;" onclick="promptHalfLeave('1/2-L')">1/2-L</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#e2e8f0;color:#334155;" onclick="applyDailyLeave('H')">H</button>
+        <button type="button" class="btn btn-sm fw-bold" style="background:#9333ea;color:#fff;" onclick="applyDailyLeave('MBL')">MBL</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyDailyLeave('')">Clear</button>
+    </div>
+    <div id="halfLeaveCommentBox" style="display:none; border-top:1px solid #e2e8f0; padding-top:6px;">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+            <small class="fw-bold text-dark" id="halfLeaveCommentLabel">Reason for Half-Day Leave</small>
+        </div>
+        <textarea id="halfLeaveCommentInput" class="form-control form-control-sm mb-1" rows="2" placeholder="Enter reason / half-day production note..."></textarea>
+        <div class="d-flex justify-content-end gap-1">
+            <button type="button" class="btn btn-xs btn-sm btn-outline-secondary" onclick="cancelHalfLeaveComment()">Cancel</button>
+            <button type="button" class="btn btn-xs btn-sm btn-primary" onclick="submitHalfLeaveWithComment()">Save</button>
+        </div>
+    </div>
 </div>
 <script>
 let activeLeaveCell = null;
+let pendingHalfLeaveCode = '';
 function openDailyLeavePicker(cell, ev) {
     ev.stopPropagation();
     activeLeaveCell = cell;
     const menu = document.getElementById('dailyLeaveMenu');
+    const cBox = document.getElementById('halfLeaveCommentBox');
+    const cInput = document.getElementById('halfLeaveCommentInput');
+    const existingLeave = (cell.getAttribute('data-leave') || '').trim();
+    const existingComment = (cell.getAttribute('data-comment') || '').trim();
+    if (existingLeave.toUpperCase().startsWith('1/2-')) {
+        pendingHalfLeaveCode = existingLeave;
+        document.getElementById('halfLeaveCommentLabel').textContent = 'Comment for ' + existingLeave;
+        cInput.value = existingComment;
+        cBox.style.display = 'block';
+    } else {
+        pendingHalfLeaveCode = '';
+        cInput.value = '';
+        cBox.style.display = 'none';
+    }
     const rect = cell.getBoundingClientRect();
     menu.style.display = 'flex';
-    const left = Math.min(window.innerWidth - 250, Math.max(8, rect.left));
-    const top = Math.min(window.innerHeight - 60, rect.bottom + 4);
+    const left = Math.min(window.innerWidth - 285, Math.max(8, rect.left));
+    const top = Math.min(window.innerHeight - 190, rect.bottom + 4);
     menu.style.left = left + 'px';
     menu.style.top = top + 'px';
 }
-function applyDailyLeave(code) {
+function promptHalfLeave(code) {
+    if (!activeLeaveCell) return;
+    pendingHalfLeaveCode = code;
+    const cBox = document.getElementById('halfLeaveCommentBox');
+    const cInput = document.getElementById('halfLeaveCommentInput');
+    document.getElementById('halfLeaveCommentLabel').textContent = 'Reason for ' + code;
+    cInput.value = (activeLeaveCell.getAttribute('data-comment') || '').trim();
+    cBox.style.display = 'block';
+    cInput.focus();
+}
+function cancelHalfLeaveComment() {
+    pendingHalfLeaveCode = '';
+    document.getElementById('halfLeaveCommentBox').style.display = 'none';
+}
+function submitHalfLeaveWithComment() {
+    if (!pendingHalfLeaveCode) return;
+    const cInput = document.getElementById('halfLeaveCommentInput');
+    const reason = (cInput.value || '').trim();
+    if (!reason) {
+        alert('Please enter a reason for ' + pendingHalfLeaveCode + '.');
+        cInput.focus();
+        return;
+    }
+    applyDailyLeave(pendingHalfLeaveCode, reason);
+}
+function fmtHalfVal(v) {
+    return (v % 1 === 0) ? String(v) : v.toFixed(1);
+}
+function applyDailyLeave(code, commentText = '') {
     const menu = document.getElementById('dailyLeaveMenu');
     menu.style.display = 'none';
     if (!activeLeaveCell) return;
@@ -1733,14 +1864,32 @@ function applyDailyLeave(code) {
     fd.append('username', uname);
     fd.append('leave_date', dt);
     fd.append('leave_code', code);
+    fd.append('leave_comment', commentText);
 
     fetch(window.location.href, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(d => {
-            if (!d.success) return;
-            cell.classList.remove('cell-leave', 'cell-leave-cl', 'cell-leave-sl', 'cell-leave-mbl', 'cell-val', 'cell-zero');
+            if (!d.success) {
+                if (d.message) alert(d.message);
+                return;
+            }
+            cell.setAttribute('data-leave', code);
+            cell.setAttribute('data-comment', commentText);
+            if (commentText) {
+                cell.classList.add('has-leave-comment');
+            } else {
+                cell.classList.remove('has-leave-comment');
+            }
+            cell.removeAttribute('title');
+            cell.classList.remove('cell-leave', 'cell-leave-cl', 'cell-leave-sl', 'cell-leave-el', 'cell-leave-h', 'cell-leave-mbl', 'cell-val', 'cell-zero');
+            const uc = code.toUpperCase();
             if (code !== '' && pts === 0) {
-                cell.classList.add(code === 'MBL' ? 'cell-leave-mbl' : (code.includes('CL') ? 'cell-leave-cl' : (code === 'SL' ? 'cell-leave-sl' : 'cell-leave')));
+                const cls = (uc === 'MBL') ? 'cell-leave-mbl'
+                    : ((uc === 'H') ? 'cell-leave-h'
+                    : (uc.includes('CL') ? 'cell-leave-cl'
+                    : (uc.includes('SL') ? 'cell-leave-sl'
+                    : (uc.includes('EL') ? 'cell-leave-el' : 'cell-leave'))));
+                cell.classList.add(cls);
                 cell.textContent = code;
             } else if (pts > 0) {
                 cell.classList.add('cell-val');
@@ -1751,17 +1900,28 @@ function applyDailyLeave(code) {
             }
             const tr = cell.closest('tr');
             if (tr) {
-                const lvCell = tr.querySelector('.td-leave-count');
-                if (lvCell) {
-                    let lvTot = 0;
-                    tr.querySelectorAll('.prod-day-cell').forEach(dc => {
-                        if (dc.classList.contains('cell-leave') || dc.classList.contains('cell-leave-cl') || dc.classList.contains('cell-leave-sl')) {
-                            const txt = (dc.textContent || '').trim().toUpperCase();
-                            lvTot += txt.includes('1/2') ? 0.5 : 1;
-                        }
-                    });
-                    lvCell.textContent = (lvTot % 1 === 0) ? String(lvTot) : lvTot.toFixed(1);
+                let lvTot = 0, clTot = 0, slTot = 0, elTot = 0, lopTot = 0, hTot = 0;
+                tr.querySelectorAll('.prod-day-cell').forEach(dc => {
+                    const dl = (dc.getAttribute('data-leave') || '').trim().toUpperCase();
+                    if (!dl) return;
+                    const w = dl.includes('1/2') ? 0.5 : 1;
+                    if (dl === 'H') { hTot += 1; }
+                    else if (dl === 'CL' || dl === '1/2-CL') { clTot += w; lvTot += w; }
+                    else if (dl === 'SL' || dl === '1/2-SL') { slTot += w; lvTot += w; }
+                    else if (dl === 'EL' || dl === '1/2-EL') { elTot += w; lvTot += w; }
+                    else if (dl === 'L' || dl === '1/2-L') { lopTot += w; lvTot += w; }
+                    else if (dl !== 'MBL') { lvTot += w; }
+                });
+                const wtCell = tr.querySelector('.td-work-total');
+                if (wtCell) {
+                    const baseDays = parseInt(wtCell.getAttribute('data-base-days') || '0', 10);
+                    wtCell.textContent = fmtHalfVal(Math.max(0, baseDays - hTot - lvTot));
                 }
+                const clCell = tr.querySelector('.td-cl-cnt'); if (clCell) clCell.textContent = fmtHalfVal(clTot);
+                const slCell = tr.querySelector('.td-sl-cnt'); if (slCell) slCell.textContent = fmtHalfVal(slTot);
+                const elCell = tr.querySelector('.td-el-cnt'); if (elCell) elCell.textContent = fmtHalfVal(elTot);
+                const lopCell = tr.querySelector('.td-lop-cnt'); if (lopCell) lopCell.textContent = fmtHalfVal(lopTot);
+                const lvCell = tr.querySelector('.td-leave-count'); if (lvCell) lvCell.textContent = fmtHalfVal(lvTot);
             }
         });
 }
@@ -1771,6 +1931,31 @@ document.addEventListener('click', function(e) {
         menu.style.display = 'none';
     }
 });
+</script>
+<div id="excelCommentPopup"></div>
+<script>
+(function() {
+    const popup = document.getElementById('excelCommentPopup');
+    document.addEventListener('mouseover', function(e) {
+        const el = e.target.closest('.prod-day-cell.has-leave-comment');
+        if (!el) return;
+        const c = (el.getAttribute('data-comment') || '').trim();
+        if (!c) return;
+        popup.textContent = c;
+        popup.style.display = 'block';
+    });
+    document.addEventListener('mousemove', function(e) {
+        if (popup.style.display === 'block') {
+            popup.style.left = Math.min(window.innerWidth - popup.offsetWidth - 10, e.clientX + 12) + 'px';
+            popup.style.top = Math.max(8, e.clientY - popup.offsetHeight - 8) + 'px';
+        }
+    });
+    document.addEventListener('mouseout', function(e) {
+        if (e.target.closest('.prod-day-cell.has-leave-comment')) {
+            popup.style.display = 'none';
+        }
+    });
+})();
 </script>
 </body>
 </html>

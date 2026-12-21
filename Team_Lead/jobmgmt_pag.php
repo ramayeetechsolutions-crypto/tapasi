@@ -325,7 +325,7 @@ $sql = "SELECT
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal_issue, j.article,
     jm.job_name AS process, j.dispatch_date, j.file_path as jfile_path, j.assigned_to, j.due_date,
     
-    pag.status AS pag_status, pag.pag_status_col, pag.word_status,
+    pag.id AS pag_id, pag.status AS pag_status, pag.pag_status_col, pag.word_status,
     pag.created_at, pag.pag_date, pag.done_by AS pag_done_by,
     pag.eq, pag.pages, pag.images, pag.remarks, pag.tables_count,
     pag.table_status, pag.assigned_to_table,
@@ -333,6 +333,8 @@ $sql = "SELECT
     pag.ts_fqa_status, pag.assigned_to_ts_fqa,
     pag.assigned_to_img, pag.assigned_to_pag,
     pag.img_start_time, pag.img_end_time, pag.pag_start_time, pag.pag_end_time,
+    pag.table_start_time, pag.table_end_time, pag.table_fqa_start_time, pag.table_fqa_end_time,
+    pag.template_start_time, pag.template_end_time, pag.ts_fqa_start_time, pag.ts_fqa_end_time,
     pag.path, pag.priority,
     j.assigned_pag,
     
@@ -370,6 +372,9 @@ if (!$stmt) die("Prepare failed: ".$mysqli->error);
 if ($params) $stmt->bind_param($types, ...$params);
 $stmt->execute();
 $results = $stmt->get_result();
+
+require_once __DIR__ . '/../stage_pause_helper.php';
+$pag_pauses_report = loadStagePausesReport($mysqli, 'pag');
 
 // Get unique clients for search dropdown
 $clients_query = "SELECT DISTINCT client_name, team_client_name FROM client_master ORDER BY client_name ASC";
@@ -872,6 +877,9 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         <h2 class="mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important; margin: 0 !important;">
             <i class="fas fa-file-alt me-2" style="color: #ffffff !important;"></i>TS Report
         </h2>
+        <button type="button" class="btn btn-success btn-sm fw-semibold" onclick="exportTableToExcel('jobTable', 'TS_Report')">
+            <i class="fas fa-file-excel me-1"></i> Export Excel
+        </button>
     </div>
 
     <!-- Dashboard Cards -->
@@ -1041,6 +1049,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>TS</th>
                             <th class="time-col">TS Start</th>
                             <th class="time-col">TS End</th>
+                            <th class="time-col" style="min-width: 78px !important;">Total Hrs</th>
                             <th>Path</th>
                             <th>Priority</th>
                             <th class="num-col">H</th>
@@ -1181,6 +1190,14 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             </td>
                             <td><?= $ts_start ?></td>
                             <td><?= $ts_end ?></td>
+                            <?= renderTotalHrsCell($pag_pauses_report, (int)($row['pag_id'] ?? 0), [
+                                'table'     => ['Table',     $row['table_start_time'] ?? '',     $row['table_end_time'] ?? ''],
+                                'table_fqa' => ['Table FQA', $row['table_fqa_start_time'] ?? '', $row['table_fqa_end_time'] ?? ''],
+                                'word'      => ['Word',      $row['img_start_time'] ?? '',       $row['img_end_time'] ?? ''],
+                                'template'  => ['Template',  $row['template_start_time'] ?? '',  $row['template_end_time'] ?? ''],
+                                'pag'       => ['TS',        $row['pag_start_time'] ?? '',       $row['pag_end_time'] ?? ''],
+                                'ts_fqa'    => ['TS FQA',    $row['ts_fqa_start_time'] ?? '',    $row['ts_fqa_end_time'] ?? ''],
+                            ]) ?>
                             
                             <!-- Path & Priority -->
                             <td>
@@ -1274,10 +1291,27 @@ function updateHDays(el) {
 
 function exportTableToExcel(tableID, filename=''){
   var table = document.getElementById(tableID);
-  var html = table.outerHTML.replace(/ /g, '%20');
+  if (!table) return;
+  var esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+  var tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;font-family:Calibri,Arial,sans-serif;font-size:11pt;vertical-align:middle;';
+  var html = '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table style="border-collapse:collapse;">';
+  Array.from(table.rows).forEach(function(row, rIdx) {
+    if (row.style.display === 'none') return;
+    html += '<tr>';
+    Array.from(row.cells).forEach(function(cell) {
+      var isHeader = (cell.tagName === 'TH' || rIdx === 0);
+      var inp = cell.querySelector('input, select');
+      var txt = inp ? (inp.value || '') : (cell.innerText || cell.textContent || '').replace(/\s+/g, ' ').trim();
+      var bg = isHeader ? 'background:#0f4c81;color:#ffffff;font-weight:bold;text-align:center;' : 'background:#ffffff;color:#000000;';
+      html += '<td style="' + tdStyle + bg + '">' + esc(txt) + '</td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table></body></html>';
+  var blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
   var downloadLink = document.createElement("a");
-  filename = filename ? filename + '.xls' : 'export.xls';
-  downloadLink.href = 'data:application/vnd.ms-excel,' + html;
+  filename = filename ? filename + '_' + new Date().toISOString().slice(0,10) + '.xls' : 'export.xls';
+  downloadLink.href = URL.createObjectURL(blob);
   downloadLink.download = filename;
   document.body.appendChild(downloadLink);
   downloadLink.click();

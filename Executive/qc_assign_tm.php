@@ -9,6 +9,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require 'db.php';
+require_once __DIR__ . '/../stage_pause_helper.php';
 
 // --- AUTO FIX DB SCHEMA (For missing time columns) ---
 $check_columns = [
@@ -59,6 +60,14 @@ if ($res_ts_filter) {
     }
 }
 
+if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
+    header('Content-Type: application/json');
+    $qc_id = (int)($_POST['qc_id'] ?? 0);
+    $stage = trim((string)($_POST['stage'] ?? ''));
+    echo json_encode(handleStagePauseAjax($mysqli, 'qc', $qc_id, $stage, ['qc', 'qc_fqa']));
+    exit;
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
@@ -67,6 +76,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $new_status = trim($_POST['status']);
 
     if ($type === 'qc_fqa') {
+        if (in_array($new_status, ['Completed', 'FQA completed', 'FQA Completed']) && isStagePaused($mysqli, 'qc', $qc_id, 'qc_fqa')) {
+            echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+            exit;
+        }
         if (in_array($new_status, ['Completed', 'FQA completed', 'FQA Completed'])) {
             $stmt = $mysqli->prepare("UPDATE qc SET qc_fqa_status = ?, qc_fqa_start_time = COALESCE(NULLIF(qc_fqa_start_time, '00:00:00'), CURTIME()), qc_fqa_end_time = CURTIME(), last_updated = NOW() WHERE id = ?");
         } elseif (in_array($new_status, ['In Progress', 'FQA in progress', 'FQA In Progress'])) {
@@ -76,6 +89,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         }
         $stmt->bind_param("si", $new_status, $qc_id);
         if ($stmt->execute()) {
+            $lc_fqa = in_array($new_status, ['Completed', 'FQA completed', 'FQA Completed']) ? 'Completed' : (in_array($new_status, ['In Progress', 'FQA in progress', 'FQA In Progress']) ? 'In Progress' : 'Need to Assign');
+            syncStagePauseLifecycle($mysqli, 'qc', $qc_id, 'qc_fqa', $lc_fqa);
             echo json_encode(['success' => true, 'status' => $new_status]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -85,6 +100,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
 
     // Auto-record Start/End times on status change (manual timing boxes removed)
     if ($new_status === 'Completed') {
+        if (isStagePaused($mysqli, 'qc', $qc_id, 'qc')) {
+            echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+            exit;
+        }
         $update_query = "UPDATE qc SET status = ?, qc_date = NOW(), qc_start_time = COALESCE(NULLIF(qc_start_time, '00:00:00'), CURTIME()), qc_end_time = CURTIME(), last_updated = NOW() WHERE id = ?";
     } elseif ($new_status === 'In Progress') {
         $update_query = "UPDATE qc SET status = ?, qc_start_time = COALESCE(NULLIF(qc_start_time, '00:00:00'), CURTIME()), qc_end_time = NULL, last_updated = NOW() WHERE id = ?";
@@ -95,6 +114,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
         $stmt->bind_param("si", $new_status, $qc_id);
     
     if ($stmt->execute()) {
+        $lc_qc = ($new_status === 'Completed') ? 'Completed' : (($new_status === 'In Progress') ? 'In Progress' : 'Need to Assign');
+        syncStagePauseLifecycle($mysqli, 'qc', $qc_id, 'qc', $lc_qc);
         // Do not automatically sync to qc_crx on Completed - only sync when Move button is clicked
         echo json_encode(['success' => true, 'status' => $new_status]);
     } else {
@@ -1083,6 +1104,11 @@ renderUqAssignAssets();
                                         $qc_state_cls = getUqAssignCellStateClass($assigned_qc, $qc_curr_status);
                                     ?>
                                     <td class="assignment-cell uq-assign-cell <?= $qc_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_qc, $qc_curr_status) ?>" data-stage="qc" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                        <?php
+                                            if (!isset($qc_pause_map)) {
+                                                $qc_pause_map = loadStagePauseMap($mysqli, 'qc');
+                                            }
+                                        ?>
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $assigned_qc,
                                             'status'           => $qc_curr_status,
@@ -1096,6 +1122,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select QC TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($qc_pause_map[(int)$row['id']]['qc']),
+                                            'pause_onclick'    => 'uqQcTogglePause(this, ' . $row['id'] . ", 'qc')",
                                         ]) ?>
                                     </td>
 
@@ -1122,6 +1151,9 @@ renderUqAssignAssets();
                                             'placeholder'      => 'Select QC_FQA TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($qc_pause_map[(int)$row['id']]['qc_fqa']),
+                                            'pause_onclick'    => 'uqQcTogglePause(this, ' . $row['id'] . ", 'qc_fqa')",
                                         ]) ?>
                                     </td>
                                     
@@ -1285,9 +1317,53 @@ renderUqAssignAssets();
         });
         window.addEventListener('beforeunload', saveScrollPositions);
 
+        function uqQcTogglePause(btn, qcId, stage) {
+            if (!btn) return;
+            btn.disabled = true;
+            fetch('qc_assign_tm.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=toggle_pause&qc_id=' + qcId + '&stage=' + encodeURIComponent(stage)
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    const cell = btn.closest('td.uq-assign-cell');
+                    const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        doneChk.closest('label').title = isPaused
+                            ? 'Paused - Resume first before marking Completed'
+                            : 'Completed';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Failed to toggle pause.');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                showNotification('danger', 'Network error toggling pause.');
+            });
+        }
+
         function uqQcToggleStatus(chk, qcId, type, targetStatus) {
             const cell = chk.closest('td.uq-assign-cell');
             const prevState = uqGetCellPrevState(cell);
+            const pauseBtn = cell ? cell.querySelector('.uq-btn-pause') : null;
+            if (chk.checked && targetStatus !== 'In Progress' && targetStatus !== 'FQA in progress' && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStatus = targetStatus;
             let uiState = 'Assigned';
 
@@ -1333,6 +1409,17 @@ renderUqAssignAssets();
                         const memberId = sel ? (sel.getAttribute('data-assigned') || sel.value || '').trim() : '';
                         const isTlOrSubtl = <?= $is_tl_or_subtl ? 'true' : 'false' ?>;
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
+                    } else if (pauseBtn) {
+                        const isIp = (uiState === 'In Progress');
+                        pauseBtn.disabled = !isIp;
+                        if (!isIp) {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
                     }
                 } else {
                     uqSyncCheckboxesFromState(cell, prevState);
@@ -1476,7 +1563,9 @@ renderUqAssignAssets();
                             isTlOrSubtl,
                             nextSt,
                             `uqQcToggleStatus(this, ${qcId}, '${type}', '${ipVal}')`,
-                            `uqQcToggleStatus(this, ${qcId}, '${type}', '${doneVal}')`
+                            `uqQcToggleStatus(this, ${qcId}, '${type}', '${doneVal}')`,
+                            true,
+                            `uqQcTogglePause(this, ${qcId}, '${type}')`
                         );
                     }
                 } else {
