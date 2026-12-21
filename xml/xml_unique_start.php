@@ -16,7 +16,18 @@ if ($_rec_col && ($_rec_row = $_rec_col->fetch_assoc()) && strtolower($_rec_row[
     $mysqli->query("ALTER TABLE unique_xml_jobs MODIFY COLUMN `rec_date` DATETIME NULL");
 }
 
-foreach (['path' => 'TEXT NULL', 'image_path' => 'TEXT NULL'] as $_col => $_def) {
+foreach ([
+    'path' => 'TEXT NULL',
+    'image_path' => 'TEXT NULL',
+    'table_medium_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'table_complex_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'table_qc_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'xml_medium_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'xml_complex_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'xml_qc_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'doaj_pubmed_biblat_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+    'html_qc_user' => 'VARCHAR(255) NULL DEFAULT NULL',
+] as $_col => $_def) {
     $_chk = $mysqli->query("SHOW COLUMNS FROM unique_xml_jobs LIKE '$_col'");
     if ($_chk && $_chk->num_rows === 0) {
         $mysqli->query("ALTER TABLE unique_xml_jobs ADD COLUMN `$_col` $_def");
@@ -102,6 +113,20 @@ function getUserColorClass($val) {
     if (empty($tokens)) {
         return 'bg-primary text-white fw-bold';
     }
+    $any_started = false;
+    foreach ($tokens as $tok) {
+        if (strpos($tok, '/') !== false) {
+            $any_started = true;
+        }
+    }
+    if (!$any_started) {
+        foreach ($tokens as $tok) {
+            $low = strtolower($tok);
+            if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
+                return 'bg-cell-preassigned';
+            }
+        }
+    }
     foreach ($tokens as $tok) {
         $low = strtolower($tok);
         if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
@@ -126,8 +151,13 @@ function renderUserVal($val) {
     }
     
     $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== ''));
+    $any_started = false;
     $mapped = [];
     foreach ($tokens as $tok) {
+        $low = strtolower($tok);
+        if (strpos($tok, '/') !== false || strpos($tok, '✓') !== false || strpos($low, 'done') !== false || strpos($low, 'completed') !== false) {
+            $any_started = true;
+        }
         $parts = preg_split('/[\/\s]+/', $tok);
         $possible_username = $parts[0] ?? '';
         if (!empty($possible_username) && isset($emp_lookup[$possible_username])) {
@@ -137,6 +167,9 @@ function renderUserVal($val) {
         $mapped[] = h($tok);
     }
 
+    if (!$any_started && !empty($mapped)) {
+        return 'Assigned to ' . implode(', ', $mapped);
+    }
     return implode(' / ', $mapped);
 }
 
@@ -178,21 +211,29 @@ function getJobTaskStatusList($row) {
     };
 
     return [
-        'valImg'     => $resolve_task($img_na, $row['Image_user'] ?? ''),
-        'valTbl'     => $resolve_task(false, $row['Table_user'] ?? ''),
-        'valWp'      => $resolve_task(false, $row['WPContent_user'] ?? ''),
-        'valNlm'     => $resolve_task($nlm_na, $row['nlm_user'] ?? ''),
-        'valJats'    => $resolve_task($jats_na, $row['jats_user'] ?? ''),
-        'valClockss' => $resolve_task($clockss_na, $row['clockss_user'] ?? ''),
-        'valHtml'    => $resolve_task($html_na, $row['HTML_user'] ?? ''),
-        'valNhtml'   => $resolve_task($nhtml_na, $row['new_html_user'] ?? ''),
-        'valDhtml'   => $resolve_task($dhtml_na, $row['direct_html_user'] ?? ''),
-        'valScielo'  => $resolve_task($scielo_na, $row['Scielo_user'] ?? ''),
-        'valEbsco'   => $resolve_task($ebsco_na, $row['ebsco_user'] ?? ''),
-        'valPubmed'  => $resolve_task($pubmed_na, $row['pubmed_user'] ?? ''),
-        'valBiblat'  => $resolve_task($biblat_na, $row['biblat_user'] ?? ''),
-        'valDoaj'    => $resolve_task($doaj_na, $row['doaj_user'] ?? ''),
-        'valQc'      => $resolve_task(false, $row['QC_user'] ?? '')
+        'valImg'        => $resolve_task($img_na, $row['Image_user'] ?? ''),
+        'valTbl'        => $resolve_task(false, $row['Table_user'] ?? ''),
+        'valTblMed'     => $resolve_task(false, $row['table_medium_user'] ?? ''),
+        'valTblComp'    => $resolve_task(false, $row['table_complex_user'] ?? ''),
+        'valTblQc'      => $resolve_task(false, $row['table_qc_user'] ?? ''),
+        'valWp'         => $resolve_task(false, $row['WPContent_user'] ?? ''),
+        'valNlm'        => $resolve_task($nlm_na, $row['nlm_user'] ?? ''),
+        'valJats'       => $resolve_task($jats_na, $row['jats_user'] ?? ''),
+        'valClockss'    => $resolve_task($clockss_na, $row['clockss_user'] ?? ''),
+        'valHtml'       => $resolve_task($html_na, $row['HTML_user'] ?? ''),
+        'valNhtml'      => $resolve_task($nhtml_na, $row['new_html_user'] ?? ''),
+        'valDhtml'      => $resolve_task($dhtml_na, $row['direct_html_user'] ?? ''),
+        'valHtmlQc'     => $resolve_task(false, $row['html_qc_user'] ?? ''),
+        'valScielo'     => $resolve_task($scielo_na, $row['Scielo_user'] ?? ''),
+        'valEbsco'      => $resolve_task($ebsco_na, $row['ebsco_user'] ?? ''),
+        'valXmlMed'     => $resolve_task(false, $row['xml_medium_user'] ?? ''),
+        'valXmlComp'    => $resolve_task(false, $row['xml_complex_user'] ?? ''),
+        'valXmlQc'      => $resolve_task(false, $row['xml_qc_user'] ?? ''),
+        'valPubmed'     => $resolve_task($pubmed_na, $row['pubmed_user'] ?? ''),
+        'valBiblat'     => $resolve_task($biblat_na, $row['biblat_user'] ?? ''),
+        'valDoaj'       => $resolve_task($doaj_na, $row['doaj_user'] ?? ''),
+        'valDoajPubBib' => $resolve_task(false, $row['doaj_pubmed_biblat_user'] ?? ''),
+        'valQc'         => $resolve_task(false, $row['QC_user'] ?? '')
     ];
 }
 
@@ -245,8 +286,8 @@ function isJobFullyCompleted($taskValues) {
         return false;
     }
     
-    // 2. Optional Tasks (Image, Table, WPContent): If assigned to someone, all assigned TMs must be completed with ✓
-    foreach (['valImg', 'valTbl', 'valWp'] as $k) {
+    // 2. Optional Tasks (Image, Table Medium/Complex/QC, WPContent, XML Medium/Complex/QC, DOAJ/PubMed/Biblat, HTML QC): If assigned to someone, all assigned TMs must be completed with ✓
+    foreach (['valImg', 'valTblMed', 'valTblComp', 'valTblQc', 'valWp', 'valXmlMed', 'valXmlComp', 'valXmlQc', 'valDoajPubBib', 'valHtmlQc'] as $k) {
         $v = trim((string)($taskValues[$k] ?? ''));
         if ($v === 'N/A' || $v === 'NA' || $v === '-' || $v === '') {
             continue; // Not assigned for this job
@@ -776,21 +817,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             return trim((string)$raw);
         };
         
-        $img_u     = $resolveAssignInput('image_user', 'Image_user');
-        $tbl_u     = $resolveAssignInput('table_user', 'Table_user');
-        $wp_u      = $resolveAssignInput('wp_user', 'WPContent_user');
-        $nlm_u     = $resolveAssignInput('nlm_user', 'nlm_user');
-        $jats_u    = $resolveAssignInput('jats_user', 'jats_user');
-        $clockss_u = $resolveAssignInput('clockss_user', 'clockss_user');
-        $html_u    = $resolveAssignInput('html_user', 'HTML_user');
-        $nhtml_u   = $resolveAssignInput('new_html_user', 'new_html_user');
-        $dhtml_u   = $resolveAssignInput('direct_html_user', 'direct_html_user');
-        $scielo_u  = $resolveAssignInput('scielo_user', 'Scielo_user');
-        $ebsco_u   = $resolveAssignInput('ebsco_user', 'ebsco_user');
-        $pubmed_u  = $resolveAssignInput('pubmed_user', 'pubmed_user');
-        $biblat_u  = $resolveAssignInput('biblat_user', 'biblat_user');
-        $doaj_u    = $resolveAssignInput('doaj_user', 'doaj_user');
-        $qc_u      = $resolveAssignInput('qc_user', 'QC_user');
+        $img_u          = $resolveAssignInput('image_user', 'Image_user');
+        $tbl_med_u      = $resolveAssignInput('table_medium_user', 'table_medium_user');
+        $tbl_comp_u     = $resolveAssignInput('table_complex_user', 'table_complex_user');
+        $tbl_qc_u       = $resolveAssignInput('table_qc_user', 'table_qc_user');
+        $wp_u           = $resolveAssignInput('wp_user', 'WPContent_user');
+        $nlm_u          = $resolveAssignInput('nlm_user', 'nlm_user');
+        $jats_u         = $resolveAssignInput('jats_user', 'jats_user');
+        $clockss_u      = $resolveAssignInput('clockss_user', 'clockss_user');
+        $html_u         = $resolveAssignInput('html_user', 'HTML_user');
+        $nhtml_u        = $resolveAssignInput('new_html_user', 'new_html_user');
+        $dhtml_u        = $resolveAssignInput('direct_html_user', 'direct_html_user');
+        $html_qc_u      = $resolveAssignInput('html_qc_user', 'html_qc_user');
+        $scielo_u       = $resolveAssignInput('scielo_user', 'Scielo_user');
+        $ebsco_u        = $resolveAssignInput('ebsco_user', 'ebsco_user');
+        $xml_med_u      = $resolveAssignInput('xml_medium_user', 'xml_medium_user');
+        $xml_comp_u     = $resolveAssignInput('xml_complex_user', 'xml_complex_user');
+        $xml_qc_u       = $resolveAssignInput('xml_qc_user', 'xml_qc_user');
+        $pubmed_u       = $resolveAssignInput('pubmed_user', 'pubmed_user');
+        $biblat_u       = $resolveAssignInput('biblat_user', 'biblat_user');
+        $doaj_u         = $resolveAssignInput('doaj_user', 'doaj_user');
+        $doaj_pub_bib_u = $resolveAssignInput('doaj_pubmed_biblat_user', 'doaj_pubmed_biblat_user');
+        $qc_u           = $resolveAssignInput('qc_user', 'QC_user');
 
         if ($job_id > 0) {
             // Check if QC or all assignments are completed
@@ -808,16 +856,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $auto_dispatch = $all_done ? date('Y-m-d H:i:s') : null;
 
             $upd_sql = "UPDATE unique_xml_jobs SET 
-                        Image_user=?, Table_user=?, WPContent_user=?, 
-                        nlm_user=?, jats_user=?, clockss_user=?, HTML_user=?, new_html_user=?, direct_html_user=?,
-                        Scielo_user=?, ebsco_user=?, pubmed_user=?, biblat_user=?, doaj_user=?, QC_user=?,
+                        Image_user=?, table_medium_user=?, table_complex_user=?, table_qc_user=?, WPContent_user=?, 
+                        nlm_user=?, jats_user=?, clockss_user=?, HTML_user=?, new_html_user=?, direct_html_user=?, html_qc_user=?,
+                        Scielo_user=?, ebsco_user=?, xml_medium_user=?, xml_complex_user=?, xml_qc_user=?,
+                        pubmed_user=?, biblat_user=?, doaj_user=?, doaj_pubmed_biblat_user=?, QC_user=?,
                         job_status=?,
                         despatched_date = IF(? IS NOT NULL, ?, despatched_date),
                         updated_at=NOW(), updated_by=? 
                         WHERE job_id=?";
             $upd_stmt = $mysqli->prepare($upd_sql);
             if ($upd_stmt) {
-                $upd_stmt->bind_param("sssssssssssssssssssi", $img_u, $tbl_u, $wp_u, $nlm_u, $jats_u, $clockss_u, $html_u, $nhtml_u, $dhtml_u, $scielo_u, $ebsco_u, $pubmed_u, $biblat_u, $doaj_u, $qc_u, $new_status, $auto_dispatch, $auto_dispatch, $current_user, $job_id);
+                $upd_stmt->bind_param("ssssssssssssssssssssssssssi", $img_u, $tbl_med_u, $tbl_comp_u, $tbl_qc_u, $wp_u, $nlm_u, $jats_u, $clockss_u, $html_u, $nhtml_u, $dhtml_u, $html_qc_u, $scielo_u, $ebsco_u, $xml_med_u, $xml_comp_u, $xml_qc_u, $pubmed_u, $biblat_u, $doaj_u, $doaj_pub_bib_u, $qc_u, $new_status, $auto_dispatch, $auto_dispatch, $current_user, $job_id);
                 $upd_stmt->execute();
                 $upd_stmt->close();
 
@@ -999,8 +1048,15 @@ if (!empty($filter_job_statuses)) {
         (cjt.biblat_user IS NULL OR cjt.biblat_user = '' OR cjt.biblat_user = '-' OR cjt.biblat_user = 'N/A' OR cjt.biblat_user = 'NA') AND
         (cjt.doaj_user IS NULL OR cjt.doaj_user = '' OR cjt.doaj_user = '-' OR cjt.doaj_user = 'N/A' OR cjt.doaj_user = 'NA') AND
         (cjt.Image_user IS NULL OR cjt.Image_user = '' OR cjt.Image_user = '-' OR cjt.Image_user = 'N/A' OR cjt.Image_user = 'NA') AND
-        (cjt.Table_user IS NULL OR cjt.Table_user = '' OR cjt.Table_user = '-' OR cjt.Table_user = 'N/A' OR cjt.Table_user = 'NA') AND
+        (cjt.table_medium_user IS NULL OR cjt.table_medium_user = '' OR cjt.table_medium_user = '-' OR cjt.table_medium_user = 'N/A' OR cjt.table_medium_user = 'NA') AND
+        (cjt.table_complex_user IS NULL OR cjt.table_complex_user = '' OR cjt.table_complex_user = '-' OR cjt.table_complex_user = 'N/A' OR cjt.table_complex_user = 'NA') AND
+        (cjt.table_qc_user IS NULL OR cjt.table_qc_user = '' OR cjt.table_qc_user = '-' OR cjt.table_qc_user = 'N/A' OR cjt.table_qc_user = 'NA') AND
         (cjt.WPContent_user IS NULL OR cjt.WPContent_user = '' OR cjt.WPContent_user = '-' OR cjt.WPContent_user = 'N/A' OR cjt.WPContent_user = 'NA') AND
+        (cjt.xml_medium_user IS NULL OR cjt.xml_medium_user = '' OR cjt.xml_medium_user = '-' OR cjt.xml_medium_user = 'N/A' OR cjt.xml_medium_user = 'NA') AND
+        (cjt.xml_complex_user IS NULL OR cjt.xml_complex_user = '' OR cjt.xml_complex_user = '-' OR cjt.xml_complex_user = 'N/A' OR cjt.xml_complex_user = 'NA') AND
+        (cjt.xml_qc_user IS NULL OR cjt.xml_qc_user = '' OR cjt.xml_qc_user = '-' OR cjt.xml_qc_user = 'N/A' OR cjt.xml_qc_user = 'NA') AND
+        (cjt.doaj_pubmed_biblat_user IS NULL OR cjt.doaj_pubmed_biblat_user = '' OR cjt.doaj_pubmed_biblat_user = '-' OR cjt.doaj_pubmed_biblat_user = 'N/A' OR cjt.doaj_pubmed_biblat_user = 'NA') AND
+        (cjt.html_qc_user IS NULL OR cjt.html_qc_user = '' OR cjt.html_qc_user = '-' OR cjt.html_qc_user = 'N/A' OR cjt.html_qc_user = 'NA') AND
         (cjt.QC_user IS NULL OR cjt.QC_user = '' OR cjt.QC_user = '-' OR cjt.QC_user = 'N/A' OR cjt.QC_user = 'NA')
     )";
 
@@ -1066,10 +1122,10 @@ $sql = "SELECT
     cjt.nlm, cjt.jats, cjt.clockss, cjt.scielo, cjt.ebsco, cjt.pubmed, cjt.biblat, cjt.doaj,
     cjt.html, cjt.new_html, cjt.direct_html, cjt.html_status,
     cjt.tat_to_client, cjt.missed_tat, cjt.instruction_to_image, cjt.image_path, cjt.remarks, cjt.job_status, cjt.despatched_date,
-    cjt.Image_user, cjt.Table_user, cjt.WPContent_user, 
+    cjt.Image_user, cjt.Table_user, cjt.table_medium_user, cjt.table_complex_user, cjt.table_qc_user, cjt.WPContent_user, 
     cjt.nlm_user, cjt.jats_user, cjt.clockss_user, 
-    cjt.Scielo_user, cjt.ebsco_user, cjt.pubmed_user, cjt.biblat_user, cjt.doaj_user, 
-    cjt.HTML_user, cjt.new_html_user, cjt.direct_html_user, cjt.QC_user,
+    cjt.Scielo_user, cjt.ebsco_user, cjt.xml_medium_user, cjt.xml_complex_user, cjt.xml_qc_user, cjt.pubmed_user, cjt.biblat_user, cjt.doaj_user, cjt.doaj_pubmed_biblat_user, 
+    cjt.HTML_user, cjt.new_html_user, cjt.direct_html_user, cjt.html_qc_user, cjt.QC_user,
     cjt.`final Remarks` as final_remarks, cjt.Billed, cjt.status as tracking_status
 FROM jobs j
 JOIN client_master c ON j.client_id = c.client_id
@@ -1352,18 +1408,18 @@ if ($results && $results->num_rows > 0) {
         }
 
         /* 5. Zebra Striping Logic (matching xml/xml.php) - Exclude status colored cells */
-        #trackingTable tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
-        #reworkTable tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned) {
+        #trackingTable tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-preassigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr:nth-child(even) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-preassigned):not(.bg-cell-unassigned) {
             background-color: #f2f4f6 !important;
         }
-        #trackingTable tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
-        #reworkTable tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned) {
+        #trackingTable tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-preassigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr:nth-child(odd) td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-preassigned):not(.bg-cell-unassigned) {
             background-color: #ffffff !important;
         }
 
         /* 6. FULL ROW HOVER EFFECT - Zoom text only on hover, brighten, no shadow */
-        #trackingTable tbody tr:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned),
-        #reworkTable tbody tr:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-unassigned) {
+        #trackingTable tbody tr:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-preassigned):not(.bg-cell-unassigned),
+        #reworkTable tbody tr:hover td:not(.bg-primary):not(.bg-cell-completed):not(.bg-cell-assigned):not(.bg-cell-preassigned):not(.bg-cell-unassigned) {
             background-color: #e9ecef !important;
         }
         #trackingTable tbody tr:hover td,
@@ -1516,6 +1572,12 @@ if ($results && $results->num_rows > 0) {
         #reworkTable tbody td.bg-cell-assigned,
         #reworkTable tbody tr td.bg-cell-assigned,
         .bg-cell-assigned { background-color: #fd7e14 !important; color: #ffffff !important; font-weight: bold !important; }
+
+        #trackingTable tbody td.bg-cell-preassigned,
+        #trackingTable tbody tr td.bg-cell-preassigned,
+        #reworkTable tbody td.bg-cell-preassigned,
+        #reworkTable tbody tr td.bg-cell-preassigned,
+        .bg-cell-preassigned { background-color: #d63384 !important; color: #ffffff !important; font-weight: bold !important; }
         
         #trackingTable tbody td.bg-cell-unassigned,
         #trackingTable tbody tr td.bg-cell-unassigned,
@@ -1530,6 +1592,8 @@ if ($results && $results->num_rows > 0) {
         #reworkTable tbody tr:hover td.bg-cell-completed { background-color: #20a768 !important; color: #ffffff !important; box-shadow: none !important; }
         #trackingTable tbody tr:hover td.bg-cell-assigned,
         #reworkTable tbody tr:hover td.bg-cell-assigned { background-color: #ff8f33 !important; color: #ffffff !important; box-shadow: none !important; }
+        #trackingTable tbody tr:hover td.bg-cell-preassigned,
+        #reworkTable tbody tr:hover td.bg-cell-preassigned { background-color: #e04c96 !important; color: #ffffff !important; box-shadow: none !important; }
         #trackingTable tbody tr:hover td.bg-cell-unassigned,
         #reworkTable tbody tr:hover td.bg-cell-unassigned { background-color: #ffd233 !important; color: #000000 !important; box-shadow: none !important; }
         
@@ -1890,19 +1954,26 @@ if ($results && $results->num_rows > 0) {
                                 <th>Image Path</th>
 
                                 <th>Image</th>
-                                <th>Table</th>
+                                <th>Table Medium</th>
+                                <th>Table Complex</th>
+                                <th>Table QC</th>
                                 <th>WP</th>
                                 <th>NLM</th>
                                 <th>JATS</th>
                                 <th>Clockss</th>
                                 <th>Scielo</th>
                                 <th>EBSCO</th>
+                                <th>XML Medium</th>
+                                <th>XML Complex</th>
+                                <th>XML QC</th>
                                 <th>PubMed</th>
                                 <th>Biblat</th>
                                 <th>DOAJ</th>
+                                <th>DOAJ/PubMed/Biblat</th>
                                 <th>HTML</th>
                                 <th>New HTML</th>
                                 <th>Direct HTML</th>
+                                <th>HTML QC</th>
                                 <th>QC</th>
                                 
                                 <th>Despatched Date</th>
@@ -1971,7 +2042,7 @@ if ($results && $results->num_rows > 0) {
                                     if ($is_tracked) {
                                         foreach ($taskVals as $col_val) {
                                             $color = getUserColorClass($col_val);
-                                            if ($color === 'bg-cell-assigned') {
+                                            if ($color === 'bg-cell-assigned' || $color === 'bg-cell-preassigned') {
                                                 $has_orange_assigned = true;
                                             }
                                             if ($color === 'bg-cell-completed') {
@@ -2152,24 +2223,33 @@ if ($results && $results->num_rows > 0) {
                               
                                 <!-- Exact Columns Assigned Users -->
                                 <?php if($is_tracked): 
-                                    $valImg     = $taskVals['valImg'];
-                                    $valTbl     = $taskVals['valTbl'];
-                                    $valWp      = $taskVals['valWp'];
-                                    $valNlm     = $taskVals['valNlm'];
-                                    $valJats    = $taskVals['valJats'];
-                                    $valClockss = $taskVals['valClockss'];
-                                    $valHtml    = $taskVals['valHtml'];
-                                    $valNhtml   = $taskVals['valNhtml'];
-                                    $valDhtml   = $taskVals['valDhtml'];
-                                    $valScielo  = $taskVals['valScielo'];
-                                    $valEbsco   = $taskVals['valEbsco'];
-                                    $valPubmed  = $taskVals['valPubmed'];
-                                    $valBiblat  = $taskVals['valBiblat'];
-                                    $valDoaj    = $taskVals['valDoaj'];
-                                    $valQc      = $taskVals['valQc'];
+                                    $valImg        = $taskVals['valImg'];
+                                    $valTblMed     = $taskVals['valTblMed'];
+                                    $valTblComp    = $taskVals['valTblComp'];
+                                    $valTblQc      = $taskVals['valTblQc'];
+                                    $valWp         = $taskVals['valWp'];
+                                    $valNlm        = $taskVals['valNlm'];
+                                    $valJats       = $taskVals['valJats'];
+                                    $valClockss    = $taskVals['valClockss'];
+                                    $valScielo     = $taskVals['valScielo'];
+                                    $valEbsco      = $taskVals['valEbsco'];
+                                    $valXmlMed     = $taskVals['valXmlMed'];
+                                    $valXmlComp    = $taskVals['valXmlComp'];
+                                    $valXmlQc      = $taskVals['valXmlQc'];
+                                    $valPubmed     = $taskVals['valPubmed'];
+                                    $valBiblat     = $taskVals['valBiblat'];
+                                    $valDoaj       = $taskVals['valDoaj'];
+                                    $valDoajPubBib = $taskVals['valDoajPubBib'];
+                                    $valHtml       = $taskVals['valHtml'];
+                                    $valNhtml      = $taskVals['valNhtml'];
+                                    $valDhtml      = $taskVals['valDhtml'];
+                                    $valHtmlQc     = $taskVals['valHtmlQc'];
+                                    $valQc         = $taskVals['valQc'];
                                 ?>
                                     <td class="<?= getUserColorClass($valImg) ?>"><?= renderUserVal($valImg) ?></td>
-                                    <td class="<?= getUserColorClass($valTbl) ?>"><?= renderUserVal($valTbl) ?></td>
+                                    <td class="<?= getUserColorClass($valTblMed) ?>"><?= renderUserVal($valTblMed) ?></td>
+                                    <td class="<?= getUserColorClass($valTblComp) ?>"><?= renderUserVal($valTblComp) ?></td>
+                                    <td class="<?= getUserColorClass($valTblQc) ?>"><?= renderUserVal($valTblQc) ?></td>
                                     <td class="<?= getUserColorClass($valWp) ?>"><?= renderUserVal($valWp) ?></td>
                                     
                                     <td class="<?= getUserColorClass($valNlm) ?>"><?= renderUserVal($valNlm) ?></td>
@@ -2177,16 +2257,21 @@ if ($results && $results->num_rows > 0) {
                                     <td class="<?= getUserColorClass($valClockss) ?>"><?= renderUserVal($valClockss) ?></td>
                                     <td class="<?= getUserColorClass($valScielo) ?>"><?= renderUserVal($valScielo) ?></td>
                                     <td class="<?= getUserColorClass($valEbsco) ?>"><?= renderUserVal($valEbsco) ?></td>
+                                    <td class="<?= getUserColorClass($valXmlMed) ?>"><?= renderUserVal($valXmlMed) ?></td>
+                                    <td class="<?= getUserColorClass($valXmlComp) ?>"><?= renderUserVal($valXmlComp) ?></td>
+                                    <td class="<?= getUserColorClass($valXmlQc) ?>"><?= renderUserVal($valXmlQc) ?></td>
                                     <td class="<?= getUserColorClass($valPubmed) ?>"><?= renderUserVal($valPubmed) ?></td>
                                     <td class="<?= getUserColorClass($valBiblat) ?>"><?= renderUserVal($valBiblat) ?></td>
                                     <td class="<?= getUserColorClass($valDoaj) ?>"><?= renderUserVal($valDoaj) ?></td>
+                                    <td class="<?= getUserColorClass($valDoajPubBib) ?>"><?= renderUserVal($valDoajPubBib) ?></td>
                                     <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
                                     <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
                                     <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
+                                    <td class="<?= getUserColorClass($valHtmlQc) ?>"><?= renderUserVal($valHtmlQc) ?></td>
 
                                     <td class="<?= getUserColorClass($valQc) ?>"><?= renderUserVal($valQc) ?></td>
                                 <?php else: ?>
-                                    <td colspan="15" class="bg-cell-unassigned text-center">-</td>
+                                    <td colspan="22" class="bg-cell-unassigned text-center">-</td>
                                 <?php endif; ?>
                                 
                                 <td>
@@ -2252,19 +2337,26 @@ if ($results && $results->num_rows > 0) {
                                                 onclick="openAssignModal(this)"
                                                 data-job-id="<?= $row['job_id'] ?>"
                                                 data-img="<?= h($row['Image_user'] ?? '') ?>"
-                                                data-tbl="<?= h($row['Table_user'] ?? '') ?>"
+                                                data-tbl-med="<?= h($row['table_medium_user'] ?? '') ?>"
+                                                data-tbl-comp="<?= h($row['table_complex_user'] ?? '') ?>"
+                                                data-tbl-qc="<?= h($row['table_qc_user'] ?? '') ?>"
                                                 data-wp="<?= h($row['WPContent_user'] ?? '') ?>"
                                                 data-nlm="<?= h($row['nlm_user'] ?? '') ?>"
                                                 data-jats="<?= h($row['jats_user'] ?? '') ?>"
                                                 data-clockss="<?= h($row['clockss_user'] ?? '') ?>"
                                                 data-scielo="<?= h($row['Scielo_user'] ?? '') ?>"
                                                 data-ebsco="<?= h($row['ebsco_user'] ?? '') ?>"
+                                                data-xml-med="<?= h($row['xml_medium_user'] ?? '') ?>"
+                                                data-xml-comp="<?= h($row['xml_complex_user'] ?? '') ?>"
+                                                data-xml-qc="<?= h($row['xml_qc_user'] ?? '') ?>"
                                                 data-pubmed="<?= h($row['pubmed_user'] ?? '') ?>"
                                                 data-biblat="<?= h($row['biblat_user'] ?? '') ?>"
                                                 data-doaj="<?= h($row['doaj_user'] ?? '') ?>"
+                                                data-doaj-pub-bib="<?= h($row['doaj_pubmed_biblat_user'] ?? '') ?>"
                                                 data-html="<?= h($row['HTML_user'] ?? '') ?>"
                                                 data-nhtml="<?= h($row['new_html_user'] ?? '') ?>"
                                                 data-dhtml="<?= h($row['direct_html_user'] ?? '') ?>"
+                                                data-html-qc="<?= h($row['html_qc_user'] ?? '') ?>"
                                                 data-qc="<?= h($row['QC_user'] ?? '') ?>"
                                                 
                                                 data-val-img="<?= h($row['instruction_to_image'] ?? '') ?>"
@@ -2389,19 +2481,26 @@ if ($results && $results->num_rows > 0) {
                                 <th>Image Path</th>
 
                                 <th>Image</th>
-                                <th>Table</th>
+                                <th>Table Medium</th>
+                                <th>Table Complex</th>
+                                <th>Table QC</th>
                                 <th>WP</th>
                                 <th>NLM</th>
                                 <th>JATS</th>
                                 <th>Clockss</th>
                                 <th>Scielo</th>
                                 <th>EBSCO</th>
+                                <th>XML Medium</th>
+                                <th>XML Complex</th>
+                                <th>XML QC</th>
                                 <th>PubMed</th>
                                 <th>Biblat</th>
                                 <th>DOAJ</th>
+                                <th>DOAJ/PubMed/Biblat</th>
                                 <th>HTML</th>
                                 <th>New HTML</th>
                                 <th>Direct HTML</th>
+                                <th>HTML QC</th>
                                 <th>QC</th>
                                 
                                 <th>Despatched Date</th>
@@ -2432,7 +2531,7 @@ if ($results && $results->num_rows > 0) {
                                     if ($is_tracked) {
                                         foreach ($taskVals as $col_val) {
                                             $color = getUserColorClass($col_val);
-                                            if ($color === 'bg-cell-assigned') {
+                                            if ($color === 'bg-cell-assigned' || $color === 'bg-cell-preassigned') {
                                                 $has_orange_assigned = true;
                                             }
                                             if ($color === 'bg-cell-completed') {
@@ -2557,24 +2656,33 @@ if ($results && $results->num_rows > 0) {
                               
                                 <!-- Exact Columns Assigned Users -->
                                 <?php if($is_tracked): 
-                                    $valImg     = $taskVals['valImg'];
-                                    $valTbl     = $taskVals['valTbl'];
-                                    $valWp      = $taskVals['valWp'];
-                                    $valNlm     = $taskVals['valNlm'];
-                                    $valJats    = $taskVals['valJats'];
-                                    $valClockss = $taskVals['valClockss'];
-                                    $valHtml    = $taskVals['valHtml'];
-                                    $valNhtml   = $taskVals['valNhtml'];
-                                    $valDhtml   = $taskVals['valDhtml'];
-                                    $valScielo  = $taskVals['valScielo'];
-                                    $valEbsco   = $taskVals['valEbsco'];
-                                    $valPubmed  = $taskVals['valPubmed'];
-                                    $valBiblat  = $taskVals['valBiblat'];
-                                    $valDoaj    = $taskVals['valDoaj'];
-                                    $valQc      = $taskVals['valQc'];
+                                    $valImg        = $taskVals['valImg'];
+                                    $valTblMed     = $taskVals['valTblMed'];
+                                    $valTblComp    = $taskVals['valTblComp'];
+                                    $valTblQc      = $taskVals['valTblQc'];
+                                    $valWp         = $taskVals['valWp'];
+                                    $valNlm        = $taskVals['valNlm'];
+                                    $valJats       = $taskVals['valJats'];
+                                    $valClockss    = $taskVals['valClockss'];
+                                    $valScielo     = $taskVals['valScielo'];
+                                    $valEbsco      = $taskVals['valEbsco'];
+                                    $valXmlMed     = $taskVals['valXmlMed'];
+                                    $valXmlComp    = $taskVals['valXmlComp'];
+                                    $valXmlQc      = $taskVals['valXmlQc'];
+                                    $valPubmed     = $taskVals['valPubmed'];
+                                    $valBiblat     = $taskVals['valBiblat'];
+                                    $valDoaj       = $taskVals['valDoaj'];
+                                    $valDoajPubBib = $taskVals['valDoajPubBib'];
+                                    $valHtml       = $taskVals['valHtml'];
+                                    $valNhtml      = $taskVals['valNhtml'];
+                                    $valDhtml      = $taskVals['valDhtml'];
+                                    $valHtmlQc     = $taskVals['valHtmlQc'];
+                                    $valQc         = $taskVals['valQc'];
                                 ?>
                                     <td class="<?= getUserColorClass($valImg) ?>"><?= renderUserVal($valImg) ?></td>
-                                    <td class="<?= getUserColorClass($valTbl) ?>"><?= renderUserVal($valTbl) ?></td>
+                                    <td class="<?= getUserColorClass($valTblMed) ?>"><?= renderUserVal($valTblMed) ?></td>
+                                    <td class="<?= getUserColorClass($valTblComp) ?>"><?= renderUserVal($valTblComp) ?></td>
+                                    <td class="<?= getUserColorClass($valTblQc) ?>"><?= renderUserVal($valTblQc) ?></td>
                                     <td class="<?= getUserColorClass($valWp) ?>"><?= renderUserVal($valWp) ?></td>
                                     
                                     <td class="<?= getUserColorClass($valNlm) ?>"><?= renderUserVal($valNlm) ?></td>
@@ -2582,16 +2690,21 @@ if ($results && $results->num_rows > 0) {
                                     <td class="<?= getUserColorClass($valClockss) ?>"><?= renderUserVal($valClockss) ?></td>
                                     <td class="<?= getUserColorClass($valScielo) ?>"><?= renderUserVal($valScielo) ?></td>
                                     <td class="<?= getUserColorClass($valEbsco) ?>"><?= renderUserVal($valEbsco) ?></td>
+                                    <td class="<?= getUserColorClass($valXmlMed) ?>"><?= renderUserVal($valXmlMed) ?></td>
+                                    <td class="<?= getUserColorClass($valXmlComp) ?>"><?= renderUserVal($valXmlComp) ?></td>
+                                    <td class="<?= getUserColorClass($valXmlQc) ?>"><?= renderUserVal($valXmlQc) ?></td>
                                     <td class="<?= getUserColorClass($valPubmed) ?>"><?= renderUserVal($valPubmed) ?></td>
                                     <td class="<?= getUserColorClass($valBiblat) ?>"><?= renderUserVal($valBiblat) ?></td>
                                     <td class="<?= getUserColorClass($valDoaj) ?>"><?= renderUserVal($valDoaj) ?></td>
+                                    <td class="<?= getUserColorClass($valDoajPubBib) ?>"><?= renderUserVal($valDoajPubBib) ?></td>
                                     <td class="<?= getUserColorClass($valHtml) ?>"><?= renderUserVal($valHtml) ?></td>
                                     <td class="<?= getUserColorClass($valNhtml) ?>"><?= renderUserVal($valNhtml) ?></td>
                                     <td class="<?= getUserColorClass($valDhtml) ?>"><?= renderUserVal($valDhtml) ?></td>
+                                    <td class="<?= getUserColorClass($valHtmlQc) ?>"><?= renderUserVal($valHtmlQc) ?></td>
 
                                     <td class="<?= getUserColorClass($valQc) ?>"><?= renderUserVal($valQc) ?></td>
                                 <?php else: ?>
-                                    <td colspan="15" class="bg-cell-unassigned text-center">-</td>
+                                    <td colspan="22" class="bg-cell-unassigned text-center">-</td>
                                 <?php endif; ?>
                                 
                                 <td>
@@ -2656,19 +2769,26 @@ if ($results && $results->num_rows > 0) {
                                                 onclick="openAssignModal(this)"
                                                 data-job-id="<?= $row['job_id'] ?>"
                                                 data-img="<?= h($row['Image_user'] ?? '') ?>"
-                                                data-tbl="<?= h($row['Table_user'] ?? '') ?>"
+                                                data-tbl-med="<?= h($row['table_medium_user'] ?? '') ?>"
+                                                data-tbl-comp="<?= h($row['table_complex_user'] ?? '') ?>"
+                                                data-tbl-qc="<?= h($row['table_qc_user'] ?? '') ?>"
                                                 data-wp="<?= h($row['WPContent_user'] ?? '') ?>"
                                                 data-nlm="<?= h($row['nlm_user'] ?? '') ?>"
                                                 data-jats="<?= h($row['jats_user'] ?? '') ?>"
                                                 data-clockss="<?= h($row['clockss_user'] ?? '') ?>"
                                                 data-scielo="<?= h($row['Scielo_user'] ?? '') ?>"
                                                 data-ebsco="<?= h($row['ebsco_user'] ?? '') ?>"
+                                                data-xml-med="<?= h($row['xml_medium_user'] ?? '') ?>"
+                                                data-xml-comp="<?= h($row['xml_complex_user'] ?? '') ?>"
+                                                data-xml-qc="<?= h($row['xml_qc_user'] ?? '') ?>"
                                                 data-pubmed="<?= h($row['pubmed_user'] ?? '') ?>"
                                                 data-biblat="<?= h($row['biblat_user'] ?? '') ?>"
                                                 data-doaj="<?= h($row['doaj_user'] ?? '') ?>"
+                                                data-doaj-pub-bib="<?= h($row['doaj_pubmed_biblat_user'] ?? '') ?>"
                                                 data-html="<?= h($row['HTML_user'] ?? '') ?>"
                                                 data-nhtml="<?= h($row['new_html_user'] ?? '') ?>"
                                                 data-dhtml="<?= h($row['direct_html_user'] ?? '') ?>"
+                                                data-html-qc="<?= h($row['html_qc_user'] ?? '') ?>"
                                                 data-qc="<?= h($row['QC_user'] ?? '') ?>"
                                                 
                                                 data-val-img="<?= h($row['instruction_to_image'] ?? '') ?>"
@@ -2976,25 +3096,32 @@ if ($results && $results->num_rows > 0) {
                         ?>
                         
                         <div class="row g-2">
+                            <?= renderUserDropdown('image_user', 'assign_img', 'Image User', $tm_users) ?>
+                            <?= renderUserDropdown('table_medium_user', 'assign_tbl_med', 'Table Medium User', $tm_users) ?>
+                            <?= renderUserDropdown('table_complex_user', 'assign_tbl_comp', 'Table Complex User', $tm_users) ?>
+                            <?= renderUserDropdown('table_qc_user', 'assign_tbl_qc', 'Table QC User', $tm_users) ?>
+                            <?= renderUserDropdown('wp_user', 'assign_wp', 'WPContent User', $tm_users) ?>
+
                             <?= renderUserDropdown('nlm_user', 'assign_nlm', 'NLM User', $tm_users) ?>
                             <?= renderUserDropdown('jats_user', 'assign_jats', 'JATS User', $tm_users) ?>
                             <?= renderUserDropdown('clockss_user', 'assign_clockss', 'Clockss User', $tm_users) ?>
 
                             <?= renderUserDropdown('scielo_user', 'assign_scielo', 'Scielo User', $tm_users) ?>
                             <?= renderUserDropdown('ebsco_user', 'assign_ebsco', 'EBSCO User', $tm_users) ?>
+                            <?= renderUserDropdown('xml_medium_user', 'assign_xml_med', 'XML Medium User', $tm_users) ?>
+                            <?= renderUserDropdown('xml_complex_user', 'assign_xml_comp', 'XML Complex User', $tm_users) ?>
+                            <?= renderUserDropdown('xml_qc_user', 'assign_xml_qc', 'XML QC User', $tm_users) ?>
+
                             <?= renderUserDropdown('pubmed_user', 'assign_pubmed', 'PubMed User', $tm_users) ?>
-                            
                             <?= renderUserDropdown('biblat_user', 'assign_biblat', 'Biblat User', $tm_users) ?>
                             <?= renderUserDropdown('doaj_user', 'assign_doaj', 'DOAJ User', $tm_users) ?>
-                            <?= renderUserDropdown('qc_user', 'assign_qc', 'QC User', $tm_users) ?>
+                            <?= renderUserDropdown('doaj_pubmed_biblat_user', 'assign_doaj_pub_bib', 'DOAJ/PubMed/Biblat User', $tm_users) ?>
                             
                             <?= renderUserDropdown('html_user', 'assign_html', 'HTML User', $tm_users) ?>
                             <?= renderUserDropdown('new_html_user', 'assign_nhtml', 'New HTML User', $tm_users) ?>
                             <?= renderUserDropdown('direct_html_user', 'assign_dhtml', 'Direct HTML User', $tm_users) ?>
-                            <?= renderUserDropdown('image_user', 'assign_img', 'Image User', $tm_users) ?>
-                            
-                            <?= renderUserDropdown('table_user', 'assign_tbl', 'Table User', $tm_users) ?>
-                            <?= renderUserDropdown('wp_user', 'assign_wp', 'WPContent User', $tm_users) ?>
+                            <?= renderUserDropdown('html_qc_user', 'assign_html_qc', 'HTML QC User', $tm_users) ?>
+                            <?= renderUserDropdown('qc_user', 'assign_qc', 'QC User', $tm_users) ?>
                         </div>
                     </div>
                     
@@ -3056,6 +3183,9 @@ if ($results && $results->num_rows > 0) {
 
     // Enable all selects automatically upon submitting so disabled inputs accurately submit 'N/A' to DB
     document.addEventListener("DOMContentLoaded", function() {
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, null, window.location.href);
+        }
         const multiDropdowns = [
             { btnId: 'processDropdownBtn', menuId: 'processDropdownMenu', itemSel: '.process-check-item', clearId: 'clearProcessesLink', textId: 'processDropdownText', defLabel: 'Sort by Process', plural: 'Processes' },
             { btnId: 'statusDropdownBtn',  menuId: 'statusDropdownMenu',  itemSel: '.status-check-item',  clearId: 'clearStatusesLink',  textId: 'statusDropdownText',  defLabel: 'Filter by Job Status', plural: 'Statuses' },
@@ -3409,7 +3539,9 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
 
         // Bind assigned user data alongside the database "value" dependencies
         setSelectVal('assign_img', btn.dataset.img, btn.dataset.valImg);
-        setSelectVal('assign_tbl', btn.dataset.tbl);
+        setSelectVal('assign_tbl_med', btn.dataset.tblMed);
+        setSelectVal('assign_tbl_comp', btn.dataset.tblComp);
+        setSelectVal('assign_tbl_qc', btn.dataset.tblQc);
         setSelectVal('assign_wp', btn.dataset.wp);
         setSelectVal('assign_nlm', btn.dataset.nlm, btn.dataset.valNlm);
         setSelectVal('assign_jats', btn.dataset.jats, btn.dataset.valJats);
@@ -3417,14 +3549,19 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
         
         setSelectVal('assign_scielo', btn.dataset.scielo, btn.dataset.valScielo);
         setSelectVal('assign_ebsco', btn.dataset.ebsco, btn.dataset.valEbsco);
+        setSelectVal('assign_xml_med', btn.dataset.xmlMed);
+        setSelectVal('assign_xml_comp', btn.dataset.xmlComp);
+        setSelectVal('assign_xml_qc', btn.dataset.xmlQc);
         setSelectVal('assign_pubmed', btn.dataset.pubmed, btn.dataset.valPubmed);
         
         setSelectVal('assign_biblat', btn.dataset.biblat, btn.dataset.valBiblat);
         setSelectVal('assign_doaj', btn.dataset.doaj, btn.dataset.valDoaj);
+        setSelectVal('assign_doaj_pub_bib', btn.dataset.doajPubBib);
 
         setSelectVal('assign_html', btn.dataset.html, btn.dataset.valHtml);
         setSelectVal('assign_nhtml', btn.dataset.nhtml, btn.dataset.valNhtml);
         setSelectVal('assign_dhtml', btn.dataset.dhtml, btn.dataset.valDhtml);
+        setSelectVal('assign_html_qc', btn.dataset.htmlQc);
         setSelectVal('assign_qc', btn.dataset.qc);
 
         const modal = new bootstrap.Modal(document.getElementById('assignModal'));

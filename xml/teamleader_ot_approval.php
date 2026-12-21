@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          WHERE la.id = '$ot_id' 
                          AND em.team_id = '$teamleader_team_id' 
                          AND em.user_role_id IN (4, 11) 
-                         AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
+                         AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')";
         $verify_result = $mysqli->query($verify_query);
         
         if ($verify_result->num_rows > 0) {
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                          WHERE la.id IN ($ids_str) 
                          AND em.team_id = '$teamleader_team_id' 
                          AND em.user_role_id IN (4, 11) 
-                         AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                         AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                          AND la.status = 'Pending'";
         $verify_result = $mysqli->query($verify_query);
         
@@ -115,7 +115,9 @@ if ($status_filter == 'pending') {
 
 $type_filter = $_GET['type'] ?? 'all'; // all, OT_Claim, Permission
 $type_condition = "";
-if ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
+if ($type_filter == 'Leave' || $type_filter == 'leave') {
+    $type_condition = "AND la.request_type = 'Leave'";
+} elseif ($type_filter == 'OT_Claim' || $type_filter == 'ot') {
     $type_condition = "AND la.request_type = 'OT_Claim'";
 } elseif ($type_filter == 'Permission' || $type_filter == 'permission') {
     $type_condition = "AND la.request_type = 'Permission'";
@@ -143,7 +145,7 @@ $emp_dropdown_query = "SELECT DISTINCT em.employee_username, em.employee_name
                              FROM leave_applications la 
                              JOIN employee_master em2 ON la.employee_username = em2.employee_username 
                              WHERE em2.team_id = '$teamleader_team_id' 
-                             AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                             AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                          )
                       ORDER BY em.employee_name ASC";
 $emp_dropdown_result = $mysqli->query($emp_dropdown_query);
@@ -183,7 +185,7 @@ if (isset($_GET['download']) && $_GET['download'] == 'excel') {
                    LEFT JOIN process_master pm ON la.process = pm.process_id
                    WHERE em.team_id = '$teamleader_team_id' 
                    AND em.user_role_id IN (4, 11) 
-                   AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                   AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                    $status_condition
                    $type_condition
                    $employee_condition
@@ -467,7 +469,7 @@ include 'header.php';
     <div class="page-title-container">
         <div>
             <h1 class="mb-0">
-                <i class="fas fa-check-circle"></i> Permission & OT Approvals
+                <i class="fas fa-check-circle"></i> Leave, OT & Permission Approvals
             </h1>
             <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
         </div>
@@ -500,7 +502,7 @@ include 'header.php';
                        JOIN employee_master em ON la.employee_username = em.employee_username
                        WHERE em.team_id = '$teamleader_team_id' 
                        AND em.user_role_id IN (4, 11) 
-                       AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')";
+                       AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')";
         
         $stats_result = $mysqli->query($stats_query);
         $stats = $stats_result->fetch_assoc();
@@ -585,6 +587,7 @@ include 'header.php';
                         <label class="small text-muted fw-bold mb-0 text-nowrap"><i class="fas fa-filter text-secondary me-1"></i>Type:</label>
                         <select name="type" class="form-select form-select-sm" style="width: auto; min-width: 90px;" onchange="this.form.submit()">
                             <option value="all" <?= $type_filter == 'all' ? 'selected' : '' ?>>All Types</option>
+                            <option value="Leave" <?= ($type_filter == 'Leave' || $type_filter == 'leave') ? 'selected' : '' ?>>Leave</option>
                             <option value="OT_Claim" <?= ($type_filter == 'OT_Claim' || $type_filter == 'ot') ? 'selected' : '' ?>>OT Claim</option>
                             <option value="Permission" <?= ($type_filter == 'Permission' || $type_filter == 'permission') ? 'selected' : '' ?>>Permission</option>
                         </select>
@@ -719,7 +722,7 @@ include 'header.php';
                                LEFT JOIN process_master pm ON la.process = pm.process_id
                                WHERE em.team_id = '$teamleader_team_id' 
                                AND em.user_role_id IN (4, 11) 
-                               AND la.request_type IN ('OT_Claim', 'Comp_Off_Leave', 'Permission')
+                               AND la.request_type IN ('Leave', 'OT_Claim', 'Comp_Off_Leave', 'Permission')
                                $status_condition
                                $type_condition
                                $employee_condition
@@ -735,7 +738,11 @@ include 'header.php';
                                 $table_total_minutes += ((int)$th_parts[0] * 60) + (int)$th_parts[1];
                                 $type_label = str_replace('_', ' ', $row['request_type']);
                                 $ot_date = date('d-M-Y', strtotime($row['from_date']));
-                                $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
+                                if ($row['request_type'] === 'Leave' || strcasecmp(trim((string)($row['process'] ?? '')), 'N/A') === 0) {
+                                    $process_display = 'N/A';
+                                } else {
+                                    $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
+                                }
                                 $is_pending = ($row['status'] == 'Pending');
                                 $row_class = $is_pending ? '' : ($row['status'] == 'Approved' ? 'row-approved' : 'row-rejected');
                                 ?>

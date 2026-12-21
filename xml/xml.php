@@ -15,6 +15,17 @@ if ($mysqli->connect_error) {
     die(json_encode(["error" => "Connection failed: " . $mysqli->connect_error]));
 }
 
+foreach ([
+    'table_medium_user', 'table_complex_user', 'table_qc_user',
+    'xml_medium_user', 'xml_complex_user', 'xml_qc_user',
+    'doaj_pubmed_biblat_user', 'html_qc_user'
+] as $_col) {
+    $_chk = $mysqli->query("SHOW COLUMNS FROM unique_xml_jobs LIKE '$_col'");
+    if ($_chk && $_chk->num_rows === 0) {
+        $mysqli->query("ALTER TABLE unique_xml_jobs ADD COLUMN `$_col` VARCHAR(255) NULL DEFAULT NULL");
+    }
+}
+
 function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES);
 }
@@ -187,7 +198,7 @@ function handleFullUpdateRequest() {
         }
         $stmt->close();
         
-        $check = $mysqli->prepare("SELECT Image_user, Table_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, Scielo_user, ebsco_user, pubmed_user, biblat_user, doaj_user, QC_user FROM unique_xml_jobs WHERE id = ?");
+        $check = $mysqli->prepare("SELECT Image_user, table_medium_user, table_complex_user, table_qc_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, html_qc_user, Scielo_user, ebsco_user, xml_medium_user, xml_complex_user, xml_qc_user, pubmed_user, biblat_user, doaj_user, doaj_pubmed_biblat_user, QC_user FROM unique_xml_jobs WHERE id = ?");
         $check->bind_param("i", $record_id);
         $check->execute();
         $res = $check->get_result()->fetch_assoc();
@@ -253,6 +264,28 @@ function handleAssignToMeRequest() {
     
     try {
         $assign_value = $username . '/' . date('d-m');
+
+        $cur_check = $mysqli->prepare("SELECT `$field` FROM unique_xml_jobs WHERE id = ?");
+        $cur_check->bind_param("i", $record_id);
+        $cur_check->execute();
+        $cur_row = $cur_check->get_result()->fetch_assoc();
+        $cur_check->close();
+        $existing_val = trim((string)($cur_row[$field] ?? ''));
+        if ($existing_val !== '' && $existing_val !== '-' && strcasecmp($existing_val, 'N/A') !== 0) {
+            $tokens = array_values(array_filter(array_map('trim', explode(',', $existing_val)), fn($t) => $t !== '' && $t !== '-'));
+            $updated = false;
+            foreach ($tokens as $idx => $tok) {
+                $t_user = trim(explode('/', $tok)[0]);
+                if (strcasecmp($t_user, $username) === 0 && strpos($tok, '/') === false) {
+                    $tokens[$idx] = $assign_value;
+                    $updated = true;
+                    break;
+                }
+            }
+            if ($updated) {
+                $assign_value = implode(', ', $tokens);
+            }
+        }
         
         $stat_check = $mysqli->query("SELECT job_status FROM unique_xml_jobs WHERE id = $record_id");
         $curr_stat = ($stat_check && $sc_row = $stat_check->fetch_assoc()) ? trim((string)$sc_row['job_status']) : '';
@@ -366,7 +399,7 @@ function handleCompleteRequest() {
         $stmt->execute();
         $stmt->close();
         
-        $check = $mysqli->prepare("SELECT Image_user, Table_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, Scielo_user, ebsco_user, pubmed_user, biblat_user, doaj_user, QC_user FROM unique_xml_jobs WHERE id = ?");
+        $check = $mysqli->prepare("SELECT Image_user, table_medium_user, table_complex_user, table_qc_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, html_qc_user, Scielo_user, ebsco_user, xml_medium_user, xml_complex_user, xml_qc_user, pubmed_user, biblat_user, doaj_user, doaj_pubmed_biblat_user, QC_user FROM unique_xml_jobs WHERE id = ?");
         $check->bind_param("i", $record_id);
         $check->execute();
         $res = $check->get_result()->fetch_assoc();
@@ -535,8 +568,15 @@ function fetchData() {
             (u.biblat_user IS NULL OR u.biblat_user = '' OR u.biblat_user = '-' OR u.biblat_user = 'N/A' OR u.biblat_user = 'NA') AND
             (u.doaj_user IS NULL OR u.doaj_user = '' OR u.doaj_user = '-' OR u.doaj_user = 'N/A' OR u.doaj_user = 'NA') AND
             (u.Image_user IS NULL OR u.Image_user = '' OR u.Image_user = '-' OR u.Image_user = 'N/A' OR u.Image_user = 'NA') AND
-            (u.Table_user IS NULL OR u.Table_user = '' OR u.Table_user = '-' OR u.Table_user = 'N/A' OR u.Table_user = 'NA') AND
+            (u.table_medium_user IS NULL OR u.table_medium_user = '' OR u.table_medium_user = '-' OR u.table_medium_user = 'N/A' OR u.table_medium_user = 'NA') AND
+            (u.table_complex_user IS NULL OR u.table_complex_user = '' OR u.table_complex_user = '-' OR u.table_complex_user = 'N/A' OR u.table_complex_user = 'NA') AND
+            (u.table_qc_user IS NULL OR u.table_qc_user = '' OR u.table_qc_user = '-' OR u.table_qc_user = 'N/A' OR u.table_qc_user = 'NA') AND
             (u.WPContent_user IS NULL OR u.WPContent_user = '' OR u.WPContent_user = '-' OR u.WPContent_user = 'N/A' OR u.WPContent_user = 'NA') AND
+            (u.xml_medium_user IS NULL OR u.xml_medium_user = '' OR u.xml_medium_user = '-' OR u.xml_medium_user = 'N/A' OR u.xml_medium_user = 'NA') AND
+            (u.xml_complex_user IS NULL OR u.xml_complex_user = '' OR u.xml_complex_user = '-' OR u.xml_complex_user = 'N/A' OR u.xml_complex_user = 'NA') AND
+            (u.xml_qc_user IS NULL OR u.xml_qc_user = '' OR u.xml_qc_user = '-' OR u.xml_qc_user = 'N/A' OR u.xml_qc_user = 'NA') AND
+            (u.doaj_pubmed_biblat_user IS NULL OR u.doaj_pubmed_biblat_user = '' OR u.doaj_pubmed_biblat_user = '-' OR u.doaj_pubmed_biblat_user = 'N/A' OR u.doaj_pubmed_biblat_user = 'NA') AND
+            (u.html_qc_user IS NULL OR u.html_qc_user = '' OR u.html_qc_user = '-' OR u.html_qc_user = 'N/A' OR u.html_qc_user = 'NA') AND
             (u.QC_user IS NULL OR u.QC_user = '' OR u.QC_user = '-' OR u.QC_user = 'N/A' OR u.QC_user = 'NA')
         )";
 
@@ -657,7 +697,7 @@ function fetchData() {
             if ($doaj_na && $safe_trim($row['doaj_user']) === '') $row['doaj_user'] = 'N/A';
 
             // --- Swap ID with FULL Name for Task Columns (supports single & multi-TM) ---
-            $cols_to_map = ['Image_user', 'Table_user', 'WPContent_user', 'nlm_user', 'jats_user', 'clockss_user', 'HTML_user', 'new_html_user', 'direct_html_user', 'Scielo_user', 'ebsco_user', 'pubmed_user', 'biblat_user', 'doaj_user', 'QC_user'];
+            $cols_to_map = ['Image_user', 'table_medium_user', 'table_complex_user', 'table_qc_user', 'WPContent_user', 'nlm_user', 'jats_user', 'clockss_user', 'HTML_user', 'new_html_user', 'direct_html_user', 'html_qc_user', 'Scielo_user', 'ebsco_user', 'xml_medium_user', 'xml_complex_user', 'xml_qc_user', 'pubmed_user', 'biblat_user', 'doaj_user', 'doaj_pubmed_biblat_user', 'QC_user'];
                 foreach ($cols_to_map as $c) {
                     $val = trim((string)$row[$c]);
                     $row[$c . '_raw'] = $val;   // <-- raw username(s)
@@ -968,7 +1008,7 @@ function fetchData() {
             <ul class="nav nav-pills nav-pills-unassigned" id="unassignedTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="tab-uq-unassigned-btn" data-bs-toggle="pill" data-bs-target="#tab-uq-unassigned" type="button" role="tab">
-                        <i class="bi bi-table me-1"></i> Unassigned Jobs
+                        <i class="bi bi-table me-1"></i> UQ Unassigned Jobs
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
@@ -989,7 +1029,7 @@ function fetchData() {
                 <div class="card mb-4">
             <!-- Header -->
             <div class="card-header d-flex justify-content-between align-items-center py-3" style="background-color: #5e6b77; border-bottom: 2px solid #475569;">
-                <h5 class="mb-0 fw-bold text-white"><i class="bi bi-table me-2 text-white"></i>Unassigned Jobs</h5>
+                <h5 class="mb-0 fw-bold text-white"><i class="bi bi-table me-2 text-white"></i>UQ Unassigned Jobs</h5>
                 <div class="d-flex align-items-center gap-3">
                     <span class="badge bg-light text-dark border px-3 py-2 fw-medium rounded-pill">
                         <i class="bi bi-person-circle me-1" style="color: #5e6b77 !important;"></i> <?php echo h($username); ?>
@@ -1181,19 +1221,26 @@ function fetchData() {
                             <th>Image Path</th>
                             <!-- Task Columns -->
                             <th>Image</th>
-                            <th>Table</th>
+                            <th>Table Medium</th>
+                            <th>Table Complex</th>
+                            <th>Table QC</th>
                             <th>WP</th>
                             <th>NLM</th>
                             <th>JATS</th>
                             <th>Clockss</th>
                             <th>Scielo</th>
                             <th>EBSCO</th>
+                            <th>XML Medium</th>
+                            <th>XML Complex</th>
+                            <th>XML QC</th>
                             <th>PubMed</th>
                             <th>Biblat</th>
                             <th>DOAJ</th>
+                            <th>DOAJ/PubMed/Biblat</th>
                             <th>HTML</th>
                             <th>New HTML</th>
                             <th>Direct HTML</th>
+                            <th>HTML QC</th>
                             <th>QC</th>
                             <th>Despatched Date</th>
                             <th>Remarks</th>
@@ -1403,7 +1450,7 @@ function fetchData() {
                             return `<span class="badge" style="background-color: #6f42c1; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 10px;">Rework/Correction</span>`;
                         }
 
-                        let tasks = [row.Image_user, row.Table_user, row.WPContent_user, row.nlm_user, row.jats_user, row.clockss_user, row.HTML_user, row.new_html_user, row.direct_html_user, row.Scielo_user, row.ebsco_user, row.pubmed_user, row.biblat_user, row.doaj_user, row.QC_user];
+                        let tasks = [row.Image_user, row.table_medium_user, row.table_complex_user, row.table_qc_user, row.WPContent_user, row.nlm_user, row.jats_user, row.clockss_user, row.HTML_user, row.new_html_user, row.direct_html_user, row.html_qc_user, row.Scielo_user, row.ebsco_user, row.xml_medium_user, row.xml_complex_user, row.xml_qc_user, row.pubmed_user, row.biblat_user, row.doaj_user, row.doaj_pubmed_biblat_user, row.QC_user];
                         let isAssigned = false;
                         
                         for(let i=0; i<tasks.length; i++) {
@@ -1470,11 +1517,16 @@ function fetchData() {
 
                 // Task Columns mapping with 3-Step Flow (Full Cell Coloring - Including Blue for Assign)
                 ...[
-                    { field: 'Image_user' }, { field: 'Table_user' }, { field: 'WPContent_user' },
+                    { field: 'Image_user' },
+                    { field: 'table_medium_user' }, { field: 'table_complex_user' }, { field: 'table_qc_user' },
+                    { field: 'WPContent_user' },
                     { field: 'nlm_user' }, { field: 'jats_user' }, { field: 'clockss_user' },
                     { field: 'Scielo_user' }, { field: 'ebsco_user' },
+                    { field: 'xml_medium_user' }, { field: 'xml_complex_user' }, { field: 'xml_qc_user' },
                     { field: 'pubmed_user' }, { field: 'biblat_user' }, { field: 'doaj_user' },
+                    { field: 'doaj_pubmed_biblat_user' },
                     { field: 'HTML_user' }, { field: 'new_html_user' }, { field: 'direct_html_user' },
+                    { field: 'html_qc_user' },
                     { field: 'QC_user' }
                 ].map(task => {
                     return {
@@ -1493,8 +1545,11 @@ function fetchData() {
                                 let rawTokens = rawVal.split(',').map(s => s.trim()).filter(Boolean);
                                 if (isTLUser) {
                                     let allDone = rawTokens.length > 0 && rawTokens.every(t => t.includes('✓'));
+                                    let anyStarted = rawTokens.some(t => t.includes('/'));
                                     if (allDone) {
                                         $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
+                                    } else if (!anyStarted) {
+                                        $(td).attr('style', 'background-color: #d63384 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     } else {
                                         $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     }
@@ -1504,6 +1559,8 @@ function fetchData() {
                                         $(td).attr('style', 'background-color: #e9ecef !important; color: #6c757d !important; vertical-align: middle !important;');
                                     } else if (rawTokens[myIdx].includes('✓')) {
                                         $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
+                                    } else if (!rawTokens[myIdx].includes('/')) {
+                                        $(td).attr('style', 'background-color: #d63384 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     } else {
                                         $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     }
@@ -1535,6 +1592,11 @@ function fetchData() {
                                 if (allDone) {
                                     return `<span style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">${val}</span>`;
                                 }
+                                let anyStarted = rawTokens.some(t => t.includes('/'));
+                                if (!anyStarted) {
+                                    let assignedNames = dispTokens.map(t => t.split('/')[0].trim()).join(', ');
+                                    return `<span class="fw-semibold text-white" style="font-size:11px;">Assigned to ${assignedNames}</span>`;
+                                }
                                 // If TL assigned to multiple TMs (or another TM), show all assigned TM names in one box
                                 if (rawTokens.length > 1 || (rawTokens.length === 1 && rawTokens[0].split('/')[0].trim() !== currentUser)) {
                                     return `<span class="fw-semibold text-white" style="font-size:11px;">${val}</span>`;
@@ -1564,6 +1626,12 @@ function fetchData() {
                                 let myDisp = dispTokens[myIdx] || rawTokens[myIdx];
                                 if (rawTokens[myIdx].includes('✓')) {
                                     return `<span style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">${myDisp}</span>`;
+                                }
+                                if (!rawTokens[myIdx].includes('/')) {
+                                    let tmName = myDisp.split('/')[0].trim();
+                                    return `<button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm"
+                                                style="font-size:11px; height:24px; line-height:22px; color:#d63384 !important; background-color:#ffffff !important; font-weight:700; border:none;"
+                                                onclick="assignTask(${row.id}, '${f}')"><span style="color:#d63384 !important; font-weight:700;">Assigned to ${tmName}</span></button>`;
                                 }
                                 let p = myDisp.split('/');
                                 let user = p[0] || myDisp || currentUser;
@@ -1627,6 +1695,7 @@ function fetchData() {
     });
 
     function assignTask(id, field) {
+        if (isTLUser) return;
         $.post('?', { action: 'assign_to_me', id: id, field: field }, function(res) {
             if(res.success) { showNotification(res.message); table.ajax.reload(null, false); } 
             else { showNotification(res.error, 'danger'); }

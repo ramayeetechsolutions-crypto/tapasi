@@ -82,6 +82,13 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
         color: #ffffff !important;
         font-weight: 700 !important;
     }
+    #wkPmcUnassignedTable tbody td.wk-cell-preassigned,
+    #wkPmcUnassignedTable tbody tr:hover td.wk-cell-preassigned {
+        background-color: #d63384 !important;
+        --bs-table-bg: #d63384 !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+    }
     #wkPmcUnassignedTable tbody td.wk-cell-assigned,
     #wkPmcUnassignedTable tbody tr:hover td.wk-cell-assigned {
         background-color: #fd7e14 !important;
@@ -346,7 +353,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
             return `<td class="wk-cell-assign">
                 <button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm"
                     style="font-size:11px; height:24px; line-height:22px; color:#0d6efd !important; background-color:#ffffff !important; font-weight:700; border:none;"
-                    onclick="wkPmcAssignToMe(${row.id}, '${col}')">
+                    onclick="${isTL ? 'return false;' : `wkPmcAssignToMe(${row.id}, '${col}')`}">
                     <span style="color:#0d6efd !important; font-weight:700;">Assign</span>
                 </button>
             </td>`;
@@ -378,6 +385,11 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
             if (allDone) {
                 return `<td class="wk-cell-completed"><span style="font-size:11.5px;">${escHtml(disp)}</span></td>`;
             }
+            const anyStarted = rawTokens.some(t => t.includes('/'));
+            if (!anyStarted) {
+                const assignedNames = dispTokens.map(t => t.split('/')[0].trim()).join(', ');
+                return `<td class="wk-cell-preassigned"><span class="fw-semibold text-white" style="font-size:11px;">Assigned to ${escHtml(assignedNames)}</span></td>`;
+            }
             if (rawTokens.length > 1 || (rawTokens.length === 1 && rawTokens[0].split('/')[0].trim().toLowerCase() !== currentUser.toLowerCase())) {
                 return `<td class="wk-cell-assigned"><span class="fw-semibold text-white" style="font-size:11px;">${escHtml(disp)}</span></td>`;
             }
@@ -390,6 +402,16 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
             const myDisp = dispTokens[myIdx] || rawTokens[myIdx];
             if (isTokenCompleted(rawTokens[myIdx])) {
                 return `<td class="wk-cell-completed"><span style="font-size:11.5px;">${escHtml(myDisp)}</span></td>`;
+            }
+            if (!rawTokens[myIdx].includes('/')) {
+                const tmName = myDisp.split('/')[0].trim();
+                return `<td class="wk-cell-preassigned">
+                    <button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm"
+                        style="font-size:11px; height:24px; line-height:22px; color:#d63384 !important; background-color:#ffffff !important; font-weight:700; border:none;"
+                        onclick="wkPmcAssignToMe(${row.id}, '${col}')">
+                        <span style="color:#d63384 !important; font-weight:700;">Assigned to ${escHtml(tmName)}</span>
+                    </button>
+                </td>`;
             }
             return `<td class="wk-cell-assigned">${renderInputCtrl(myDisp)}</td>`;
         }
@@ -488,6 +510,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
     };
 
     window.wkPmcAssignToMe = function(id, field) {
+        if (typeof isTLUser !== 'undefined' && isTLUser) return;
         const fd = new FormData();
         fd.append('action', 'assign_to_me');
         fd.append('id', id);

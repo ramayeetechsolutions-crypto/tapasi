@@ -555,7 +555,7 @@ include 'header.php';
     <div class="page-title-container">
         <div>
             <h1 class="mb-0">
-                <i class="fas fa-check-circle"></i> Leave, Permission &amp; OT Approvals
+                <i class="fas fa-check-circle"></i> Leave, OT & Permission Approvals
             </h1>
             <p class="mb-0 small opacity-75">Review and manage OT claims from your team members.</p>
         </div>
@@ -851,7 +851,11 @@ include 'header.php';
                                 $table_total_minutes += ((int)$th_parts[0] * 60) + (int)$th_parts[1];
                                 $type_label = str_replace('_', ' ', $row['request_type']);
                                 $ot_date = date('d-M-Y', strtotime($row['from_date']));
-                                $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
+                                if ($row['request_type'] === 'Leave' || strcasecmp(trim((string)($row['process'] ?? '')), 'N/A') === 0) {
+                                    $process_display = 'N/A';
+                                } else {
+                                    $process_display = !empty($row['process_name']) ? $row['process_name'] : $row['emp_process'];
+                                }
                                 $is_pending = ($row['status'] == 'Pending');
                                 $row_month = !empty($row['from_date']) ? date('Y-m', strtotime($row['from_date'])) : '';
                                 $emp_perm_minutes = $perm_minutes_by_emp_month[$row['employee_username'] . '|' . $row_month] ?? 0;

@@ -94,8 +94,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $existing = trim((string)($cur[$field] ?? ''));
         if ($existing !== '' && $existing !== '-' && strcasecmp($existing, 'N/A') !== 0 && strcasecmp($existing, 'no Table') !== 0) {
-            echo json_encode(['success' => false, 'error' => 'This stage is already assigned.']);
-            exit;
+            $tokens = array_values(array_filter(array_map('trim', explode(',', $existing)), fn($t) => $t !== '' && $t !== '-'));
+            $updated = false;
+            foreach ($tokens as $idx => $tok) {
+                $t_user = trim(explode('/', $tok)[0]);
+                if (strcasecmp($t_user, $username) === 0 && strpos($tok, '/') === false) {
+                    $tokens[$idx] = $assign_val;
+                    $updated = true;
+                    break;
+                }
+            }
+            if (!$updated) {
+                echo json_encode(['success' => false, 'error' => 'This stage is already assigned.']);
+                exit;
+            }
+            $assign_val = implode(', ', $tokens);
         }
 
         $cur_status = trim((string)($cur['status'] ?? ''));
