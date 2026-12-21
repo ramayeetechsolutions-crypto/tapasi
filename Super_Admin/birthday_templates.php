@@ -143,12 +143,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $allowed_extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
             $file_extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
             
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mime_type = finfo_file($finfo, $file['tmp_name']);
-            finfo_close($finfo);
+            $mime_type = '';
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                if ($finfo !== false) {
+                    $mime_type = (string)finfo_file($finfo, $file['tmp_name']);
+                    finfo_close($finfo);
+                }
+            }
+            if ($mime_type === '' && function_exists('mime_content_type')) {
+                $mime_type = (string)mime_content_type($file['tmp_name']);
+            }
+            if ($mime_type === '') {
+                $image_info = @getimagesize($file['tmp_name']);
+                if ($image_info !== false && !empty($image_info['mime'])) {
+                    $mime_type = $image_info['mime'];
+                }
+            }
             
             if (!in_array($mime_type, $allowed_types) || !in_array($file_extension, $allowed_extensions)) {
-                $errors[] = 'Only JPG, PNG, GIF, and WebP images are allowed. Your file type: ' . $mime_type;
+                $errors[] = 'Only JPG, PNG, GIF, and WebP images are allowed. Your file type: ' . ($mime_type ?: 'unknown');
             }
             
             // Check file size (5MB max)
