@@ -14,6 +14,8 @@ if ($mysqli->connect_error) {
     header('Content-Type: application/json');
     die(json_encode(["error" => "Connection failed: " . $mysqli->connect_error]));
 }
+require_once __DIR__ . '/../includes/uq_time_tracking_helper.php';
+uq_ensure_time_logs_table($mysqli);
 
 foreach ([
     'table_medium_user', 'table_complex_user', 'table_qc_user',
@@ -145,6 +147,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         handleCompleteRequest();
     } elseif ($_POST['action'] === 'assign_to_me') {
         handleAssignToMeRequest();
+    } elseif ($_POST['action'] === 'toggle_pause') {
+        handleTogglePauseRequest();
     }
     exit;
 }
@@ -265,11 +269,12 @@ function handleAssignToMeRequest() {
     try {
         $assign_value = $username . '/' . date('d-m');
 
-        $cur_check = $mysqli->prepare("SELECT `$field` FROM unique_xml_jobs WHERE id = ?");
+        $cur_check = $mysqli->prepare("SELECT job_id, `$field` FROM unique_xml_jobs WHERE id = ?");
         $cur_check->bind_param("i", $record_id);
         $cur_check->execute();
         $cur_row = $cur_check->get_result()->fetch_assoc();
         $cur_check->close();
+        $cur_job_id = (int)($cur_row['job_id'] ?? 0);
         $existing_val = trim((string)($cur_row[$field] ?? ''));
         if ($existing_val !== '' && $existing_val !== '-' && strcasecmp($existing_val, 'N/A') !== 0) {
             $tokens = array_values(array_filter(array_map('trim', explode(',', $existing_val)), fn($t) => $t !== '' && $t !== '-'));
@@ -307,6 +312,8 @@ function handleAssignToMeRequest() {
         $stmt->execute();
         $stmt->close();
 
+        uq_time_log_start($mysqli, $record_id, $cur_job_id, $username, $field);
+
         $response['success'] = true;
         $response['message'] = 'Task assigned successfully.';
     } catch (Exception $e) {
@@ -315,6 +322,28 @@ function handleAssignToMeRequest() {
     
     header('Content-Type: application/json');
     echo json_encode($response);
+    exit;
+}
+
+function handleTogglePauseRequest() {
+    global $mysqli, $username;
+    $record_id = (int)($_POST['id'] ?? 0);
+    $field = trim((string)($_POST['field'] ?? ''));
+    $pause_action = trim((string)($_POST['pause_action'] ?? 'pause'));
+    if ($record_id <= 0 || $field === '' || $username === '') {
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'error' => 'Invalid request.']);
+        exit;
+    }
+    if ($pause_action === 'resume') {
+        $ok = uq_time_log_resume($mysqli, $record_id, $username, $field);
+        $msg = $ok ? 'Timer resumed.' : 'Could not resume timer.';
+    } else {
+        $ok = uq_time_log_pause($mysqli, $record_id, $username, $field);
+        $msg = $ok ? 'Timer paused.' : 'Could not pause timer.';
+    }
+    header('Content-Type: application/json');
+    echo json_encode(['success' => (bool)$ok, 'message' => $msg, 'error' => $ok ? '' : $msg]);
     exit;
 }
 
@@ -398,6 +427,8 @@ function handleCompleteRequest() {
         $stmt->bind_param("ssi", $new_value, $username, $record_id);
         $stmt->execute();
         $stmt->close();
+
+        uq_time_log_complete($mysqli, $record_id, $username, $field, $seq_number);
         
         $check = $mysqli->prepare("SELECT Image_user, table_medium_user, table_complex_user, table_qc_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, html_qc_user, Scielo_user, ebsco_user, xml_medium_user, xml_complex_user, xml_qc_user, pubmed_user, biblat_user, doaj_user, doaj_pubmed_biblat_user, QC_user FROM unique_xml_jobs WHERE id = ?");
         $check->bind_param("i", $record_id);
@@ -740,9 +771,33 @@ function fetchData() {
                 }
             }
             $row['tat_status'] = $tat_status;
+            $row['time_logs'] = [];
 
             $data[] = $row;
         }
+    }
+    if (!empty($data) && $username !== '') {
+        $tl_map = [];
+        $tl_stmt = $mysqli->prepare("SELECT job_record_id, process_field, is_paused, status FROM uq_process_time_logs WHERE employee_username = ?");
+        if ($tl_stmt) {
+            $tl_stmt->bind_param("s", $username);
+            $tl_stmt->execute();
+            $tl_res = $tl_stmt->get_result();
+            while ($tlr = $tl_res->fetch_assoc()) {
+                $tl_map[(int)$tlr['job_record_id']][$tlr['process_field']] = [
+                    'is_paused' => (int)$tlr['is_paused'],
+                    'status' => $tlr['status']
+                ];
+            }
+            $tl_stmt->close();
+        }
+        foreach ($data as &$drow) {
+            $rid = (int)($drow['id'] ?? 0);
+            if (isset($tl_map[$rid])) {
+                $drow['time_logs'] = $tl_map[$rid];
+            }
+        }
+        unset($drow);
     }
     echo json_encode(['data' => $data]);
     exit;
@@ -1636,12 +1691,22 @@ function fetchData() {
                                 let p = myDisp.split('/');
                                 let user = p[0] || myDisp || currentUser;
                                 let seq = p[2] ? p[2].replace('✓', '').trim() : '';
+                                let tLog = (row.time_logs && row.time_logs[f]) ? row.time_logs[f] : null;
+                                let isPaused = !!(tLog && Number(tLog.is_paused) === 1);
                                 return `<div class="d-flex align-items-center justify-content-center gap-1">
                                             <span class="fw-semibold text-white" style="font-size:11px;">${user}</span>
                                             <input type="text" id="seq_${f}_${row.id}" class="form-control text-center px-1 shadow-none" 
                                                 style="width: 38px; height: 24px; font-size: 11px; border: 1px solid #ffffff; border-radius: 4px; color: #000; background-color: #ffffff;" 
                                                 placeholder="#" value="${seq}" 
                                                 onkeydown="if(event.key === 'Enter') { completeTask(${row.id}, '${f}', this.value); }">
+                                            <button type="button" class="btn btn-sm btn-light p-0 d-flex align-items-center justify-content-center shadow-sm" 
+                                                    style="width: 24px; height: 24px; border-radius: 4px; border: none; color: ${isPaused ? '#198754' : '#0d6efd'}; background-color: #ffffff;" 
+                                                    onclick="togglePauseTask(${row.id}, '${f}', ${isPaused ? 1 : 0})" title="${isPaused ? 'Resume Timer' : 'Pause Timer'}">
+                                                ${isPaused
+                                                    ? '<svg width="13" height="13" viewBox="0 0 16 16" fill="#198754" aria-hidden="true"><path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393"/></svg>'
+                                                    : '<svg width="13" height="13" viewBox="0 0 16 16" fill="#0d6efd" aria-hidden="true"><path d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5m5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5"/></svg>'
+                                                }
+                                            </button>
                                             <button type="button" class="btn btn-sm btn-light p-0 d-flex align-items-center justify-content-center shadow-sm" 
                                                     style="width: 24px; height: 24px; border-radius: 4px; border: none; color: #fd7e14; background-color: #ffffff;" 
                                                     onclick="completeTask(${row.id}, '${f}')" title="Complete Task">
@@ -1699,6 +1764,14 @@ function fetchData() {
         $.post('?', { action: 'assign_to_me', id: id, field: field }, function(res) {
             if(res.success) { showNotification(res.message); table.ajax.reload(null, false); } 
             else { showNotification(res.error, 'danger'); }
+        }, 'json');
+    }
+
+    function togglePauseTask(id, field, currentlyPaused) {
+        if (isTLUser) return;
+        $.post('?', { action: 'toggle_pause', id: id, field: field, pause_action: currentlyPaused ? 'resume' : 'pause' }, function(res) {
+            if (res.success) { showNotification(res.message); table.ajax.reload(null, false); }
+            else { showNotification(res.error || 'Action failed', 'danger'); }
         }, 'json');
     }
 
