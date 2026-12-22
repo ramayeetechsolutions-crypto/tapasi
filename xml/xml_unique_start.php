@@ -2071,7 +2071,7 @@ if ($results && $results->num_rows > 0) {
                                 <th>PubMed</th>
                                 <th>Biblat</th>
                                 <th>DOAJ</th>
-                                <th>DOAJ/PubMed/Biblat</th>
+                                <th>DOAJ/PubMed/Biblat QC</th>
                                 <th>HTML</th>
                                 <th>New HTML</th>
                                 <th>Direct HTML</th>
@@ -2598,7 +2598,7 @@ if ($results && $results->num_rows > 0) {
                                 <th>PubMed</th>
                                 <th>Biblat</th>
                                 <th>DOAJ</th>
-                                <th>DOAJ/PubMed/Biblat</th>
+                                <th>DOAJ/PubMed/Biblat QC</th>
                                 <th>HTML</th>
                                 <th>New HTML</th>
                                 <th>Direct HTML</th>
@@ -3588,7 +3588,7 @@ if ($results && $results->num_rows > 0) {
                             <?= renderUserDropdown('pubmed_user', 'assign_pubmed', 'PubMed User', $tm_users) ?>
                             <?= renderUserDropdown('biblat_user', 'assign_biblat', 'Biblat User', $tm_users) ?>
                             <?= renderUserDropdown('doaj_user', 'assign_doaj', 'DOAJ User', $tm_users) ?>
-                            <?= renderUserDropdown('doaj_pubmed_biblat_user', 'assign_doaj_pub_bib', 'DOAJ/PubMed/Biblat User', $tm_users) ?>
+                            <?= renderUserDropdown('doaj_pubmed_biblat_user', 'assign_doaj_pub_bib', 'DOAJ/PubMed/Biblat QC User', $tm_users) ?>
                             
                             <?= renderUserDropdown('html_user', 'assign_html', 'HTML User', $tm_users) ?>
                             <?= renderUserDropdown('new_html_user', 'assign_nhtml', 'New HTML User', $tm_users) ?>

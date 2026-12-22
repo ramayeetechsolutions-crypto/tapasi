@@ -55,6 +55,10 @@ if ($chk_ur && $chk_ur->num_rows === 0) {
         ADD COLUMN `unlock_reason` VARCHAR(500) DEFAULT NULL AFTER `unlock_requested`,
         ADD COLUMN `unlock_requested_at` DATETIME DEFAULT NULL AFTER `unlock_reason`");
 }
+$chk_oh = $mysqli->query("SHOW COLUMNS FROM `daily_production_remarks_xml` LIKE 'others_hours'");
+if ($chk_oh && $chk_oh->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `daily_production_remarks_xml` ADD COLUMN `others_hours` DECIMAL(6,2) NOT NULL DEFAULT 0 AFTER `remarks`");
+}
 
 $user_role_session = $_SESSION['role_name'] ?? '';
 $is_tl_user = in_array($user_role_session, ['TL', 'Sub TL']);
@@ -115,6 +119,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $post_date = $_POST['target_date'];
     $completed_counts = $_POST['completed_counts'] ?? [];
     $post_remarks = trim($_POST['remarks'] ?? '');
+    $post_others_hours = (isset($_POST['others_check']) && $_POST['others_check'] == '1')
+        ? max(0, round((float)($_POST['others_hours'] ?? 0), 2))
+        : 0;
     $is_today_post = ($post_date === date('Y-m-d'));
 
     if (!$is_tl_user && !$is_today_post && isProductionLocked($mysqli, $current_user_id, $post_date)) {
@@ -158,11 +165,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             // Current date remains unlocked (is_locked = 0); past dates auto-lock after save (is_locked = 1)
             $save_lock_val = $is_today_post ? 0 : 1;
-            $rem_stmt = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, remarks, is_locked, unlock_requested, unlock_reason, unlock_requested_at, submitted_by, submitted_at)
-                                          VALUES (?, ?, ?, ?, 0, NULL, NULL, ?, NOW())
-                                          ON DUPLICATE KEY UPDATE remarks = VALUES(remarks), is_locked = VALUES(is_locked), unlock_requested = 0, unlock_reason = NULL, unlock_requested_at = NULL, submitted_by = VALUES(submitted_by), submitted_at = NOW()");
+            $rem_stmt = $mysqli->prepare("INSERT INTO daily_production_remarks_xml (tm_id, target_date, remarks, others_hours, is_locked, unlock_requested, unlock_reason, unlock_requested_at, submitted_by, submitted_at)
+                                          VALUES (?, ?, ?, ?, ?, 0, NULL, NULL, ?, NOW())
+                                          ON DUPLICATE KEY UPDATE remarks = VALUES(remarks), others_hours = VALUES(others_hours), is_locked = VALUES(is_locked), unlock_requested = 0, unlock_reason = NULL, unlock_requested_at = NULL, submitted_by = VALUES(submitted_by), submitted_at = NOW()");
             if ($rem_stmt) {
-                $rem_stmt->bind_param("issis", $current_user_id, $post_date, $post_remarks, $save_lock_val, $current_user);
+                $rem_stmt->bind_param("issdis", $current_user_id, $post_date, $post_remarks, $post_others_hours, $save_lock_val, $current_user);
                 $rem_stmt->execute();
                 $rem_stmt->close();
             }
@@ -181,21 +188,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-// Define Processes
+// Define Processes (25 columns in exact requested order)
 $processes = [
-    ['process_id' => 1, 'process_name' => 'MK JATS'],
-    ['process_id' => 2, 'process_name' => 'JATS QC'],
-    ['process_id' => 11, 'process_name' => 'PMC JATS'], 
-    ['process_id' => 3, 'process_name' => 'PMC JATS QC'],
-    ['process_id' => 4, 'process_name' => 'AOP'],
-    ['process_id' => 5, 'process_name' => 'AOP QC'],
-    ['process_id' => 6, 'process_name' => 'UQ JATS'], 
-    ['process_id' => 12, 'process_name' => 'DOAJ /Biblat /PubMed'], 
-    ['process_id' => 7, 'process_name' => 'M2'],
-    ['process_id' => 13, 'process_name' => 'HTML'], 
-    ['process_id' => 8, 'process_name' => 'Table'],
-    ['process_id' => 9, 'process_name' => 'Table QC'],
-    ['process_id' => 10, 'process_name' => 'Word']
+    ['process_id' => 14, 'process_name' => 'NLM'],
+    ['process_id' => 6,  'process_name' => 'JATS'],
+    ['process_id' => 15, 'process_name' => 'Clockss'],
+    ['process_id' => 16, 'process_name' => 'Scielo'],
+    ['process_id' => 17, 'process_name' => 'EBSCO'],
+    ['process_id' => 18, 'process_name' => 'XML Medium'],
+    ['process_id' => 19, 'process_name' => 'XML Complex'],
+    ['process_id' => 20, 'process_name' => 'XML QC'],
+    ['process_id' => 4,  'process_name' => 'AOP'],
+    ['process_id' => 21, 'process_name' => 'Pubmed'],
+    ['process_id' => 22, 'process_name' => 'Biblat'],
+    ['process_id' => 23, 'process_name' => 'DOAJ'],
+    ['process_id' => 24, 'process_name' => 'OCR'],
+    ['process_id' => 5,  'process_name' => 'DOAJ/Pubmed/Biblat/AOP QC'],
+    ['process_id' => 13, 'process_name' => 'HTML'],
+    ['process_id' => 25, 'process_name' => 'New HTML'],
+    ['process_id' => 26, 'process_name' => 'Direct HTML'],
+    ['process_id' => 27, 'process_name' => 'HTML QC'],
+    ['process_id' => 11, 'process_name' => 'PMC JATS'],
+    ['process_id' => 28, 'process_name' => 'PMC JATS Complex'],
+    ['process_id' => 3,  'process_name' => 'PMC JATS QC'],
+    ['process_id' => 10, 'process_name' => 'Word process'],
+    ['process_id' => 8,  'process_name' => 'Table Medium'],
+    ['process_id' => 29, 'process_name' => 'Table Complex'],
+    ['process_id' => 9,  'process_name' => 'Table QC'],
 ];
 
 // Combine Fixed Targets with Daily Production Data
@@ -241,18 +260,20 @@ $stmt_daily->close();
 
 // 3. Fetch single Remarks & Lock status for Selected Date
 $existing_remarks = '';
+$existing_others_hours = 0.0;
 $has_remark_row = false;
 $unlock_requested = 0;
 $unlock_reason = '';
 $is_today_selected = ($target_date === date('Y-m-d'));
 $is_locked = isProductionLocked($mysqli, $current_user_id, $target_date);
-$st_rem = $mysqli->prepare("SELECT remarks, unlock_requested, unlock_reason FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
+$st_rem = $mysqli->prepare("SELECT remarks, others_hours, unlock_requested, unlock_reason FROM daily_production_remarks_xml WHERE tm_id = ? AND target_date = ? LIMIT 1");
 if ($st_rem) {
     $st_rem->bind_param("is", $current_user_id, $target_date);
     $st_rem->execute();
     $res_rem = $st_rem->get_result();
     if ($r_rem = $res_rem->fetch_assoc()) {
         $existing_remarks = $r_rem['remarks'] ?? '';
+        $existing_others_hours = (float)($r_rem['others_hours'] ?? 0);
         $unlock_requested = (int)($r_rem['unlock_requested'] ?? 0);
         $unlock_reason = $r_rem['unlock_reason'] ?? '';
         $has_remark_row = true;
@@ -525,6 +546,30 @@ require 'header.php';
                         </tr>
                     </tbody>
                 </table>
+
+                <!-- Others (Hours) Section Above Remarks -->
+                <div class="p-3 border-top bg-white">
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" id="othersCheck" name="others_check" value="1"
+                                   <?= $existing_others_hours > 0 ? 'checked' : '' ?>
+                                   <?= !$can_edit ? 'disabled' : '' ?>
+                                   onchange="var b=document.getElementById('othersHoursBox'); if(this.checked){b.classList.remove('d-none'); document.getElementById('othersHoursInput').focus();}else{b.classList.add('d-none');}">
+                            <label class="form-check-label fw-bold text-dark" for="othersCheck" style="cursor: pointer;">
+                                Others
+                            </label>
+                        </div>
+                        <div id="othersHoursBox" class="d-flex align-items-center gap-2 <?= $existing_others_hours > 0 ? '' : 'd-none' ?>">
+                            <label for="othersHoursInput" class="form-label mb-0 small fw-semibold text-secondary">Hours:</label>
+                            <input type="number" id="othersHoursInput" name="others_hours" step="0.5" min="0"
+                                   class="form-control form-control-sm text-center <?= !$can_edit ? 'bg-light text-muted' : '' ?>"
+                                   style="width: 100px;"
+                                   placeholder="e.g. 2"
+                                   value="<?= $existing_others_hours > 0 ? h(rtrim(rtrim(number_format($existing_others_hours, 2, '.', ''), '0'), '.')) : '' ?>"
+                                   <?= !$can_edit ? 'readonly' : '' ?>>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Single Remarks Field -->
                 <div class="p-3 border-top bg-white">

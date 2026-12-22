@@ -280,21 +280,33 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 
-// Define Processes
+// Define Processes (25 columns in exact requested order)
 $processes = [
-    ['process_id' => 1, 'process_name' => 'MK JATS'],
-    ['process_id' => 2, 'process_name' => 'JATS QC'],
-    ['process_id' => 11, 'process_name' => 'PMC JATS'], 
-    ['process_id' => 3, 'process_name' => 'PMC JATS QC'],
-    ['process_id' => 4, 'process_name' => 'AOP'],
-    ['process_id' => 5, 'process_name' => 'AOP QC'],
-    ['process_id' => 6, 'process_name' => 'UQ JATS'], 
-    ['process_id' => 12, 'process_name' => 'DOAJ /Biblat /PubMed'], 
-    ['process_id' => 7, 'process_name' => 'M2'],
-    ['process_id' => 13, 'process_name' => 'HTML'], 
-    ['process_id' => 8, 'process_name' => 'Table'],
-    ['process_id' => 9, 'process_name' => 'Table QC'],
-    ['process_id' => 10, 'process_name' => 'Word']
+    ['process_id' => 14, 'process_name' => 'NLM'],
+    ['process_id' => 6,  'process_name' => 'JATS'],
+    ['process_id' => 15, 'process_name' => 'Clockss'],
+    ['process_id' => 16, 'process_name' => 'Scielo'],
+    ['process_id' => 17, 'process_name' => 'EBSCO'],
+    ['process_id' => 18, 'process_name' => 'XML Medium'],
+    ['process_id' => 19, 'process_name' => 'XML Complex'],
+    ['process_id' => 20, 'process_name' => 'XML QC'],
+    ['process_id' => 4,  'process_name' => 'AOP'],
+    ['process_id' => 21, 'process_name' => 'Pubmed'],
+    ['process_id' => 22, 'process_name' => 'Biblat'],
+    ['process_id' => 23, 'process_name' => 'DOAJ'],
+    ['process_id' => 24, 'process_name' => 'OCR'],
+    ['process_id' => 5,  'process_name' => 'DOAJ/Pubmed/Biblat/AOP QC'],
+    ['process_id' => 13, 'process_name' => 'HTML'],
+    ['process_id' => 25, 'process_name' => 'New HTML'],
+    ['process_id' => 26, 'process_name' => 'Direct HTML'],
+    ['process_id' => 27, 'process_name' => 'HTML QC'],
+    ['process_id' => 11, 'process_name' => 'PMC JATS'],
+    ['process_id' => 28, 'process_name' => 'PMC JATS Complex'],
+    ['process_id' => 3,  'process_name' => 'PMC JATS QC'],
+    ['process_id' => 10, 'process_name' => 'Word process'],
+    ['process_id' => 8,  'process_name' => 'Table Medium'],
+    ['process_id' => 29, 'process_name' => 'Table Complex'],
+    ['process_id' => 9,  'process_name' => 'Table QC'],
 ];
 
 // Fetch existing fixed target matrix data
@@ -424,18 +436,21 @@ require 'header.php';
             box-shadow: 0 2px 8px rgba(0,0,0,0.03);
             overflow-x: auto;
             overflow-y: auto;
+            width: 100%;
             max-height: calc(100vh - 280px);
             border: 1px solid var(--border-light);
+            position: relative;
         }
         
         .table {
             margin-bottom: 0;
             border-collapse: separate;
             border-spacing: 0;
-            width: 100%;
+            width: max-content;
+            min-width: 100%;
         }
         
-        .table thead th {
+        #targetMatrixTable thead th {
             background-color: var(--ash, #6c757d) !important;
             color: #ffffff !important;
             font-weight: 600;
@@ -449,22 +464,75 @@ require 'header.php';
             white-space: normal;
             position: sticky;
             top: 0;
-            z-index: 10;
+            z-index: 20;
         }
 
-        .table tbody td {
+        #targetMatrixTable tbody td {
             vertical-align: middle;
             border-bottom: 1px solid var(--border-light);
             border-right: 1px solid var(--border-light);
             padding: 6px 4px;
         }
 
-        .col-sno { width: 42px; text-align: center; font-weight: 600; color: #555; }
-        .col-total { width: 54px; text-align: center; font-weight: 700; color: #2c3e50; }
-        .col-name { 
-            width: 170px;
-            min-width: 150px;
+        #targetMatrixTable th.col-sno,
+        #targetMatrixTable td.col-sno {
+            position: sticky !important;
+            left: 0px !important;
+            width: 52px !important;
+            min-width: 52px !important;
+            max-width: 52px !important;
+            box-sizing: border-box !important;
+            text-align: center;
+            font-weight: 600;
+            color: #555;
+            white-space: nowrap !important;
+        }
+        #targetMatrixTable th.col-total,
+        #targetMatrixTable td.col-total {
+            position: sticky !important;
+            left: 52px !important;
+            width: 64px !important;
+            min-width: 64px !important;
+            max-width: 64px !important;
+            box-sizing: border-box !important;
+            text-align: center;
+            font-weight: 700;
+            color: #2c3e50;
+            white-space: nowrap !important;
+        }
+        #targetMatrixTable th.col-name,
+        #targetMatrixTable td.col-name {
+            position: sticky !important;
+            left: 116px !important;
+            width: 175px !important;
+            min-width: 175px !important;
+            max-width: 175px !important;
+            box-sizing: border-box !important;
             border-right: 2px solid var(--border-light) !important;
+            box-shadow: 3px 0 6px -2px rgba(0,0,0,0.10);
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+        }
+
+        #targetMatrixTable thead th.sticky-col {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 120 !important;
+            background-color: var(--ash, #6c757d) !important;
+            color: #ffffff !important;
+        }
+        #targetMatrixTable tbody td.sticky-col {
+            position: sticky !important;
+            z-index: 10 !important;
+            background-color: #ffffff !important;
+        }
+        #targetMatrixTable tbody tr:hover td.sticky-col {
+            background-color: #f8f9fa !important;
+        }
+        #targetMatrixTable thead th:not(.sticky-col),
+        #targetMatrixTable tbody td.target-cell {
+            min-width: 82px;
         }
 
         .emp-name { font-weight: 600; color: #333; font-size: 0.88rem; line-height: 1.2; }
@@ -585,7 +653,7 @@ require 'header.php';
                 
                 <!-- Main Data Grid -->
                 <div class="table-container">
-                    <table class="table table-hover">
+                    <table id="targetMatrixTable" class="table table-hover">
                         <thead>
                             <tr>
                                 <th class="sticky-col col-sno">S.No</th>

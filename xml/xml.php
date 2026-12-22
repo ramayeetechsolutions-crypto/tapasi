@@ -1291,7 +1291,7 @@ function fetchData() {
                             <th>PubMed</th>
                             <th>Biblat</th>
                             <th>DOAJ</th>
-                            <th>DOAJ/PubMed/Biblat</th>
+                            <th>DOAJ/PubMed/Biblat QC</th>
                             <th>HTML</th>
                             <th>New HTML</th>
                             <th>Direct HTML</th>
