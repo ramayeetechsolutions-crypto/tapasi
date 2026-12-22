@@ -1144,16 +1144,16 @@ renderUqAssignAssets();
 
         <!-- Filter Section -->
         <div class="filter-section">
-            <form method="get" class="row g-2 align-items-end">
+            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
                 <input type="hidden" name="job" value="CE">
-                <div class="col-md-3">
-                    <label class="form-label small">Search</label>
+                <div style="flex: 1.4 1 160px; min-width: 130px;">
+                    <label class="form-label small mb-1">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
                            placeholder="Client, Journal, Article..." 
                            value="<?= h($search) ?>">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Status</label>
+                <div style="flex: 1 1 130px; min-width: 110px;">
+                    <label class="form-label small mb-1">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
                         <?php if ($status_result): ?>
@@ -1166,8 +1166,8 @@ renderUqAssignAssets();
                         <?php endif; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">LE Member</label>
+                <div style="flex: 1.2 1 150px; min-width: 120px;">
+                    <label class="form-label small mb-1">LE Member</label>
                     <select name="le_tm" class="form-select form-select-sm">
                         <option value="">All Members</option>
                         <?php foreach ($le_filter_tms as $le): ?>
@@ -1178,8 +1178,8 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
+                <div style="flex: 1 1 130px; min-width: 110px;">
+                    <label class="form-label small mb-1">Sort By</label>
                     <select name="sort" class="form-select form-select-sm">
                         <option value="le.created_at" <?= $sort == 'le.created_at' ? 'selected' : '' ?>>Created Date</option>
                         <option value="c.client_name" <?= $sort == 'c.client_name' ? 'selected' : '' ?>>Client Name</option>
@@ -1194,7 +1194,7 @@ renderUqAssignAssets();
                         <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>Asc</option>
                     </select>
                 </div> -->
-                <div class="col-md-3 d-flex gap-2">
+                <div class="d-flex gap-1 flex-shrink-0">
                     <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>

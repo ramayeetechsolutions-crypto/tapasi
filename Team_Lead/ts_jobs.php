@@ -489,6 +489,17 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
             $type = 'danger';
         }
         
+        $from_mail_id = (int)($_POST['from_mail_id'] ?? 0);
+        if ($success_count > 0 && $from_mail_id > 0) {
+            $upd_ms = $mysqli->prepare("UPDATE ts_mail_subject_master SET status = 'Assigned', last_updated = NOW() WHERE mail_id = ?");
+            if ($upd_ms) {
+                $upd_ms->bind_param("i", $from_mail_id);
+                $upd_ms->execute();
+                $upd_ms->close();
+            }
+            header("Location: ts_mail_subject_master.php?" . http_build_query(['msg' => $msg, 'type' => $type]));
+            exit;
+        }
         redirect_to(['msg' => $msg, 'type' => $type]);
     }
     elseif ($action === 'edit') {
@@ -1237,6 +1248,9 @@ require 'header.php';
                 <div class="form-card-body">
                     <form method="post" autocomplete="off" id="jobForm">
                         <input type="hidden" name="action" value="<?= $mode ?>" />
+                        <?php if ($mode === 'add' && $mail_id > 0): ?>
+                            <input type="hidden" name="from_mail_id" value="<?= (int)$mail_id ?>" />
+                        <?php endif; ?>
                         <?php if ($mode === 'edit'): ?>
                             <input type="hidden" name="job_id" value="<?= (int)$edit_job['job_id'] ?>" />
                         <?php endif; ?>

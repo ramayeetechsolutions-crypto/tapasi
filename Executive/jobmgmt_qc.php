@@ -864,7 +864,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     if ($is_done) {
         $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
-        $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+        return '<span class="text-muted">—</span>';
     } elseif (strcasecmp($st, 'Pending') === 0) {
         $badge = '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     } else {
@@ -949,13 +949,13 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     <!-- Filter Form -->
     <div class="card mb-4">
         <div class="card-body">
-            <form method="get" class="row gy-2 gx-3 align-items-center">
-                <div class="col-md-2">
+            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
+                <div style="flex: 1.3 1 140px; min-width: 120px;">
                     <label class="form-label small mb-1">Search</label>
                     <input type="text" name="q" placeholder="Client/Issue/Article" value="<?=h($q)?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 1.2 1 130px; min-width: 120px;">
                     <label class="form-label small mb-1">Client</label>
                     <select name="client" id="clientSearchDropdown" class="form-select form-select-sm">
                         <option value="">All Clients...</option>
@@ -978,7 +978,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 1 1 115px; min-width: 105px;">
                     <label class="form-label small mb-1">Process</label>
                     <select name="process" class="form-select form-select-sm">
                         <option value="">All Processes</option>
@@ -989,7 +989,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
 
-                <div class="col-md-2">
+                <div style="flex: 1.2 1 130px; min-width: 120px;">
                     <label class="form-label small mb-1">Employee</label>
                     <select name="filter_emp" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
@@ -1001,17 +1001,17 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 0.9 1 125px; min-width: 115px;">
                     <label class="form-label small mb-1">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 0.9 1 125px; min-width: 115px;">
                     <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
                 
-                <div class="col-md-2">
+                <div style="flex: 0.9 1 105px; min-width: 95px;">
                     <label class="form-label small mb-1">Sort By</label>
                     <select name="sort" class="form-select form-select-sm">
                         <option value="j.job_date" <?=$sort==='j.job_date'?'selected':''?>>Date</option>
@@ -1029,12 +1029,11 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                     </select>
                 </div> -->
                 
-                <div class="col-md-2">
-                    <label class="form-label small mb-1 d-block">&nbsp;</label>
-                    <button class="btn btn-primary btn-sm" type="submit">
+                <div class="d-flex gap-1 flex-shrink-0">
+                    <button class="btn btn-primary btn-sm text-nowrap" type="submit">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="jobmgmt_qc.php" class="btn btn-outline-secondary btn-sm">
+                    <a href="jobmgmt_qc.php" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>

@@ -623,6 +623,7 @@ $pag_query = "SELECT pag.*,
                     le.status_button as le_status_button,
                     le.last_updated as le_moved_date,
                     le.assigned_to_le as le_assigned,
+                    le.assigned_to_le_qc as le_qc_assigned,
                     qc.status as qc_status,
                     qc.rtat,
                     qc.atat,
@@ -1106,23 +1107,23 @@ renderUqAssignAssets();
 
         <!-- Filter Section -->
         <div class="filter-section">
-            <form method="get" class="row g-2 align-items-end">
-                <div class="col-md-2">
-                    <label class="form-label small">Search</label>
+            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
+                <div style="flex: 1.1 1 115px; min-width: 100px;">
+                    <label class="form-label small mb-1">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
                            placeholder="Client, Journal, Article..." 
                            value="<?= h($search) ?>">
                 </div>
-                <div class="col-md-2">
-                                        <label class="form-label small">Status</label>
+                <div style="flex: 0.9 1 105px; min-width: 95px;">
+                    <label class="form-label small mb-1">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
                         <option value="Need to Assign" <?= $status_filter == 'Need to Assign' ? 'selected' : '' ?>>Need to Assign</option>
                         <option value="In Progress" <?= $status_filter == 'In Progress' ? 'selected' : '' ?>>In Progress</option>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Employee</label>
+                <div style="flex: 1 1 110px; min-width: 100px;">
+                    <label class="form-label small mb-1">Employee</label>
                     <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
                         <?php foreach ($ts_filter_tms as $emp): ?>
@@ -1132,8 +1133,8 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">TS TM</label>
+                <div style="flex: 0.9 1 100px; min-width: 90px;">
+                    <label class="form-label small mb-1">TS TM</label>
                     <select name="pag_tm" class="form-select form-select-sm">
                         <option value="">All</option>
                         <?php foreach ($ts_filter_tms as $tm): ?>
@@ -1144,8 +1145,8 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Images TM</label>
+                <div style="flex: 0.9 1 100px; min-width: 90px;">
+                    <label class="form-label small mb-1">Images TM</label>
                     <select name="images_tm" class="form-select form-select-sm">
                         <option value="">All</option>
                         <?php foreach ($ts_filter_tms as $tm): ?>
@@ -1156,16 +1157,16 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">From Date</label>
+                <div style="flex: 0.9 1 115px; min-width: 108px;">
+                    <label class="form-label small mb-1">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">To Date</label>
+                <div style="flex: 0.9 1 115px; min-width: 108px;">
+                    <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
+                <div style="flex: 1.1 1 140px; min-width: 130px;">
+                    <label class="form-label small mb-1">Sort By</label>
                     <div class="d-flex gap-1">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="pag.created_at" <?= $sort == 'pag.created_at' ? 'selected' : '' ?>>Created Date</option>
@@ -1173,17 +1174,17 @@ renderUqAssignAssets();
                             <option value="pag.status" <?= $sort == 'pag.status' ? 'selected' : '' ?>>Status</option>
                             <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
                         </select>
-                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                        <select name="dir" class="form-select form-select-sm" style="width: 68px; flex-shrink: 0;">
                             <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>DESC</option>
                             <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>ASC</option>
                         </select>
                     </div>
                 </div>
-                <div class="col-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm">
+                <div class="d-flex gap-1 flex-shrink-0">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="?" class="btn btn-outline-secondary btn-sm">
+                    <a href="?" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>
@@ -1422,7 +1423,8 @@ renderUqAssignAssets();
                                         } else {
                                             $le_status = $row['le_status'] ?? 'Need to Assign';
                                             $le_is_done = in_array($le_status, ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
-                                            $le_user = $row['le_assigned'] ?? '';
+                                            $le_qc_user = trim((string)($row['le_qc_assigned'] ?? ''));
+                                            $le_user = ($le_qc_user !== '') ? $le_qc_user : ($row['le_assigned'] ?? '');
                                             $le_name = $le_user;
                                             foreach ($tms as $tm) { if ($tm['employee_username'] == $le_user) { $le_name = $tm['employee_name']; break; } }
                                             $le_stat_label = $le_status;
