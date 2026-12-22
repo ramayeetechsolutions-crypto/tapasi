@@ -7,14 +7,14 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start(); 
 }
 
-// Ensure mail_subject_master.status supports In Use, Available, Hold, Withdraw
+// Ensure mail_subject_master.status supports Assigned, Need to Assign, Hold, Withdraw
 $col_chk = $mysqli->query("SHOW COLUMNS FROM `mail_subject_master` LIKE 'status'");
 if ($col_chk && ($col_row = $col_chk->fetch_assoc())) {
     if (stripos($col_row['Type'], 'varchar') === false) {
-        $mysqli->query("ALTER TABLE `mail_subject_master` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'Available'");
+        $mysqli->query("ALTER TABLE `mail_subject_master` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'Need to Assign'");
     }
 }
-$allowed_statuses = ['In Use', 'Available', 'Hold', 'Withdraw'];
+$allowed_statuses = ['Assigned', 'Need to Assign', 'Hold', 'Withdraw'];
 
 // Helper functions
 function h($s) { 
@@ -85,7 +85,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'update_status') {
         $mail_id = (int)($_POST['mail_id'] ?? 0);
         $new_status = trim($_POST['status'] ?? '');
+        if ($new_status === 'Available') $new_status = 'Need to Assign';
+        if ($new_status === 'In Use') $new_status = 'Assigned';
         if ($mail_id > 0 && in_array($new_status, $allowed_statuses, true)) {
+            $chk_j = $mysqli->prepare("SELECT COUNT(*) FROM jobs WHERE mail_subject = (SELECT mail_subject FROM mail_subject_master WHERE mail_id = ?)");
+            $chk_j->bind_param("i", $mail_id);
+            $chk_j->execute();
+            $j_cnt = (int)($chk_j->get_result()->fetch_row()[0] ?? 0);
+            $chk_j->close();
+            if ($j_cnt > 0 && $new_status === 'Need to Assign') {
+                if (($_POST['ajax'] ?? '') === '1') {
+                    header('Content-Type: application/json', true, 400);
+                    echo json_encode(['ok' => false, 'error' => 'Cannot change back to Need to Assign once assigned to a job']);
+                    exit;
+                }
+                redirect_with(['msg' => 'Cannot change back to Need to Assign once assigned to a job', 'type' => 'danger']);
+            }
             $stmt = $mysqli->prepare("UPDATE mail_subject_master SET status = ?, last_updated = NOW() WHERE mail_id = ?");
             $stmt->bind_param("si", $new_status, $mail_id);
             $ok = $stmt->execute();
@@ -107,17 +122,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'delete') {
         $mail_id = (int)($_POST['mail_id'] ?? 0);
-        // Safety check: Don't delete if it's in jobs
-        $check = $mysqli->prepare("SELECT COUNT(*) FROM jobs WHERE mail_subject = (SELECT mail_subject FROM mail_subject_master WHERE mail_id = ?)");
+        // Allow delete if not linked to any job OR if status is Withdraw (never delete job records)
+        $check = $mysqli->prepare("SELECT m.status, (SELECT COUNT(*) FROM jobs j WHERE j.mail_subject = m.mail_subject) AS job_cnt FROM mail_subject_master m WHERE m.mail_id = ?");
         $check->bind_param("i", $mail_id);
         $check->execute();
-        if ($check->get_result()->fetch_row()[0] == 0) {
+        $chk_row = $check->get_result()->fetch_assoc();
+        $check->close();
+        $cur_db_status = trim($chk_row['status'] ?? '');
+        $job_cnt = (int)($chk_row['job_cnt'] ?? 0);
+        if ($chk_row && ($job_cnt === 0 || $cur_db_status === 'Withdraw')) {
             $stmt = $mysqli->prepare("DELETE FROM mail_subject_master WHERE mail_id = ?");
             $stmt->bind_param("i", $mail_id);
             $stmt->execute();
+            $stmt->close();
             redirect_with(['msg' => 'Deleted successfully', 'type' => 'success']);
         } else {
-            redirect_with(['msg' => "Cannot delete: This subject is linked to a job record.", 'type' => 'danger']);
+            redirect_with(['msg' => "Cannot delete: Switch status to Withdraw to delete this entry.", 'type' => 'danger']);
         }
     }
 }
@@ -332,15 +352,20 @@ if (!empty($types)) {
                                 <?php while($row = $mail_subjects->fetch_assoc()): $i=$i+1;;
                                     $is_locked = ($row['job_count'] > 0); 
                                     $raw_status = trim($row['status'] ?? '');
-                                    $cur_status = in_array($raw_status, $allowed_statuses, true)
-                                        ? $raw_status
-                                        : ($is_locked ? 'In Use' : 'Available');
+                                    if ($raw_status === 'Available') $raw_status = 'Need to Assign';
+                                    if ($raw_status === 'In Use') $raw_status = 'Assigned';
+                                    if ($is_locked) {
+                                        $cur_status = in_array($raw_status, ['Hold', 'Withdraw'], true) ? $raw_status : 'Assigned';
+                                    } else {
+                                        $cur_status = in_array($raw_status, ['Need to Assign', 'Hold', 'Withdraw'], true) ? $raw_status : 'Need to Assign';
+                                    }
+                                    $can_delete = (!$is_locked || $cur_status === 'Withdraw');
                                     $badge_class = match ($cur_status) {
-                                        'Available' => 'bg-success',
-                                        'In Use'    => 'bg-secondary',
-                                        'Hold'      => 'bg-warning text-dark',
-                                        'Withdraw'  => 'bg-danger',
-                                        default     => 'bg-secondary',
+                                        'Need to Assign' => 'bg-success',
+                                        'Assigned'       => 'bg-secondary',
+                                        'Hold'           => 'bg-warning text-dark',
+                                        'Withdraw'       => 'bg-danger',
+                                        default          => 'bg-secondary',
                                     };
                                 ?>
                                 <tr>
@@ -351,8 +376,9 @@ if (!empty($types)) {
                                         <span class="badge <?= $badge_class ?> status-badge" role="button" title="Click to change status" style="cursor:pointer;">
                                             <?= h($cur_status) ?> <i class="fas fa-caret-down ms-1"></i>
                                         </span>
-                                        <select class="form-select form-select-sm status-select d-none" data-mail-id="<?= (int)$row['mail_id'] ?>" style="min-width: 120px;">
+                                        <select class="form-select form-select-sm status-select d-none" data-mail-id="<?= (int)$row['mail_id'] ?>" data-locked="<?= $is_locked ? '1' : '0' ?>" style="min-width: 135px;">
                                             <?php foreach ($allowed_statuses as $st_opt): ?>
+                                                <?php if ($is_locked && $st_opt === 'Need to Assign') continue; ?>
                                                 <option value="<?= h($st_opt) ?>" <?= $cur_status === $st_opt ? 'selected' : '' ?>><?= h($st_opt) ?></option>
                                             <?php endforeach; ?>
                                         </select>
@@ -372,7 +398,7 @@ if (!empty($types)) {
                                             <form method="post" onsubmit="return confirm('Delete this subject?')" class="d-inline" style="margin:0;">
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="mail_id" value="<?= $row['mail_id'] ?>">
-                                                <button type="submit" class="btn-action btn-delete <?= $is_locked ? 'disabled-btn' : '' ?>" <?= $is_locked ? 'disabled title="Cannot delete: linked to a job"' : 'title="Delete"' ?>>
+                                                <button type="submit" class="btn-action btn-delete <?= !$can_delete ? 'disabled-btn' : '' ?>" <?= !$can_delete ? 'disabled title="Cannot delete: switch status to Withdraw to delete"' : 'title="Delete"' ?>>
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
                                             </form>
@@ -392,8 +418,8 @@ if (!empty($types)) {
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         const badgeClasses = {
-            'Available': 'bg-success',
-            'In Use': 'bg-secondary',
+            'Need to Assign': 'bg-success',
+            'Assigned': 'bg-secondary',
             'Hold': 'bg-warning text-dark',
             'Withdraw': 'bg-danger'
         };
@@ -442,8 +468,22 @@ if (!empty($types)) {
                     if (data && data.ok) {
                         badge.className = 'badge ' + (badgeClasses[data.status] || 'bg-secondary') + ' status-badge';
                         badge.innerHTML = data.status + ' <i class="fas fa-caret-down ms-1"></i>';
+                        const tr = select.closest('tr');
+                        const delBtn = tr ? tr.querySelector('.btn-delete') : null;
+                        const isLocked = select.getAttribute('data-locked') === '1';
+                        if (delBtn) {
+                            if (!isLocked || data.status === 'Withdraw') {
+                                delBtn.disabled = false;
+                                delBtn.classList.remove('disabled-btn');
+                                delBtn.title = 'Delete';
+                            } else {
+                                delBtn.disabled = true;
+                                delBtn.classList.add('disabled-btn');
+                                delBtn.title = 'Cannot delete: switch status to Withdraw to delete';
+                            }
+                        }
                     } else {
-                        alert('Failed to update status');
+                        alert((data && data.error) ? data.error : 'Failed to update status');
                     }
                 })
                 .catch(() => {

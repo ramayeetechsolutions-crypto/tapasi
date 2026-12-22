@@ -892,15 +892,15 @@ renderUqAssignAssets();
 
         <!-- Filter Section -->
         <div class="filter-section">
-            <form method="get" class="row g-2 align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label small">Search</label>
+            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
+                <div style="flex: 1.2 1 120px; min-width: 110px;">
+                    <label class="form-label small mb-1">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
                            placeholder="Client, Journal, Article..." 
                            value="<?= h($search) ?>">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Status</label>
+                <div style="flex: 1 1 105px; min-width: 95px;">
+                    <label class="form-label small mb-1">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
                         <?php if ($status_result): ?>
@@ -913,8 +913,8 @@ renderUqAssignAssets();
                         <?php endif; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Employee</label>
+                <div style="flex: 1 1 110px; min-width: 100px;">
+                    <label class="form-label small mb-1">Employee</label>
                     <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
                         <?php foreach ($ts_filter_tms as $emp): ?>
@@ -924,8 +924,8 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">QC TM</label>
+                <div style="flex: 1 1 110px; min-width: 100px;">
+                    <label class="form-label small mb-1">QC TM</label>
                     <select name="qc_tm" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
                         <?php foreach ($ts_filter_tms as $tm): ?>
@@ -936,16 +936,16 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">From Date</label>
+                <div style="flex: 0.9 1 120px; min-width: 110px;">
+                    <label class="form-label small mb-1">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">To Date</label>
+                <div style="flex: 0.9 1 120px; min-width: 110px;">
+                    <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small">Sort By</label>
+                <div style="flex: 1.2 1 145px; min-width: 135px;">
+                    <label class="form-label small mb-1">Sort By</label>
                     <div class="d-flex gap-1">
                         <select name="sort" class="form-select form-select-sm">
                             <option value="qc.created_at" <?= $sort == 'qc.created_at' ? 'selected' : '' ?>>Created Date</option>
@@ -953,17 +953,17 @@ renderUqAssignAssets();
                             <option value="qc.status" <?= $sort == 'qc.status' ? 'selected' : '' ?>>Status</option>
                             <option value="j.due_date" <?= $sort == 'j.due_date' ? 'selected' : '' ?>>Due Date</option>
                         </select>
-                        <select name="dir" class="form-select form-select-sm" style="width: 72px; flex-shrink: 0;">
+                        <select name="dir" class="form-select form-select-sm" style="width: 68px; flex-shrink: 0;">
                             <option value="DESC" <?= $dir == 'DESC' ? 'selected' : '' ?>>DESC</option>
                             <option value="ASC" <?= $dir == 'ASC' ? 'selected' : '' ?>>ASC</option>
                         </select>
                     </div>
                 </div>
-                <div class="col-12 mt-2">
-                    <button type="submit" class="btn btn-primary btn-sm">
+                <div class="d-flex gap-1 flex-shrink-0">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
-                    <a href="?" class="btn btn-outline-secondary btn-sm">
+                    <a href="?" class="btn btn-outline-secondary btn-sm text-nowrap">
                         <i class="fas fa-undo me-1"></i> Reset
                     </a>
                 </div>

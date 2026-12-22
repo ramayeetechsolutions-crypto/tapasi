@@ -857,7 +857,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     if (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0) {
         $badge = '<span class="badge cell-st-completed" style="background-color: #198754 !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Completed</span>';
     } elseif (strcasecmp($st, 'Need to Assign') === 0) {
-        $badge = '<span class="badge cell-st-need" style="background-color: #0d6efd !important; color: white !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Need to Assign</span>';
+        return '<span class="text-muted">—</span>';
     } elseif (strcasecmp($st, 'Pending') === 0) {
         $badge = '<span class="badge cell-st-pending" style="background-color: #ffc107 !important; color: #212529 !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">Pending</span>';
     } else {
