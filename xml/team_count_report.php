@@ -16,19 +16,32 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Use hardcoded array for processes instead of process_master
 $processes_array = [
-    ['process_id' => 1, 'process_name' => 'MK JATS'],
-    ['process_id' => 2, 'process_name' => 'JATS QC'],
-    ['process_id' => 11, 'process_name' => 'PMC JATS'], 
-    ['process_id' => 3, 'process_name' => 'PMC JATS QC'],
-    ['process_id' => 4, 'process_name' => 'AOP'],
-    ['process_id' => 5, 'process_name' => 'AOP QC'],
-    ['process_id' => 6, 'process_name' => 'UQ JATS'], 
-    ['process_id' => 12, 'process_name' => 'DOAJ /Biblat /PubMed'], 
-    ['process_id' => 7, 'process_name' => 'M2'],
-    ['process_id' => 13, 'process_name' => 'HTML'], 
-    ['process_id' => 8, 'process_name' => 'Table'],
-    ['process_id' => 9, 'process_name' => 'Table QC'],
-    ['process_id' => 10, 'process_name' => 'Word']
+    ['process_id' => 14, 'process_name' => 'NLM'],
+    ['process_id' => 6,  'process_name' => 'JATS'],
+    ['process_id' => 15, 'process_name' => 'Clockss'],
+    ['process_id' => 16, 'process_name' => 'Scielo'],
+    ['process_id' => 17, 'process_name' => 'EBSCO'],
+    ['process_id' => 18, 'process_name' => 'XML Medium'],
+    ['process_id' => 19, 'process_name' => 'XML Complex'],
+    ['process_id' => 20, 'process_name' => 'XML QC'],
+    ['process_id' => 4,  'process_name' => 'AOP'],
+    ['process_id' => 21, 'process_name' => 'Pubmed'],
+    ['process_id' => 22, 'process_name' => 'Biblat'],
+    ['process_id' => 23, 'process_name' => 'DOAJ'],
+    ['process_id' => 24, 'process_name' => 'OCR'],
+    ['process_id' => 5,  'process_name' => 'DOAJ/Pubmed/Biblat/AOP QC'],
+    ['process_id' => 13, 'process_name' => 'HTML'],
+    ['process_id' => 25, 'process_name' => 'New HTML'],
+    ['process_id' => 26, 'process_name' => 'Direct HTML'],
+    ['process_id' => 27, 'process_name' => 'HTML QC'],
+    ['process_id' => 11, 'process_name' => 'PMC JATS'],
+    ['process_id' => 28, 'process_name' => 'PMC JATS Complex'],
+    ['process_id' => 3,  'process_name' => 'PMC JATS QC'],
+    ['process_id' => 10, 'process_name' => 'Word process'],
+    ['process_id' => 8,  'process_name' => 'Table Medium'],
+    ['process_id' => 29, 'process_name' => 'Table Complex'],
+    ['process_id' => 9,  'process_name' => 'Table QC'],
+    ['process_id' => 30, 'process_name' => 'Others'],
 ];
 
 // Helper functions
@@ -418,6 +431,42 @@ while ($row = $date_result->fetch_assoc()) {
     $dates[] = $row['date'];
 }
 
+// Fetch Approved OT Hours per employee in selected date range
+$ot_hours_by_user = [];
+$ot_sql = "SELECT employee_username, SUM(total_hours) AS total_ot
+           FROM leave_applications
+           WHERE request_type = 'OT_Claim'
+             AND status = 'Approved'
+             AND from_date BETWEEN '$start_date' AND '$end_date'
+           GROUP BY employee_username";
+$ot_res = @$mysqli->query($ot_sql);
+if ($ot_res) {
+    while ($ot_row = $ot_res->fetch_assoc()) {
+        $ot_hours_by_user[trim((string)$ot_row['employee_username'])] = (float)$ot_row['total_ot'];
+    }
+}
+
+// Fetch Others Hours per employee from daily_production_remarks_xml (multiplied by 12.5% in report)
+$others_hours_by_emp = [];
+$others_daily_hours = [];
+$chk_oh_col = @$mysqli->query("SHOW COLUMNS FROM `daily_production_remarks_xml` LIKE 'others_hours'");
+if ($chk_oh_col && $chk_oh_col->num_rows > 0) {
+    $oh_sql = "SELECT tm_id, target_date, others_hours
+               FROM daily_production_remarks_xml
+               WHERE target_date BETWEEN '$start_date' AND '$end_date'
+                 AND others_hours > 0";
+    $oh_res = @$mysqli->query($oh_sql);
+    if ($oh_res) {
+        while ($oh_row = $oh_res->fetch_assoc()) {
+            $oh_tm = (int)$oh_row['tm_id'];
+            $oh_dt = $oh_row['target_date'];
+            $oh_hr = (float)$oh_row['others_hours'];
+            $others_hours_by_emp[$oh_tm] = ($others_hours_by_emp[$oh_tm] ?? 0) + $oh_hr;
+            $others_daily_hours[$oh_tm][$oh_dt] = ($others_daily_hours[$oh_tm][$oh_dt] ?? 0) + $oh_hr;
+        }
+    }
+}
+
 // Group Employees by their Primary Process (For Main Daily Table)
 $grouped_employees = [];
 if (!empty($employee_details)) {
@@ -462,6 +511,20 @@ foreach($employee_details as $emp_id => $emp) {
     
     foreach($processes_array as $proc) {
         $p_name = $proc['process_name'];
+        if ($p_name === 'Others') {
+            $o_hrs = $others_hours_by_emp[$emp_id] ?? 0;
+            $p_percent = $o_hrs * 12.5;
+            if ($o_hrs > 0) {
+                $sum_of_percentages += $p_percent;
+                $has_any_data = true;
+            }
+            $emp_proc_data[$p_name] = [
+                'percent' => round($p_percent, 1),
+                'achieved' => $o_hrs,
+                'target' => 0
+            ];
+            continue;
+        }
         $p_achieved = 0;
         
         foreach($dates as $date) {
@@ -521,14 +584,21 @@ foreach($chart_employees as $c_emp) {
         $emp_proc_datasets_raw[$p_name]['raw_achieved'][] = $p_info['achieved'];
         $emp_proc_datasets_raw[$p_name]['raw_target'][] = $p_info['target'];
         
-        if ($p_info['target'] > 0 || $p_info['achieved'] > 0) {
+        if ($p_info['target'] > 0 || $p_info['achieved'] > 0 || $p_info['percent'] > 0) {
             $emp_proc_datasets_raw[$p_name]['has_data'] = true;
         }
     }
 }
 
 $emp_proc_final_datasets = [];
-$color_palette = ['#0d6efd', '#7c3aed', '#059669', '#db2777', '#dc2626', '#ea580c', '#eab308', '#84cc16', '#06b6d4', '#1e3a8a', '#a16207', '#be123c', '#14b8a6', '#0f766e', '#9333ea', '#f43f5e'];
+$color_palette = [
+    '#0d6efd', '#7c3aed', '#059669', '#db2777', '#dc2626',
+    '#ea580c', '#eab308', '#65a30d', '#06b6d4', '#1e3a8a',
+    '#a16207', '#be123c', '#14b8a6', '#4f46e5', '#9333ea',
+    '#f43f5e', '#0284c7', '#15803d', '#b45309', '#6d28d9',
+    '#0f766e', '#c026d3', '#334155', '#e11d48', '#2563eb',
+    '#475569'
+];
 $c_idx = 0;
 
 foreach($emp_proc_datasets_raw as $p_name => $ds) {
@@ -651,13 +721,13 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
         }
 
         .proc-col {
-            min-width: 58px !important;
-            max-width: 75px !important;
+            min-width: 96px !important;
+            max-width: 120px !important;
             text-align: center !important;
         }
         .proc-col-wide {
-            min-width: 78px !important;
-            max-width: 95px !important;
+            min-width: 160px !important;
+            max-width: 190px !important;
             text-align: center !important;
         }
 
@@ -912,18 +982,19 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                             <tr>
                                 <th class="sticky-col">Employee Name</th>
                                 <?php foreach($processes_array as $proc): 
-                                    $is_wide = ($proc['process_name'] === 'DOAJ /Biblat /PubMed' || $proc['process_name'] === 'PMC JATS QC');
+                                    $is_wide = ($proc['process_name'] === 'DOAJ/Pubmed/Biblat/AOP QC' || $proc['process_name'] === 'PMC JATS Complex' || $proc['process_name'] === 'PMC JATS QC');
                                     $col_cls = $is_wide ? 'proc-col-wide' : 'proc-col';
                                 ?>
                                     <th class="text-center <?= $col_cls ?>"><?= formatProcessHeader($proc['process_name']) ?></th>
                                 <?php endforeach; ?>
                                 <th class="table-dark text-center proc-col">Overall<br>Process %</th>
+                                <th class="table-dark text-center proc-col">OT Hours</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($employee_details)): ?>
                                 <tr>
-                                    <td colspan="<?= count($processes_array) + 2 ?>" class="text-center text-muted py-4">
+                                    <td colspan="<?= count($processes_array) + 3 ?>" class="text-center text-muted py-4">
                                         <i class="fas fa-info-circle me-1"></i> No employee records found matching the selected filters.
                                     </td>
                                 </tr>
@@ -948,8 +1019,29 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                                 
                                 <?php foreach($processes_array as $proc): 
                                     $p_name = $proc['process_name'];
-                                    $is_wide = ($p_name === 'DOAJ /Biblat /PubMed' || $p_name === 'PMC JATS QC');
+                                    $is_wide = ($p_name === 'DOAJ/Pubmed/Biblat/AOP QC' || $p_name === 'PMC JATS Complex' || $p_name === 'PMC JATS QC');
                                     $col_cls = $is_wide ? 'proc-col-wide' : 'proc-col';
+
+                                    if ($p_name === 'Others') {
+                                        $o_hrs = $others_hours_by_emp[$emp_id] ?? 0;
+                                        $o_pct = $o_hrs * 12.5;
+                                        if ($o_hrs > 0) {
+                                            $sum_of_percentages += $o_pct;
+                                        }
+                                ?>
+                                    <td class="text-center <?= $col_cls ?>">
+                                        <?php if ($o_hrs > 0): ?>
+                                            <div class="fw-bold text-success fs-6"><?= round($o_pct, 1) ?>%</div>
+                                            <div class="small text-muted" style="font-size: 0.68rem; white-space: nowrap;">
+                                                <?= rtrim(rtrim(number_format($o_hrs, 2), '0'), '.') ?> hrs &times; 12.5%
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="text-muted opacity-50">—</span>
+                                        <?php endif; ?>
+                                    </td>
+                                <?php
+                                        continue;
+                                    }
                                     
                                     // 1. Get Achieved for process
                                     $p_achieved = 0;
@@ -996,13 +1088,24 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                                     // 4. The final summed percentage from the formula loop
                                     $overall_percent = round($sum_of_percentages, 0); 
                                     $o_class = ($overall_percent >= 100) ? 'text-success' : 'text-dark';
+                                    $emp_others_hrs_chk = $others_hours_by_emp[$emp_id] ?? 0;
                                 ?>
                                 <td class="table-light text-center align-middle">
-                                    <?php if($emp_overall_target > 0 || $emp_overall_achieved > 0): ?>
+                                    <?php if($emp_overall_target > 0 || $emp_overall_achieved > 0 || $emp_others_hrs_chk > 0): ?>
                                         <strong class="<?= $o_class ?> fs-5"><?= $overall_percent ?>%</strong>
                                         <div class="small text-muted mt-1" style="font-size: 0.75rem;">
                                             Sum of Process %
                                         </div>
+                                    <?php else: ?>
+                                        <span class="text-muted">—</span>
+                                    <?php endif; ?>
+                                </td>
+                                <?php
+                                    $emp_ot = $ot_hours_by_user[trim((string)($emp['employee_username'] ?? ''))] ?? 0;
+                                ?>
+                                <td class="text-center align-middle fw-bold">
+                                    <?php if ($emp_ot > 0): ?>
+                                        <span class="badge bg-info text-dark"><?= rtrim(rtrim(number_format($emp_ot, 2), '0'), '.') ?> hrs</span>
                                     <?php else: ?>
                                         <span class="text-muted">—</span>
                                     <?php endif; ?>
@@ -1036,7 +1139,7 @@ foreach($emp_proc_datasets_raw as $p_name => $ds) {
                                 <tr>
                                     <th class="sticky-col">Employee Name</th>
                                     <?php foreach($processes_array as $proc): 
-                                        $is_wide = ($proc['process_name'] === 'DOAJ /Biblat /PubMed' || $proc['process_name'] === 'PMC JATS QC');
+                                        $is_wide = ($proc['process_name'] === 'DOAJ/Pubmed/Biblat/AOP QC' || $proc['process_name'] === 'PMC JATS Complex' || $proc['process_name'] === 'PMC JATS QC');
                                         $col_cls = $is_wide ? 'proc-col-wide' : 'proc-col';
                                     ?>
                                         <th class="text-center <?= $col_cls ?>"><?= formatProcessHeader($proc['process_name']) ?></th>
