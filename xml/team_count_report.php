@@ -8,6 +8,11 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start(); 
 }
 
+if (!isset($_SESSION['teamname'])) {
+    header("Location: ../index.php");
+    exit;
+}
+
 // Check if user is logged in and is a team leader
 /*if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] != 'team_leader') {
     header('Location: login.php');
