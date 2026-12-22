@@ -488,7 +488,7 @@ $stmt_table_fqa_prod = $mysqli->prepare($table_fqa_prod_sql);
 
 // 4. Word Process Count
 $wp_prod_sql = "
-    SELECT COALESCE(SUM(CAST(p.wp_count AS UNSIGNED)), 0) as total_prod 
+    SELECT COALESCE(SUM(CASE WHEN CAST(COALESCE(NULLIF(p.wp_count, ''), '0') AS UNSIGNED) > 0 THEN CAST(p.wp_count AS UNSIGNED) ELSE 1 END), 0) as total_prod 
     FROM pag p 
     WHERE p.assigned_to_img = ?
       AND p.word_status IN ('Completed', 'W-Complete', 'ID_Complete')
