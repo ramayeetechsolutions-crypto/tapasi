@@ -10,6 +10,74 @@ error_reporting(E_ALL);
 
 require 'db.php';
 $mysqli->query("SET time_zone = '+05:30'");
+require_once __DIR__ . '/../includes/uq_time_tracking_helper.php';
+uq_ensure_time_logs_table($mysqli);
+
+$active_uq_tab = (($_GET['tab'] ?? '') === 'time_tracking') ? 'time_tracking' : 'uq_process';
+$tt_filters = [
+    'q'           => trim($_GET['tt_q'] ?? ''),
+    'emp'         => trim($_GET['tt_emp'] ?? ''),
+    'proc'        => trim($_GET['tt_proc'] ?? ''),
+    'from'        => trim($_GET['tt_from'] ?? ''),
+    'to'          => trim($_GET['tt_to'] ?? ''),
+    'active_only' => trim($_GET['tt_active'] ?? ''),
+];
+
+if (isset($_GET['export_time_tracking']) && $_GET['export_time_tracking'] == '1') {
+    require_once __DIR__ . '/../includes/master_excel_helper.php';
+    $exp_emp_lookup = [];
+    $exp_emp_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master");
+    if ($exp_emp_res) {
+        while ($er = $exp_emp_res->fetch_assoc()) {
+            $exp_emp_lookup[trim($er['employee_username'])] = trim($er['employee_name']);
+        }
+    }
+    $tt_proc_cols = uq_tracking_process_columns();
+    $tt_jobs = uq_fetch_job_wise_time_tracking($mysqli, $tt_filters, $exp_emp_lookup);
+
+    $excel_headers = ['S.No', 'Rec Date (Time)', 'Client Name', 'Journal / Issue', 'No.of Article'];
+    foreach ($tt_proc_cols as $meta) {
+        $excel_headers[] = $meta['label'];
+        $excel_headers[] = $meta['label'] . ' (Member / Start / End)';
+    }
+
+    $excel_rows = [];
+    foreach ($tt_jobs as $idx => $job) {
+        $rec_disp = !empty($job['rec_date']) ? date('d-M-Y H:i', strtotime($job['rec_date'])) : '-';
+        $row_arr = [
+            $idx + 1,
+            $rec_disp,
+            $job['client_name'],
+            $job['journal_issue'],
+            $job['articles'],
+        ];
+        foreach ($tt_proc_cols as $field => $meta) {
+            $pdata = $job['processes'][$field] ?? ['is_na' => true, 'display' => 'N/A', 'members' => []];
+            $row_arr[] = $pdata['display'];
+            if ($pdata['is_na']) {
+                $row_arr[] = 'N/A';
+            } elseif (empty($pdata['members'])) {
+                $row_arr[] = 'Unassigned';
+            } else {
+                $lines = [];
+                foreach ($pdata['members'] as $m) {
+                    $st_disp = !empty($m['in_time']) ? date('d-m-Y h:i A', strtotime($m['in_time'])) : 'Not Started';
+                    $en_disp = !empty($m['out_time'])
+                        ? date('d-m-Y h:i A', strtotime($m['out_time']))
+                        : ($m['status'] === 'Assigned' ? '-' : $m['status']);
+                    $lines[] = $m['name'] . ' (' . $m['username'] . ') | Start: ' . $st_disp . ' | End: ' . $en_disp;
+                }
+                $row_arr[] = implode("\n", $lines);
+            }
+        }
+        $excel_rows[] = $row_arr;
+    }
+    tapasi_output_excel_xls(
+        'member_wise_process_time_tracking_' . date('Ymd') . '.xls',
+        $excel_headers,
+        $excel_rows
+    );
+}
 
 $_rec_col = $mysqli->query("SHOW COLUMNS FROM unique_xml_jobs LIKE 'rec_date'");
 if ($_rec_col && ($_rec_row = $_rec_col->fetch_assoc()) && strtolower($_rec_row['Type']) === 'date') {
@@ -1643,6 +1711,40 @@ if ($results && $results->num_rows > 0) {
             </div>
         <?php endif; ?>
 
+        <!-- Section Tabs -->
+        <div class="mb-3">
+            <ul class="nav nav-pills" id="uqMainTabs" role="tablist" style="gap: 8px;">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-bold <?= $active_uq_tab === 'uq_process' ? 'active' : '' ?>" id="tab-uq-process-btn" data-bs-toggle="pill" data-bs-target="#tab-uq-process" type="button" role="tab">
+                        <i class="fas fa-clipboard-check me-1"></i> UQ Process
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-bold <?= $active_uq_tab === 'time_tracking' ? 'active' : '' ?>" id="tab-time-tracking-btn" data-bs-toggle="pill" data-bs-target="#tab-time-tracking" type="button" role="tab">
+                        <i class="fas fa-clock me-1"></i> Member-wise process time tracking
+                    </button>
+                </li>
+            </ul>
+            <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var uqTabs = document.getElementById('uqMainTabs');
+                if (!uqTabs) return;
+                uqTabs.addEventListener('shown.bs.tab', function (e) {
+                    if (!window.history || !window.history.replaceState) return;
+                    var url = new URL(window.location.href);
+                    if (e.target && e.target.id === 'tab-time-tracking-btn') {
+                        url.searchParams.set('tab', 'time_tracking');
+                    } else {
+                        url.searchParams.delete('tab');
+                    }
+                    window.history.replaceState({}, '', url.toString());
+                });
+            });
+            </script>
+        </div>
+
+        <div class="tab-content" id="uqMainTabsContent">
+        <div class="tab-pane fade <?= $active_uq_tab === 'uq_process' ? 'show active' : '' ?>" id="tab-uq-process" role="tabpanel">
         <!-- Title Header -->
         <div class="row mb-3">
             <div class="col-12">
@@ -2822,6 +2924,377 @@ if ($results && $results->num_rows > 0) {
                     </table>
                 </div>
             </div>
+        </div>
+        </div>
+
+        <!-- Tab 2: Member-wise process time tracking -->
+        <div class="tab-pane fade <?= $active_uq_tab === 'time_tracking' ? 'show active' : '' ?>" id="tab-time-tracking" role="tabpanel">
+            <?php
+            $tt_proc_cols = uq_tracking_process_columns();
+            $tt_jobs = uq_fetch_job_wise_time_tracking($mysqli, $tt_filters, $emp_lookup);
+            $tt_process_options = array_map(fn($m) => $m['label'], array_values($tt_proc_cols));
+            $tt_export_url = '?' . http_build_query(array_merge($tt_filters, ['export_time_tracking' => '1']));
+            $tt_total_cols = 5 + (count($tt_proc_cols) * 2);
+            $tt_total_count = count($tt_jobs);
+            $tt_active_count = 0;
+            foreach ($tt_jobs as $_tj) {
+                if (!empty($_tj['has_tracking'])) $tt_active_count++;
+            }
+            ?>
+            <style>
+                #timeTrackingTable {
+                    border-collapse: separate;
+                    border-spacing: 0;
+                }
+                #timeTrackingTable th, #timeTrackingTable td {
+                    vertical-align: middle;
+                    font-size: 11.5px;
+                    white-space: nowrap;
+                    border-color: #dee2e6;
+                }
+                #timeTrackingTable tbody tr {
+                    background-color: #ffffff;
+                }
+                #timeTrackingTable tbody tr:nth-child(even) {
+                    background-color: #f9fbfd;
+                }
+                #timeTrackingTable tbody tr:hover {
+                    background-color: #f1f6fb;
+                }
+                /* Freeze first 5 columns cleanly */
+                #timeTrackingTable .tt-freeze-1 { position: sticky; left: 0px;   width: 50px;  min-width: 50px;  max-width: 50px;  z-index: 5; box-sizing: border-box; }
+                #timeTrackingTable .tt-freeze-2 { position: sticky; left: 50px;  width: 140px; min-width: 140px; max-width: 140px; z-index: 5; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+                #timeTrackingTable .tt-freeze-3 { position: sticky; left: 190px; width: 140px; min-width: 140px; max-width: 140px; z-index: 5; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+                #timeTrackingTable .tt-freeze-4 { position: sticky; left: 330px; width: 160px; min-width: 160px; max-width: 160px; z-index: 5; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+                #timeTrackingTable .tt-freeze-5 { position: sticky; left: 490px; width: 115px; min-width: 115px; max-width: 115px; z-index: 5; box-sizing: border-box; box-shadow: 3px 0 6px -2px rgba(0,0,0,0.15); }
+
+                #timeTrackingTable thead .tt-freeze-1,
+                #timeTrackingTable thead .tt-freeze-2,
+                #timeTrackingTable thead .tt-freeze-3,
+                #timeTrackingTable thead .tt-freeze-4,
+                #timeTrackingTable thead .tt-freeze-5 {
+                    z-index: 15;
+                    background-color: #4f5b66 !important;
+                    color: #ffffff !important;
+                }
+                #timeTrackingTable tbody td.tt-freeze-1,
+                #timeTrackingTable tbody td.tt-freeze-2,
+                #timeTrackingTable tbody td.tt-freeze-3,
+                #timeTrackingTable tbody td.tt-freeze-4,
+                #timeTrackingTable tbody td.tt-freeze-5 {
+                    background-color: #ffffff;
+                }
+                #timeTrackingTable tbody tr:nth-child(even) td.tt-freeze-1,
+                #timeTrackingTable tbody tr:nth-child(even) td.tt-freeze-2,
+                #timeTrackingTable tbody tr:nth-child(even) td.tt-freeze-3,
+                #timeTrackingTable tbody tr:nth-child(even) td.tt-freeze-4,
+                #timeTrackingTable tbody tr:nth-child(even) td.tt-freeze-5 {
+                    background-color: #f9fbfd;
+                }
+
+                /* Exact UQ Process Dark Status Cell Colors */
+                #timeTrackingTable tbody td.bg-primary {
+                    background-color: #0d6efd !important;
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }
+                #timeTrackingTable tbody td.bg-cell-preassigned {
+                    background-color: #d63384 !important;
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }
+                #timeTrackingTable tbody td.bg-cell-assigned {
+                    background-color: #fd7e14 !important;
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }
+                #timeTrackingTable tbody td.bg-cell-completed {
+                    background-color: #198754 !important;
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }
+
+                .tt-grp-even { background-color: #55626e !important; color: #fff; }
+                .tt-grp-odd  { background-color: #47535e !important; color: #fff; }
+                .tt-sub-even { background-color: #64727f !important; color: #f8f9fa; font-size: 10.5px !important; font-weight: 600; }
+                .tt-sub-odd  { background-color: #53606c !important; color: #f8f9fa; font-size: 10.5px !important; font-weight: 600; }
+
+                .tt-cell-na {
+                    background-color: #f8f9fa !important;
+                    color: #adb5bd;
+                    font-size: 11px;
+                }
+                .tt-unassigned-txt {
+                    color: #9aa5b1;
+                    font-size: 11px;
+                    font-weight: 500;
+                }
+                .tt-dash-muted {
+                    color: #ced4da;
+                    font-size: 12px;
+                }
+                .tt-status-pill {
+                    display: inline-block;
+                    padding: 2px 7px;
+                    border-radius: 10px;
+                    font-size: 10.5px;
+                    font-weight: 600;
+                }
+                .tt-status-completed { background: #d1e7dd; color: #0f5132; }
+                .tt-status-inprogress { background: #fff3cd; color: #664d03; }
+                .tt-status-assigned { background: #fce8f3; color: #9d174d; }
+
+                .tt-member-stack {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                    min-width: 210px;
+                    text-align: left;
+                }
+                .tt-member-card {
+                    background: #f8f9fa;
+                    border: 1px solid #dee2e6;
+                    border-left: 3px solid #6c757d;
+                    border-radius: 5px;
+                    padding: 4px 7px;
+                    line-height: 1.3;
+                }
+                .tt-member-card.tt-completed {
+                    background: #f0faf4;
+                    border-color: #c3e6cb;
+                    border-left-color: #198754;
+                }
+                .tt-member-card.tt-inprogress {
+                    background: #fffaf0;
+                    border-color: #ffe5b4;
+                    border-left-color: #fd7e14;
+                }
+                .tt-member-card.tt-assigned {
+                    background: #fdf4f9;
+                    border-color: #f3cde3;
+                    border-left-color: #d63384;
+                }
+                .tt-member-top {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .tt-member-name {
+                    font-weight: 700;
+                    color: #212529;
+                    font-size: 11px;
+                }
+                .tt-dur-badge {
+                    font-size: 10px;
+                    font-weight: 700;
+                    padding: 1px 6px;
+                    border-radius: 8px;
+                    background: rgba(0, 0, 0, 0.06);
+                    color: #343a40;
+                }
+                .tt-member-time {
+                    font-size: 10.5px;
+                    color: #495057;
+                    margin-top: 2px;
+                }
+            </style>
+            <div class="row mb-3">
+                <div class="col-12">
+                    <div class="card filter-card py-1">
+                        <div class="card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <h5 class="card-title mb-0 text-white" style="font-size: 16px;">
+                                    <i class="fas fa-clock me-2"></i>Member-wise process time tracking
+                                </h5>
+                                <span class="badge bg-light text-dark">Jobs: <?= $tt_total_count ?></span>
+                                <span class="badge bg-info text-dark">With Tracking: <?= $tt_active_count ?></span>
+                            </div>
+                            <div>
+                                <a href="<?= h($tt_export_url) ?>" class="btn btn-success btn-sm fw-bold shadow-sm">
+                                    <i class="fas fa-file-excel me-1"></i> Export Excel
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3 border-0 shadow-sm">
+                <div class="card-body py-2">
+                    <form method="GET" action="" class="row g-2 align-items-center">
+                        <input type="hidden" name="tab" value="time_tracking">
+                        <div class="col-md-2">
+                            <input type="text" name="tt_q" class="form-control form-control-sm" placeholder="Search ID, Name, Client, Journal..." value="<?= h($tt_filters['q']) ?>">
+                        </div>
+                        <div class="col-md-2">
+                            <?php
+                            $tt_filter_members = [];
+                            $tt_mem_res = $mysqli->query("SELECT employee_name, employee_username FROM employee_master WHERE team_id = 3 AND (user_role_id IS NULL OR user_role_id != 3) ORDER BY employee_name ASC");
+                            if ($tt_mem_res) {
+                                while ($tm_r = $tt_mem_res->fetch_assoc()) {
+                                    $tt_filter_members[] = $tm_r;
+                                }
+                            }
+                            ?>
+                            <select name="tt_emp" class="form-select form-select-sm">
+                                <option value="">All Members</option>
+                                <?php foreach ($tt_filter_members as $tu): ?>
+                                    <option value="<?= h($tu['employee_username']) ?>" <?= $tt_filters['emp'] === $tu['employee_username'] ? 'selected' : '' ?>><?= h($tu['employee_name']) ?> (<?= h($tu['employee_username']) ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <select name="tt_proc" class="form-select form-select-sm">
+                                <option value="">All Processes</option>
+                                <?php foreach ($tt_process_options as $po): ?>
+                                    <option value="<?= h($po) ?>" <?= $tt_filters['proc'] === $po ? 'selected' : '' ?>><?= h($po) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <input type="date" name="tt_from" class="form-control form-control-sm" value="<?= h($tt_filters['from']) ?>" title="From Date">
+                        </div>
+                        <div class="col-md-2">
+                            <input type="date" name="tt_to" class="form-control form-control-sm" value="<?= h($tt_filters['to']) ?>" title="To Date">
+                        </div>
+                        <div class="col-md-2 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm fw-semibold flex-grow-1 text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                            <a href="?tab=time_tracking" class="btn btn-outline-secondary btn-sm fw-semibold text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
+                        </div>
+                        <div class="col-12 pt-1">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="ttActiveOnlySwitch" name="tt_active" value="1" <?= !empty($tt_filters['active_only']) ? 'checked' : '' ?> onchange="this.form.submit()">
+                                <label class="form-check-label small fw-semibold text-secondary" for="ttActiveOnlySwitch">
+                                    Show only jobs with member assignment / time tracking
+                                </label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height: 70vh; overflow: auto;">
+                        <table id="timeTrackingTable" class="table table-bordered table-sm align-middle mb-0 text-center">
+                            <thead style="position: sticky; top: 0; z-index: 20;">
+                                <tr>
+                                    <th rowspan="2" class="py-2 px-2 tt-freeze-1">S.No</th>
+                                    <th rowspan="2" class="py-2 px-2 tt-freeze-2">Rec Date (Time)</th>
+                                    <th rowspan="2" class="py-2 px-2 tt-freeze-3">Client Name</th>
+                                    <th rowspan="2" class="py-2 px-2 tt-freeze-4">Journal / Issue</th>
+                                    <th rowspan="2" class="py-2 px-2 tt-freeze-5">No.of Article</th>
+                                    <?php $p_idx = 0; foreach ($tt_proc_cols as $meta):
+                                        $grp_cls = ($p_idx % 2 === 0) ? 'tt-grp-even' : 'tt-grp-odd';
+                                        $p_idx++;
+                                    ?>
+                                        <th colspan="2" class="py-1 px-2 <?= $grp_cls ?>"><?= h($meta['label']) ?></th>
+                                    <?php endforeach; ?>
+                                </tr>
+                                <tr>
+                                    <?php $p_idx = 0; foreach ($tt_proc_cols as $meta):
+                                        $sub_cls = ($p_idx % 2 === 0) ? 'tt-sub-even' : 'tt-sub-odd';
+                                        $p_idx++;
+                                    ?>
+                                        <th class="py-1 px-2 <?= $sub_cls ?>">Count / Status</th>
+                                        <th class="py-1 px-2 <?= $sub_cls ?>">Member &amp; Time</th>
+                                    <?php endforeach; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php if (!empty($tt_jobs)): foreach ($tt_jobs as $tidx => $job):
+                                    $rec_disp = !empty($job['rec_date']) ? date('d-M-Y H:i', strtotime($job['rec_date'])) : '-';
+                                ?>
+                                <tr>
+                                    <td class="fw-bold tt-freeze-1"><?= $tidx + 1 ?></td>
+                                    <td class="tt-freeze-2"><?= h($rec_disp) ?></td>
+                                    <td class="text-start text-primary fw-bold tt-freeze-3" title="<?= h($job['client_name'] ?: '-') ?>"><?= h($job['client_name'] ?: '-') ?></td>
+                                    <td class="text-start tt-freeze-4" title="<?= h($job['journal_issue'] ?: '-') ?>"><?= h($job['journal_issue'] ?: '-') ?></td>
+                                    <td class="fw-bold tt-freeze-5"><?= h($job['articles'] ?: '-') ?></td>
+                                    <?php foreach ($tt_proc_cols as $field => $meta):
+                                        $pdata = $job['processes'][$field] ?? ['is_na' => true, 'display' => 'N/A', 'members' => []];
+                                    ?>
+                                        <?php if ($pdata['is_na']): ?>
+                                            <td class="tt-cell-na">N/A</td>
+                                            <td class="tt-cell-na">N/A</td>
+                                        <?php else:
+                                            $members_list = $pdata['members'] ?? [];
+                                            if (empty($members_list)) {
+                                                $td_color_cls = 'bg-primary text-white fw-bold';
+                                            } else {
+                                                $all_done_m = true;
+                                                $any_started_m = false;
+                                                foreach ($members_list as $_m) {
+                                                    if (!empty($_m['in_time']) || $_m['status'] === 'In-Progress' || $_m['status'] === 'Paused' || $_m['status'] === 'Completed') {
+                                                        $any_started_m = true;
+                                                    }
+                                                    if ($_m['status'] !== 'Completed') {
+                                                        $all_done_m = false;
+                                                    }
+                                                }
+                                                if ($all_done_m) {
+                                                    $td_color_cls = 'bg-cell-completed';
+                                                } elseif (!$any_started_m) {
+                                                    $td_color_cls = 'bg-cell-preassigned';
+                                                } else {
+                                                    $td_color_cls = 'bg-cell-assigned';
+                                                }
+                                            }
+                                        ?>
+                                            <td class="<?= $td_color_cls ?>">
+                                                <?= h($pdata['display']) ?>
+                                            </td>
+                                            <td>
+                                                <?php if (empty($pdata['members'])): ?>
+                                                    <span class="tt-dash-muted">—</span>
+                                                <?php else: ?>
+                                                    <div class="tt-member-stack">
+                                                        <?php foreach ($pdata['members'] as $m):
+                                                            $st_disp = !empty($m['in_time']) ? date('d-M h:i A', strtotime($m['in_time'])) : 'Not Started';
+                                                            $en_disp = !empty($m['out_time'])
+                                                                ? date('d-M h:i A', strtotime($m['out_time']))
+                                                                : ($m['status'] === 'Assigned' ? 'Not Started' : $m['status']);
+                                                            $dur_disp = !empty($m['in_time'])
+                                                                ? uq_format_duration($m['in_time'], $m['out_time'], $m['paused_seconds'] ?? 0, $m['is_paused'] ?? 0, $m['last_paused_at'] ?? null)
+                                                                : '';
+                                                            $card_cls = $m['status'] === 'Completed'
+                                                                ? 'tt-completed'
+                                                                : ($m['status'] === 'Assigned' ? 'tt-assigned' : 'tt-inprogress');
+                                                        ?>
+                                                            <div class="tt-member-card <?= $card_cls ?>">
+                                                                <div class="tt-member-top">
+                                                                    <span class="tt-member-name"><?= h($m['name']) ?> (<?= h($m['username']) ?>)</span>
+                                                                    <?php if ($dur_disp !== '' && $dur_disp !== '-'): ?>
+                                                                        <span class="tt-dur-badge"><?= h($dur_disp) ?></span>
+                                                                    <?php endif; ?>
+                                                                </div>
+                                                                <div class="tt-member-time">
+                                                                    <?php if ($st_disp === 'Not Started'): ?>
+                                                                        <?= $m['status'] === 'Completed' ? 'Completed' : ($m['status'] === 'In-Progress' ? 'In Progress' : 'Assigned (Not Started)') ?>
+                                                                    <?php else: ?>
+                                                                        <?= h($st_disp) ?> &rarr; <?= h($en_disp) ?>
+                                                                    <?php endif; ?>
+                                                                </div>
+                                                            </div>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                            </td>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                </tr>
+                                <?php endforeach; else: ?>
+                                <tr>
+                                    <td colspan="<?= $tt_total_cols ?>" class="text-center text-muted py-4">No process time tracking records found yet.</td>
+                                </tr>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
         </div>
     </div>
 
