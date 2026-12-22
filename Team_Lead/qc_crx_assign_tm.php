@@ -1053,16 +1053,18 @@ renderUqAssignAssets();
             </div>
         </div>
 
+        <!-- Filter + Daily Summary Row -->
+        <div class="d-flex flex-column flex-xl-row gap-3 mb-3 align-items-stretch">
         <!-- Filter Section -->
-        <div class="filter-section">
-            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
-                <div style="flex: 1.2 1 120px; min-width: 110px;">
+        <div class="filter-section mb-0 flex-grow-1" style="min-width: 0;">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-3">
                     <label class="form-label small mb-1">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
                            placeholder="Client, Journal, Article..." 
                            value="<?= h($search) ?>">
                 </div>
-                <div style="flex: 1 1 105px; min-width: 95px;">
+                <div class="col-md-3">
                     <label class="form-label small mb-1">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
@@ -1071,7 +1073,7 @@ renderUqAssignAssets();
                         <option value="Need to Assign" <?= $status_filter == 'Need to Assign' ? 'selected' : '' ?>>Need to Assign</option>
                     </select>
                 </div>
-                <div style="flex: 1 1 110px; min-width: 100px;">
+                <div class="col-md-3">
                     <label class="form-label small mb-1">Employee</label>
                     <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
@@ -1082,7 +1084,7 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div style="flex: 1 1 110px; min-width: 100px;">
+                <div class="col-md-3">
                     <label class="form-label small mb-1">QC TM</label>
                     <select name="qc_tm" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
@@ -1094,15 +1096,15 @@ renderUqAssignAssets();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div style="flex: 0.9 1 120px; min-width: 110px;">
+                <div class="col-md-2">
                     <label class="form-label small mb-1">From Date</label>
                     <input type="date" name="from_date" value="<?= h($from_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div style="flex: 0.9 1 120px; min-width: 110px;">
+                <div class="col-md-2">
                     <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div style="flex: 1.2 1 145px; min-width: 135px;">
+                <div class="col-md-4">
                     <label class="form-label small mb-1">Sort By</label>
                     <div class="d-flex gap-1">
                         <select name="sort" class="form-select form-select-sm">
@@ -1117,7 +1119,7 @@ renderUqAssignAssets();
                         </select>
                     </div>
                 </div>
-                <div class="d-flex gap-1 flex-shrink-0">
+                <div class="col-md-4 d-flex gap-1">
                     <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
@@ -1126,6 +1128,10 @@ renderUqAssignAssets();
                     </a>
                 </div>
             </form>
+        </div>
+        <div style="flex: 0 0 340px; max-width: 100%;">
+            <?php $uq_daily_mode = 'qc_crx'; include __DIR__ . '/../ts_qc_daily_summary_widget.php'; ?>
+        </div>
         </div>
 
         <!-- Main Grid/Table -->

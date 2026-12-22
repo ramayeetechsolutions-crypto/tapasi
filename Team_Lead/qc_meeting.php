@@ -757,18 +757,14 @@ if (!empty($user_employee_name)) {
                     $production = $qc_default_production;
                 }
 
-                // Prod Points = Production / (Target / 100)
-                if ($target > 0) {
-                    $production_points = round($production / ($target / 100), 2);
-                } else {
-                    $production_points = 0.0;
-                }
+                // Points = Production * Extra Points (same as TS Meeting)
+                $production_points = (float)$production;
 
-                // Extra Points (editable multiplier in Main Box, default 1) & Total Points = Points * Extra Points
+                // Extra Points (editable multiplier in Main Box, default 1) & Total Points = Production * Extra Points
                 $extra_points = isset($saved_extra_points[$emp_username][$proc_name])
                     ? (float)$saved_extra_points[$emp_username][$proc_name]
                     : 1.0;
-                $row_total_points = round($production_points * $extra_points, 2);
+                $row_total_points = round($production * $extra_points, 2);
                 $sum_main_total_points += $row_total_points;
 
                 $emp_processes[] = [
@@ -788,20 +784,19 @@ if (!empty($user_employee_name)) {
                 $emp_legacy_leave = (int)($res_tl_chk['total_leave'] ?? 0);
             }
 
-            // 2nd Small Box values (Target read-only from weekly_targets; Daily Points, Days, Leave, Total Points editable)
+            // 2nd Small Box values (Target read-only from weekly_targets; Days, Leave, Total Points = Target * Days)
             $sb_target = $emp_first_target;
             $sb_saved = $saved_small_box[$emp_username] ?? null;
             if ($sb_saved !== null) {
-                $sb_daily_points = (float)$sb_saved['daily_points'];
                 $sb_days = (float)$sb_saved['working_days'];
                 $sb_leave = (int)$sb_saved['leave_count'];
                 $sb_total_points = (float)$sb_saved['total_points'];
             } else {
-                $sb_daily_points = ($sb_target > 0) ? 100.0 : 0.0;
                 $sb_days = (float)$default_working_days;
                 $sb_leave = $emp_legacy_leave;
-                $sb_total_points = round($sb_daily_points * $sb_days, 2);
+                $sb_total_points = round($sb_target * $sb_days, 2);
             }
+            $sb_daily_points = $sb_target;
 
             // Summary Metrics using Main Total Points, 2nd Box Total Points & 2-type Error Points
             $prod_pct = ($sb_total_points > 0) ? round(($sum_main_total_points / $sb_total_points) * 100, 2) : 0;

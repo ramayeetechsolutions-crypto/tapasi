@@ -88,7 +88,7 @@ if (!function_exists('getMeetingProcessProduction')) {
         // 3. PRE-PAG (Word Process)
         if ($proc === 'PRE-PAG') {
             return $runSum(
-                "SELECT COALESCE(SUM(CAST(p.wp_count AS UNSIGNED)), 0) AS total_prod
+                "SELECT COALESCE(SUM(CASE WHEN CAST(COALESCE(NULLIF(p.wp_count, ''), '0') AS UNSIGNED) > 0 THEN CAST(p.wp_count AS UNSIGNED) ELSE 1 END), 0) AS total_prod
                  FROM pag p
                  WHERE p.assigned_to_img = ?
                    AND p.word_status IN ('Completed', 'W-Complete', 'ID_Complete')
