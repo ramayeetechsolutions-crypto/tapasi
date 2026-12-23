@@ -564,7 +564,7 @@ if (!function_exists('renderUqAssignAssets')) {
                 let bg = '', fg = '', bd = '';
                 if (val === 'hold') {
                     bg = '#0d6efd'; fg = '#ffffff'; bd = '#0a58ca';
-                } else if (val === 'query') {
+                } else if (val === 'query' || val === 'reference pending' || val === 'reference pending/doubt') {
                     bg = '#ffc107'; fg = '#212529'; bd = '#e0a800';
                 } else if (val === 'query received' || val === 'query recieved') {
                     bg = '#198754'; fg = '#ffffff'; bd = '#146c43';

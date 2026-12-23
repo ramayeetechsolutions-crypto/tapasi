@@ -7,6 +7,7 @@ $current_user_id = $_SESSION['uid'] ?? 0;
 $current_username = $_SESSION['username'] ?? '';
 $role_name = $_SESSION['role_name'] ?? '';
 if (isset($_SESSION['uid'])) $exeid = $_SESSION['uid'];
+require_once __DIR__ . '/../uq_due_date_helper.php';
 
 // Role & permission configuration:
 $current_folder = basename(__DIR__);
@@ -736,6 +737,31 @@ if ($res_ce_filter) {
     }
 }
 
+$fetchCeProcessTms = function($process_names) use ($mysqli) {
+    $list = [];
+    $in = "'" . implode("','", array_map([$mysqli, 'real_escape_string'], $process_names)) . "'";
+    $q = "SELECT em.employee_id, em.employee_username, em.employee_name
+          FROM employee_master em
+          WHERE (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran')
+            AND em.status = 'Active'
+            AND EXISTS (
+                SELECT 1 FROM process_master pm
+                WHERE pm.process_name IN ($in)
+                  AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
+            )
+          ORDER BY em.employee_name ASC";
+    $r = $mysqli->query($q);
+    if ($r) {
+        while ($row_tm = $r->fetch_assoc()) {
+            $list[] = $row_tm;
+        }
+    }
+    return $list;
+};
+$ce_only_tms = $fetchCeProcessTms(['CE', 'Front Matter-CE', 'Content-CE', 'Equation-CE', 'Table-CE', 'Image-CE']);
+$ce_ref_tms  = $fetchCeProcessTms(['Reference-CE', 'CE-REF']);
+$ce_fqa_tms  = $fetchCeProcessTms(['FQA-CE']);
+
 // Handle regular form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'assign_tm') {
     $ce_id = (int)$_POST['ce_id'];
@@ -1408,6 +1434,12 @@ require 'header.php';
         .due-date.normal {
             color: #059669;
         }
+        .table tbody td.cell-light-purple {
+            background-color: #f3e8ff !important;
+        }
+        .table tbody tr:hover td.cell-light-purple {
+            background-color: #ede9fe !important;
+        }
         
         .alert {
             border-radius: 12px;
@@ -1766,22 +1798,29 @@ renderUqAssignAssets();
                                 $has_images = !empty($row['assigned_to_img']);
                                 $row_class = ($has_content || $has_images) ? 'assigned' : '';
                                 
+                                $ce_rec_dt = (!empty($row['created_at']) && (empty($row['job_date']) || substr($row['created_at'], 0, 10) === substr($row['job_date'], 0, 10))) ? $row['created_at'] : ($row['job_date'] ?? '');
+                                $computed_due = uqComputeDueDate($ce_rec_dt, $row['job_date'] ?? '');
+                                $days_remaining = $computed_due ? uqDaysRemaining($computed_due) : (int)($row['days_remaining'] ?? 0);
+
+                                $rec_entry_date = !empty($row['job_date']) ? substr($row['job_date'], 0, 10) : (!empty($row['created_at']) ? substr($row['created_at'], 0, 10) : '');
+                                $rec_date_cell_class = ($rec_entry_date !== '' && ($rec_entry_date < date('Y-m-d') || ($rec_entry_date === date('Y-m-d') && date('H:i:s') >= '14:00:00'))) ? 'cell-light-purple' : '';
+
                                 // Due date color coding
                                 $due_class = '';
-                                if ($row['days_remaining'] <= 2) {
+                                if ($days_remaining <= 0) {
                                     $due_class = 'urgent';
-                                } elseif ($row['days_remaining'] < 4) {
+                                } elseif ($days_remaining == 1) {
                                     $due_class = 'warning';
                                 } else {
                                     $due_class = 'normal';
                                 }
                             ?>
-                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>">
+                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>" data-date="<?= h($rec_entry_date) ?>">
                                     <!-- S.No -->
                                     <td><?= $i ?></td>
 
                                     <!-- Received Date -->
-                                    <td style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;">
+                                    <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;">
                                         <span class="fw-500 text-muted"><?= formatDate($row['job_date'] ?? '', 'd M') ?></span>
                                     </td>
 
@@ -1873,7 +1912,7 @@ renderUqAssignAssets();
                                             'status'           => $ce_curr_status,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
-                                            'tms'              => $ce_filter_tms,
+                                            'tms'              => $ce_only_tms,
                                             'select_class'     => 'assign-select content-select-' . $row['id'],
                                             'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'content', this)",
                                             'ip_onchange'      => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'ce', 'In Progress')",
@@ -1915,7 +1954,7 @@ renderUqAssignAssets();
                                             'status'           => $ref_curr_status,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
-                                            'tms'              => $ce_filter_tms,
+                                            'tms'              => $ce_ref_tms,
                                             'select_class'     => 'assign-select images-select-' . $row['id'],
                                             'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'images', this)",
                                             'ip_onchange'      => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'ref', 'In Progress')",
@@ -1951,7 +1990,7 @@ renderUqAssignAssets();
                                             'status'           => $fqa_curr_status,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
-                                            'tms'              => $ce_filter_tms,
+                                            'tms'              => $ce_fqa_tms,
                                             'select_class'     => 'assign-select fqa-select-' . $row['id'],
                                             'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'fqa', this)",
                                             'ip_onchange'      => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'fqa', 'In Progress')",
@@ -1985,7 +2024,7 @@ renderUqAssignAssets();
                                             'status'           => $rework_curr_status,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
-                                            'tms'              => $ce_filter_tms,
+                                            'tms'              => $ce_only_tms,
                                             'select_class'     => 'assign-select rework-select-' . $row['id'],
                                             'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'rework', this)",
                                             'ip_onchange'      => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'rework', 'In Progress')",
@@ -2017,9 +2056,10 @@ renderUqAssignAssets();
 
                                     <!-- 8. Due Date -->
                                     <td>
-                                        <?php if ($row['due_date'] && $row['due_date'] != '0000-00-00' && $row['due_date'] != '0000-00-00 00:00:00'): ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $row['days_remaining'] ?> days remaining">
-                                                <?= formatDate($row['due_date'], 'd M') ?>
+                                        <?php $display_due = $computed_due ?: ($row['due_date'] ?? ''); ?>
+                                        <?php if ($display_due && $display_due != '0000-00-00' && $display_due != '0000-00-00 00:00:00'): ?>
+                                            <span class="due-date <?= $due_class ?>">
+                                                <?= formatDate($display_due, 'd M') ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
@@ -2783,6 +2823,25 @@ renderUqAssignAssets();
         setTimeout(syncAssignStatusColors, 250);
         setTimeout(syncAssignStatusColors, 750);
     });
+})();
+</script>
+<script>
+(function() {
+    function updateCeRecDatePurple() {
+        var now = new Date();
+        var curDate = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        var curTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        document.querySelectorAll('tr[data-date]').forEach(function(row) {
+            var d = row.getAttribute('data-date') || '';
+            var cell = row.querySelector('.col-rec-date');
+            if (!cell || !d) return;
+            if (d < curDate || (d === curDate && curTime >= '14:00')) {
+                cell.classList.add('cell-light-purple');
+            }
+        });
+    }
+    document.addEventListener('DOMContentLoaded', updateCeRecDatePurple);
+    setInterval(updateCeRecDatePurple, 60000);
 })();
 </script>
 </body>

@@ -229,7 +229,7 @@ if (!function_exists('renderTotalHrsCell')) {
         }
 
         $total_hrs_display = $has_any_duration
-            ? sprintf('%d:%02d hrs', intdiv($total_work_secs, 3600), intdiv($total_work_secs % 3600, 60))
+            ? sprintf('%dh:%02d min', intdiv($total_work_secs, 3600), intdiv($total_work_secs % 3600, 60))
             : '—';
 
         $tip = htmlspecialchars(implode(' | ', $tip_parts), ENT_QUOTES, 'UTF-8');

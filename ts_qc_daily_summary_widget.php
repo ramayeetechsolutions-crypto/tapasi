@@ -4,9 +4,30 @@
  * Shows each TS/QC department member's full name, today's completed articles count, and today's completed pages count.
  * Expects $mysqli and $uq_daily_mode ('ts', 'qc', or 'qc_crx').
  */
+$uq_is_ajax = isset($_GET['uq_daily_ajax']) && $_GET['uq_daily_ajax'] === '1';
+if ($uq_is_ajax) {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    date_default_timezone_set('Asia/Kolkata');
+    require_once __DIR__ . '/db.php';
+    $req_mode = $_GET['mode'] ?? 'ts';
+    $uq_daily_mode = in_array($req_mode, ['ts', 'qc', 'qc_crx'], true) ? $req_mode : 'ts';
+}
+
 $uq_daily_mode = $uq_daily_mode ?? 'ts';
 $uq_daily_title = ($uq_daily_mode === 'ts') ? 'TS Files' : 'QC Files';
 $uq_target_dept = ($uq_daily_mode === 'ts') ? 'TS' : 'QC';
+$uq_login_user = strtoupper(trim((string)($_SESSION['username'] ?? '')));
+$uq_count_assigned_today = in_array($uq_login_user, ['TPS032', 'TPS033'], true);
+if (!$uq_count_assigned_today) {
+    if ($uq_is_ajax) {
+        header('Content-Type: application/json');
+        echo json_encode(['rows' => []]);
+        exit;
+    }
+    return;
+}
 $uq_daily_counts = [];
 $uq_dept_members = [];
 
@@ -24,34 +45,43 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
     }
 
     if ($uq_daily_mode === 'ts') {
-        $dq_sql = "SELECT assigned_to_pag AS uname,
-                          COUNT(*) AS total_articles,
-                          COALESCE(SUM(CAST(NULLIF(pages, '') AS UNSIGNED)), 0) AS total_pages
-                   FROM pag
-                   WHERE assigned_to_pag IS NOT NULL AND assigned_to_pag != ''
-                     AND (pag_status_col IN ('Completed', 'Done') OR status IN ('Completed', 'Done'))
-                     AND (DATE(pag_date) = CURDATE() OR DATE(last_updated) = CURDATE())
-                   GROUP BY assigned_to_pag";
+        $ts_cols = ['assigned_to_pag', 'assigned_to_img', 'assigned_to_template', 'assigned_to_table', 'assigned_to_ts_fqa', 'assigned_to_table_fqa'];
+        $unions = [];
+        foreach ($ts_cols as $col) {
+            $unions[] = "SELECT id, TRIM($col) AS uname, COALESCE(CAST(NULLIF(pages, '') AS UNSIGNED), 0) AS page_cnt
+                         FROM pag
+                         WHERE $col IS NOT NULL AND TRIM($col) != ''
+                           AND (DATE(pag_date) = CURDATE() OR DATE(last_updated) = CURDATE())";
+        }
+        $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
+                   FROM (" . implode("\nUNION\n", $unions) . ") t
+                   GROUP BY t.uname";
     } elseif ($uq_daily_mode === 'qc_crx') {
-        $dq_sql = "SELECT q.assigned_to_qc AS uname,
-                          COUNT(*) AS total_articles,
-                          COALESCE(SUM(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), '0'), '') AS UNSIGNED)), 0) AS total_pages
-                   FROM qc_crx q
-                   LEFT JOIN pag ON q.job_id = pag.job_id
-                   WHERE q.assigned_to_qc IS NOT NULL AND q.assigned_to_qc != ''
-                     AND q.status IN ('Completed', 'PAG_CRX_Compelete')
-                     AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())
-                   GROUP BY q.assigned_to_qc";
+        $qc_crx_cols = ['assigned_to_qc', 'pag_crx_assigned_to'];
+        $unions = [];
+        foreach ($qc_crx_cols as $col) {
+            $unions[] = "SELECT q.id, TRIM(q.$col) AS uname, COALESCE(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), '0'), '') AS UNSIGNED), 0) AS page_cnt
+                         FROM qc_crx q
+                         LEFT JOIN pag ON q.job_id = pag.job_id
+                         WHERE q.$col IS NOT NULL AND TRIM(q.$col) != ''
+                           AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())";
+        }
+        $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
+                   FROM (" . implode("\nUNION\n", $unions) . ") t
+                   GROUP BY t.uname";
     } else {
-        $dq_sql = "SELECT q.assigned_to_qc AS uname,
-                          COUNT(*) AS total_articles,
-                          COALESCE(SUM(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), q.pages), '') AS UNSIGNED)), 0) AS total_pages
-                   FROM qc q
-                   LEFT JOIN pag ON q.job_id = pag.job_id
-                   WHERE q.assigned_to_qc IS NOT NULL AND q.assigned_to_qc != ''
-                     AND q.status = 'Completed'
-                     AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())
-                   GROUP BY q.assigned_to_qc";
+        $qc_cols = ['assigned_to_qc', 'assigned_to_qc_fqa', 'pag_crx_assigned_to'];
+        $unions = [];
+        foreach ($qc_cols as $col) {
+            $unions[] = "SELECT q.id, TRIM(q.$col) AS uname, COALESCE(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), q.pages), '') AS UNSIGNED), 0) AS page_cnt
+                         FROM qc q
+                         LEFT JOIN pag ON q.job_id = pag.job_id
+                         WHERE q.$col IS NOT NULL AND TRIM(q.$col) != ''
+                           AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())";
+        }
+        $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
+                   FROM (" . implode("\nUNION\n", $unions) . ") t
+                   GROUP BY t.uname";
     }
 
     $dq_res = @$mysqli->query($dq_sql);
@@ -89,6 +119,12 @@ usort($uq_daily_rows, function ($a, $b) {
     }
     return strcmp($a['name'], $b['name']);
 });
+
+if ($uq_is_ajax) {
+    header('Content-Type: application/json');
+    echo json_encode(['rows' => $uq_daily_rows]);
+    exit;
+}
 ?>
 <?php if (!empty($uq_daily_rows)): ?>
 <style>
@@ -148,7 +184,7 @@ usort($uq_daily_rows, function ($a, $b) {
                         <th style="font-weight: 600; text-align: right;">Pages</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="uqDailySummaryBody">
                     <?php foreach ($uq_daily_rows as $dr): ?>
                     <tr>
                         <td style="font-weight: 600; color: #1f2937; white-space: nowrap;" title="<?= htmlspecialchars($dr['username']) ?>">
@@ -163,4 +199,59 @@ usort($uq_daily_rows, function ($a, $b) {
         </div>
     </div>
 </div>
+<script>
+(function() {
+    var mode = <?= json_encode($uq_daily_mode) ?>;
+    var tbody = document.getElementById('uqDailySummaryBody');
+    if (!tbody) return;
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+            return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+        });
+    }
+
+    var pendingTimer = null;
+    function refreshSummary() {
+        if (pendingTimer) clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(function() {
+            fetch('../ts_qc_daily_summary_widget.php?uq_daily_ajax=1&mode=' + encodeURIComponent(mode), { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (!data || !Array.isArray(data.rows)) return;
+                    tbody.innerHTML = data.rows.map(function(dr) {
+                        return '<tr>'
+                            + '<td style="font-weight: 600; color: #1f2937; white-space: nowrap;" title="' + esc(dr.username) + '">' + esc(dr.name) + '</td>'
+                            + '<td style="text-align: right; font-weight: 700; color: #111827;">' + (parseInt(dr.articles, 10) || 0) + '</td>'
+                            + '<td style="text-align: right; font-weight: 700; color: #111827;">' + (parseInt(dr.pages, 10) || 0) + '</td>'
+                            + '</tr>';
+                    }).join('');
+                })
+                .catch(function() {});
+        }, 120);
+    }
+
+    if (window.fetch) {
+        var origFetch = window.fetch;
+        window.fetch = function(input, init) {
+            var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+            var method = (init && init.method) ? String(init.method).toUpperCase() : 'GET';
+            var p = origFetch.apply(this, arguments);
+            if (method === 'POST' && url.indexOf('uq_daily_ajax') === -1) {
+                p.then(function() { refreshSummary(); }).catch(function() {});
+            }
+            return p;
+        };
+    }
+
+    if (window.jQuery) {
+        window.jQuery(document).ajaxComplete(function(_e, _xhr, settings) {
+            if (settings && settings.type && String(settings.type).toUpperCase() === 'POST'
+                && (!settings.url || settings.url.indexOf('uq_daily_ajax') === -1)) {
+                refreshSummary();
+            }
+        });
+    }
+})();
+</script>
 <?php endif; ?>

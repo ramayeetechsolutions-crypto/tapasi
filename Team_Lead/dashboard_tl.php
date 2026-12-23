@@ -8,6 +8,7 @@ include 'header.php';
 
 // Get current user
 $current_user = $_SESSION['username'] ?? '';
+$is_wk_ce_tl = ((int)($team ?? 0) === 6 || strtoupper(trim($current_user)) === 'TPS001');
 
 // Get username from request (example: from form, session, or GET/POST)
 $employee_username = $current_user; // Replace with actual username source
@@ -386,6 +387,87 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
             </div>
         </div> -->
 
+    <?php if ($is_wk_ce_tl): ?>
+    <!-- WK-CE ROW 1: JOURNALS -->
+    <div class="row mb-3 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-book"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Journals</div>
+                    <div class="sys-kpi-value"><?= (int)$total_client_count ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active Journals</div>
+                    <div class="sys-kpi-value"><?= number_format((int)$active_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-pause-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Passive Journals</div>
+                    <div class="sys-kpi-value"><?= number_format((int)$passive_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-rose">
+                <div class="sys-kpi-icon"><i class="fas fa-ban"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Inactive Journals</div>
+                    <div class="sys-kpi-value"><?= number_format((int)$inactive_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WK-CE ROW 2: JOBS -->
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan">
+                <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Jobs</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$total_jobs_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e;">100%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber">
+                <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Need to Assign</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$need_to_assign_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #b45309;"><?= $nta_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Progress</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$in_progress_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8;"><?= $ip_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Completed</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$completed_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #d1fae5; color: #047857;"><?= $c_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php else: ?>
         <!-- ROW 1: CLIENTS -->
     <div class="row mb-3 g-3">
         <div class="col-md-3 col-sm-6">
@@ -505,6 +587,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <!-- Main Statistics Row (Side-by-Side) -->
     <div class="row mt-4">
@@ -549,7 +632,47 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="card-header bg-white py-3">
                     <h5 class="mb-0" style="font-weight: 700; color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i>Job In-Progress Distribution</h5>
                 </div>
-                <div class="card-body">
+                <div class="card-body<?= $is_wk_ce_tl ? ' d-flex flex-column' : '' ?>">
+                    <?php if ($is_wk_ce_tl): ?>
+                    <div class="table-responsive flex-grow-1 d-flex">
+                        <table class="table table-hover table-bordered align-middle mb-0 text-center w-100" style="height: 100%;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-start">Process</th>
+                                    <th>In-Progress</th>
+                                    <th>Completed</th>
+                                    <th>Pending</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="text-start fw-semibold">Reference</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-start fw-semibold">Tables</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-start fw-semibold">CE</td>
+                                    <td><?= (int)$ce_ip ?></td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-start fw-semibold">LE</td>
+                                    <td><?= (int)$le_ip ?></td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php else: ?>
                     <div class="progress-stats">
                         
                         <!-- CE Bar -->
@@ -609,6 +732,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                         </div>
 
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
