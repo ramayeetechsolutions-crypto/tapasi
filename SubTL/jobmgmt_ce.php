@@ -1342,7 +1342,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     }
                                 }
                                 $total_hrs_display = $has_any_duration
-                                    ? sprintf('%d:%02d hrs', intdiv($total_work_secs, 3600), intdiv($total_work_secs % 3600, 60))
+                                    ? sprintf('%dh:%02d min', intdiv($total_work_secs, 3600), intdiv($total_work_secs % 3600, 60))
                                     : '—';
                             ?>
                             <td title="<?= h(implode(' | ', $tip_parts)) ?>">

@@ -617,18 +617,28 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                             <td><?= (!empty($ap_end_val) && $ap_end_val !== '00:00:00') ? date('H:i', strtotime($ap_end_val)) : '—' ?></td>
                             
                             <?php
-                                $rep_total_hrs = trim((string)($row['total_hrs'] ?? ''));
-                                if ($rep_total_hrs === '' && !empty($ap_start_val) && $ap_start_val !== '00:00:00' && !empty($ap_end_val) && $ap_end_val !== '00:00:00') {
-                                    $t1 = strtotime("1970-01-01 $ap_start_val");
-                                    $t2 = strtotime("1970-01-01 $ap_end_val");
-                                    if ($t1 !== false && $t2 !== false) {
-                                        if ($t2 < $t1) $t2 += 86400;
-                                        $diff = $t2 - $t1;
-                                        $rep_total_hrs = sprintf("%02d:%02d", floor($diff / 3600), floor(($diff % 3600) / 60));
+                                $ap_tot_disp = '—';
+                                $raw_ap_hrs = trim((string)($row['total_hrs'] ?? ''));
+                                if ($raw_ap_hrs !== '') {
+                                    if (preg_match('/(\d+)\s*[:h]\s*(\d+)/i', $raw_ap_hrs, $hm)) {
+                                        $ap_tot_disp = sprintf('%dh:%02d min', (int)$hm[1], (int)$hm[2]);
+                                    } elseif (is_numeric($raw_ap_hrs)) {
+                                        $ap_secs = (int)round((float)$raw_ap_hrs * 3600);
+                                        $ap_tot_disp = sprintf('%dh:%02d min', intdiv($ap_secs, 3600), intdiv($ap_secs % 3600, 60));
+                                    } else {
+                                        $ap_tot_disp = $raw_ap_hrs;
+                                    }
+                                } elseif (!empty($ap_start_val) && !empty($ap_end_val) && $ap_start_val !== '00:00:00' && $ap_end_val !== '00:00:00') {
+                                    $s_ap = strtotime('2000-01-01 ' . $ap_start_val);
+                                    $e_ap = strtotime('2000-01-01 ' . $ap_end_val);
+                                    if ($s_ap && $e_ap) {
+                                        if ($e_ap < $s_ap) $e_ap += 86400;
+                                        $ap_secs = $e_ap - $s_ap;
+                                        $ap_tot_disp = sprintf('%dh:%02d min', intdiv($ap_secs, 3600), intdiv($ap_secs % 3600, 60));
                                     }
                                 }
                             ?>
-                            <td><span class="fw-bold"><?= $rep_total_hrs !== '' ? h($rep_total_hrs) : '—' ?></span></td>
+                            <td><span class="fw-bold"><?= h($ap_tot_disp) ?></span></td>
 
                             <td><?= formatDateOnly($row['dispatch_date'], 'd M') ?></td>
                             <?php

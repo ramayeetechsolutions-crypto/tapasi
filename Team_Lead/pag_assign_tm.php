@@ -11,6 +11,7 @@ date_default_timezone_set('Asia/Kolkata');
 
 require 'db.php';
 require_once __DIR__ . '/../stage_pause_helper.php';
+require_once __DIR__ . '/../uq_due_date_helper.php';
 
 function getWorkingDaysWithoutSunday($startDate, $endDate = null) {
     if (empty($startDate) || $startDate == '0000-00-00' || $startDate == '0000-00-00 00:00:00' || $startDate == '30-11--0001') {
@@ -1106,10 +1107,20 @@ renderUqAssignAssets();
         </div>
 
         <!-- Filter + Daily Summary Row -->
+        <?php $uq_show_daily_summary = in_array(strtoupper(trim((string)($_SESSION['username'] ?? ''))), ['TPS032', 'TPS033'], true); ?>
+        <?php if (!$uq_show_daily_summary): ?>
+        <style>
+            @media (min-width: 1200px) {
+                .uq-single-row-filters { flex-wrap: nowrap; }
+                .uq-single-row-filters > div { flex: 1 1 0; min-width: 0; width: auto; }
+                .uq-single-row-filters > div.uq-filter-actions { flex: 0 0 auto; width: auto; }
+            }
+        </style>
+        <?php endif; ?>
         <div class="d-flex flex-column flex-xl-row gap-3 mb-3 align-items-stretch">
         <!-- Filter Section -->
         <div class="filter-section mb-0 flex-grow-1" style="min-width: 0;">
-            <form method="get" class="row g-2 align-items-end">
+            <form method="get" class="row g-2 align-items-end<?= !$uq_show_daily_summary ? ' uq-single-row-filters' : '' ?>">
                 <div class="col-md-3">
                     <label class="form-label small mb-1">Search</label>
                     <input type="text" name="search" class="form-control form-control-sm" 
@@ -1182,7 +1193,7 @@ renderUqAssignAssets();
                         </select>
                     </div>
                 </div>
-                <div class="col-md-4 d-flex gap-1">
+                <div class="col-md-4 d-flex gap-1 uq-filter-actions">
                     <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
@@ -1192,9 +1203,11 @@ renderUqAssignAssets();
                 </div>
             </form>
         </div>
+        <?php if ($uq_show_daily_summary): ?>
         <div style="flex: 0 0 340px; max-width: 100%;">
             <?php $uq_daily_mode = 'ts'; include __DIR__ . '/../ts_qc_daily_summary_widget.php'; ?>
         </div>
+        <?php endif; ?>
         </div>
 
         <!-- Main Grid/Table -->
@@ -1259,12 +1272,14 @@ renderUqAssignAssets();
                                     $le_moved_cell_class = 'cell-dark-purple';
                                 }
 
-                                // Due date color coding
-                                $days_remaining = $row['days_remaining'] ?? 0;
+                                // Due date color coding (2-day rule, skipping Sundays)
+                                $ts_rec_dt = (!empty($row['created_at']) && (empty($row['job_date_received']) || substr($row['created_at'], 0, 10) === substr($row['job_date_received'], 0, 10))) ? $row['created_at'] : ($row['job_date_received'] ?? '');
+                                $computed_due = uqComputeDueDate($ts_rec_dt, $row['job_date_received'] ?? '');
+                                $days_remaining = $computed_due ? uqDaysRemaining($computed_due) : (int)($row['days_remaining'] ?? 0);
                                 $due_class = '';
-                                if ($days_remaining <= 2) {
+                                if ($days_remaining <= 0) {
                                     $due_class = 'urgent';
-                                } elseif ($days_remaining < 4) {
+                                } elseif ($days_remaining == 1) {
                                     $due_class = 'warning';
                                 } else {
                                     $due_class = 'normal';
@@ -1272,9 +1287,9 @@ renderUqAssignAssets();
                             ?>
                                 <tr class="<?= trim($row_class) ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- LE Moved Date -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '—' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : 'â€”' ?></td>
                                     <!-- CE Moved Date -->
-                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '—' ?></td>
+                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : 'â€”' ?></td>
                                     <!-- Received Date (Using PAG Creation Date) -->
                                     <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;"><?= formatDate(substr($row['created_at'], 0, 10), 'd M') ?></td>
                                     <!-- Client -->
@@ -1585,14 +1600,14 @@ renderUqAssignAssets();
                                     <!-- Due Date -->
                                     <td>
                                         <?php 
-                                        $due = $row['due_date'] ?? '';
+                                        $due = $computed_due ?: ($row['due_date'] ?? '');
                                         if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
                                         ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                            <span class="due-date <?= $due_class ?>">
                                                 <?= formatDate($due, 'd M') ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="text-muted">—</span>
+                                            <span class="text-muted">â€”</span>
                                         <?php endif; ?>
                                     </td>
                                     <!-- Moved Column with Move Button -->

@@ -280,8 +280,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 }
 
 // Summary-style filter parameters
+$start_month  = trim($_GET['start_month'] ?? '');
+$end_month    = trim($_GET['end_month'] ?? '');
 $start_date   = trim($_GET['start_date'] ?? '');
 $end_date     = trim($_GET['end_date'] ?? '');
+if ($start_month !== '' && preg_match('/^\d{4}-\d{2}$/', $start_month)) {
+    $start_date = $start_month . '-01';
+}
+if ($end_month !== '' && preg_match('/^\d{4}-\d{2}$/', $end_month)) {
+    $end_date = date('Y-m-t', strtotime($end_month . '-01'));
+}
+if ($start_month !== '' && $end_month === '' && $start_date !== '') {
+    $end_date = date('Y-m-t', strtotime($start_date));
+} elseif ($end_month !== '' && $start_month === '' && $end_date !== '') {
+    $start_date = $end_month . '-01';
+}
 $filter_week  = trim($_GET['week'] ?? '');
 $filter_month = trim($_GET['month'] ?? '');
 $filter_year  = trim($_GET['year'] ?? '');
@@ -677,12 +690,12 @@ foreach ($clients as $c) {
         <div class="card-body py-3">
             <form method="get" class="row g-2 align-items-end">
                 <div class="col-md-2">
-                    <label class="form-label small mb-1 fw-semibold">Start Date</label>
-                    <input type="date" name="start_date" value="<?= h($start_date) ?>" class="form-control form-control-sm">
+                    <label class="form-label small mb-1 fw-semibold">Start Month</label>
+                    <input type="month" name="start_month" value="<?= h($start_month) ?>" class="form-control form-control-sm">
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small mb-1 fw-semibold">End Date</label>
-                    <input type="date" name="end_date" value="<?= h($end_date) ?>" class="form-control form-control-sm">
+                    <label class="form-label small mb-1 fw-semibold">End Month</label>
+                    <input type="month" name="end_month" value="<?= h($end_month) ?>" class="form-control form-control-sm">
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small mb-1 fw-semibold">Select Week</label>

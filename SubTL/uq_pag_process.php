@@ -1365,11 +1365,11 @@ renderUqAssignAssets();
                                         $due = $row['due_date'] ?? '';
                                         if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
                                         ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                            <span class="due-date <?= $due_class ?>">
                                                 <?= formatDate($due, 'd M') ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="text-muted">—</span>
+                                            <span class="text-muted">â€”</span>
                                         <?php endif; ?>
                                     </td>
                                     <!-- Moved Column with Move Button -->

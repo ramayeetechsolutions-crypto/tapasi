@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         if ($action === 'add') {
-            $stmt = $mysqli->prepare("INSERT INTO mail_subject_master (mail_subject, date, status, created_date, last_updated) VALUES (?, ?, 'Available', NOW(), NOW())");
+            $stmt = $mysqli->prepare("INSERT INTO mail_subject_master (mail_subject, date, status, created_date, last_updated) VALUES (?, ?, 'Need to Assign', NOW(), NOW())");
             $stmt->bind_param("ss", $mail_subject, $date);
             $stmt->execute();
             redirect_with(['msg' => "Added successfully", 'type' => 'success']);
@@ -88,12 +88,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($new_status === 'Available') $new_status = 'Need to Assign';
         if ($new_status === 'In Use') $new_status = 'Assigned';
         if ($mail_id > 0 && in_array($new_status, $allowed_statuses, true)) {
-            $chk_j = $mysqli->prepare("SELECT COUNT(*) FROM jobs WHERE mail_subject = (SELECT mail_subject FROM mail_subject_master WHERE mail_id = ?)");
+            $chk_j = $mysqli->prepare("SELECT status FROM mail_subject_master WHERE mail_id = ?");
             $chk_j->bind_param("i", $mail_id);
             $chk_j->execute();
-            $j_cnt = (int)($chk_j->get_result()->fetch_row()[0] ?? 0);
+            $j_cur_st = trim((string)($chk_j->get_result()->fetch_row()[0] ?? ''));
             $chk_j->close();
-            if ($j_cnt > 0 && $new_status === 'Need to Assign') {
+            if (in_array($j_cur_st, ['Assigned', 'In Use'], true) && $new_status === 'Need to Assign') {
                 if (($_POST['ajax'] ?? '') === '1') {
                     header('Content-Type: application/json', true, 400);
                     echo json_encode(['ok' => false, 'error' => 'Cannot change back to Need to Assign once assigned to a job']);
@@ -118,6 +118,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
         redirect_with(['msg' => 'Invalid status update', 'type' => 'danger']);
+    }
+
+    if ($action === 'bulk_delete') {
+        $ids = array_values(array_filter(array_map('intval', $_POST['mail_ids'] ?? []), function($id) { return $id > 0; }));
+        $deleted = 0;
+        if (!empty($ids)) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $types_del = str_repeat('i', count($ids));
+            $del_stmt = $mysqli->prepare("DELETE FROM mail_subject_master WHERE mail_id IN ($placeholders) AND status = 'Withdraw'");
+            if ($del_stmt) {
+                $del_stmt->bind_param($types_del, ...$ids);
+                $del_stmt->execute();
+                $deleted = $del_stmt->affected_rows;
+                $del_stmt->close();
+            }
+        }
+        redirect_with(['msg' => $deleted . ' Withdraw entry(s) deleted', 'type' => $deleted > 0 ? 'success' : 'warning']);
     }
 
     if ($action === 'delete') {
@@ -178,7 +195,7 @@ if (!empty($cond)) {
     $sql .= " WHERE " . implode(" AND ", $cond);
 }
 
-$sql .= " GROUP BY m.mail_id ORDER BY $sort $dir";
+$sql .= " GROUP BY m.mail_id ORDER BY CASE WHEN m.status IN ('Assigned', 'In Use') THEN 1 ELSE 0 END ASC, m.mail_id DESC";
 
 // Execute
 if (!empty($types)) {
@@ -328,18 +345,28 @@ if (!empty($types)) {
                     <h4 class="fw-bold mb-0 text-white" style="color: #ffffff !important; font-size: 1.25rem !important;"><i class="fas fa-envelope me-2" style="color: #ffffff !important;"></i>Mail Subject</h4>
                     <p class="mb-0 text-white opacity-75" style="color: rgba(255,255,255,0.85) !important;">Manage mail subject entries and job references</p>
                 </div>
-                <div>
+                <div class="d-flex gap-2 align-items-center">
+                    <button type="button" id="bulkDeleteBtn" class="btn btn-danger text-white fw-bold btn-sm shadow-sm" style="background-color: #dc3545 !important; border-color: #dc3545 !important; color: #ffffff !important;" onclick="submitBulkDelete()">
+                        <i class="fas fa-trash-alt me-1"></i> Delete Selected (<span id="bulkDeleteCount">0</span>)
+                    </button>
                     <a href="mail_subject_master.php?mode=add" class="btn btn-success text-white fw-bold btn-sm shadow-sm">
                         <i class="fas fa-plus me-1"></i> Add New
                     </a>
                 </div>
             </div>
 
+            <form id="bulkDeleteForm" method="post" class="d-none">
+                <input type="hidden" name="action" value="bulk_delete">
+            </form>
+
             <div class="card shadow-sm border-0">
                 <div class="table-responsive">
                     <table class="table table-hover table-striped table-bordered align-middle mb-0">
                         <thead>
                            <tr>
+                                <th class="text-center" style="width: 38px;">
+                                    <input type="checkbox" id="selectAllWithdraw" style="width: 16px; height: 16px; accent-color: #dc3545; cursor: pointer;" title="Select all Withdraw rows">
+                                </th>
                                 <th>S.No</th>
                                 <th>Mail Subject</th>
                                 <th>Date</th>
@@ -350,25 +377,28 @@ if (!empty($types)) {
                         <tbody>
                             <?php if($mail_subjects && $mail_subjects->num_rows > 0): $i=0;?>
                                 <?php while($row = $mail_subjects->fetch_assoc()): $i=$i+1;;
-                                    $is_locked = ($row['job_count'] > 0); 
                                     $raw_status = trim($row['status'] ?? '');
                                     if ($raw_status === 'Available') $raw_status = 'Need to Assign';
                                     if ($raw_status === 'In Use') $raw_status = 'Assigned';
-                                    if ($is_locked) {
-                                        $cur_status = in_array($raw_status, ['Hold', 'Withdraw'], true) ? $raw_status : 'Assigned';
+                                    if ($raw_status === '') {
+                                        $cur_status = ($row['job_count'] > 0) ? 'Assigned' : 'Need to Assign';
                                     } else {
-                                        $cur_status = in_array($raw_status, ['Need to Assign', 'Hold', 'Withdraw'], true) ? $raw_status : 'Need to Assign';
+                                        $cur_status = in_array($raw_status, $allowed_statuses, true) ? $raw_status : 'Need to Assign';
                                     }
+                                    $is_locked = ($cur_status === 'Assigned');
                                     $can_delete = (!$is_locked || $cur_status === 'Withdraw');
                                     $badge_class = match ($cur_status) {
-                                        'Need to Assign' => 'bg-success',
-                                        'Assigned'       => 'bg-secondary',
+                                        'Need to Assign' => 'bg-primary',
+                                        'Assigned'       => 'bg-success',
                                         'Hold'           => 'bg-warning text-dark',
                                         'Withdraw'       => 'bg-danger',
                                         default          => 'bg-secondary',
                                     };
                                 ?>
                                 <tr>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="withdraw-row-chk" value="<?= (int)$row['mail_id'] ?>" style="width: 16px; height: 16px; accent-color: #dc3545; <?= $cur_status === 'Withdraw' ? 'cursor: pointer;' : 'opacity: 0.6; cursor: not-allowed;' ?>" <?= $cur_status === 'Withdraw' ? '' : 'disabled title="Only Withdraw entries can be bulk deleted"' ?>>
+                                    </td>
                                     <td><?= $i ?></td>
                                   <td><?= h($row['mail_subject']) ?></td>
                                     <td><span class="badge bg-info"><?= formatDate($row['date']) ?></span></td>
@@ -407,7 +437,7 @@ if (!empty($types)) {
                                 </tr>
                                 <?php endwhile; ?>
                             <?php else: ?>
-                                <tr><td colspan="5" class="text-center p-4">No records found.</td></tr>
+                                <tr><td colspan="6" class="text-center p-4">No records found.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -418,10 +448,46 @@ if (!empty($types)) {
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         const badgeClasses = {
-            'Need to Assign': 'bg-success',
-            'Assigned': 'bg-secondary',
+            'Need to Assign': 'bg-primary',
+            'Assigned': 'bg-success',
             'Hold': 'bg-warning text-dark',
             'Withdraw': 'bg-danger'
+        };
+
+        function updateBulkDeleteUI() {
+            const checked = document.querySelectorAll('.withdraw-row-chk:checked');
+            const cnt = document.getElementById('bulkDeleteCount');
+            if (cnt) cnt.textContent = checked.length;
+        }
+
+        const selectAll = document.getElementById('selectAllWithdraw');
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                document.querySelectorAll('.withdraw-row-chk:not(:disabled)').forEach(function (chk) {
+                    chk.checked = selectAll.checked;
+                });
+                updateBulkDeleteUI();
+            });
+        }
+
+        document.querySelectorAll('.withdraw-row-chk').forEach(function (chk) {
+            chk.addEventListener('change', updateBulkDeleteUI);
+        });
+
+        window.submitBulkDelete = function () {
+            const checked = document.querySelectorAll('.withdraw-row-chk:checked');
+            if (!checked.length) return;
+            if (!confirm('Delete ' + checked.length + ' selected Withdraw subject(s)? Linked job records will NOT be deleted.')) return;
+            const form = document.getElementById('bulkDeleteForm');
+            form.querySelectorAll('input[name="mail_ids[]"]').forEach(el => el.remove());
+            checked.forEach(function (chk) {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'mail_ids[]';
+                inp.value = chk.value;
+                form.appendChild(inp);
+            });
+            form.submit();
         };
 
         document.querySelectorAll('.status-badge').forEach(function (badge) {
@@ -470,7 +536,23 @@ if (!empty($types)) {
                         badge.innerHTML = data.status + ' <i class="fas fa-caret-down ms-1"></i>';
                         const tr = select.closest('tr');
                         const delBtn = tr ? tr.querySelector('.btn-delete') : null;
+                        const rowChk = tr ? tr.querySelector('.withdraw-row-chk') : null;
                         const isLocked = select.getAttribute('data-locked') === '1';
+                        if (rowChk) {
+                            if (data.status === 'Withdraw') {
+                                rowChk.disabled = false;
+                                rowChk.style.opacity = '1';
+                                rowChk.style.cursor = 'pointer';
+                                rowChk.title = 'Select for bulk delete';
+                            } else {
+                                rowChk.checked = false;
+                                rowChk.disabled = true;
+                                rowChk.style.opacity = '0.6';
+                                rowChk.style.cursor = 'not-allowed';
+                                rowChk.title = 'Only Withdraw entries can be bulk deleted';
+                            }
+                            updateBulkDeleteUI();
+                        }
                         if (delBtn) {
                             if (!isLocked || data.status === 'Withdraw') {
                                 delBtn.disabled = false;

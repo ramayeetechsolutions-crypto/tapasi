@@ -92,6 +92,7 @@ function formatDate($date, $format = 'd-m-Y') {
 $current_user_id = $_SESSION['uid'] ?? 0;
 $current_username = $_SESSION['username'] ?? '';
 $role_name = $_SESSION['role_name'] ?? '';
+require_once __DIR__ . '/../uq_due_date_helper.php';
 
 // Check if current user is Team Lead or SubTL (Managers can reassign & assign others)
 $current_folder = basename(__DIR__);
@@ -555,6 +556,7 @@ $le_query = "SELECT le.*,
                     ce.images as ce_images,
                     ce.tables_count as ce_tables,
                     ce.ce_date,
+                    ce.created_at as ce_created_at,
                     DATEDIFF(COALESCE(j.due_date_le, j.due_date, CURDATE()), CURDATE()) as days_remaining
              FROM le 
              JOIN jobs j ON le.job_id = j.job_id
@@ -886,6 +888,12 @@ require 'header.php';
         .le-badge.pending {
             background-color: #f1f5f9;
             color: #64748b;
+        }
+        .table tbody td.cell-light-purple {
+            background-color: #f3e8ff !important;
+        }
+        .table tbody tr:hover td.cell-light-purple {
+            background-color: #ede9fe !important;
         }
         
         .le-badge i {
@@ -1283,12 +1291,18 @@ renderUqAssignAssets();
                                 $has_le = !empty($row['assigned_to_le']);
                                 $row_class = $has_le ? 'assigned' : '';
                                 
+                                $ce_rec_dt = (!empty($row['ce_created_at']) && (empty($row['job_date']) || substr($row['ce_created_at'], 0, 10) === substr($row['job_date'], 0, 10))) ? $row['ce_created_at'] : ($row['job_date'] ?? '');
+                                $computed_due = uqComputeDueDate($ce_rec_dt, $row['job_date'] ?? '');
+                                $days_remaining = $computed_due ? uqDaysRemaining($computed_due) : (int)($row['days_remaining'] ?? 0);
+
+                                $ce_comp_date = !empty($row['ce_date']) ? substr($row['ce_date'], 0, 10) : (!empty($row['created_at']) ? substr($row['created_at'], 0, 10) : '');
+                                $ce_comp_cell_class = ($ce_comp_date !== '' && ($ce_comp_date < date('Y-m-d') || ($ce_comp_date === date('Y-m-d') && date('H:i:s') >= '16:00:00'))) ? 'cell-light-purple' : '';
+
                                 // Due date color coding
-                                $days_remaining = $row['days_remaining'] ?? 0;
                                 $due_class = '';
-                                if ($days_remaining <= 2) {
+                                if ($days_remaining <= 0) {
                                     $due_class = 'urgent';
-                                } elseif ($days_remaining < 4) {
+                                } elseif ($days_remaining == 1) {
                                     $due_class = 'warning';
                                 } else {
                                     $due_class = 'normal';
@@ -1297,10 +1311,10 @@ renderUqAssignAssets();
                                 $le_status = $row['status'] ?? 'Need to Assign';
                                 $le_status_class = (empty($le_status) || $le_status == 'Need to Assign' || $le_status == 'Pending') ? 'status-pending' : 'status-progress';
                             ?>
-                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>">
+                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>" data-ce-comp="<?= h($ce_comp_date) ?>">
                                     <td><?php echo $i; ?></td>
-                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;">
-                                        <span class="fw-500" style="color: #10b981;"><?= !empty($row['ce_date']) ? date('d M', strtotime($row['ce_date'])) : '—' ?></span>
+                                    <td class="col-ce-comp <?= $ce_comp_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;">
+                                        <span class="fw-500" style="color: #10b981;"><?= !empty($row['ce_date']) ? date('d M', strtotime($row['ce_date'])) : 'â€”' ?></span>
                                     </td>
                                     <td style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;">
                                         <span class="fw-500 text-muted"><?= formatDate($row['job_date'] ?? '', 'd M') ?></span>
@@ -1455,10 +1469,10 @@ renderUqAssignAssets();
                                     <!-- Due Date -->
                                     <td>
                                         <?php 
-                                        $due = $row['due_date_le'] ?? $row['job_due_date'] ?? $row['due_date'] ?? '';
+                                        $due = $computed_due ?: ($row['due_date_le'] ?? $row['job_due_date'] ?? $row['due_date'] ?? '');
                                         if ($due && $due != '0000-00-00' && $due != '0000-00-00 00:00:00'): 
                                         ?>
-                                            <span class="due-date <?= $due_class ?>" title="<?= $days_remaining ?> days remaining">
+                                            <span class="due-date <?= $due_class ?>">
                                                 <?= formatDate($due, 'd M') ?>
                                             </span>
                                         <?php else: ?>
@@ -2129,6 +2143,25 @@ renderUqAssignAssets();
         setTimeout(syncAssignStatusColors, 250);
         setTimeout(syncAssignStatusColors, 750);
     });
+})();
+</script>
+<script>
+(function() {
+    function updateLeCeCompPurple() {
+        var now = new Date();
+        var curDate = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        var curTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        document.querySelectorAll('tr[data-ce-comp]').forEach(function(row) {
+            var d = row.getAttribute('data-ce-comp') || '';
+            var cell = row.querySelector('.col-ce-comp');
+            if (!cell || !d) return;
+            if (d < curDate || (d === curDate && curTime >= '16:00')) {
+                cell.classList.add('cell-light-purple');
+            }
+        });
+    }
+    document.addEventListener('DOMContentLoaded', updateLeCeCompPurple);
+    setInterval(updateLeCeCompPurple, 60000);
 })();
 </script>
 </body>

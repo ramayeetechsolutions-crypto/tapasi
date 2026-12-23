@@ -694,8 +694,13 @@ if (!$entries) {
                         <div class="col-md-3">
                             <div class="mb-3">
                                 <label for="department" class="form-label">Department</label>
-                                <select class="form-control select2" id="department" name="department">
-                                    <option value="UQ" selected>UQ</option>
+                                <select class="form-control select2" id="department" name="department" data-placeholder="Select department">
+                                    <option value="">Select department</option>
+                                    <?php 
+                                    $cur_dept = trim((string)($editEntry['department'] ?? ''));
+                                    foreach ($dept_options as $d_opt): ?>
+                                        <option value="<?= h($d_opt) ?>" <?= $cur_dept === $d_opt ? 'selected' : '' ?>><?= h($d_opt) ?></option>
+                                    <?php endforeach; ?>
                                 </select>
                             </div>
                         </div>
