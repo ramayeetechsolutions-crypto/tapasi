@@ -15,6 +15,7 @@ function formatDateOnly($date, $format = 'd-m-Y') {
 }
 
 require 'db.php';
+require_once __DIR__ . '/../includes/ap_member_status_helper.php';
 session_start();
 
 // Ensure report_hold_days table exists & handle H-column AJAX update
@@ -271,6 +272,37 @@ html body .sys-kpi-card.kpi-amber {
 .table tbody tr td:has(.cell-st-progress) .badge, .table tbody tr td:has(.cell-st-progress) small,
 .table tbody tr td:has(.cell-st-hold) .badge, .table tbody tr td:has(.cell-st-hold) small { color: #ffffff !important; }
 .table tbody tr td:has(.cell-st-pending) .badge, .table tbody tr td:has(.cell-st-pending) small { color: #212529 !important; }
+.table tbody tr td:has(.ap-rep-multi-list) {
+    padding: 1px !important;
+    vertical-align: middle !important;
+}
+.ap-rep-multi-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+}
+.ap-rep-member-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 4px;
+    border-radius: 2px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #ffffff !important;
+    text-align: center;
+}
+.ap-rep-member-row.st-need { background-color: #0d6efd !important; }
+.ap-rep-member-row.st-progress { background-color: #fd7e14 !important; }
+.ap-rep-member-row.st-completed { background-color: #198754 !important; }
+.ap-rep-member-row .ap-rep-st-lbl {
+    font-size: 0.68rem;
+    font-weight: 700;
+    opacity: 0.95;
+}
 .table tbody tr td.client-name-cell,
 #jobTable tbody tr td.client-name-cell {
     color: #0d6efd !important;
@@ -343,6 +375,42 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         return $badge . '<br><small class="fw-bold" style="color: #6c757d; font-size: 0.72rem !important;">' . $display . '</small>';
     }
     return $badge;
+}
+
+function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackStatus, $emp_map = [], $comp_date = '') {
+    $members = apParseMemberList($rawMembers);
+    if (count($members) <= 1) {
+        $single = $members[0] ?? '';
+        $st = ($single !== '') ? apGetMemberStageStatus($memberMap, $apId, $stage, $single, $fallbackStatus) : $fallbackStatus;
+        return getStatusBadge($st, $single, $emp_map, $comp_date);
+    }
+    $html = '<div class="ap-rep-multi-list">';
+    foreach ($members as $mu) {
+        $name = $emp_map[$mu] ?? '';
+        if ($name === '') {
+            foreach ($emp_map as $ek => $ev) {
+                if (strcasecmp($ek, $mu) === 0) { $name = $ev; break; }
+            }
+        }
+        $display = $name !== '' ? h($name) : h($mu);
+        $st = trim((string)apGetMemberStageStatus($memberMap, $apId, $stage, $mu, $fallbackStatus));
+        $is_done = (strcasecmp($st, 'Completed') === 0 || strcasecmp($st, 'Done') === 0);
+        $is_ip = (strcasecmp($st, 'In Progress') === 0 || strcasecmp($st, 'WIP') === 0 || strcasecmp($st, 'Inprogress') === 0);
+        if ($is_done) {
+            $cls = 'st-completed';
+            $d = formatDateOnly($comp_date, 'd/m');
+            $lbl = 'Completed' . (($d !== '—' && $d !== '') ? ' ' . h($d) : '');
+        } elseif ($is_ip) {
+            $cls = 'st-progress';
+            $lbl = 'In Progress';
+        } else {
+            $cls = 'st-need';
+            $lbl = 'Need to Assign';
+        }
+        $html .= '<div class="ap-rep-member-row ' . $cls . '"><span>' . $display . '</span><span class="ap-rep-st-lbl">' . $lbl . '</span></div>';
+    }
+    $html .= '</div>';
+    return $html;
 }
 ?>
 
@@ -441,29 +509,26 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                 <table class="table table-striped table-bordered align-middle table-sticky-assign" style="width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
-                            <th class="num-col">S.No</th>
-                            <th class="date-col">Date</th>
+                            <th class="date-col">Rec. Date</th>
                             <th>Client</th>
-                            <th>Mail Subject</th>
-                            <th>Process</th>
-                            <th>Sub Process</th>
-                            <th class="col-article" style="width: 135px; min-width: 135px; max-width: 135px;">Articles</th>
+                            <th>Journal / Article</th>
                             <th class="num-col">Article Count</th>
-                            <th class="num-col">Supplements</th>
-                            <th>IMG Member</th>
-                            <th>IMG Member 2 (AP)</th>
-                            <th>Suppl. TM 1</th>
-                            <th>Suppl. TM 2</th>
+                            <th>Process</th>
                             <th>Note</th>
+                            <th>Process Members</th>
+                            <th class="num-col">Supplements</th>
+                            <th>IMG Members</th>
+                            <th>IMG Member 2 (AP)</th>
+                            <th>Suppl. Member 1</th>
+                            <th>Suppl. Member 2</th>
                             <th>Path</th>
+                            <th>Status</th>
                             <th>Remarks</th>
-                            <th>Job Status</th>
                             <th class="time-col">Start Time</th>
                             <th class="time-col">End Time</th>
                             <th class="time-col">Total Hrs</th>
                             <th class="date-col">Dispatch Date</th>
-                            <th class="num-col">H</th>
-                            <th class="num-col">TAT (Days)</th>
+                            <th class="num-col">TAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -477,6 +542,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                            }
                        }
                        
+                       $ap_member_status_map = apLoadMemberStatusesMap($mysqli);
                        if (count($all_jobs) > 0): $i=1; foreach($all_jobs as $row): 
                            $p_mem = $row['process_member'];
                            $p_display = (!empty($p_mem) && isset($emp_map[$p_mem])) ? $emp_map[$p_mem] . ' (' . $p_mem . ')' : $p_mem;
@@ -491,39 +557,48 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                            $img2_mem = $row['img_member_2'] ?? '';
                        ?>
                         <tr>
-                            <td><?=$i++?></td>
                             <td><?= formatDateOnly($row['date'], 'd M') ?></td>
                             <td class="client-name-cell"><?=h($row['client'])?></td>
                             <td><?=h($row['mail_subject'])?></td>
-                            <td><span class="badge bg-secondary">AP</span></td>
-                            <td><span class="badge bg-secondary"><?=h($row['process'])?></span></td>
-                            <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['articles'] ?? '') ?>"><?=h($row['articles'])?></td>
                             <td class="text-center"><?= !empty($row['article_count']) ? h($row['article_count']) : '0' ?></td>
+                            <td><span class="badge bg-secondary"><?=h($row['process'])?></span></td>
+                            <td><?=h($row['note'] ?? '—')?></td>
+                            <?php $ap_comp_dt = !empty($row['dispatch_date']) ? $row['dispatch_date'] : ($row['date'] ?? ''); ?>
+                            <!-- Process Members -->
+                            <td>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'process', $p_mem, $row['process_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
+                            </td>
                             <td><?=h($row['supplements'])?></td>
                             
-                            <?php $ap_comp_dt = !empty($row['dispatch_date']) ? $row['dispatch_date'] : ($row['date'] ?? ''); ?>
-                            <!-- IMG Member -->
+                            <!-- IMG Members -->
                             <td>
                                 <?= getStatusBadge($row['img_member_status'] ?? 'Need to Assign', $img_mem, $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <!-- IMG Member 2 (AP) -->
                             <td>
-                                <?= getStatusBadge($row['img_member_status_2'] ?? 'Need to Assign', $img2_mem, $emp_map, $ap_comp_dt) ?>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'img_member_2', $img2_mem, $row['img_member_status_2'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
-                            <!-- Suppl TM 1 -->
+                            <!-- Suppl. Member 1 -->
                             <td>
-                                <?= getStatusBadge($row['supplements_status'], $s_mem, $emp_map, $ap_comp_dt) ?>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'supplements', $s_mem, $row['supplements_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
-                            <!-- Suppl TM 2 -->
+                            <!-- Suppl. Member 2 -->
                             <td>
-                                <?= getStatusBadge($row['supplements_status_2'] ?? 'Need to Assign', $s2_mem, $emp_map, $ap_comp_dt) ?>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'supplements_2', $s2_mem, $row['supplements_status_2'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
-                            <td><?=h($row['note'] ?? '—')?></td>
                             <td><?=h($row['path'] ?? '—')?></td>
+                            <td>
+                                <?php 
+                                    if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
+                                    else if ($row['status'] === 'Hold') echo '<span class="badge bg-danger">Hold</span>';
+                                    else if (empty($row['process_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) echo '<span class="badge bg-primary">Need to Assign</span>';
+                                    else echo '<span class="badge" style="background-color: #fd7e14 !important; color: white !important;">In Process</span>';
+                                ?>
+                            </td>
                             <td>
                                 <?php if (!empty($row['remarks'])): ?>
                                     <?php if ($row['remarks'] === 'Completed'): ?>
@@ -533,15 +608,6 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     <?php endif; ?>
                                 <?php else: ?>—<?php endif; ?>
                             </td>
-                            
-                            <td>
-                                <?php 
-                                    if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
-                                    else if ($row['status'] === 'Hold') echo '<span class="badge bg-danger">Hold</span>';
-                                    else if (empty($row['process_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) echo '<span class="badge bg-primary">Need to Assign</span>';
-                                    else echo '<span class="badge" style="background-color: #fd7e14 !important; color: white !important;">In Process</span>';
-                                ?>
-                            </td>
 
                             <?php
                                 $ap_start_val = !empty($row['start_time']) ? $row['start_time'] : (!empty($row['process_start_time']) ? $row['process_start_time'] : (!empty($row['supplements_start_time']) ? $row['supplements_start_time'] : ($row['supplements_start_time_2'] ?? '')));
@@ -550,7 +616,19 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= (!empty($ap_start_val) && $ap_start_val !== '00:00:00') ? date('H:i', strtotime($ap_start_val)) : '—' ?></td>
                             <td><?= (!empty($ap_end_val) && $ap_end_val !== '00:00:00') ? date('H:i', strtotime($ap_end_val)) : '—' ?></td>
                             
-                            <td><span class="fw-bold"><?= !empty($row['total_hrs']) ? h($row['total_hrs']) : '—' ?></span></td>
+                            <?php
+                                $rep_total_hrs = trim((string)($row['total_hrs'] ?? ''));
+                                if ($rep_total_hrs === '' && !empty($ap_start_val) && $ap_start_val !== '00:00:00' && !empty($ap_end_val) && $ap_end_val !== '00:00:00') {
+                                    $t1 = strtotime("1970-01-01 $ap_start_val");
+                                    $t2 = strtotime("1970-01-01 $ap_end_val");
+                                    if ($t1 !== false && $t2 !== false) {
+                                        if ($t2 < $t1) $t2 += 86400;
+                                        $diff = $t2 - $t1;
+                                        $rep_total_hrs = sprintf("%02d:%02d", floor($diff / 3600), floor(($diff % 3600) / 60));
+                                    }
+                                }
+                            ?>
+                            <td><span class="fw-bold"><?= $rep_total_hrs !== '' ? h($rep_total_hrs) : '—' ?></span></td>
 
                             <td><?= formatDateOnly($row['dispatch_date'], 'd M') ?></td>
                             <?php
@@ -577,19 +655,10 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     else $tat_badge = 'bg-danger text-white';
                                 }
                             ?>
-                            <td>
-                                <input type="number" min="0" step="1"
-                                       class="form-control form-control-sm text-center"
-                                       style="width: 52px; margin: 0 auto; padding: 2px 4px; font-size: 0.75rem;"
-                                       value="<?= $h_days ?>"
-                                       data-record-id="<?= $ap_rec_id ?>"
-                                       data-raw-tat="<?= $raw_live_tat !== null ? $raw_live_tat : '' ?>"
-                                       onchange="updateHDays(this)">
-                            </td>
                             <td><span id="tat_badge_<?= $ap_rec_id ?>" class="badge <?= $tat_badge ?>"><?= $tat_label ?></span></td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="23" class="text-center">No AP jobs found.</td></tr>
+                        <tr><td colspan="20" class="text-center">No AP jobs found.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

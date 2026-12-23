@@ -155,6 +155,38 @@ if (!function_exists('renderUqAssignAssets')) {
                 width: 100%;
                 flex-wrap: nowrap;
             }
+            .uq-multi-member-list {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                width: 100%;
+            }
+            .uq-multi-member-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                width: 100%;
+                padding: 3px 6px;
+                border-radius: 4px;
+                background-color: #e7f1ff;
+                color: #000000;
+            }
+            .uq-multi-member-row.uq-row-assigned {
+                background-color: #e7f1ff !important;
+                color: #000000 !important;
+            }
+            .uq-multi-member-row.uq-row-inprogress {
+                background-color: #fd7e14 !important;
+                color: #000000 !important;
+            }
+            .uq-multi-member-row.uq-row-completed {
+                background-color: #198754 !important;
+                color: #ffffff !important;
+            }
+            .uq-multi-member-row.uq-row-completed .uq-tm-name {
+                color: #ffffff !important;
+            }
             html body table tbody td.uq-assign-cell .uq-tm-name,
             .uq-tm-name {
                 flex: 1 1 auto;
@@ -227,6 +259,39 @@ if (!function_exists('renderUqAssignAssets')) {
                 background-color: #ffc107 !important;
                 border-color: #d39e00 !important;
                 color: #212529 !important;
+            }
+            .uq-multi-popover {
+                display: none;
+                position: fixed;
+                z-index: 99999;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+                min-width: 230px;
+                max-width: 270px;
+                padding: 8px;
+                text-align: left;
+                color: #212529;
+            }
+            .uq-multi-list {
+                max-height: 190px;
+                overflow-y: auto;
+                margin-bottom: 6px;
+            }
+            .uq-multi-item {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                padding: 4px 6px;
+                border-radius: 4px;
+                font-size: 0.78rem;
+                cursor: pointer;
+                margin-bottom: 2px;
+                color: #212529;
+            }
+            .uq-multi-item:hover {
+                background: #f1f5f9;
             }
             .uq-btn-pause:disabled {
                 opacity: 0.45 !important;
@@ -570,6 +635,94 @@ if (!function_exists('renderUqAssignAssets')) {
                 uqInitRemarkColors();
                 uqLeftAlignTextColumns();
             }
+
+            window.uqCloseAllMultiMenus = function() {
+                document.querySelectorAll('.uq-multi-popover').forEach(function(m) {
+                    m.style.display = 'none';
+                    m.style.visibility = '';
+                });
+            };
+            document.addEventListener('click', function() {
+                if (typeof window.uqCloseAllMultiMenus === 'function') {
+                    window.uqCloseAllMultiMenus();
+                }
+            });
+            window.addEventListener('scroll', function(ev) {
+                if (ev && ev.target && ev.target.closest && ev.target.closest('.uq-multi-popover')) return;
+                if (typeof window.uqCloseAllMultiMenus === 'function') {
+                    window.uqCloseAllMultiMenus();
+                }
+            }, true);
+            window.uqOpenMultiAssignMenu = function(ev, triggerEl) {
+                if (ev) ev.stopPropagation();
+                var cell = triggerEl ? triggerEl.closest('td.uq-assign-cell') : null;
+                if (!cell) return;
+                var menu = cell._uqMultiPopover || cell.querySelector('.uq-multi-popover');
+                if (!menu) return;
+                var isOpen = (menu.style.display === 'block');
+                window.uqCloseAllMultiMenus();
+                if (!isOpen) {
+                    if (menu.parentElement !== document.body) {
+                        menu._originCell = cell;
+                        cell._uqMultiPopover = menu;
+                        document.body.appendChild(menu);
+                    }
+                    menu.style.visibility = 'hidden';
+                    menu.style.display = 'block';
+                    var menuW = menu.offsetWidth || 250;
+                    var menuH = menu.offsetHeight || 180;
+                    var rect = triggerEl.getBoundingClientRect();
+                    var leftPos = Math.min(rect.left, window.innerWidth - menuW - 8);
+                    var spaceBelow = window.innerHeight - rect.bottom - 8;
+                    var spaceAbove = rect.top - 8;
+                    var topPos;
+                    if (spaceBelow >= menuH || spaceBelow >= spaceAbove) {
+                        topPos = Math.min(rect.bottom + 4, window.innerHeight - menuH - 8);
+                    } else {
+                        topPos = Math.max(8, rect.top - menuH - 4);
+                    }
+                    menu.style.left = Math.max(8, leftPos) + 'px';
+                    menu.style.top = Math.max(8, topPos) + 'px';
+                    menu.style.visibility = 'visible';
+                }
+            };
+            window.uqApplyMultiAssign = function(btnEl, rowId, stage, fnName) {
+                var menu = btnEl ? btnEl.closest('.uq-multi-popover') : null;
+                if (!menu) return;
+                var chks = menu.querySelectorAll('input[type="checkbox"].uq-multi-chk:checked');
+                var vals = [];
+                var names = [];
+                chks.forEach(function(c) {
+                    vals.push(c.value);
+                    names.push(c.getAttribute('data-name') || c.value);
+                });
+                var joined = vals.join(', ');
+                if (!joined) {
+                    if (typeof showNotification === 'function') {
+                        showNotification('warning', 'Please select at least one team member.');
+                    } else {
+                        alert('Please select at least one team member.');
+                    }
+                    return;
+                }
+                menu.style.display = 'none';
+                var cell = menu._originCell || null;
+                if (fnName && typeof window[fnName] === 'function') {
+                    window[fnName](rowId, stage, joined, names.join(', '), cell);
+                }
+            };
+            window.uqClearMultiAssign = function(btnEl, rowId, stage, fnName) {
+                var menu = btnEl ? btnEl.closest('.uq-multi-popover') : null;
+                if (!menu) return;
+                menu.querySelectorAll('input[type="checkbox"].uq-multi-chk').forEach(function(c) {
+                    c.checked = false;
+                });
+                menu.style.display = 'none';
+                var cell = menu._originCell || null;
+                if (fnName && typeof window[fnName] === 'function') {
+                    window[fnName](rowId, stage, '__UNASSIGN__', '', cell);
+                }
+            };
         </script>
         <?php
     }
@@ -579,8 +732,23 @@ if (!function_exists('uqResolveDisplayName')) {
     function uqResolveDisplayName($username, $tms) {
         $u = trim((string)$username);
         if ($u === '') return '';
+        if (strpos($u, ',') !== false) {
+            $parts = array_values(array_filter(array_map('trim', explode(',', $u)), fn($x) => $x !== ''));
+            $resolved = [];
+            foreach ($parts as $part) {
+                $found = $part;
+                foreach ($tms as $tm) {
+                    if (strcasecmp(trim((string)($tm['employee_username'] ?? '')), $part) === 0) {
+                        $found = trim((string)($tm['employee_name'] ?? $part));
+                        break;
+                    }
+                }
+                $resolved[] = $found;
+            }
+            return implode(', ', $resolved);
+        }
         foreach ($tms as $tm) {
-            if (trim((string)($tm['employee_username'] ?? '')) === $u) {
+            if (strcasecmp(trim((string)($tm['employee_username'] ?? '')), $u) === 0) {
                 return trim((string)($tm['employee_name'] ?? $u));
             }
         }
@@ -616,7 +784,21 @@ if (!function_exists('renderUqAssignCellInner')) {
         $is_paused         = !empty($opts['is_paused']);
         $pause_onclick     = (string)($opts['pause_onclick'] ?? '');
         $only_assigned_can_complete = !empty($opts['only_assigned_can_complete']);
-        $can_update_status = !$only_assigned_can_complete || ($assigned_user !== '' && strcasecmp($assigned_user, $current_username) === 0);
+        $multi_select     = !empty($opts['multi_select']);
+        $multi_row_id     = (int)($opts['row_id'] ?? 0);
+        $multi_stage      = (string)($opts['stage'] ?? '');
+        $multi_assign_fn  = (string)($opts['multi_assign_fn'] ?? 'assignMultiTM');
+        $member_items     = is_array($opts['member_items'] ?? null) ? $opts['member_items'] : [];
+
+        $assigned_list = array_values(array_filter(array_map('trim', explode(',', $assigned_user)), fn($x) => $x !== ''));
+        $is_cur_in_assigned = false;
+        foreach ($assigned_list as $au) {
+            if (strcasecmp($au, $current_username) === 0) {
+                $is_cur_in_assigned = true;
+                break;
+            }
+        }
+        $can_update_status = !$only_assigned_can_complete || $is_cur_in_assigned;
 
         $is_unassigned  = ($assigned_user === '');
         $is_completed   = ($status === 'Completed');
@@ -644,7 +826,34 @@ if (!function_exists('renderUqAssignCellInner')) {
         ob_start();
         echo '<div class="uq-cell-fill ' . $fill_cls . '" style="background-color:' . $fill_bg . ' !important;">';
         if ($is_unassigned) {
-            if ($is_tl_or_subtl || $allow_self_assign) {
+            if ($multi_select) {
+                if ($is_tl_or_subtl || $allow_self_assign) {
+                    ?>
+                    <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;" onclick="uqOpenMultiAssignMenu(event, this)"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
+                    <div class="uq-multi-popover" onclick="event.stopPropagation()">
+                        <div class="uq-multi-list">
+                            <?php foreach ($tms as $tm):
+                                $u = trim((string)($tm['employee_username'] ?? ''));
+                                $n = trim((string)($tm['employee_name'] ?? $u));
+                                if ($u === '') continue;
+                            ?>
+                                <label class="uq-multi-item">
+                                    <input type="checkbox" class="form-check-input m-0 uq-multi-chk" value="<?= $h($u) ?>" data-name="<?= $h($n) ?>">
+                                    <span><?= $h($n) ?> <small class="text-muted">(<?= $h($u) ?>)</small></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="d-flex justify-content-end gap-1 pt-1 border-top">
+                            <button type="button" class="btn btn-primary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqApplyMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Assign</button>
+                        </div>
+                    </div>
+                    <?php
+                } else {
+                    ?>
+                    <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;" title="Only TL and SubTL can assign members" onclick="if(typeof showNotification==='function'){showNotification('danger','Only SubTL and Team Lead have access to assign members.');}else{alert('Only SubTL and Team Lead have access to assign members.');}"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
+                    <?php
+                }
+            } elseif ($is_tl_or_subtl || $allow_self_assign) {
                 ?>
                 <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;" onclick="uqOpenAssignDropdown(this)"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
                 <div class="uq-assign-dropdown-wrap" style="display:none;">
@@ -680,9 +889,112 @@ if (!function_exists('renderUqAssignCellInner')) {
                 <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;" title="Only TL and SubTL can assign members" onclick="if(typeof showNotification==='function'){showNotification('danger','Only SubTL and Team Lead have access to assign members.');}else{alert('Only SubTL and Team Lead have access to assign members.');}"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
                 <?php
             }
+        } elseif (count($member_items) > 1) {
+            ?>
+            <div class="uq-multi-member-list">
+                <?php foreach ($member_items as $mitem):
+                    $mu = trim((string)($mitem['username'] ?? ''));
+                    $mn = trim((string)($mitem['name'] ?? $mu));
+                    $mst = trim((string)($mitem['status'] ?? 'Need to Assign'));
+                    $m_paused = !empty($mitem['is_paused']);
+                    $m_ip = ($mst === 'In Progress');
+                    $m_done = ($mst === 'Completed');
+                    $m_row_cls = $m_done ? 'uq-row-completed' : ($m_ip ? 'uq-row-inprogress' : 'uq-row-assigned');
+                    $m_ip_on = (string)($mitem['ip_onchange'] ?? $ip_onchange);
+                    $m_done_on = (string)($mitem['done_onchange'] ?? $done_onchange);
+                    $m_pause_on = (string)($mitem['pause_onclick'] ?? $pause_onclick);
+                    $m_can_upd = !$only_assigned_can_complete || (strcasecmp($mu, $current_username) === 0);
+                ?>
+                    <div class="uq-multi-member-row <?= $m_row_cls ?>" data-member="<?= $h($mu) ?>">
+                        <?php if ($multi_select && ($is_tl_or_subtl || $allow_self_assign)): ?>
+                            <span class="uq-tm-name uq-clickable" title="<?= $h($mn) ?> (<?= $h($mu) ?>) - Click to change or unassign" onclick="uqOpenMultiAssignMenu(event, this)"><?= $h($mn) ?></span>
+                        <?php else: ?>
+                            <span class="uq-tm-name" title="<?= $h($mn) ?> (<?= $h($mu) ?>)"><?= $h($mn) ?></span>
+                        <?php endif; ?>
+                        <div class="uq-chk-group">
+                            <label class="uq-chk-label" title="<?= $m_can_upd ? 'In Progress (records Start Time)' : 'Only assigned member can update status' ?>">
+                                <input type="checkbox" class="uq-chk-box uq-chk-ip"
+                                       <?= ($m_ip || $m_done) ? 'checked' : '' ?>
+                                       <?= $m_can_upd ? '' : 'disabled style="cursor:not-allowed;opacity:0.65;"' ?>
+                                       onchange="<?= $h($m_ip_on) ?>">
+                            </label>
+                            <?php if ($show_pause_btn): ?>
+                                <button type="button"
+                                        class="uq-btn-pause <?= $m_paused ? 'is-paused' : '' ?>"
+                                        data-paused="<?= $m_paused ? '1' : '0' ?>"
+                                        title="<?= $m_paused ? 'Paused - Click to Resume' : ($m_ip ? 'Pause Timer' : 'Start In Progress first to Pause') ?>"
+                                        <?= ($m_can_upd && $m_ip && !$m_done) ? '' : 'disabled' ?>
+                                        onclick="<?= $h($m_pause_on) ?>">
+                                    <i class="fas <?= $m_paused ? 'fa-play' : 'fa-pause' ?>"></i>
+                                </button>
+                            <?php endif; ?>
+                            <label class="uq-chk-label" title="<?= $m_paused ? 'Paused - Resume first before marking Completed' : ($m_can_upd ? 'Completed (records End Time)' : 'Only assigned member can update status') ?>">
+                                <input type="checkbox" class="uq-chk-box uq-chk-done"
+                                       <?= $m_done ? 'checked' : '' ?>
+                                       <?= ($m_can_upd && !$m_paused) ? '' : 'disabled style="cursor:not-allowed;opacity:0.55;"' ?>
+                                       onchange="<?= $h($m_done_on) ?>">
+                            </label>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($multi_select && ($is_tl_or_subtl || $allow_self_assign)): ?>
+                <div class="uq-multi-popover" onclick="event.stopPropagation()">
+                    <div class="uq-multi-list">
+                        <?php foreach ($tms as $tm):
+                            $u = trim((string)($tm['employee_username'] ?? ''));
+                            $n = trim((string)($tm['employee_name'] ?? $u));
+                            if ($u === '') continue;
+                            $is_chk = false;
+                            foreach ($assigned_list as $au) {
+                                if (strcasecmp($au, $u) === 0) { $is_chk = true; break; }
+                            }
+                        ?>
+                            <label class="uq-multi-item">
+                                <input type="checkbox" class="form-check-input m-0 uq-multi-chk" value="<?= $h($u) ?>" data-name="<?= $h($n) ?>" <?= $is_chk ? 'checked' : '' ?>>
+                                <span><?= $h($n) ?> <small class="text-muted">(<?= $h($u) ?>)</small></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="d-flex justify-content-between gap-1 pt-1 border-top">
+                        <?php if ($is_tl_or_subtl): ?>
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqClearMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Unassign</button>
+                        <?php else: ?><span></span><?php endif; ?>
+                        <button type="button" class="btn btn-primary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqApplyMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Update</button>
+                    </div>
+                </div>
+            <?php endif;
         } elseif ($is_completed && $completed_clean) {
             $comp_label = $assigned_name . ' ✓';
-            if ($is_tl_or_subtl) {
+            if ($multi_select && ($is_tl_or_subtl || $allow_self_assign)) {
+                ?>
+                <span class="uq-completed-badge uq-clickable" title="<?= $h($assigned_name) ?> (<?= $h($assigned_user) ?>) - Click to change or unassign" onclick="uqOpenMultiAssignMenu(event, this)"><?= $h($comp_label) ?></span>
+                <div class="uq-multi-popover" onclick="event.stopPropagation()">
+                    <div class="uq-multi-list">
+                        <?php foreach ($tms as $tm):
+                            $u = trim((string)($tm['employee_username'] ?? ''));
+                            $n = trim((string)($tm['employee_name'] ?? $u));
+                            if ($u === '') continue;
+                            $is_chk = false;
+                            foreach ($assigned_list as $au) {
+                                if (strcasecmp($au, $u) === 0) { $is_chk = true; break; }
+                            }
+                        ?>
+                            <label class="uq-multi-item">
+                                <input type="checkbox" class="form-check-input m-0 uq-multi-chk" value="<?= $h($u) ?>" data-name="<?= $h($n) ?>" <?= $is_chk ? 'checked' : '' ?>>
+                                <span><?= $h($n) ?> <small class="text-muted">(<?= $h($u) ?>)</small></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="d-flex justify-content-between gap-1 pt-1 border-top">
+                        <?php if ($is_tl_or_subtl): ?>
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqClearMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Unassign</button>
+                        <?php else: ?><span></span><?php endif; ?>
+                        <button type="button" class="btn btn-primary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqApplyMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Update</button>
+                    </div>
+                </div>
+                <?php
+            } elseif ($is_tl_or_subtl) {
                 ?>
                 <span class="uq-completed-badge uq-clickable" title="<?= $h($assigned_name) ?> (<?= $h($assigned_user) ?>) - Click to change or unassign" onclick="uqReassignClick(this)"><?= $h($comp_label) ?></span>
                 <?php
@@ -713,7 +1025,9 @@ if (!function_exists('renderUqAssignCellInner')) {
         } else {
             ?>
             <div class="uq-tm-wrap">
-                <?php if ($is_tl_or_subtl): ?>
+                <?php if ($multi_select && ($is_tl_or_subtl || $allow_self_assign)): ?>
+                    <span class="uq-tm-name uq-clickable" title="<?= $h($assigned_name) ?> (<?= $h($assigned_user) ?>) - Click to change or unassign" onclick="uqOpenMultiAssignMenu(event, this)"><?= $h($assigned_name) ?></span>
+                <?php elseif ($is_tl_or_subtl): ?>
                     <span class="uq-tm-name uq-clickable" title="<?= $h($assigned_name) ?> (<?= $h($assigned_user) ?>) - Click to change or unassign" onclick="uqReassignClick(this)"><?= $h($assigned_name) ?></span>
                 <?php else: ?>
                     <span class="uq-tm-name" title="<?= $h($assigned_name) ?> (<?= $h($assigned_user) ?>)"><?= $h($assigned_name) ?></span>
@@ -743,7 +1057,32 @@ if (!function_exists('renderUqAssignCellInner')) {
                     </label>
                 </div>
             </div>
-            <?php if ($is_tl_or_subtl): ?>
+            <?php if ($multi_select && ($is_tl_or_subtl || $allow_self_assign)): ?>
+                <div class="uq-multi-popover" onclick="event.stopPropagation()">
+                    <div class="uq-multi-list">
+                        <?php foreach ($tms as $tm):
+                            $u = trim((string)($tm['employee_username'] ?? ''));
+                            $n = trim((string)($tm['employee_name'] ?? $u));
+                            if ($u === '') continue;
+                            $is_chk = false;
+                            foreach ($assigned_list as $au) {
+                                if (strcasecmp($au, $u) === 0) { $is_chk = true; break; }
+                            }
+                        ?>
+                            <label class="uq-multi-item">
+                                <input type="checkbox" class="form-check-input m-0 uq-multi-chk" value="<?= $h($u) ?>" data-name="<?= $h($n) ?>" <?= $is_chk ? 'checked' : '' ?>>
+                                <span><?= $h($n) ?> <small class="text-muted">(<?= $h($u) ?>)</small></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="d-flex justify-content-between gap-1 pt-1 border-top">
+                        <?php if ($is_tl_or_subtl): ?>
+                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqClearMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Unassign</button>
+                        <?php else: ?><span></span><?php endif; ?>
+                        <button type="button" class="btn btn-primary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="uqApplyMultiAssign(this, <?= $multi_row_id ?>, '<?= $h($multi_stage) ?>', '<?= $h($multi_assign_fn) ?>')">Update</button>
+                    </div>
+                </div>
+            <?php elseif ($is_tl_or_subtl): ?>
                 <div class="uq-assign-dropdown-wrap" style="display:none;">
                     <select class="form-select form-select-sm <?= $h($select_class) ?>"
                             style="background-color:#ffffff !important;color:#000000 !important;"
