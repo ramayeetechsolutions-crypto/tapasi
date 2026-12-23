@@ -236,15 +236,17 @@ if ($fm_res) {
 $current_user_id = $_SESSION['uid'] ?? 0;
 $reporting_manager = '';
 $current_user_name = '';
+$current_team_id = 0;
 $is_uq_team = false;
 if ($current_user_id) {
-    $stmt = $mysqli->prepare("SELECT em.employee_name, em.reporting_manager, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_id = ?");
+    $stmt = $mysqli->prepare("SELECT em.employee_name, em.reporting_manager, em.team_id, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_id = ?");
     if ($stmt) {
         $stmt->bind_param("i", $current_user_id);
         $stmt->execute();
-        $stmt->bind_result($current_user_name, $reporting_manager, $current_team_name);
+        $stmt->bind_result($current_user_name, $reporting_manager, $current_team_id, $current_team_name);
         if ($stmt->fetch()) {
-            $is_uq_team = (strtoupper(trim((string)$current_team_name)) === 'UQ');
+            $current_team_id = (int)$current_team_id;
+            $is_uq_team = (stripos(trim((string)$current_team_name), 'UQ') !== false);
         }
         $stmt->close();
     }
@@ -260,6 +262,7 @@ $ap_filter_sql = "(
     )
     OR em.department = 'AP'
 )";
+$team_scope_sql = ($current_team_id > 0) ? " AND em.team_id = $current_team_id " : "";
 
 $tms = [];
 if ($is_uq_team) {
@@ -267,6 +270,7 @@ if ($is_uq_team) {
                            FROM employee_master em 
                            WHERE em.status = 'Active' 
                              AND (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran')
+                             $team_scope_sql
                              AND $ap_filter_sql
                            ORDER BY em.employee_name");
     if ($res) {
@@ -281,6 +285,7 @@ if ($is_uq_team) {
                      JOIN user_role_master ur ON em.user_role_id = ur.role_id
                      WHERE (em.reporting_manager = ? OR em.reporting_manager = ?) 
                      AND em.status = 'Active'
+                     $team_scope_sql
                      AND $ap_filter_sql
                      ORDER BY em.employee_name";
         $stmt = $mysqli->prepare($tm_query);
@@ -300,6 +305,7 @@ if (empty($tms)) {
     $res = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name
                            FROM employee_master em
                            WHERE em.status = 'Active'
+                             $team_scope_sql
                              AND $ap_filter_sql
                            ORDER BY em.employee_name");
     if ($res) {
