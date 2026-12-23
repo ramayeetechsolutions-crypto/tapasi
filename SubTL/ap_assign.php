@@ -252,20 +252,22 @@ if ($current_user_id) {
 
 $effective_manager = !empty($reporting_manager) ? $reporting_manager : $current_user_name;
 
+$ap_filter_sql = "(
+    EXISTS (
+        SELECT 1 FROM process_master pm
+        WHERE pm.process_name IN ('AP', 'AP_CRX')
+          AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
+    )
+    OR em.department = 'AP'
+)";
+
 $tms = [];
 if ($is_uq_team) {
     $res = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name 
                            FROM employee_master em 
                            WHERE em.status = 'Active' 
                              AND (em.reporting_manager LIKE '%Bragadeeshwaran%' OR em.reporting_manager = 'T.G. Bragadeeshwaran')
-                             AND (
-                                 EXISTS (
-                                     SELECT 1 FROM process_master pm
-                                     WHERE pm.process_name IN ('AP', 'AP_CRX')
-                                       AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
-                                 )
-                                 OR em.department = 'AP'
-                             )
+                             AND $ap_filter_sql
                            ORDER BY em.employee_name");
     if ($res) {
         while ($tm = $res->fetch_assoc()) {
@@ -278,7 +280,8 @@ if ($is_uq_team) {
                      FROM employee_master em 
                      JOIN user_role_master ur ON em.user_role_id = ur.role_id
                      WHERE (em.reporting_manager = ? OR em.reporting_manager = ?) 
-                     AND em.status = 'Active' 
+                     AND em.status = 'Active'
+                     AND $ap_filter_sql
                      ORDER BY em.employee_name";
         $stmt = $mysqli->prepare($tm_query);
         if ($stmt) {
@@ -291,13 +294,17 @@ if ($is_uq_team) {
             $stmt->close();
         }
     }
+}
 
-    if (empty($tms)) {
-        $res = $mysqli->query("SELECT employee_id, employee_username, employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name");
-        if ($res) {
-            while ($tm = $res->fetch_assoc()) {
-                $tms[] = $tm;
-            }
+if (empty($tms)) {
+    $res = $mysqli->query("SELECT em.employee_id, em.employee_username, em.employee_name
+                           FROM employee_master em
+                           WHERE em.status = 'Active'
+                             AND $ap_filter_sql
+                           ORDER BY em.employee_name");
+    if ($res) {
+        while ($tm = $res->fetch_assoc()) {
+            $tms[] = $tm;
         }
     }
 }
