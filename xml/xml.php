@@ -429,6 +429,68 @@ function handleCompleteRequest() {
         $stmt->close();
 
         uq_time_log_complete($mysqli, $record_id, $username, $field, $seq_number);
+
+        // Sync numeric completion count to daily_achieved_xml for Daily Production Entry (target_executive.php)
+        $xml_proc_map = [
+            'nlm_user'                => 14,
+            'jats_user'               => 6,
+            'clockss_user'            => 15,
+            'Scielo_user'             => 16,
+            'ebsco_user'              => 17,
+            'xml_medium_user'         => 18,
+            'xml_complex_user'        => 19,
+            'xml_qc_user'             => 20,
+            'pubmed_user'             => 21,
+            'biblat_user'             => 22,
+            'doaj_user'               => 23,
+            'doaj_pubmed_biblat_user' => 5,
+            'HTML_user'               => 13,
+            'new_html_user'           => 25,
+            'direct_html_user'        => 26,
+            'html_qc_user'            => 27,
+            'table_medium_user'       => 8,
+            'table_complex_user'      => 29,
+            'table_qc_user'           => 9,
+            'WPContent_user'          => 10,
+            'QC_user'                 => 3,
+        ];
+        $completed_qty = is_numeric($seq_number) ? (int)$seq_number : 0;
+        if ($completed_qty > 0 && isset($xml_proc_map[$field])) {
+            $sync_proc_id = (int)$xml_proc_map[$field];
+            $emp_stmt = $mysqli->prepare("SELECT employee_id FROM employee_master WHERE employee_username = ? LIMIT 1");
+            if ($emp_stmt) {
+                $emp_stmt->bind_param("s", $username);
+                $emp_stmt->execute();
+                $emp_res = $emp_stmt->get_result()->fetch_assoc();
+                $emp_stmt->close();
+                $sync_tm_id = (int)($emp_res['employee_id'] ?? 0);
+                if ($sync_tm_id > 0) {
+                    $today_dt = date('Y-m-d');
+                    $chk_ach = $mysqli->prepare("SELECT id FROM daily_achieved_xml WHERE tm_id = ? AND process_id = ? AND target_date = ? LIMIT 1");
+                    if ($chk_ach) {
+                        $chk_ach->bind_param("iis", $sync_tm_id, $sync_proc_id, $today_dt);
+                        $chk_ach->execute();
+                        $ach_row = $chk_ach->get_result()->fetch_assoc();
+                        $chk_ach->close();
+                        if ($ach_row) {
+                            $upd_ach = $mysqli->prepare("UPDATE daily_achieved_xml SET achieved_target = achieved_target + ? WHERE id = ?");
+                            if ($upd_ach) {
+                                $upd_ach->bind_param("ii", $completed_qty, $ach_row['id']);
+                                $upd_ach->execute();
+                                $upd_ach->close();
+                            }
+                        } else {
+                            $ins_ach = $mysqli->prepare("INSERT INTO daily_achieved_xml (tm_id, process_id, achieved_target, target_date, entry_date, status) VALUES (?, ?, ?, ?, NOW(), 'Active')");
+                            if ($ins_ach) {
+                                $ins_ach->bind_param("iiis", $sync_tm_id, $sync_proc_id, $completed_qty, $today_dt);
+                                $ins_ach->execute();
+                                $ins_ach->close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
         
         $check = $mysqli->prepare("SELECT Image_user, table_medium_user, table_complex_user, table_qc_user, WPContent_user, nlm_user, jats_user, clockss_user, HTML_user, new_html_user, direct_html_user, html_qc_user, Scielo_user, ebsco_user, xml_medium_user, xml_complex_user, xml_qc_user, pubmed_user, biblat_user, doaj_user, doaj_pubmed_biblat_user, QC_user FROM unique_xml_jobs WHERE id = ?");
         $check->bind_param("i", $record_id);
@@ -726,6 +788,28 @@ function fetchData() {
             if ($pubmed_na && $safe_trim($row['pubmed_user']) === '') $row['pubmed_user'] = 'N/A';
             if ($biblat_na && $safe_trim($row['biblat_user']) === '') $row['biblat_user'] = 'N/A';
             if ($doaj_na && $safe_trim($row['doaj_user']) === '') $row['doaj_user'] = 'N/A';
+            foreach (['table_qc_user', 'xml_qc_user', 'html_qc_user', 'QC_user'] as $qcCol) {
+                $qcVal = $safe_trim($row[$qcCol] ?? '');
+                if ($qcVal === '' || $qcVal === '-') {
+                    $row[$qcCol] = 'N/A';
+                }
+            }
+            $is_assigned_val = function($v) use ($safe_trim) {
+                $t = $safe_trim($v);
+                return ($t !== '' && $t !== '-' && strcasecmp($t, 'N/A') !== 0 && strcasecmp($t, 'NA') !== 0);
+            };
+            if ($is_assigned_val($row['table_complex_user'] ?? '') && ($safe_trim($row['table_medium_user'] ?? '') === '' || $safe_trim($row['table_medium_user'] ?? '') === '-')) {
+                $row['table_medium_user'] = 'N/A';
+            }
+            if ($is_assigned_val($row['table_medium_user'] ?? '') && ($safe_trim($row['table_complex_user'] ?? '') === '' || $safe_trim($row['table_complex_user'] ?? '') === '-')) {
+                $row['table_complex_user'] = 'N/A';
+            }
+            if ($is_assigned_val($row['xml_complex_user'] ?? '') && ($safe_trim($row['xml_medium_user'] ?? '') === '' || $safe_trim($row['xml_medium_user'] ?? '') === '-')) {
+                $row['xml_medium_user'] = 'N/A';
+            }
+            if ($is_assigned_val($row['xml_medium_user'] ?? '') && ($safe_trim($row['xml_complex_user'] ?? '') === '' || $safe_trim($row['xml_complex_user'] ?? '') === '-')) {
+                $row['xml_complex_user'] = 'N/A';
+            }
 
             // --- Swap ID with FULL Name for Task Columns (supports single & multi-TM) ---
             $cols_to_map = ['Image_user', 'table_medium_user', 'table_complex_user', 'table_qc_user', 'WPContent_user', 'nlm_user', 'jats_user', 'clockss_user', 'HTML_user', 'new_html_user', 'direct_html_user', 'html_qc_user', 'Scielo_user', 'ebsco_user', 'xml_medium_user', 'xml_complex_user', 'xml_qc_user', 'pubmed_user', 'biblat_user', 'doaj_user', 'doaj_pubmed_biblat_user', 'QC_user'];
@@ -1604,7 +1688,7 @@ function fetchData() {
                                     if (allDone) {
                                         $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
                                     } else if (!anyStarted) {
-                                        $(td).attr('style', 'background-color: #d63384 !important; color: #ffffff !important; vertical-align: middle !important;');
+                                        $(td).attr('style', 'background-color: #c27ba0 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     } else {
                                         $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     }
@@ -1615,7 +1699,7 @@ function fetchData() {
                                     } else if (rawTokens[myIdx].includes('✓')) {
                                         $(td).attr('style', 'background-color: #198754 !important; color: #ffffff !important; font-weight: 600 !important; vertical-align: middle !important;');
                                     } else if (!rawTokens[myIdx].includes('/')) {
-                                        $(td).attr('style', 'background-color: #d63384 !important; color: #ffffff !important; vertical-align: middle !important;');
+                                        $(td).attr('style', 'background-color: #c27ba0 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     } else {
                                         $(td).attr('style', 'background-color: #fd7e14 !important; color: #ffffff !important; vertical-align: middle !important;');
                                     }
@@ -1649,7 +1733,7 @@ function fetchData() {
                                 }
                                 let anyStarted = rawTokens.some(t => t.includes('/'));
                                 if (!anyStarted) {
-                                    let assignedNames = dispTokens.map(t => t.split('/')[0].trim()).join(', ');
+                                    let assignedNames = dispTokens.map(t => t.split('/')[0].trim()).join(' / ');
                                     return `<span class="fw-semibold text-white" style="font-size:11px;">Assigned to ${assignedNames}</span>`;
                                 }
                                 // If TL assigned to multiple TMs (or another TM), show all assigned TM names in one box
@@ -1685,8 +1769,8 @@ function fetchData() {
                                 if (!rawTokens[myIdx].includes('/')) {
                                     let tmName = myDisp.split('/')[0].trim();
                                     return `<button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm"
-                                                style="font-size:11px; height:24px; line-height:22px; color:#d63384 !important; background-color:#ffffff !important; font-weight:700; border:none;"
-                                                onclick="assignTask(${row.id}, '${f}')"><span style="color:#d63384 !important; font-weight:700;">Assigned to ${tmName}</span></button>`;
+                                                style="font-size:11px; height:24px; line-height:22px; color:#c27ba0 !important; background-color:#ffffff !important; font-weight:700; border:none;"
+                                                onclick="assignTask(${row.id}, '${f}')"><span style="color:#c27ba0 !important; font-weight:700;">Assigned to ${tmName}</span></button>`;
                                 }
                                 let p = myDisp.split('/');
                                 let user = p[0] || myDisp || currentUser;
@@ -1823,6 +1907,59 @@ function fetchData() {
             else { showNotification(res.error, 'danger'); }
         }, 'json');
     }
+
+    // Preserve horizontal & vertical scroll position across DataTable ajax.reload and page reloads
+    (function() {
+        const KEY = 'uq_unassigned_scroll_pos';
+        let dtSavedLeft = null;
+        let dtSavedTop = null;
+        function getScrollEl() {
+            return document.querySelector('.table-scroll-container') || document.querySelector('.dataTables_scrollBody');
+        }
+        function savePos() {
+            const el = getScrollEl();
+            try {
+                sessionStorage.setItem(KEY, JSON.stringify({
+                    left: el ? el.scrollLeft : 0,
+                    top: el ? el.scrollTop : 0,
+                    winY: window.scrollY || 0
+                }));
+            } catch (e) {}
+        }
+        window.addEventListener('beforeunload', savePos);
+        $(document).on('preXhr.dt', '#xmlJobsTable', function() {
+            const el = getScrollEl();
+            if (el) {
+                dtSavedLeft = el.scrollLeft;
+                dtSavedTop = el.scrollTop;
+            }
+        });
+        $(document).on('draw.dt', '#xmlJobsTable', function() {
+            const el = getScrollEl();
+            if (!el) return;
+            if (dtSavedLeft !== null || dtSavedTop !== null) {
+                const l = dtSavedLeft || 0;
+                const t = dtSavedTop || 0;
+                requestAnimationFrame(function() {
+                    el.scrollLeft = l;
+                    el.scrollTop = t;
+                });
+            } else {
+                try {
+                    const raw = sessionStorage.getItem(KEY);
+                    if (raw) {
+                        const pos = JSON.parse(raw);
+                        sessionStorage.removeItem(KEY);
+                        requestAnimationFrame(function() {
+                            if (pos.left) el.scrollLeft = pos.left;
+                            if (pos.top) el.scrollTop = pos.top;
+                            if (pos.winY) window.scrollTo(0, pos.winY);
+                        });
+                    }
+                } catch (e) {}
+            }
+        });
+    })();
     </script>
 </body>
 </html>

@@ -129,39 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } else {
         $mysqli->begin_transaction();
         try {
-            foreach ($completed_counts as $proc_id => $achieved) {
-                $proc_id = (int)$proc_id;
-                $achieved = trim($achieved);
-                
-                // If empty, treat as 0
-                $achieved_val = ($achieved === '') ? 0 : (int)$achieved;
-                
-                if ($achieved_val >= 0) {
-                    // Check if a daily production record already exists for THIS DATE in the NEW TABLE
-                    $check_stmt = $mysqli->prepare("SELECT id FROM daily_achieved_xml WHERE tm_id = ? AND process_id = ? AND target_date = ?");
-                    $check_stmt->bind_param("iis", $current_user_id, $proc_id, $post_date);
-                    $check_stmt->execute();
-                    $res = $check_stmt->get_result();
-                    
-                    if ($res->num_rows > 0) {
-                        // Update existing daily achieved record
-                        $row = $res->fetch_assoc();
-                        $upd_stmt = $mysqli->prepare("UPDATE daily_achieved_xml SET achieved_target = ? WHERE id = ?");
-                        $upd_stmt->bind_param("ii", $achieved_val, $row['id']);
-                        $upd_stmt->execute();
-                        $upd_stmt->close();
-                    } else {
-                        // Insert new daily achieved record into the NEW TABLE
-                        if ($achieved_val > 0) {
-                            $ins_stmt = $mysqli->prepare("INSERT INTO daily_achieved_xml (tm_id, process_id, achieved_target, target_date, entry_date, status) VALUES (?, ?, ?, ?, NOW(), 'Active')");
-                            $ins_stmt->bind_param("iiis", $current_user_id, $proc_id, $achieved_val, $post_date);
-                            $ins_stmt->execute();
-                            $ins_stmt->close();
-                        }
-                    }
-                    $check_stmt->close();
-                }
-            }
+            // Process completed counts are auto-synced from UQ Unassigned Jobs (read-only here); only Others & Remarks are saved from this form.
 
             // Current date remains unlocked (is_locked = 0); past dates auto-lock after save (is_locked = 1)
             $save_lock_val = $is_today_post ? 0 : 1;
@@ -530,10 +498,10 @@ require 'header.php';
                                 <input type="number" 
                                        name="completed_counts[<?= $proc_id ?>]" 
                                        value="<?= $achieved > 0 ? $achieved : '' ?>" 
-                                       class="target-input count-input <?= !$can_edit ? 'bg-light text-muted' : '' ?>" 
+                                       class="target-input count-input bg-light text-muted" 
                                        min="0"
                                        placeholder="0"
-                                       <?= !$can_edit ? 'readonly' : '' ?>>
+                                       readonly>
                             </td>
                         </tr>
                         <?php endforeach; ?>
