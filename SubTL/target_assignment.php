@@ -453,8 +453,8 @@ require 'header.php';
             color: var(--text-main);
         }
         .main-container {
-            padding: 12px 20px 24px 20px;
-            max-width: 1200px;
+            padding: 12px 14px 24px 14px;
+            max-width: 100%;
             margin: 0 auto;
         }
         .page-title-container {
@@ -512,11 +512,11 @@ require 'header.php';
             background-color: #6c757d !important;
             color: #ffffff !important;
             font-weight: 600;
-            font-size: 0.75rem;
-            line-height: 1.2;
+            font-size: 0.67rem;
+            line-height: 1.15;
             border-bottom: 1px solid var(--border-light);
             border-right: 1px solid var(--border-light);
-            padding: 8px 4px;
+            padding: 6px 2px;
             text-align: center;
             vertical-align: middle;
             white-space: nowrap;
@@ -528,15 +528,15 @@ require 'header.php';
             vertical-align: middle;
             border-bottom: 1px solid var(--border-light);
             border-right: 1px solid var(--border-light);
-            padding: 6px 4px;
+            padding: 4px 2px;
         }
-        .col-sno { width: 44px; min-width: 44px; text-align: center; font-weight: 600; color: #555; }
-        .col-dept { width: 92px; min-width: 92px; text-align: center; }
+        .col-sno { width: 34px; min-width: 34px; text-align: center; font-weight: 600; color: #555; font-size: 0.76rem; }
+        .col-dept { width: 66px; min-width: 66px; text-align: center; }
         .dept-badge {
             display: inline-block;
-            padding: 2px 8px;
+            padding: 2px 6px;
             border-radius: 999px;
-            font-size: 0.72rem;
+            font-size: 0.68rem;
             font-weight: 700;
             background: #eef2ff;
             color: #3730a3;
@@ -544,17 +544,18 @@ require 'header.php';
             white-space: nowrap;
         }
         .col-name {
-            width: 165px;
-            min-width: 165px;
+            width: 138px;
+            min-width: 138px;
+            max-width: 138px;
             border-right: 2px solid var(--border-light) !important;
         }
         /* Sticky left columns up to Team Member */
         #assignedPane table th.col-sno,
         #assignedPane table td.col-sno { position: sticky !important; left: 0; }
         #assignedPane table th.col-dept,
-        #assignedPane table td.col-dept { position: sticky !important; left: 44px; }
+        #assignedPane table td.col-dept { position: sticky !important; left: 34px; }
         #assignedPane table th.col-name,
-        #assignedPane table td.col-name { position: sticky !important; left: 136px; box-shadow: 2px 0 4px rgba(0,0,0,0.08); }
+        #assignedPane table td.col-name { position: sticky !important; left: 100px; box-shadow: 2px 0 4px rgba(0,0,0,0.08); }
         #assignedPane table thead th.col-sno,
         #assignedPane table thead th.col-dept,
         #assignedPane table thead th.col-name {
@@ -577,7 +578,7 @@ require 'header.php';
             background-color: #6c757d !important;
             color: #ffffff !important;
             font-weight: 600;
-            font-size: 0.74rem;
+            font-size: 0.65rem;
             border-bottom: 2px solid #94a3b8 !important;
         }
         #assignedPane table thead th.grp-ce,
@@ -601,18 +602,18 @@ require 'header.php';
         #assignedPane table tbody tr:hover td.col-name {
             background-color: #f8fafc !important;
         }
-        .emp-name { font-weight: 600; color: #333; font-size: 0.88rem; line-height: 1.2; white-space: nowrap; }
-        .emp-id { font-size: 0.72rem; color: #888; margin-top: 2px; }
-        .target-cell { padding: 4px 3px !important; min-width: 66px; }
+        .emp-name { font-weight: 600; color: #333; font-size: 0.80rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .emp-id { font-size: 0.68rem; color: #888; margin-top: 1px; }
+        .target-cell { padding: 3px 2px !important; min-width: 50px; }
         .target-input {
             width: 100%;
-            min-width: 54px;
-            height: 32px;
+            min-width: 42px;
+            height: 28px;
             border: 1px solid var(--border-input);
             border-radius: 4px;
             text-align: center;
-            font-size: 0.85rem;
-            padding: 2px 3px;
+            font-size: 0.78rem;
+            padding: 1px 2px;
             color: #333;
             background-color: #ffffff;
             outline: none;

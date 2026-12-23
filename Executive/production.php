@@ -330,7 +330,7 @@ addProd($prod_points, $mysqli,
        AND (c.ce_status = 'Completed' OR (c.ce_status IS NULL AND c.status IN ('Completed', 'CE Done', 'CE & REF Done')))
        AND DATE(COALESCE(c.ce_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'CE'
+    $range_start, $range_end, $dept_points, 'Content-CE'
 );
 addProd($prod_points, $mysqli,
     "SELECT c.assigned_to_img AS uname,
@@ -341,7 +341,7 @@ addProd($prod_points, $mysqli,
        AND (c.ref_status = 'Completed' OR (c.ref_status IS NULL AND c.status IN ('Completed', 'REF Done', 'CE & REF Done')))
        AND DATE(COALESCE(c.ref_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'CE Ref'
+    $range_start, $range_end, $dept_points, 'CE-REF'
 );
 addProd($prod_points, $mysqli,
     "SELECT COALESCE(NULLIF(c.done_by,''), j.assigned_to) AS uname,
@@ -353,7 +353,7 @@ addProd($prod_points, $mysqli,
        AND (c.fqa_status = 'Completed' OR (c.fqa_status IS NULL AND c.status = 'Completed'))
        AND DATE(COALESCE(c.fqa_comp_date, c.ce_date, c.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'CE FQA'
+    $range_start, $range_end, $dept_points, 'FQA-CE'
 );
 
 // 2. LE Production (from le_meeting.php: LE + LE-QC)
@@ -382,7 +382,7 @@ addProd($prod_points, $mysqli,
        AND (l.status IN ('Completed', 'LE Done', 'Done', 'LE & LE-QC Done') OR l.leqc_comp_date IS NOT NULL)
        AND DATE(COALESCE(l.leqc_comp_date, l.le_comp_date, l.le_date, l.date, j.job_date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'LE'
+    $range_start, $range_end, $dept_points, 'LE-FQA'
 );
 
 // 3. TS Production (from ts_meeting.php: TS Pages, Tables, Table FQA, WP, TS FQA)
@@ -407,7 +407,7 @@ addProd($prod_points, $mysqli,
        AND p.table_status = 'Completed'
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'TAB'
+    $range_start, $range_end, $dept_points, 'TAB/IMG'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_table_fqa AS uname,
@@ -418,7 +418,7 @@ addProd($prod_points, $mysqli,
        AND p.table_fqa_status IN ('FQA completed', 'FQA Completed', 'Completed')
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'TAB'
+    $range_start, $range_end, $dept_points, 'TAB/IMG'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_img AS uname,
@@ -429,7 +429,7 @@ addProd($prod_points, $mysqli,
        AND p.word_status IN ('Completed', 'W-Complete', 'ID_Complete')
        AND DATE(COALESCE(p.last_updated, p.created_at)) BETWEEN ? AND ?
      GROUP BY uname, dt",
-    $range_start, $range_end, $dept_points, 'PAG'
+    $range_start, $range_end, $dept_points, 'PRE-PAG'
 );
 addProd($prod_points, $mysqli,
     "SELECT p.assigned_to_ts_fqa AS uname,
@@ -1146,17 +1146,28 @@ unset($m);
         ?>
         <!-- Process-Wise Employee Performance Tab -->
         <?php
-        $perf_procs = ['CE', 'CE Ref', 'CE FQA', 'LE', 'PAG', 'TAB', 'QC', 'AP'];
+        $perf_procs = [
+            'Content-CE', 'FQA-CE', 'CE-REF', 'Table-CE',
+            'LE', 'LE-FQA',
+            'PRE-PAG', 'TEMPLATE', 'PAG', 'TAB/IMG',
+            'QC',
+            'AP', 'AP_CRX'
+        ];
         $mapProcKey = function ($raw) {
             $s = strtoupper(trim((string)$raw));
             if ($s === '') return null;
-            if ($s === 'CE' || $s === 'CONTENT-CE' || $s === 'CONTENT CE') return 'CE';
-            if (strpos($s, 'REF') !== false) return 'CE Ref';
-            if (strpos($s, 'FQA') !== false) return 'CE FQA';
-            if ($s === 'LE' || strpos($s, 'LE-QC') !== false || strpos($s, 'LE ') === 0) return 'LE';
-            if (strpos($s, 'TAB') !== false) return 'TAB';
+            if ($s === 'CE' || $s === 'CONTENT-CE' || $s === 'CONTENT CE' || $s === 'CE-CONTENT') return 'Content-CE';
+            if ($s === 'FQA-CE' || $s === 'CE-FQA' || $s === 'CE FQA') return 'FQA-CE';
+            if ($s === 'CE-REF' || $s === 'CE REF' || $s === 'REFERENCE-CE' || strpos($s, 'REF') !== false) return 'CE-REF';
+            if ($s === 'TABLE-CE' || $s === 'EQUATION-CE' || $s === 'TAB/EQ' || $s === 'TABLE/EQ-CE') return 'Table-CE';
+            if ($s === 'LE-FQA' || strpos($s, 'LE-QC') !== false) return 'LE-FQA';
+            if ($s === 'LE' || $s === 'LE-CONTENT' || strpos($s, 'LE ') === 0) return 'LE';
+            if ($s === 'PRE-PAG' || $s === 'PRE' || $s === 'WORD PROCESS-TS') return 'PRE-PAG';
+            if ($s === 'TEMPLATE') return 'TEMPLATE';
+            if (strpos($s, 'TAB') !== false || $s === 'IMAGE-TS') return 'TAB/IMG';
             if (strpos($s, 'PAG') !== false || $s === 'TS' || strpos($s, 'TS ') === 0) return 'PAG';
-            if (strpos($s, 'QC') !== false) return 'QC';
+            if ($s === 'QC') return 'QC';
+            if ($s === 'AP_CRX' || $s === 'AP-CRX') return 'AP_CRX';
             if (strpos($s, 'AP') !== false) return 'AP';
             return null;
         };
@@ -1220,24 +1231,22 @@ unset($m);
             }
             $fb_res->free();
         }
-        if ($range_start === $range_end) {
-            foreach ($proc_targets_by_user as $tu => $procs) {
-                foreach ($procs as $pk => $tval) {
-                    $proc_targets_by_user[$tu][$pk] = (int)round($tval / 6);
-                }
-            }
-        }
         $emp_chart_labels = [];
         $emp_chart_percentages = [];
         $proc_colors = [
-            'CE'     => '#3b82f6',
-            'CE Ref' => '#f59e0b',
-            'CE FQA' => '#10b981',
-            'LE'     => '#8b5cf6',
-            'PAG'    => '#06b6d4',
-            'TAB'    => '#ec4899',
-            'QC'     => '#6366f1',
-            'AP'     => '#ef4444',
+            'Content-CE' => '#3b82f6',
+            'FQA-CE'     => '#10b981',
+            'CE-REF'     => '#f59e0b',
+            'Table-CE'   => '#14b8a6',
+            'LE'         => '#8b5cf6',
+            'LE-FQA'     => '#a855f7',
+            'PRE-PAG'    => '#0ea5e9',
+            'TEMPLATE'   => '#64748b',
+            'PAG'        => '#06b6d4',
+            'TAB/IMG'    => '#ec4899',
+            'QC'         => '#6366f1',
+            'AP'         => '#ef4444',
+            'AP_CRX'     => '#f97316',
         ];
         $emp_proc_datasets = [];
         foreach ($perf_procs as $pk) {
@@ -1304,11 +1313,11 @@ unset($m);
                         <table id="processPerfTable" class="table table-bordered table-striped align-middle prod-table mb-0">
                             <thead>
                                 <tr>
-                                    <th class="sticky-col" style="min-width: 170px; text-align: left !important;">Employee Name</th>
+                                    <th class="sticky-col" style="min-width: 145px; text-align: left !important;">Employee Name</th>
                                     <?php foreach ($perf_procs as $pk): ?>
-                                        <th class="text-center" style="min-width: 115px;"><?= h(strtoupper($pk)) ?></th>
+                                        <th class="text-center" style="min-width: 78px; font-size: 0.68rem;"><?= h(strtoupper($pk)) ?></th>
                                     <?php endforeach; ?>
-                                    <th class="table-dark text-center" style="min-width: 120px;">Overall<br>Process %</th>
+                                    <th class="table-dark text-center" style="min-width: 95px; font-size: 0.68rem;">Overall<br>Process %</th>
                                 </tr>
                             </thead>
                             <tbody>
