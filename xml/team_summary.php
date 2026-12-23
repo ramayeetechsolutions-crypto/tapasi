@@ -898,41 +898,10 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
                             }
 
                             $is_today_row = ($dt_str === $today_str);
-
-                            $date_remarks_list = [];
-                            if (isset($daily_remarks_by_date[$dt_str])) {
-                                foreach ($visible_members as $m_info) {
-                                    $eid = (int)($m_info['employee_id'] ?? 0);
-                                    if ($eid > 0 && isset($daily_remarks_by_date[$dt_str][$eid])) {
-                                        $date_remarks_list[] = [
-                                            'name'     => $m_info['name'] ?? '',
-                                            'username' => $m_info['username'] ?? '',
-                                            'remark'   => $daily_remarks_by_date[$dt_str][$eid],
-                                        ];
-                                    }
-                                }
-                            }
-                            $has_date_remarks = !empty($date_remarks_list);
-                            $rem_popover_html = '';
-                            if ($has_date_remarks) {
-                                foreach ($date_remarks_list as $dr) {
-                                    $rem_popover_html .= '<div class="date-remark-item">'
-                                        . '<span class="date-remark-member">' . h($dr['name']) . ':</span> '
-                                        . '<span class="date-remark-text">' . nl2br(h($dr['remark'])) . '</span>'
-                                        . '</div>';
-                                }
-                            }
                         ?>
                             <tr class="<?= $is_today_row ? 'today-row' : '' ?>">
-                                <td class="date-col text-start px-2 <?= $has_date_remarks ? 'date-remark-trigger has-remarks' : '' ?>"
-                                    <?php if ($has_date_remarks): ?>
-                                        tabindex="0"
-                                        data-remark-content="<?= htmlspecialchars($rem_popover_html, ENT_QUOTES, 'UTF-8') ?>"
-                                    <?php endif; ?>>
+                                <td class="date-col text-start px-2">
                                     <?= h($day_row['date_label']) ?> <span class="text-muted">(<?= h($day_row['day_name']) ?>)</span>
-                                    <?php if ($has_date_remarks): ?>
-                                        <i class="fas fa-comment-dots text-primary ms-1" style="font-size: 10px;"></i>
-                                    <?php endif; ?>
                                     <?php if ($is_today_row): ?>
                                         <span class="badge bg-primary ms-1" style="font-size: 9px;">TODAY</span>
                                     <?php endif; ?>
@@ -942,8 +911,26 @@ $today_members = $has_selected_member ? [$selected_member => $members_data[$sele
                                     $val = ($eid > 0 && isset($daily_prod_by_emp[$eid][$dt_str])) ? (float)$daily_prod_by_emp[$eid][$dt_str] : 0.0;
                                     $wk_member_totals[$m_key] += $val;
                                     $month_member_totals[$m_key] += $val;
+                                    $tm_remark = ($eid > 0 && isset($daily_remarks_by_date[$dt_str][$eid])) ? $daily_remarks_by_date[$dt_str][$eid] : '';
+                                    $has_tm_remark = ($tm_remark !== '');
+                                    $tm_rem_html = '';
+                                    if ($has_tm_remark) {
+                                        $tm_rem_html = '<div class="date-remark-item">'
+                                            . '<span class="date-remark-member">' . h($m_info['name'] ?? '') . ':</span> '
+                                            . '<span class="date-remark-text">' . nl2br(h($tm_remark)) . '</span>'
+                                            . '</div>';
+                                    }
                                 ?>
-                                    <td><?= fmtVal($val) ?></td>
+                                    <td class="<?= $has_tm_remark ? 'date-remark-trigger has-remarks' : '' ?>"
+                                        <?php if ($has_tm_remark): ?>
+                                            tabindex="0"
+                                            data-remark-content="<?= htmlspecialchars($tm_rem_html, ENT_QUOTES, 'UTF-8') ?>"
+                                        <?php endif; ?>>
+                                        <?= fmtVal($val) ?>
+                                        <?php if ($has_tm_remark): ?>
+                                            <i class="fas fa-comment-dots text-primary ms-1" style="font-size: 10px;"></i>
+                                        <?php endif; ?>
+                                    </td>
                                 <?php endforeach; ?>
                             </tr>
                             <?php

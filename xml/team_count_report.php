@@ -67,6 +67,7 @@ if (!function_exists('formatProcessHeader')) {
     function formatProcessHeader($name) {
         if ($name === 'PMC JATS QC') return 'PMC JATS<br>QC';
         if ($name === 'DOAJ /Biblat /PubMed') return 'DOAJ / Biblat<br>/ PubMed';
+        if ($name === 'DOAJ/Pubmed/Biblat/AOP QC') return 'DOAJ/Pubmed/Biblat/<br>AOP QC';
         if ($name === 'Table QC') return 'Table<br>QC';
         if ($name === 'JATS QC') return 'JATS<br>QC';
         if ($name === 'AOP QC') return 'AOP<br>QC';

@@ -236,7 +236,7 @@ function renderUserVal($val) {
     }
 
     if (!$any_started && !empty($mapped)) {
-        return 'Assigned to ' . implode(', ', $mapped);
+        return 'Assigned to ' . implode(' / ', $mapped);
     }
     return implode(' / ', $mapped);
 }
@@ -278,12 +278,21 @@ function getJobTaskStatusList($row) {
         return $u;
     };
 
+    $is_assigned_val = function($val) use ($safe_trim) {
+        $t = $safe_trim($val);
+        return ($t !== '' && $t !== '-' && strcasecmp($t, 'N/A') !== 0 && strcasecmp($t, 'NA') !== 0);
+    };
+    $tbl_med_na  = $is_assigned_val($row['table_complex_user'] ?? '');
+    $tbl_comp_na = $is_assigned_val($row['table_medium_user'] ?? '');
+    $xml_med_na  = $is_assigned_val($row['xml_complex_user'] ?? '');
+    $xml_comp_na = $is_assigned_val($row['xml_medium_user'] ?? '');
+
     return [
         'valImg'        => $resolve_task($img_na, $row['Image_user'] ?? ''),
         'valTbl'        => $resolve_task(false, $row['Table_user'] ?? ''),
-        'valTblMed'     => $resolve_task(false, $row['table_medium_user'] ?? ''),
-        'valTblComp'    => $resolve_task(false, $row['table_complex_user'] ?? ''),
-        'valTblQc'      => $resolve_task(false, $row['table_qc_user'] ?? ''),
+        'valTblMed'     => $resolve_task($tbl_med_na, $row['table_medium_user'] ?? ''),
+        'valTblComp'    => $resolve_task($tbl_comp_na, $row['table_complex_user'] ?? ''),
+        'valTblQc'      => $resolve_task(true, $row['table_qc_user'] ?? ''),
         'valWp'         => $resolve_task(false, $row['WPContent_user'] ?? ''),
         'valNlm'        => $resolve_task($nlm_na, $row['nlm_user'] ?? ''),
         'valJats'       => $resolve_task($jats_na, $row['jats_user'] ?? ''),
@@ -291,17 +300,17 @@ function getJobTaskStatusList($row) {
         'valHtml'       => $resolve_task($html_na, $row['HTML_user'] ?? ''),
         'valNhtml'      => $resolve_task($nhtml_na, $row['new_html_user'] ?? ''),
         'valDhtml'      => $resolve_task($dhtml_na, $row['direct_html_user'] ?? ''),
-        'valHtmlQc'     => $resolve_task(false, $row['html_qc_user'] ?? ''),
+        'valHtmlQc'     => $resolve_task(true, $row['html_qc_user'] ?? ''),
         'valScielo'     => $resolve_task($scielo_na, $row['Scielo_user'] ?? ''),
         'valEbsco'      => $resolve_task($ebsco_na, $row['ebsco_user'] ?? ''),
-        'valXmlMed'     => $resolve_task(false, $row['xml_medium_user'] ?? ''),
-        'valXmlComp'    => $resolve_task(false, $row['xml_complex_user'] ?? ''),
-        'valXmlQc'      => $resolve_task(false, $row['xml_qc_user'] ?? ''),
+        'valXmlMed'     => $resolve_task($xml_med_na, $row['xml_medium_user'] ?? ''),
+        'valXmlComp'    => $resolve_task($xml_comp_na, $row['xml_complex_user'] ?? ''),
+        'valXmlQc'      => $resolve_task(true, $row['xml_qc_user'] ?? ''),
         'valPubmed'     => $resolve_task($pubmed_na, $row['pubmed_user'] ?? ''),
         'valBiblat'     => $resolve_task($biblat_na, $row['biblat_user'] ?? ''),
         'valDoaj'       => $resolve_task($doaj_na, $row['doaj_user'] ?? ''),
         'valDoajPubBib' => $resolve_task(false, $row['doaj_pubmed_biblat_user'] ?? ''),
-        'valQc'         => $resolve_task(false, $row['QC_user'] ?? '')
+        'valQc'         => $resolve_task(true, $row['QC_user'] ?? '')
     ];
 }
 
@@ -1645,7 +1654,7 @@ if ($results && $results->num_rows > 0) {
         #trackingTable tbody tr td.bg-cell-preassigned,
         #reworkTable tbody td.bg-cell-preassigned,
         #reworkTable tbody tr td.bg-cell-preassigned,
-        .bg-cell-preassigned { background-color: #d63384 !important; color: #ffffff !important; font-weight: bold !important; }
+        .bg-cell-preassigned { background-color: #c27ba0 !important; color: #ffffff !important; font-weight: bold !important; }
         
         #trackingTable tbody td.bg-cell-unassigned,
         #trackingTable tbody tr td.bg-cell-unassigned,
@@ -2999,7 +3008,7 @@ if ($results && $results->num_rows > 0) {
                     font-weight: 700 !important;
                 }
                 #timeTrackingTable tbody td.bg-cell-preassigned {
-                    background-color: #d63384 !important;
+                    background-color: #c27ba0 !important;
                     color: #ffffff !important;
                     font-weight: 700 !important;
                 }
@@ -3070,9 +3079,9 @@ if ($results && $results->num_rows > 0) {
                     border-left-color: #fd7e14;
                 }
                 .tt-member-card.tt-assigned {
-                    background: #fdf4f9;
-                    border-color: #f3cde3;
-                    border-left-color: #d63384;
+                    background: #f9f2f6;
+                    border-color: #e6c6d7;
+                    border-left-color: #c27ba0;
                 }
                 .tt-member-top {
                     display: flex;
@@ -4053,6 +4062,44 @@ document.getElementById('rec_date').addEventListener('change', updateTAT);
             form.submit();
         }
     }
+
+    // Preserve horizontal & vertical table scroll position across page reloads
+    (function() {
+        const KEY = 'uq_process_scroll_pos';
+        function getScrollEl() {
+            const t = document.getElementById('trackingTable') || document.querySelector('table');
+            return t ? t.closest('.table-responsive') : document.querySelector('.table-responsive');
+        }
+        function savePos() {
+            const el = getScrollEl();
+            try {
+                sessionStorage.setItem(KEY, JSON.stringify({
+                    left: el ? el.scrollLeft : 0,
+                    top: el ? el.scrollTop : 0,
+                    winY: window.scrollY || 0
+                }));
+            } catch (e) {}
+        }
+        window.addEventListener('beforeunload', savePos);
+        document.addEventListener('submit', savePos, true);
+        document.addEventListener('DOMContentLoaded', function() {
+            try {
+                const raw = sessionStorage.getItem(KEY);
+                if (!raw) return;
+                const pos = JSON.parse(raw);
+                const apply = function() {
+                    const el = getScrollEl();
+                    if (el) {
+                        if (pos.left) el.scrollLeft = pos.left;
+                        if (pos.top) el.scrollTop = pos.top;
+                    }
+                    if (pos.winY) window.scrollTo(0, pos.winY);
+                };
+                requestAnimationFrame(apply);
+                setTimeout(apply, 80);
+            } catch (e) {}
+        });
+    })();
     </script>
 </body>
 </html>

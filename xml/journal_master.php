@@ -47,8 +47,28 @@ function getClients($mysqli) {
 
 // Fetch team list from team_master (Only WK and UQ)
 function getTeams($mysqli) {
+    // Ensure both WK and UQ exist in team_master so both always appear in the dropdown
+    foreach (['WK', 'UQ'] as $reqTeam) {
+        $chk = $mysqli->prepare("SELECT team_id FROM team_master WHERE UPPER(TRIM(team_name)) = ? LIMIT 1");
+        if ($chk) {
+            $chk->bind_param("s", $reqTeam);
+            $chk->execute();
+            $resChk = $chk->get_result();
+            $exists = ($resChk && $resChk->num_rows > 0);
+            $chk->close();
+            if (!$exists) {
+                $ins = $mysqli->prepare("INSERT INTO team_master (team_name, status) VALUES (?, 'Active')");
+                if ($ins) {
+                    $ins->bind_param("s", $reqTeam);
+                    $ins->execute();
+                    $ins->close();
+                }
+            }
+        }
+    }
+
     $teams = [];
-    $sql = "SELECT team_id, team_name FROM team_master WHERE status = 'Active' AND team_name IN ('WK', 'UQ') ORDER BY FIELD(team_name, 'WK', 'UQ')";
+    $sql = "SELECT team_id, TRIM(team_name) AS team_name FROM team_master WHERE UPPER(TRIM(team_name)) IN ('WK', 'UQ') ORDER BY FIELD(UPPER(TRIM(team_name)), 'WK', 'UQ')";
     $result = $mysqli->query($sql);
     if ($result) {
         while ($row = $result->fetch_assoc()) {
