@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!empty($ids)) {
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
             $types_del = str_repeat('i', count($ids));
-            $del_stmt = $mysqli->prepare("DELETE FROM mail_subject_master WHERE mail_id IN ($placeholders) AND status = 'Withdraw'");
+            $del_stmt = $mysqli->prepare("DELETE FROM mail_subject_master WHERE mail_id IN ($placeholders)");
             if ($del_stmt) {
                 $del_stmt->bind_param($types_del, ...$ids);
                 $del_stmt->execute();
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $del_stmt->close();
             }
         }
-        redirect_with(['msg' => $deleted . ' Withdraw entry(s) deleted', 'type' => $deleted > 0 ? 'success' : 'warning']);
+        redirect_with(['msg' => $deleted . ' entry(s) deleted', 'type' => $deleted > 0 ? 'success' : 'warning']);
     }
 
     if ($action === 'delete') {
@@ -365,7 +365,7 @@ if (!empty($types)) {
                         <thead>
                            <tr>
                                 <th class="text-center" style="width: 38px;">
-                                    <input type="checkbox" id="selectAllWithdraw" style="width: 16px; height: 16px; accent-color: #dc3545; cursor: pointer;" title="Select all Withdraw rows">
+                                    <input type="checkbox" id="selectAllWithdraw" style="width: 16px; height: 16px; accent-color: #dc3545; cursor: pointer;" title="Select all rows">
                                 </th>
                                 <th>S.No</th>
                                 <th>Mail Subject</th>
@@ -397,7 +397,7 @@ if (!empty($types)) {
                                 ?>
                                 <tr>
                                     <td class="text-center">
-                                        <input type="checkbox" class="withdraw-row-chk" value="<?= (int)$row['mail_id'] ?>" style="width: 16px; height: 16px; accent-color: #dc3545; <?= $cur_status === 'Withdraw' ? 'cursor: pointer;' : 'opacity: 0.6; cursor: not-allowed;' ?>" <?= $cur_status === 'Withdraw' ? '' : 'disabled title="Only Withdraw entries can be bulk deleted"' ?>>
+                                        <input type="checkbox" class="withdraw-row-chk" value="<?= (int)$row['mail_id'] ?>" style="width: 16px; height: 16px; accent-color: #dc3545; cursor: pointer;" title="Select for bulk delete">
                                     </td>
                                     <td><?= $i ?></td>
                                   <td><?= h($row['mail_subject']) ?></td>
@@ -477,7 +477,7 @@ if (!empty($types)) {
         window.submitBulkDelete = function () {
             const checked = document.querySelectorAll('.withdraw-row-chk:checked');
             if (!checked.length) return;
-            if (!confirm('Delete ' + checked.length + ' selected Withdraw subject(s)? Linked job records will NOT be deleted.')) return;
+            if (!confirm('Delete ' + checked.length + ' selected subject(s)? Linked job records will NOT be deleted.')) return;
             const form = document.getElementById('bulkDeleteForm');
             form.querySelectorAll('input[name="mail_ids[]"]').forEach(el => el.remove());
             checked.forEach(function (chk) {
@@ -536,23 +536,7 @@ if (!empty($types)) {
                         badge.innerHTML = data.status + ' <i class="fas fa-caret-down ms-1"></i>';
                         const tr = select.closest('tr');
                         const delBtn = tr ? tr.querySelector('.btn-delete') : null;
-                        const rowChk = tr ? tr.querySelector('.withdraw-row-chk') : null;
                         const isLocked = select.getAttribute('data-locked') === '1';
-                        if (rowChk) {
-                            if (data.status === 'Withdraw') {
-                                rowChk.disabled = false;
-                                rowChk.style.opacity = '1';
-                                rowChk.style.cursor = 'pointer';
-                                rowChk.title = 'Select for bulk delete';
-                            } else {
-                                rowChk.checked = false;
-                                rowChk.disabled = true;
-                                rowChk.style.opacity = '0.6';
-                                rowChk.style.cursor = 'not-allowed';
-                                rowChk.title = 'Only Withdraw entries can be bulk deleted';
-                            }
-                            updateBulkDeleteUI();
-                        }
                         if (delBtn) {
                             if (!isLocked || data.status === 'Withdraw') {
                                 delBtn.disabled = false;
