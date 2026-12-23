@@ -559,6 +559,10 @@ $le_query = "SELECT le.*,
                     c.team_client_name,
                     c.client_id,
                     ce.status as ce_status_full,
+                    ce.ce_status as ce_stage_status,
+                    ce.ref_status as ce_ref_status,
+                    ce.fqa_status as ce_fqa_status,
+                    ce.assigned_to_content as ce_assigned_to_content,
                     ce.remarks as ce_remarks,
                     ce.assigned_to_img,
                     ce.ref as ref_count,
@@ -1330,12 +1334,12 @@ renderUqAssignAssets();
                                     </td>
                                     <!-- CE Status -->
                                     <?php
-                                        $ce_val = $row['ce_status_full'] ?? 'Completed';
-                                        $ce_is_done = (strpos(strtolower($ce_val), 'completed') !== false || strpos(strtolower($ce_val), 'done') !== false);
-                                        $ce_emp_id = $row['assigned_ce'] ?? '';
-                                        $ce_name = $ce_emp_id ? ($emp_map[$ce_emp_id] ?? '') : '';
+                                        $ce_emp_id = trim((string)(!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_assigned_to_content'] ?? '')));
+                                        $ce_stage_val = strtolower(trim((string)($row['ce_stage_status'] ?? '')));
+                                        $ce_is_done = ($ce_emp_id !== '' && in_array($ce_stage_val, ['completed', 'done', 'ce done', 'ce & ref done'], true));
+                                        $ce_name = $ce_emp_id !== '' ? ($emp_map[$ce_emp_id] ?? '') : '';
                                     ?>
-                                    <?= uqRenderStageStatusTd($ce_val, $ce_is_done, $ce_emp_id, $ce_name) ?>
+                                    <?= uqRenderStageStatusTd($ce_is_done ? 'Completed' : 'N/A', $ce_is_done, $ce_is_done ? $ce_emp_id : '', $ce_is_done ? $ce_name : '') ?>
 
                                     <!-- Word Count -->
                                     <td>
@@ -1352,25 +1356,24 @@ renderUqAssignAssets();
 
                                     <!-- REF Status -->
                                     <?php
-                                        $ce_status_val = $row['ce_status_full'] ?? '';
-                                        $ref_is_done = in_array($ce_status_val, ['Completed', 'CE & REF Done', 'REF Done']);
-                                        $ref_stat = $ref_is_done ? 'Completed' : (!empty($row['assigned_to_img']) ? 'Assigned' : 'Pending');
-                                        $ref_emp_id = $row['assigned_to_img'] ?? '';
-                                        $ref_name = $ref_emp_id ? ($emp_map[$ref_emp_id] ?? '') : '';
+                                        $ref_emp_id = trim((string)($row['assigned_to_img'] ?? ''));
+                                        $ref_stage_val = strtolower(trim((string)($row['ce_ref_status'] ?? '')));
+                                        $ref_is_done = ($ref_emp_id !== '' && in_array($ref_stage_val, ['completed', 'done', 'ref done', 'ce & ref done'], true));
+                                        $ref_name = $ref_emp_id !== '' ? ($emp_map[$ref_emp_id] ?? '') : '';
                                     ?>
-                                    <?= uqRenderStageStatusTd($ref_stat, $ref_is_done, $ref_emp_id, $ref_name) ?>
+                                    <?= uqRenderStageStatusTd($ref_is_done ? 'Completed' : 'N/A', $ref_is_done, $ref_is_done ? $ref_emp_id : '', $ref_is_done ? $ref_name : '') ?>
 
                                     <!-- REF Count -->
                                     <td><?= h($row['ref_count'] ?? '0') ?></td>
 
                                     <!-- FQA Status -->
                                     <?php
-                                        $fqa_is_done = ($ce_status_val === 'Completed');
-                                        $fqa_stat = $fqa_is_done ? 'Completed' : (!empty($row['assigned_to']) ? 'Assigned' : 'Pending');
-                                        $fqa_emp_id = $row['assigned_to'] ?? '';
-                                        $fqa_name = $fqa_emp_id ? ($emp_map[$fqa_emp_id] ?? '') : '';
+                                        $fqa_emp_id = trim((string)($row['assigned_to'] ?? ''));
+                                        $fqa_stage_val = strtolower(trim((string)($row['ce_fqa_status'] ?? '')));
+                                        $fqa_is_done = ($fqa_emp_id !== '' && in_array($fqa_stage_val, ['completed', 'done', 'fqa completed'], true));
+                                        $fqa_name = $fqa_emp_id !== '' ? ($emp_map[$fqa_emp_id] ?? '') : '';
                                     ?>
-                                    <?= uqRenderStageStatusTd($fqa_stat, $fqa_is_done, $fqa_emp_id, $fqa_name) ?>
+                                    <?= uqRenderStageStatusTd($fqa_is_done ? 'Completed' : 'N/A', $fqa_is_done, $fqa_is_done ? $fqa_emp_id : '', $fqa_is_done ? $fqa_name : '') ?>
                                     
                                     <!-- LE Assignment Column -->
                                     <?php

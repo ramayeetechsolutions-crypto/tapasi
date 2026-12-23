@@ -12,18 +12,18 @@ if (!isset($_SESSION['uid'])) {
 // Ensure tables exist
 $mysqli->query("CREATE TABLE IF NOT EXISTS client_instructions (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    journal VARCHAR(100) NOT NULL,
-    casing VARCHAR(255) DEFAULT '',
-    language_style VARCHAR(100) DEFAULT '',
-    a_photo VARCHAR(100) DEFAULT '',
-    orcid VARCHAR(150) DEFAULT '',
-    category VARCHAR(150) DEFAULT '',
-    a_degree VARCHAR(100) DEFAULT '',
-    journal_cite_name VARCHAR(255) DEFAULT '',
+    journal TEXT NOT NULL,
+    casing TEXT,
+    language_style TEXT,
+    a_photo TEXT,
+    orcid TEXT,
+    category TEXT,
+    a_degree TEXT,
+    journal_cite_name TEXT,
     abstract_subheadings TEXT,
-    keywords VARCHAR(255) DEFAULT '',
+    keywords TEXT,
     other_instructions TEXT,
-    new_journal VARCHAR(150) DEFAULT '',
+    new_journal TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 )");
 
@@ -162,11 +162,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($error_msg === '') {
             $error_msg = "No rows found in uploaded file.";
         }
+    } elseif ($action === 'bulk_delete_instructions') {
+        $ids = array_values(array_filter(array_map('intval', $_POST['delete_ids'] ?? []), function ($v) { return $v > 0; }));
+        if (!empty($ids)) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $types = str_repeat('i', count($ids));
+            $del = $mysqli->prepare("DELETE FROM client_instructions WHERE id IN ($placeholders)");
+            if ($del) {
+                $del->bind_param($types, ...$ids);
+                if ($del->execute()) {
+                    $deleted = $del->affected_rows;
+                    $success_msg = "$deleted client instruction(s) deleted successfully!";
+                } else {
+                    $error_msg = "Error deleting selected instructions.";
+                }
+                $del->close();
+            }
+        } else {
+            $error_msg = "Please select at least one row to delete.";
+        }
     }
 }
 
 // Filters
 $search_inst = trim($_GET['q_inst'] ?? '');
+$sort_inst = ($_GET['sort_inst'] ?? 'az') === 'excel' ? 'excel' : 'az';
 $filter_ci_client = trim($_GET['ci_client'] ?? '');
 $filter_ci_dept = trim($_GET['ci_dept'] ?? '');
 if (isset($_GET['ci_client']) || isset($_GET['ci_dept'])) {
@@ -174,17 +194,18 @@ if (isset($_GET['ci_client']) || isset($_GET['ci_dept'])) {
 }
 
 // Fetch Client Instructions
+$inst_order_by = ($sort_inst === 'excel') ? 'ORDER BY id ASC' : 'ORDER BY journal ASC, id ASC';
 $inst_rows = [];
 if ($search_inst !== '') {
     $like = '%' . $search_inst . '%';
-    $st = $mysqli->prepare("SELECT * FROM client_instructions WHERE journal LIKE ? OR journal_cite_name LIKE ? OR other_instructions LIKE ? ORDER BY journal ASC");
+    $st = $mysqli->prepare("SELECT * FROM client_instructions WHERE journal LIKE ? OR journal_cite_name LIKE ? OR other_instructions LIKE ? $inst_order_by");
     $st->bind_param("sss", $like, $like, $like);
     $st->execute();
     $res_inst = $st->get_result();
     while ($r = $res_inst->fetch_assoc()) $inst_rows[] = $r;
     $st->close();
 } else {
-    $res_inst = $mysqli->query("SELECT * FROM client_instructions ORDER BY id DESC");
+    $res_inst = $mysqli->query("SELECT * FROM client_instructions $inst_order_by");
     if ($res_inst) {
         while ($r = $res_inst->fetch_assoc()) $inst_rows[] = $r;
     }
@@ -307,11 +328,20 @@ require 'header.php';
                         <div class="col-md-4">
                             <input type="text" name="q_inst" class="form-control form-control-sm" placeholder="Search journal or instruction..." value="<?= h($search_inst) ?>">
                         </div>
+                        <div class="col-md-auto">
+                            <select name="sort_inst" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="az" <?= $sort_inst === 'az' ? 'selected' : '' ?>>Sort: A to Z</option>
+                                <option value="excel" <?= $sort_inst === 'excel' ? 'selected' : '' ?>>Sort: Excel Order</option>
+                            </select>
+                        </div>
                         <div class="col-md-auto d-flex gap-2">
                             <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i> Search</button>
                             <a href="client_information.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
                         </div>
                         <div class="col text-end d-flex justify-content-end gap-2">
+                            <button type="button" id="bulkDeleteBtn" class="btn btn-danger btn-sm fw-semibold d-none" onclick="submitBulkDelete()">
+                                <i class="fas fa-trash-alt me-1"></i> Delete Selected (<span id="bulkDeleteCount">0</span>)
+                            </button>
                             <button type="button" class="btn btn-outline-success btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#importInstructionModal">
                                 <i class="fas fa-file-excel me-1"></i> Import Excel
                             </button>
@@ -329,6 +359,9 @@ require 'header.php';
                         <table class="table table-bordered table-hover mb-0">
                             <thead class="sticky-top">
                                 <tr>
+                                    <th style="width: 36px; text-align: center;">
+                                        <input type="checkbox" id="selectAllInst" class="form-check-input" title="Select All">
+                                    </th>
                                     <th>Journal</th>
                                     <th>Running and Article Title (Casing)</th>
                                     <th>Language Style</th>
@@ -345,9 +378,12 @@ require 'header.php';
                             </thead>
                             <tbody>
                                 <?php if (empty($inst_rows)): ?>
-                                    <tr><td colspan="12" class="text-center py-4 text-muted">No client instructions added yet. Click <strong>Add New</strong> to add an entry.</td></tr>
+                                    <tr><td colspan="13" class="text-center py-4 text-muted">No client instructions added yet. Click <strong>Add New</strong> to add an entry.</td></tr>
                                 <?php else: foreach ($inst_rows as $r): ?>
                                     <tr>
+                                        <td style="text-align: center;">
+                                            <input type="checkbox" class="form-check-input inst-row-chk" value="<?= (int)$r['id'] ?>">
+                                        </td>
                                         <td class="fw-semibold text-primary"><?= h($r['journal']) ?></td>
                                         <td><?= h($r['casing']) ?></td>
                                         <td><?= h($r['language_style']) ?></td>
@@ -582,5 +618,58 @@ require 'header.php';
         </div>
     </div>
 </div>
+<form id="bulkDeleteForm" method="post" class="d-none">
+    <input type="hidden" name="action" value="bulk_delete_instructions">
+    <div id="bulkDeleteInputs"></div>
+</form>
+<script>
+(function() {
+    var selectAll = document.getElementById('selectAllInst');
+    var bulkBtn = document.getElementById('bulkDeleteBtn');
+    var countSpan = document.getElementById('bulkDeleteCount');
+
+    function updateBulkState() {
+        var chks = document.querySelectorAll('.inst-row-chk');
+        var checked = document.querySelectorAll('.inst-row-chk:checked');
+        if (countSpan) countSpan.textContent = checked.length;
+        if (bulkBtn) bulkBtn.classList.toggle('d-none', checked.length === 0);
+        if (selectAll && chks.length > 0) {
+            selectAll.checked = (checked.length === chks.length);
+            selectAll.indeterminate = (checked.length > 0 && checked.length < chks.length);
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            document.querySelectorAll('.inst-row-chk').forEach(function(cb) {
+                cb.checked = selectAll.checked;
+            });
+            updateBulkState();
+        });
+    }
+
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.classList && e.target.classList.contains('inst-row-chk')) {
+            updateBulkState();
+        }
+    });
+
+    window.submitBulkDelete = function() {
+        var checked = document.querySelectorAll('.inst-row-chk:checked');
+        if (!checked.length) return;
+        if (!confirm('Delete ' + checked.length + ' selected instruction(s)?')) return;
+        var container = document.getElementById('bulkDeleteInputs');
+        container.innerHTML = '';
+        checked.forEach(function(cb) {
+            var inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'delete_ids[]';
+            inp.value = cb.value;
+            container.appendChild(inp);
+        });
+        document.getElementById('bulkDeleteForm').submit();
+    };
+})();
+</script>
 </body>
 </html>
