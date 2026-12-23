@@ -257,7 +257,7 @@ $effective_manager = !empty($reporting_manager) ? $reporting_manager : $current_
 $ap_filter_sql = "(
     EXISTS (
         SELECT 1 FROM process_master pm
-        WHERE pm.process_name IN ('AP', 'AP_CRX')
+        WHERE pm.process_name = 'AP'
           AND FIND_IN_SET(pm.process_id, REPLACE(em.process, ' ', '')) > 0
     )
     OR em.department = 'AP'
