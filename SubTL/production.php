@@ -106,6 +106,9 @@ $filter_dept  = trim($_GET['dept'] ?? '');
 if ($start_date !== '' && $end_date !== '') {
     $range_start = $start_date;
     $range_end   = $end_date;
+} elseif ($start_date !== '') {
+    $range_start = $start_date;
+    $range_end   = $start_date;
 } elseif ($filter_week !== '' && preg_match('/^(\d{4})-W(\d{2})$/', $filter_week, $m)) {
     $dto = new DateTime();
     $dto->setISODate((int)$m[1], (int)$m[2]);
@@ -122,10 +125,8 @@ if ($start_date !== '' && $end_date !== '') {
     $range_start = sprintf('%04d-01-01', $yr);
     $range_end   = sprintf('%04d-12-31', $yr);
 } else {
-    $filter_month = date('n');
-    $filter_year  = date('Y');
-    $range_start  = date('Y-m-01');
-    $range_end    = date('Y-m-t');
+    $range_start  = date('Y-m-d');
+    $range_end    = date('Y-m-d');
 }
 
 if (strtotime($range_end) < strtotime($range_start)) {
@@ -1218,6 +1219,13 @@ unset($m);
                 }
             }
             $fb_res->free();
+        }
+        if ($range_start === $range_end) {
+            foreach ($proc_targets_by_user as $tu => $procs) {
+                foreach ($procs as $pk => $tval) {
+                    $proc_targets_by_user[$tu][$pk] = (int)round($tval / 6);
+                }
+            }
         }
         $emp_chart_labels = [];
         $emp_chart_percentages = [];

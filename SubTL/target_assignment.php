@@ -360,14 +360,26 @@ $tr_display_tms = array_values(array_filter($tms, function ($t) use ($tr_filter_
     return true;
 }));
 
-// UQ Processes (ordered cleanly matching grouped table headers)
+// UQ Processes (aligned with Meeting pages & process_master)
 $uq_process_names = [
-    'CE-Content', 'CE-FQA', 'CE-Ref', 'TAB/EQ',
-    'LE-Content', 'LE-FQA',
-    'PRE', 'PAG', 'TAB/IMG',
+    'Content-CE', 'FQA-CE', 'CE-REF', 'Table-CE',
+    'LE', 'LE-FQA',
+    'PRE-PAG', 'TEMPLATE', 'PAG', 'TAB/IMG',
     'QC',
-    'AP-QC', 'AP-CRX',
+    'AP', 'AP_CRX',
     'Trainning'
+];
+$uq_legacy_proc_map = [
+    'CE-Content'  => 'Content-CE',
+    'CE'          => 'Content-CE',
+    'CE-FQA'      => 'FQA-CE',
+    'CE-Ref'      => 'CE-REF',
+    'TAB/EQ'      => 'Table-CE',
+    'Equation-CE' => 'Table-CE',
+    'LE-Content'  => 'LE',
+    'PRE'         => 'PRE-PAG',
+    'AP-QC'       => 'AP',
+    'AP-CRX'      => 'AP_CRX',
 ];
 
 // Fetch targets from weekly_targets (filtered by Week / Month / Year if selected, else latest)
@@ -395,7 +407,8 @@ $wt_res = $mysqli->query($wt_sql);
 if ($wt_res) {
     while ($w = $wt_res->fetch_assoc()) {
         $u = trim((string)$w['tm_id']);
-        $p = trim((string)$w['process_name']);
+        $raw_p = trim((string)$w['process_name']);
+        $p = $uq_legacy_proc_map[$raw_p] ?? $raw_p;
         $matrix_data[$u][$p] = (int)$w['target_limit'];
         if ($selected_tm_username === '' || $selected_tm_username === $u) {
             $revision_rows[] = $w;
@@ -742,24 +755,25 @@ require 'header.php';
                                         <th class="col-name text-start ps-3" rowspan="2">Team Member</th>
                                         <th colspan="4" class="grp-ce">CE</th>
                                         <th colspan="2" class="grp-le grp-sep-left">LE</th>
-                                        <th colspan="3" class="grp-pag grp-sep-left">PAG</th>
+                                        <th colspan="4" class="grp-pag grp-sep-left">TS / PAG</th>
                                         <th colspan="1" class="grp-qc grp-sep-left">QC</th>
                                         <th colspan="2" class="grp-ap grp-sep-left">AP</th>
                                         <th rowspan="2" class="grp-trainning" title="Trainning">Trainning</th>
                                     </tr>
                                     <tr class="sub-head-row">
-                                        <th title="CE-Content">CE-Content</th>
-                                        <th title="CE-FQA">CE-FQA</th>
-                                        <th title="CE-Ref">CE-Ref</th>
-                                        <th title="TAB/EQ">TAB/EQ</th>
-                                        <th class="grp-sep-left" title="LE-Content">LE-Content</th>
+                                        <th title="Content-CE">Content-CE</th>
+                                        <th title="FQA-CE">FQA-CE</th>
+                                        <th title="CE-REF">CE-REF</th>
+                                        <th title="Table/Eq-CE">Table/Eq-CE</th>
+                                        <th class="grp-sep-left" title="LE">LE</th>
                                         <th title="LE-FQA">LE-FQA</th>
-                                        <th class="grp-sep-left" title="PRE">PRE</th>
+                                        <th class="grp-sep-left" title="PRE-PAG">PRE-PAG</th>
+                                        <th title="TEMPLATE">TEMPLATE</th>
                                         <th title="PAG">PAG</th>
                                         <th title="TAB/IMG">TAB/IMG</th>
                                         <th class="grp-sep-left" title="QC">QC</th>
-                                        <th class="grp-sep-left" title="AP-QC">AP-QC</th>
-                                        <th title="AP-CRX">AP-CRX</th>
+                                        <th class="grp-sep-left" title="AP">AP</th>
+                                        <th title="AP_CRX">AP_CRX</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -779,7 +793,7 @@ require 'header.php';
                                             <?php foreach ($uq_process_names as $proc_name):
                                                 $val = $matrix_data[$u][$proc_name] ?? '';
                                                 $has_val = ($val !== '' && (int)$val > 0) ? 'has-value' : '';
-                                                $sep_cls = in_array($proc_name, ['LE-Content', 'PRE', 'QC', 'AP-QC'], true) ? ' grp-sep-left' : '';
+                                                $sep_cls = in_array($proc_name, ['LE', 'PRE-PAG', 'QC', 'AP'], true) ? ' grp-sep-left' : '';
                                             ?>
                                                 <td class="target-cell<?= $sep_cls ?>">
                                                     <?php if ($is_view_only): ?>
