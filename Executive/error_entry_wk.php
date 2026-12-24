@@ -621,7 +621,7 @@ if (!$entries) $entries = false;
                         $is_taken_by_other = ($edit_taken_by === 'Others' || (!empty($edit_taken_by) && !in_array($edit_taken_by, $emp_names)));
                         $taken_by_other_val = $is_taken_by_other ? ($edit_taken_by === 'Others' ? '' : $edit_taken_by) : '';
 
-                        $subtypes_standard = ['Ack_Client', 'Ack_Sales', 'Communication Issue', 'Wrong Upload', 'Commitment not met', 'Feedback not send', 'Improper response', 'Reply late', 'Priority to same client', 'Priority to other client', 'Missed out Crx', 'Misunderstand Crx'];
+                        $subtypes_standard = ['Ack_Client', 'Ack_Sales', 'Communication Issue', 'Wrong Upload', 'Commitment not met', 'Feedback not send', 'Improper response', 'Reply late', 'Priority to same client', 'Priority to other client', 'Missed out Crx', 'Misunderstand Crx', 'Grammar mistake', 'Spell Error', 'Sentence rephrase'];
                         $edit_subtype = $editEntry['error_subtype'] ?? '';
                         $is_subtype_other = ($edit_subtype === 'Others' || (!empty($edit_subtype) && !in_array($edit_subtype, $subtypes_standard)));
                         $subtype_other_val = $is_subtype_other ? ($edit_subtype === 'Others' ? '' : $edit_subtype) : '';
@@ -697,7 +697,7 @@ if (!$entries) $entries = false;
                                 <select class="form-control select2" id="error_subtype" name="error_subtype">
                                     <option value="">Select Error Subtype</option>
                                     <?php 
-                                        $subtypes_list =['Ack_Client', 'Ack_Sales', 'Communication Issue', 'Wrong Upload', 'Commitment not met', 'Feedback not send', 'Improper response', 'Reply late', 'Priority to same client', 'Priority to other client', 'Missed out Crx', 'Misunderstand Crx', 'Others'];
+                                        $subtypes_list =['Ack_Client', 'Ack_Sales', 'Communication Issue', 'Wrong Upload', 'Commitment not met', 'Feedback not send', 'Improper response', 'Reply late', 'Priority to same client', 'Priority to other client', 'Missed out Crx', 'Misunderstand Crx', 'Grammar mistake', 'Spell Error', 'Sentence rephrase', 'Others'];
                                         foreach($subtypes_list as $subtype): 
                                             if ($subtype === 'Others') {
                                                 $selected = $is_subtype_other ? 'selected' : '';

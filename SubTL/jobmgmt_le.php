@@ -1010,51 +1010,54 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     $fqa_user = '';
                                 }
 
+                                $ce_user = trim((string)($row['assigned_to_content'] ?? ''));
+                                $ref_user = trim((string)($row['assigned_to_img'] ?? ''));
+                                $leqc_user = trim((string)($row['assigned_to_le_qc'] ?? ''));
+                                $le_user = trim((string)($row['assigned_to_le'] ?? ''));
+
                                 // CE Status
-                                if (in_array($raw_ce_status, ['CE Done', 'CE & REF Done', 'Completed', 'Done'])) {
-                                    $ce_stat = 'Completed';
-                                } elseif (!empty(trim((string)($row['assigned_to_content'] ?? '')))) {
-                                    $ce_stat = 'In Progress';
-                                } else {
+                                if ($ce_user === '') {
                                     $ce_stat = 'Need to Assign';
+                                } elseif (in_array($raw_ce_status, ['CE Done', 'CE & REF Done', 'Completed', 'Done'])) {
+                                    $ce_stat = 'Completed';
+                                } else {
+                                    $ce_stat = 'In Progress';
                                 }
 
                                 // REF Status
-                                if (in_array($raw_ce_status, ['REF Done', 'CE & REF Done', 'Completed', 'Done'])) {
-                                    $ref_stat = 'Completed';
-                                } elseif (!empty(trim((string)($row['assigned_to_img'] ?? '')))) {
-                                    $ref_stat = 'In Progress';
-                                } else {
+                                if ($ref_user === '') {
                                     $ref_stat = 'Need to Assign';
+                                } elseif (in_array($raw_ce_status, ['REF Done', 'CE & REF Done', 'Completed', 'Done'])) {
+                                    $ref_stat = 'Completed';
+                                } else {
+                                    $ref_stat = 'In Progress';
                                 }
 
                                 // FQA Status
-                                if (in_array($raw_ce_status, ['Completed', 'Done'])) {
-                                    $fqa_stat = 'Completed';
-                                } elseif (!empty($fqa_user)) {
-                                    $fqa_stat = 'In Progress';
-                                } else {
+                                if (empty($fqa_user)) {
                                     $fqa_stat = 'Need to Assign';
+                                } elseif (in_array($raw_ce_status, ['Completed', 'Done'])) {
+                                    $fqa_stat = 'Completed';
+                                } else {
+                                    $fqa_stat = 'In Progress';
                                 }
 
                                 // LE-QC Assignment Status
-                                if (in_array($raw_le_status, ['LE-QC Done', 'LE & LE-QC Done', 'Completed', 'Done'])) {
-                                    $leqc_stat = 'Completed';
-                                } elseif (!empty(trim((string)($row['assigned_to_le_qc'] ?? '')))) {
-                                    $leqc_stat = 'In Progress';
-                                } else {
+                                if ($leqc_user === '') {
                                     $leqc_stat = 'Need to Assign';
+                                } elseif (in_array($raw_le_status, ['LE-QC Done', 'LE & LE-QC Done', 'Completed', 'Done'])) {
+                                    $leqc_stat = 'Completed';
+                                } else {
+                                    $leqc_stat = 'In Progress';
                                 }
 
-                                // LE Assignment Status (show N/A if only LE-QC was taken and completed without LE Assignment)
-                                if (in_array($raw_le_status, ['LE Done', 'LE & LE-QC Done', 'Completed', 'Done'])) {
-                                    $le_stat = 'Completed';
-                                } elseif ($raw_le_status === 'LE-QC Done' && empty(trim((string)($row['assigned_to_le'] ?? '')))) {
-                                    $le_stat = 'N/A';
-                                } elseif (!empty(trim((string)($row['assigned_to_le'] ?? '')))) {
-                                    $le_stat = 'In Progress';
-                                } else {
+                                // LE Assignment Status (show — if LE Assignment was not taken)
+                                if ($le_user === '') {
                                     $le_stat = 'Need to Assign';
+                                } elseif (in_array($raw_le_status, ['LE Done', 'LE & LE-QC Done', 'Completed', 'Done'])) {
+                                    $le_stat = 'Completed';
+                                } else {
+                                    $le_stat = 'In Progress';
                                 }
                         ?>
                         <?php
@@ -1108,7 +1111,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map, $row['ce_date'] ?? '') ?></td>
                             <td><?= h($row['ref'] ?? '0') ?></td>
                             <td><?= getStatusBadge($fqa_stat, $fqa_user, $emp_map, $row['ce_date'] ?? '') ?></td>
-                            <td><?= ($le_stat === 'N/A') ? '<span class="badge bg-secondary" style="padding: 2px 6px !important; font-size: 10px !important; border-radius: 4px !important;">N/A</span>' : getStatusBadge($le_stat, $row['assigned_to_le'] ?? '', $emp_map, $le_comp_dt) ?></td>
+                            <td><?= ($le_stat === 'N/A') ? '<span class="text-muted">—</span>' : getStatusBadge($le_stat, $row['assigned_to_le'] ?? '', $emp_map, $le_comp_dt) ?></td>
                             <td><?= getStatusBadge($leqc_stat, $row['assigned_to_le_qc'] ?? '', $emp_map, $leqc_comp_dt) ?></td>
                             <td><?= !empty($row['le_start_time']) ? date('H:i', strtotime($row['le_start_time'])) : '—' ?></td>
                             <td><?= !empty($row['le_end_time']) ? date('H:i', strtotime($row['le_end_time'])) : '—' ?></td>

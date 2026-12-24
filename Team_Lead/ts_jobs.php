@@ -113,6 +113,9 @@ if ($mail_id > 0) {
 
 $logged_user = $_SESSION['username'] ?? '';
 $role_name = $_SESSION['role_name'] ?? '';
+$can_delete_job = in_array(basename(__DIR__), ['Team_Lead', 'SubTL'], true)
+    || strtoupper(trim((string)$logged_user)) === 'TPS032'
+    || in_array(strtolower(trim((string)$role_name)), ['tl', 'team lead', 'team_lead', 'subtl', 'sub tl', 'sub_tl', 'sub-tl'], true);
 
 $search_client = trim($_GET['search_client'] ?? '');
 $sort = $_GET['sort'] ?? 'job_date';
@@ -155,6 +158,10 @@ while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
 $chk_ct = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
 if ($chk_ct && $chk_ct->num_rows === 0) {
     $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+}
+$chk_js = $mysqli->query("SHOW COLUMNS FROM `jobs` LIKE 'job_source'");
+if ($chk_js && $chk_js->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `jobs` ADD COLUMN `job_source` VARCHAR(20) NOT NULL DEFAULT 'CE'");
 }
 
 // Ensure 'Sample' client exists in client_master
@@ -345,6 +352,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($stmt->execute()) {
                 $new_job_id = $mysqli->insert_id;
+                $mysqli->query("UPDATE jobs SET job_source = 'TS' WHERE job_id = " . (int)$new_job_id);
                 $success_count++;
                 
                 // Get client name
@@ -537,6 +545,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
         redirect_to(['msg' => 'Job updated successfully', 'type' => 'success']);
     } 
     elseif ($action === 'delete') {
+        if (!$can_delete_job) {
+            redirect_to(['msg' => 'Delete is not permitted for your login', 'type' => 'danger']);
+        }
         // Cascade delete related records across all assigning and stage tables
         $tables_to_clean = [
             'ce',
@@ -575,8 +586,8 @@ $where_clauses = [];
 $params = [];
 $types = '';
 
-// Show ONLY TS / PAG related jobs in this view
-$where_clauses[] = "(p.job_name IN ('PAG', 'PAG+XML', 'CE+PAG', 'CE+PAG+XML', 'TS', 'TS+XML', 'CE+TS', 'CE+TS+XML', 'PRE-PAG', 'TAB/IMG') OR p.job_name LIKE '%TS%' OR p.job_name LIKE '%PAG%')";
+// Show ONLY jobs created from TS Manage Jobs
+$where_clauses[] = "j.job_source = 'TS'";
 
 if (!empty($search_client)) {
     $where_clauses[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ?)";
@@ -1543,10 +1554,10 @@ require 'header.php';
                                 <th>Process</th>
                                 <th>Job Assign</th>
                                 <th>Status</th>
-                                <th>Notes</th>
+                                <th style="min-width: 190px;">Notes</th>
                                 <th>Queries</th>
                                 <th>Due Date</th>
-                                <th>Actions</th>
+                                <th style="width: 64px; max-width: 68px; text-align: center;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1618,18 +1629,16 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Notes Column -->
-                                    <td>
+                                    <td style="min-width: 190px; max-width: 260px; white-space: normal; word-break: break-word; text-align: <?= !empty($job['notes']) ? 'left' : 'center' ?>; font-size: 0.78rem;">
                                         <?php if (!empty($job['notes'])): ?>
-                                            <span class="d-inline-block text-truncate" style="max-width: 120px;" title="<?= h($job['notes']) ?>">
-                                                <?= h(substr($job['notes'], 0, 30)) . (strlen($job['notes']) > 30 ? '...' : '') ?>
-                                            </span>
+                                            <?= nl2br(h($job['notes'])) ?>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
                                     </td>
                                     
                                     <!-- Queries Column -->
-                                    <td>
+                                    <td class="text-center">
                                         <?php if (!empty($job['queries'])): ?>
                                             <span class="d-inline-block text-truncate" style="max-width: 120px;" title="<?= h($job['queries']) ?>">
                                                 <?= h(substr($job['queries'], 0, 30)) . (strlen($job['queries']) > 30 ? '...' : '') ?>
@@ -1641,18 +1650,24 @@ require 'header.php';
                                     
                                     <td><?= formatDate($job['due_date']) ?></td>
                                     
-                                    <td>
+                                    <td style="width: 64px; max-width: 68px; text-align: center; padding: 4px 2px;">
                                         <div class="btn-group btn-group-sm">
-                                            <a href="ts_jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" title="Edit">
+                                            <a href="ts_jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" style="padding: 2px 5px;" title="Edit">
                                                 <i class="fa fa-edit"></i>
                                             </a>
+                                            <?php if ($can_delete_job): ?>
                                             <form method="post" class="d-inline" onsubmit="return confirm('Delete this job?');">
                                                 <input type="hidden" name="action" value="delete" />
                                                 <input type="hidden" name="job_id" value="<?= (int)$job['job_id'] ?>" />
-                                                <button type="submit" class="btn btn-danger" title="Delete">
+                                                <button type="submit" class="btn btn-danger" style="padding: 2px 5px;" title="Delete">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             </form>
+                                            <?php else: ?>
+                                            <button type="button" class="btn btn-secondary" disabled style="padding: 2px 5px; opacity: 0.55; cursor: not-allowed;" title="Delete disabled for your login">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>

@@ -206,12 +206,14 @@ $allowed_process_ids = [];
 while ($row = $res->fetch_assoc()) {
     $pname = strtoupper($row['process_name']??'');
 
-    // Only include processes that have CE (plus Direct TS)
+    // Only include processes that have CE (plus Direct TS & Client-CRX)
     if (strpos($pname, 'CE') !== false) {
         $allowed_process_ids = array_merge($allowed_process_ids, [1,4,5,37]);
-        $dt_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name = 'Direct TS' LIMIT 1");
-        if ($dt_res && ($dt_row = $dt_res->fetch_assoc())) {
-            $allowed_process_ids[] = (int)$dt_row['job_id'];
+        $dt_res = $mysqli->query("SELECT job_id FROM job_master WHERE job_name IN ('Direct TS', 'Client-CRX')");
+        if ($dt_res) {
+            while ($dt_row = $dt_res->fetch_assoc()) {
+                $allowed_process_ids[] = (int)$dt_row['job_id'];
+            }
         }
     }
 }
@@ -223,8 +225,8 @@ if (!empty($allowed_process_ids)) {
     $where[] = "j.process_id IN (" . implode(',', $clean_ids) . ")";
 }
 
-// FIX: Only show jobs that have 'CE' in their process name or Direct TS
-$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name = 'Direct TS')";
+// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or Client-CRX
+$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name IN ('Direct TS', 'Client-CRX'))";
 
 // Search query filter
 if ($q) {
@@ -1149,31 +1151,34 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     $fqa_user = '';
                                 }
 
+                                $ce_user = trim((string)($row['assigned_to_content'] ?? ''));
+                                $ref_user = trim((string)($row['assigned_to_img'] ?? ''));
+
                                 // CE Status: Completed / In Progress / Need to Assign
-                                if (in_array($raw_ce_status, ['CE Done', 'CE & REF Done', 'Completed', 'Done'])) {
-                                    $ce_stat = 'Completed';
-                                } elseif (!empty(trim((string)($row['assigned_to_content'] ?? '')))) {
-                                    $ce_stat = 'In Progress';
-                                } else {
+                                if ($ce_user === '') {
                                     $ce_stat = 'Need to Assign';
+                                } elseif (in_array($raw_ce_status, ['CE Done', 'CE & REF Done', 'Completed', 'Done'])) {
+                                    $ce_stat = 'Completed';
+                                } else {
+                                    $ce_stat = 'In Progress';
                                 }
 
                                 // REF Status: Completed / In Progress / Need to Assign
-                                if (in_array($raw_ce_status, ['REF Done', 'CE & REF Done', 'Completed', 'Done'])) {
-                                    $ref_stat = 'Completed';
-                                } elseif (!empty(trim((string)($row['assigned_to_img'] ?? '')))) {
-                                    $ref_stat = 'In Progress';
-                                } else {
+                                if ($ref_user === '') {
                                     $ref_stat = 'Need to Assign';
+                                } elseif (in_array($raw_ce_status, ['REF Done', 'CE & REF Done', 'Completed', 'Done'])) {
+                                    $ref_stat = 'Completed';
+                                } else {
+                                    $ref_stat = 'In Progress';
                                 }
 
                                 // FQA Status: Completed / In Progress / Need to Assign
-                                if (in_array($raw_ce_status, ['Completed', 'Done'])) {
-                                    $fqa_stat = 'Completed';
-                                } elseif (!empty($fqa_user)) {
-                                    $fqa_stat = 'In Progress';
-                                } else {
+                                if (empty($fqa_user)) {
                                     $fqa_stat = 'Need to Assign';
+                                } elseif (in_array($raw_ce_status, ['Completed', 'Done'])) {
+                                    $fqa_stat = 'Completed';
+                                } else {
+                                    $fqa_stat = 'In Progress';
                                 }
                                 
                                 // TAT Calculation (Current Date - Received Date, minus H days)
@@ -1279,7 +1284,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <?php
                                 $rw_user = trim((string)($row['rework_assigned_to'] ?? ''));
                                 $rw_raw = trim((string)($row['rework_status'] ?? ''));
-                                $rw_stat = ($rw_raw === 'Completed') ? 'Completed' : (($rw_raw === 'In Progress') ? 'In Progress' : (!empty($rw_user) ? 'In Progress' : 'Need to Assign'));
+                                $rw_stat = ($rw_user === '') ? 'Need to Assign' : (($rw_raw === 'Completed') ? 'Completed' : 'In Progress');
                                 $rw_comp_dt = !empty($row['rework_comp_date']) ? $row['rework_comp_date'] : ($row['ce_date'] ?? '');
                             ?>
                             <td><?= getStatusBadge($rw_stat, $rw_user, $emp_map, $rw_comp_dt) ?></td>

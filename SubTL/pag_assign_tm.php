@@ -618,6 +618,7 @@ $pag_query = "SELECT pag.*,
                     ce.ce_date as ce_moved_date,
                     ce.status as ce_status,
                     ce.remarks as ce_remarks,
+                    ce.is_moved as ce_is_moved,
                     ce.assigned_to_content as ce_assigned,
                     le.status as le_status,
                     le.remarks as le_remarks,
@@ -1287,9 +1288,9 @@ renderUqAssignAssets();
                             ?>
                                 <tr class="<?= trim($row_class) ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- LE Moved Date -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : 'â€”' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
                                     <!-- CE Moved Date -->
-                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : 'â€”' ?></td>
+                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
                                     <!-- Received Date (Using PAG Creation Date) -->
                                     <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;"><?= formatDate(substr($row['created_at'], 0, 10), 'd M') ?></td>
                                     <!-- Client -->
@@ -1407,12 +1408,13 @@ renderUqAssignAssets();
                                         $proc_name = strtoupper(trim(str_replace(' ', '', $row['process_name'] ?? '')));
                                         $is_direct_ts = ($proc_name === 'DIRECTTS');
                                         $is_only_ts = in_array($proc_name, ['TS', 'PAG', 'ONLYTS']) || (!$is_direct_ts && $proc_name !== '' && strpos($proc_name, 'TS') !== false && strpos($proc_name, 'CE') === false && strpos($proc_name, 'LE') === false && strpos($proc_name, 'XML') === false);
-                                        $has_ce = (strpos($proc_name, 'CE') !== false || ($is_direct_ts && !empty($row['ce_status'])));
-                                        $ce_is_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']) || trim($row['ce_remarks'] ?? '') === 'Moved' || !empty($row['ce_moved_date']);
+                                        $ce_moved_dt = trim((string)($row['ce_moved_date'] ?? ''));
+                                        $ce_is_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']) || trim($row['ce_remarks'] ?? '') === 'Moved' || !empty($row['ce_is_moved']) || ($ce_moved_dt !== '' && $ce_moved_dt !== '0000-00-00' && $ce_moved_dt !== '0000-00-00 00:00:00');
+                                        $has_ce = (strpos($proc_name, 'CE') !== false || ($is_direct_ts && $ce_is_done));
                                         $ce_user = !empty($row['ce_assigned']) ? $row['ce_assigned'] : $row['assigned_to'];
                                         $ce_name = $ce_user;
                                         foreach ($tms as $tm) { if ($tm['employee_username'] == $ce_user) { $ce_name = $tm['employee_name']; break; } }
-                                        if ($is_only_ts || $is_direct_ts) {
+                                        if ($is_only_ts || ($is_direct_ts && !$ce_is_done)) {
                                             $fqa_stat_label = 'N/A';
                                             $fqa_is_done = false;
                                             $ce_user = '';
@@ -1607,7 +1609,7 @@ renderUqAssignAssets();
                                                 <?= formatDate($due, 'd M') ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="text-muted">â€”</span>
+                                            <span class="text-muted">&mdash;</span>
                                         <?php endif; ?>
                                     </td>
                                     <!-- Moved Column with Move Button -->

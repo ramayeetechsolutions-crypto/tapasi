@@ -1095,18 +1095,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><?= h($row['images'] ?? '0') ?></td>
                             <?php 
                                 $tbl_cnt = !empty($row['tables_count']) ? $row['tables_count'] : '0';
-                                $tbl_stat = !empty($row['table_status']) ? $row['table_status'] : ($tbl_cnt > 0 ? 'Completed' : 'Pending');
-                                $tbl_done = in_array($tbl_stat, ['Completed', 'Done']);
-                                $tbl_disp = $tbl_done ? 'Completed' : $tbl_stat;
-                                $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
+                                $tbl_emp = trim((string)($row['assigned_to_table'] ?? ''));
+                                $tbl_stat = ($tbl_emp === '') ? 'Need to Assign' : (!empty($row['table_status']) ? $row['table_status'] : ($tbl_cnt > 0 ? 'Completed' : 'Pending'));
+                                $tbl_done = ($tbl_emp !== '') && in_array($tbl_stat, ['Completed', 'Done']);
+                                $tbl_disp = ($tbl_emp === '') ? 'Need to Assign' : ($tbl_done ? 'Completed' : $tbl_stat);
                             ?>
                             <td><?= getStatusBadge($tbl_disp, $tbl_emp, $emp_map, $row['pag_received_date'] ?? ($row['upload_date'] ?? '')) ?></td>
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <!-- CE Status (Green when Completed + Completed By Who) -->
                             <?php 
-                                $ce_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']);
-                                $ce_disp = $ce_done ? 'Completed' : ($row['ce_status'] ?? 'Pending');
-                                $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
+                                $ce_emp = trim((string)(!empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''))));
+                                $ce_done = ($ce_emp !== '') && in_array($row['ce_status'] ?? '', ['Completed', 'Done']);
+                                $ce_disp = ($ce_emp === '') ? 'Need to Assign' : ($ce_done ? 'Completed' : ($row['ce_status'] ?? 'Pending'));
                             ?>
                             <td><?= getStatusBadge($ce_disp, $ce_emp, $emp_map, $row['ce_moved_date'] ?? '') ?></td>
 
@@ -1118,18 +1118,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 $le_disp = $le_done ? 'Completed' : ($row['le_status'] ?? 'Pending');
                                 $le_emp = $skip_le ? '' : (!empty($row['le_qc_assigned_to']) ? $row['le_qc_assigned_to'] : (!empty($row['le_assigned_to']) ? $row['le_assigned_to'] : (!empty($row['assigned_le']) ? $row['assigned_le'] : ($row['le_done_by'] ?? ''))));
                             ?>
-                            <td><?= $skip_le ? '<span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 3px 8px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">N/A</span>' : getStatusBadge($le_disp, $le_emp, $emp_map, $row['le_moved_date'] ?? '') ?></td>
+                            <td><?= $skip_le ? '<span class="text-muted">—</span>' : getStatusBadge($le_disp, $le_emp, $emp_map, $row['le_moved_date'] ?? '') ?></td>
 
                             <!-- PAG Status (Green when Completed + Completed By Who) -->
                             <?php 
+                                $pag_emp = trim((string)(!empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['pag_crx_assigned_to']) ? $row['pag_crx_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? '')))));
                                 $pag_is_crx_done = in_array($row['pag_crx_stage'] ?? '', ['PAG_CRX_Compelete', 'Completed', 'Done']);
-                                $pag_done = in_array($row['pag_status'] ?? '', ['Completed', 'Done']) || $pag_is_crx_done;
+                                $pag_done = ($pag_emp !== '') && (in_array($row['pag_status'] ?? '', ['Completed', 'Done']) || $pag_is_crx_done);
                                 
-                                $pag_display_status = $pag_done ? 'Completed' : ($row['pag_status'] ?? 'Need to Assign');
+                                $pag_display_status = ($pag_emp === '') ? 'Need to Assign' : ($pag_done ? 'Completed' : ($row['pag_status'] ?? 'Need to Assign'));
                                 if ($pag_display_status === 'Pending' || empty($pag_display_status)) {
                                     $pag_display_status = 'Need to Assign';
                                 }
-                                $pag_emp = !empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['pag_crx_assigned_to']) ? $row['pag_crx_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? '')));
                             ?>
                             <td><?= getStatusBadge($pag_display_status, $pag_emp, $emp_map, $row['pag_received_date'] ?? ($row['upload_date'] ?? '')) ?></td>
                             <!-- Priority -->

@@ -793,7 +793,7 @@ if (!$entries) {
                                 <select class="form-select select2" id="error_subtype" name="error_subtype" data-placeholder="Select Error Subtype">
                                     <option value=""></option>
                                     <?php 
-                                        $subtypes_list = ['Ack_Client', 'Ack_Sales', 'Communication Issue', 'Wrong Upload', 'Commitment not met', 'Feedback not send', 'Improper response', 'Reply late', 'Priority to same client', 'Priority to other client', 'Missed out Crx', 'Misunderstand Crx'];
+                                        $subtypes_list = ['Ack_Client', 'Ack_Sales', 'Communication Issue', 'Wrong Upload', 'Commitment not met', 'Feedback not send', 'Improper response', 'Reply late', 'Priority to same client', 'Priority to other client', 'Missed out Crx', 'Misunderstand Crx', 'Grammar mistake', 'Spell Error', 'Sentence rephrase'];
                                         foreach($subtypes_list as $subtype): 
                                             $selected = (($editEntry['error_subtype'] ?? '') === $subtype) ? 'selected' : '';
                                     ?>
