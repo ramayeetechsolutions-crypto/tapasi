@@ -187,7 +187,7 @@ $processStageMap = [
     'TS' => ['PAG', 'QC'],
     'CE+PAG' => ['CE', 'LE', 'PAG', 'QC'],
     'CE+TS' => ['CE', 'LE', 'PAG', 'QC'],
-    'Direct TS' => ['CE', 'PAG', 'QC'],
+    'DIRECTTS' => ['CE', 'PAG', 'QC'],
     'CE+PAG+XML' => ['CE', 'LE', 'PAG', 'QC', 'XML'],
     'CE+TS+XML' => ['CE', 'LE', 'PAG', 'QC', 'XML'],
     'CE+XML' => ['CE', 'LE', 'XML'],
@@ -1140,15 +1140,15 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             <!-- CE -->
                             <?php
                                 $ce_required = in_array('CE', $required_stages);
+                                $ce_emp = $ce_required ? trim((string)(!empty($row['assigned_to_content']) ? $row['assigned_to_content'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? '')))) : '';
                                 $ce_st = $ce_required ? ($row['ce_status'] ?? 'Need to Assign') : '';
-                                $ce_cell_cls = $ce_required ? (isStageDone($ce_st) ? 'stage-cell-completed' : ($ce_st === 'In Progress' ? 'stage-cell-progress' : '')) : '';
+                                $ce_done_with_emp = ($ce_emp !== '' && isStageDone($ce_st));
+                                $ce_cell_cls = $ce_required ? ($ce_done_with_emp ? 'stage-cell-completed' : ($ce_st === 'In Progress' && $ce_emp !== '' ? 'stage-cell-progress' : '')) : '';
                             ?>
                             <td class="<?= $ce_cell_cls ?>">
-                            <?php if ($ce_required):
-                                $ce_emp = !empty($row['assigned_to_content']) ? $row['assigned_to_content'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
-                            ?>
-                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($ce_emp, $emp_map)) ?>"><?= h($ce_emp ?: '—') ?></div>
-                                <?php if (!isStageDone($ce_st) && $ce_st !== 'In Progress'): ?>
+                            <?php if ($ce_required && $ce_emp !== ''): ?>
+                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($ce_emp, $emp_map)) ?>"><?= h($ce_emp) ?></div>
+                                <?php if (!$ce_done_with_emp && $ce_st !== 'In Progress'): ?>
                                     <span class="badge mt-1 bg-secondary"><?= h($ce_st) ?></span>
                                 <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>

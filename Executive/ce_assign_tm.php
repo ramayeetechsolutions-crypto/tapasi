@@ -437,6 +437,15 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
                     $upd_job->close();
                 }
             }
+            if ($field === 'fqa_count') {
+                $upd_le_wc = $mysqli->prepare("UPDATE le SET word_count = ? WHERE job_id = (SELECT job_id FROM ce WHERE id = ?)");
+                if ($upd_le_wc) {
+                    $fqa_wc_val = (int)$val;
+                    $upd_le_wc->bind_param("ii", $fqa_wc_val, $ce_id);
+                    $upd_le_wc->execute();
+                    $upd_le_wc->close();
+                }
+            }
             echo json_encode(['success' => true, 'stats' => getCeStats($mysqli)]);
         } else {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -454,7 +463,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
     $ce_id = (int)$_POST['ce_id'];
 
     // Validation: FQA must be Completed, and either CE or REF must be Completed before moving
-    $check_stmt = $mysqli->prepare("SELECT ce.status, ce.ce_status, ce.ref_status, ce.fqa_status, ce.assigned_to_content, ce.assigned_to_img, j.assigned_to as fqa_tm, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
+    $check_stmt = $mysqli->prepare("SELECT ce.process, ce.status, ce.ce_status, ce.ref_status, ce.fqa_status, ce.assigned_to_content, ce.assigned_to_img, j.assigned_to as fqa_tm, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
     $check_stmt->bind_param("i", $ce_id);
     $check_stmt->execute();
     $check_row = $check_stmt->get_result()->fetch_assoc();
@@ -462,6 +471,11 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
 
     if (!$check_row) {
         echo json_encode(['success' => false, 'message' => 'CE record not found.']);
+        exit;
+    }
+
+    if (strtoupper(str_replace(' ', '', $check_row['process'] ?? '')) === 'CLIENT-CRX') {
+        echo json_encode(['success' => false, 'message' => 'Move is disabled for Client-CRX process.']);
         exit;
     }
 
@@ -2070,12 +2084,21 @@ renderUqAssignAssets();
 
                                     <!-- Status Column with Move Button -->
                                     <td style="text-align: center; vertical-align: middle;">
-                                        <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
-                                                style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
-                                                onclick="moveCeJob(<?= $row['id'] ?>)"
-                                                title="Move to LE Assign">
-                                            <i class="fas fa-paper-plane me-1"></i> Move
-                                        </button>
+                                        <?php $is_client_crx = (strtoupper(str_replace(' ', '', $row['process_name'] ?? $row['process'] ?? '')) === 'CLIENT-CRX'); ?>
+                                        <?php if ($is_client_crx): ?>
+                                            <button type="button" class="btn btn-sm btn-secondary" disabled
+                                                    style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px; opacity: 0.65; cursor: not-allowed;"
+                                                    title="Move disabled for Client-CRX">
+                                                <i class="fas fa-ban me-1"></i> Move
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
+                                                    style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
+                                                    onclick="moveCeJob(<?= $row['id'] ?>)"
+                                                    title="Move to LE Assign">
+                                                <i class="fas fa-paper-plane me-1"></i> Move
+                                            </button>
+                                        <?php endif; ?>
                                     </td>
 
                                     <!-- TAT -->

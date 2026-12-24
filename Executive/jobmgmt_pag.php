@@ -1115,7 +1115,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 $proc_clean_le = strtoupper(str_replace(' ', '', $row['process'] ?? ''));
                                 $skip_le = in_array($proc_clean_le, ['DIRECTTS', 'TS', 'PAG', 'TS+XML', 'PAG+XML'], true);
                             ?>
-                            <td><?= $skip_le ? '<span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 3px 8px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;">N/A</span>' : getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map, $row['le_moved_date'] ?? '') ?></td>
+                            <td><?= $skip_le ? '<span class="text-muted">—</span>' : getStatusBadge($row['le_status'] ?? 'Pending', $row['le_assigned_to'] ?? '', $emp_map, $row['le_moved_date'] ?? '') ?></td>
                             
                             <!-- Word Process & Times -->
                             <?php

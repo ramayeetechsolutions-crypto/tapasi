@@ -572,6 +572,7 @@ $le_query = "SELECT le.*,
                     ce.remarks as ce_remarks,
                     ce.assigned_to_img,
                     ce.ref as ref_count,
+                    ce.fqa_count as ce_fqa_count,
                     ce.eq as ce_eq,
                     ce.images as ce_images,
                     ce.tables_count as ce_tables,
@@ -1396,7 +1397,7 @@ renderUqAssignAssets();
                                     <!-- Word Count -->
                                     <td>
                                          <?php 
-                                         $word_count = (!empty($row['word_count']) && (int)$row['word_count'] > 0) ? (int)$row['word_count'] : ((!empty($row['job_word_count']) && (int)$row['job_word_count'] > 0) ? (int)$row['job_word_count'] : 0);
+                                         $word_count = (!empty($row['word_count']) && (int)$row['word_count'] > 0) ? (int)$row['word_count'] : ((isset($row['ce_fqa_count']) && $row['ce_fqa_count'] !== '' && $row['ce_fqa_count'] !== null) ? (int)$row['ce_fqa_count'] : ((!empty($row['job_word_count']) && (int)$row['job_word_count'] > 0) ? (int)$row['job_word_count'] : 0));
                                          ?>
                                          <input type="number" class="form-control form-control-sm p-1 text-center fw-bold text-primary" style="width: 70px; font-size:13px; border: 1px solid #667eea;" value="<?= h($word_count) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'word_count', this.value)">
                                     </td>

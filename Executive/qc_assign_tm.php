@@ -1056,8 +1056,8 @@ renderUqAssignAssets();
                             ?>
                                 <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
                                     <!-- Date Fields -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : 'â€”' ?></td>
-                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : 'â€”' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
+                                    <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
                                     <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;"><?= formatDate(substr($row['pag_received_date'] ?? '', 0, 10), 'd M') ?></td>
                                     
                                     <!-- Job Info -->
@@ -1072,10 +1072,10 @@ renderUqAssignAssets();
                                     <!-- Tables Column with Status and Member -->
                                     <?php 
                                         $tbl_cnt = !empty($row['tables_count']) ? $row['tables_count'] : '0';
-                                        $tbl_stat = !empty($row['table_status']) ? $row['table_status'] : ($tbl_cnt > 0 ? 'Completed' : 'Pending');
-                                        $tbl_done = in_array($tbl_stat, ['Completed', 'Done']);
+                                        $tbl_emp = trim((string)($row['assigned_to_table'] ?? ''));
+                                        $tbl_stat = ($tbl_emp === '') ? 'N/A' : (!empty($row['table_status']) ? $row['table_status'] : ($tbl_cnt > 0 ? 'Completed' : 'Pending'));
+                                        $tbl_done = ($tbl_emp !== '') && in_array($tbl_stat, ['Completed', 'Done']);
                                         $tbl_cls = $tbl_done ? 'bg-success' : 'bg-secondary';
-                                        $tbl_emp = !empty($row['assigned_to_table']) ? $row['assigned_to_table'] : (!empty($row['assigned_to_table_fqa']) ? $row['assigned_to_table_fqa'] : '');
                                     ?>
                                     <!-- Tables Status -->
                                     <?php
@@ -1085,11 +1085,12 @@ renderUqAssignAssets();
 
                                     <!-- Other Statuses -->
                                     <?php
-                                        $ce_done = in_array($row['ce_status'] ?? '', ['Completed', 'Done']);
-                                        $ce_emp = !empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''));
+                                        $ce_emp = trim((string)(!empty($row['ce_assigned_to']) ? $row['ce_assigned_to'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? ''))));
+                                        $ce_done = ($ce_emp !== '') && in_array($row['ce_status'] ?? '', ['Completed', 'Done']);
                                         $ce_name = $ce_emp ? ($emp_map[$ce_emp] ?? '') : '';
+                                        $ce_stat_label = ($ce_emp === '') ? 'N/A' : ($row['ce_status'] ?? 'Pending');
                                     ?>
-                                    <?= uqRenderStageStatusTd($row['ce_status'] ?? 'Pending', $ce_done, $ce_emp, $ce_name) ?>
+                                    <?= uqRenderStageStatusTd($ce_stat_label, $ce_done, $ce_emp, $ce_name) ?>
 
                                     <?php
                                         $proc_clean_le = strtoupper(str_replace(' ', '', $row['process_name'] ?? ''));
@@ -1101,11 +1102,12 @@ renderUqAssignAssets();
                                     <?= uqRenderStageStatusTd($skip_le ? 'N/A' : ($row['le_status'] ?? 'Pending'), $le_done, $le_emp, $le_name) ?>
 
                                     <?php
-                                        $pag_done = in_array($row['pag_status'] ?? '', ['Completed', 'Done']);
-                                        $pag_emp = !empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''));
+                                        $pag_emp = trim((string)(!empty($row['pag_assigned_to']) ? $row['pag_assigned_to'] : (!empty($row['assigned_pag']) ? $row['assigned_pag'] : ($row['pag_done_by'] ?? ''))));
+                                        $pag_done = ($pag_emp !== '') && in_array($row['pag_status'] ?? '', ['Completed', 'Done']);
                                         $pag_name = $pag_emp ? ($emp_map[$pag_emp] ?? '') : '';
+                                        $pag_stat_label = ($pag_emp === '') ? 'N/A' : ($row['pag_status'] ?? 'Pending');
                                     ?>
-                                    <?= uqRenderStageStatusTd($row['pag_status'] ?? 'Pending', $pag_done, $pag_emp, $pag_name) ?>
+                                    <?= uqRenderStageStatusTd($pag_stat_label, $pag_done, $pag_emp, $pag_name) ?>
                                     
                                     <!-- Priority Dropdown -->
                                     <td>
@@ -1185,7 +1187,7 @@ renderUqAssignAssets();
                                             ? $row['pag_moved_date']
                                             : ((!empty($row['pag_last_updated']) && $row['pag_last_updated'] != '0000-00-00 00:00:00') ? $row['pag_last_updated'] : '');
                                     ?>
-                                    <td><?= ($pag_done && !empty($pag_move_raw)) ? formatDate(substr($pag_move_raw, 0, 10)) : 'â€”' ?></td>
+                                    <td><?= ($pag_done && !empty($pag_move_raw)) ? formatDate(substr($pag_move_raw, 0, 10)) : '&mdash;' ?></td>
 
                                     <!-- Upload By Dropdown -->
                                     <td>
@@ -1209,7 +1211,7 @@ renderUqAssignAssets();
                                                 <?= formatDate(substr($due, 0, 10), 'd M') ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="text-muted">â€”</span>
+                                            <span class="text-muted">&mdash;</span>
                                         <?php endif; ?>
                                     </td>
 

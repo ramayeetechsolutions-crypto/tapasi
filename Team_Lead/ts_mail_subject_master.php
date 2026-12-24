@@ -6,6 +6,11 @@ require 'db.php';
 if (session_status() === PHP_SESSION_NONE) { 
     session_start(); 
 }
+$logged_user = $_SESSION['username'] ?? '';
+$role_name = $_SESSION['role_name'] ?? '';
+$can_delete_mail = in_array(basename(__DIR__), ['Team_Lead', 'SubTL'], true)
+    || strtoupper(trim((string)$logged_user)) === 'TPS032'
+    || in_array(strtolower(trim((string)$role_name)), ['tl', 'team lead', 'team_lead', 'subtl', 'sub tl', 'sub_tl', 'sub-tl'], true);
 
 // Auto-ensure ts_mail_subject_master table exists
 $mysqli->query("CREATE TABLE IF NOT EXISTS `ts_mail_subject_master` (
@@ -124,12 +129,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'bulk_delete') {
+        if (!$can_delete_mail) {
+            redirect_with(['msg' => 'Delete is not permitted for your login', 'type' => 'danger']);
+        }
         $ids = array_values(array_filter(array_map('intval', $_POST['mail_ids'] ?? []), function($id) { return $id > 0; }));
         $deleted = 0;
         if (!empty($ids)) {
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
             $types_del = str_repeat('i', count($ids));
-            $del_stmt = $mysqli->prepare("DELETE FROM ts_mail_subject_master WHERE mail_id IN ($placeholders) AND status = 'Withdraw'");
+            $del_stmt = $mysqli->prepare("DELETE FROM ts_mail_subject_master WHERE mail_id IN ($placeholders)");
             if ($del_stmt) {
                 $del_stmt->bind_param($types_del, ...$ids);
                 $del_stmt->execute();
@@ -137,27 +145,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $del_stmt->close();
             }
         }
-        redirect_with(['msg' => $deleted . ' Withdraw entry(s) deleted', 'type' => $deleted > 0 ? 'success' : 'warning']);
+        redirect_with(['msg' => $deleted . ' entry(s) deleted', 'type' => $deleted > 0 ? 'success' : 'warning']);
     }
 
     if ($action === 'delete') {
+        if (!$can_delete_mail) {
+            redirect_with(['msg' => 'Delete is not permitted for your login', 'type' => 'danger']);
+        }
         $mail_id = (int)($_POST['mail_id'] ?? 0);
-        // Allow delete if not linked to any job OR if status is Withdraw (never delete job records)
-        $check = $mysqli->prepare("SELECT m.status, (SELECT COUNT(*) FROM jobs j WHERE j.mail_subject COLLATE utf8mb4_general_ci = m.mail_subject COLLATE utf8mb4_general_ci) AS job_cnt FROM ts_mail_subject_master m WHERE m.mail_id = ?");
-        $check->bind_param("i", $mail_id);
-        $check->execute();
-        $chk_row = $check->get_result()->fetch_assoc();
-        $check->close();
-        $cur_db_status = trim($chk_row['status'] ?? '');
-        $job_cnt = (int)($chk_row['job_cnt'] ?? 0);
-        if ($chk_row && ($job_cnt === 0 || $cur_db_status === 'Withdraw')) {
+        if ($mail_id > 0) {
             $stmt = $mysqli->prepare("DELETE FROM ts_mail_subject_master WHERE mail_id = ?");
             $stmt->bind_param("i", $mail_id);
             $stmt->execute();
             $stmt->close();
             redirect_with(['msg' => 'Deleted successfully', 'type' => 'success']);
         } else {
-            redirect_with(['msg' => "Cannot delete: Switch status to Withdraw to delete this entry.", 'type' => 'danger']);
+            redirect_with(['msg' => 'Invalid mail subject.', 'type' => 'danger']);
         }
     }
 }
@@ -335,7 +338,7 @@ if (!empty($types)) {
                     <p class="mb-0 text-white opacity-75" style="color: rgba(255,255,255,0.85) !important;">Manage mail subject entries and job references</p>
                 </div>
                 <div class="d-flex gap-2 align-items-center">
-                    <button type="button" id="bulkDeleteBtn" class="btn btn-danger text-white fw-bold btn-sm shadow-sm" style="background-color: #dc3545 !important; border-color: #dc3545 !important; color: #ffffff !important;" onclick="submitBulkDelete()">
+                    <button type="button" id="bulkDeleteBtn" class="btn btn-danger text-white fw-bold btn-sm shadow-sm <?= !$can_delete_mail ? 'disabled-btn' : '' ?>" style="background-color: #dc3545 !important; border-color: #dc3545 !important; color: #ffffff !important; <?= !$can_delete_mail ? 'opacity: 0.55; cursor: not-allowed;' : '' ?>" <?= !$can_delete_mail ? 'disabled title="Delete disabled for your login"' : 'onclick="submitBulkDelete()"' ?>>
                         <i class="fas fa-trash-alt me-1"></i> Delete Selected (<span id="bulkDeleteCount">0</span>)
                     </button>
                     <a href="ts_mail_subject_master.php?mode=add" class="btn btn-success text-white fw-bold btn-sm shadow-sm">
@@ -375,7 +378,7 @@ if (!empty($types)) {
                                         $cur_status = in_array($raw_status, $allowed_statuses, true) ? $raw_status : 'Need to Assign';
                                     }
                                     $is_locked = ($cur_status === 'Assigned');
-                                    $can_delete = (!$is_locked || $cur_status === 'Withdraw');
+                                    $can_delete = $can_delete_mail;
                                     $badge_class = match ($cur_status) {
                                         'Need to Assign' => 'bg-primary',
                                         'Assigned'       => 'bg-success',
@@ -386,7 +389,7 @@ if (!empty($types)) {
                                 ?>
                                 <tr>
                                     <td class="text-center">
-                                        <input type="checkbox" class="withdraw-row-chk" value="<?= (int)$row['mail_id'] ?>" style="width: 16px; height: 16px; accent-color: #dc3545; <?= $cur_status === 'Withdraw' ? 'cursor: pointer;' : 'opacity: 0.6; cursor: not-allowed;' ?>" <?= $cur_status === 'Withdraw' ? '' : 'disabled title="Only Withdraw entries can be bulk deleted"' ?>>
+                                        <input type="checkbox" class="withdraw-row-chk" value="<?= (int)$row['mail_id'] ?>" style="width: 16px; height: 16px; accent-color: #dc3545; <?= $can_delete_mail ? 'cursor: pointer;' : 'opacity: 0.55; cursor: not-allowed;' ?>" <?= $can_delete_mail ? 'title="Select for bulk delete"' : 'disabled title="Delete disabled for your login"' ?>>
                                     </td>
                                     <td><?= $i ?></td>
                                     <td><?= h($row['mail_subject']) ?></td>

@@ -59,6 +59,7 @@ function formatDate($date, $format = 'd-m-Y') {
 
 $processStageMap = [
     'CE'          => ['CE','LE'],
+    'CLIENT-CRX'  => ['CE'],
     'CE+COMBINED' => ['CE','LE'],
     'COMBINED+CE' => ['CE','LE'],
     'PAG'         => ['PAG','QC'],
@@ -97,6 +98,9 @@ if ($mail_id > 0) {
 
 $logged_user = $_SESSION['username'] ?? '';
 $role_name = $_SESSION['role_name'] ?? '';
+$can_delete_job = in_array(basename(__DIR__), ['Team_Lead', 'SubTL'], true)
+    || strtoupper(trim((string)$logged_user)) === 'TPS032'
+    || in_array(strtolower(trim((string)$role_name)), ['tl', 'team lead', 'team_lead', 'subtl', 'sub tl', 'sub_tl', 'sub-tl'], true);
 
 $search_client = trim($_GET['search_client'] ?? '');
 $sort = $_GET['sort'] ?? 'job_date';
@@ -110,7 +114,7 @@ $default_due_date = date('Y-m-d H:i:s', strtotime('+5 days'));
 
 // Ensure required processes exist in job_master and only show CE, CE+TS, AP, TS, Direct TS, Combined + CE
 @$mysqli->query("UPDATE job_master SET job_name = 'Combined + CE' WHERE job_name = 'Combined File'");
-$required_processes = ['CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE'];
+$required_processes = ['CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE', 'Client-CRX'];
 foreach ($required_processes as $req_proc) {
     $chk_p = $mysqli->prepare("SELECT job_id FROM job_master WHERE job_name = ? LIMIT 1");
     if ($chk_p) {
@@ -131,7 +135,7 @@ foreach ($required_processes as $req_proc) {
 }
 
 $all_processes = [];
-$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ('CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE') ORDER BY FIELD(job_name, 'CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE')");
+$res = $mysqli->query("SELECT job_id, job_name FROM job_master WHERE status='Active' AND job_name IN ('CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE', 'Client-CRX') ORDER BY FIELD(job_name, 'CE', 'CE+TS', 'AP', 'TS', 'Direct TS', 'Combined + CE', 'Client-CRX')");
 if (!$res) die('Error loading processes: ' . $mysqli->error);
 while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
 
@@ -139,6 +143,10 @@ while ($r = $res->fetch_assoc()) $all_processes[$r['job_id']] = $r['job_name'];
 $chk_ct = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
 if ($chk_ct && $chk_ct->num_rows === 0) {
     $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+}
+$chk_js = $mysqli->query("SHOW COLUMNS FROM `jobs` LIKE 'job_source'");
+if ($chk_js && $chk_js->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `jobs` ADD COLUMN `job_source` VARCHAR(20) NOT NULL DEFAULT 'CE'");
 }
 
 // Ensure 'Sample' client exists in client_master
@@ -364,7 +372,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt3->close();
 
                 // Insert into respective tables based on process
-                if (in_array($process_id, [1, 4, 5, 37]) || $process_name === 'Direct TS' || strtoupper(str_replace(' ', '', $process_name)) === 'COMBINED+CE') {
+                if (in_array($process_id, [1, 4, 5, 37]) || $process_name === 'Direct TS' || $process_name === 'Client-CRX' || strtoupper(str_replace(' ', '', $process_name)) === 'COMBINED+CE') {
                     // CE
                     $stmt4 = $mysqli->prepare("
                         INSERT INTO ce (job_id, date, client, issue, articles, process, status, created_at, last_updated)
@@ -374,8 +382,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt4->execute();
                     $stmt4->close();
 
-                    if ($process_name !== 'Direct TS') {
-                        // LE (Direct TS skips LE and goes directly from CE to TS)
+                    if ($process_name !== 'Direct TS' && $process_name !== 'Client-CRX') {
+                        // LE (Direct TS and Client-CRX skip LE)
                         $stmt5 = $mysqli->prepare("
                             INSERT INTO le (job_id, date, client, issue, articles, process, status, created_at, last_updated)
                             VALUES (?, ?, ?, ?, ?, ?, 'Need to Assign', NOW(), NOW())
@@ -541,6 +549,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
         redirect_to(['msg' => 'Job updated successfully', 'type' => 'success']);
     } 
     elseif ($action === 'delete') {
+        if (!$can_delete_job) {
+            redirect_to(['msg' => 'Delete is not permitted for your login', 'type' => 'danger']);
+        }
         // Cascade delete related records across all assigning and stage tables
         $tables_to_clean = [
             'ce',
@@ -582,6 +593,7 @@ $types = '';
 // ADDED FIX: Hide XML Team & AP Team jobs from this view
 $ap_exclude = "'Heavy Corrections', 'Minor Corrections', 'AOP Corrections', 'AOP Date Update', 'InDesign Package', 'Bleed Mark Application', 'TOC Preparation', 'Combined PDF Creation', 'Combined Corrections', 'DOI Processing', 'AP'";
 $where_clauses[] = "p.job_name != 'XML' AND p.job_name NOT IN ($ap_exclude)";
+$where_clauses[] = "COALESCE(NULLIF(TRIM(j.job_source), ''), 'CE') != 'TS'";
 
 if (!empty($search_client)) {
     $where_clauses[] = "(c.client_name LIKE ? OR c.team_client_name LIKE ?)";
@@ -603,6 +615,12 @@ $sql = "SELECT j.job_id, j.job_date, j.journal, j.issue, j.journal_issue, j.mail
                pag.status AS pag_status, qc.status AS qc_status,
                ap.process_member AS assigned_ap, ap.process_status AS ap_status,
                CASE 
+                   WHEN p.job_name = 'Client-CRX' THEN
+                       CASE
+                           WHEN ce.status IN ('Completed', 'Done') THEN 'Completed'
+                           WHEN j.assigned_ce IS NOT NULL OR ce.status = 'In Progress' THEN 'In Progress'
+                           ELSE 'Pending'
+                       END
                    WHEN p.job_name IN ('CE', 'Combined + CE') THEN 
                        CASE 
                            WHEN j.assigned_ce IS NULL AND j.assigned_le IS NULL THEN 'Pending'
@@ -1598,11 +1616,11 @@ require 'header.php';
                                 <th>Process</th>
                                 <th>Job Assign</th>
                                 <th>Status</th>
-                                <th>Notes</th>
+                                <th style="min-width: 190px;">Notes</th>
                                 <th>Queries</th>
-                                <th>Word Count</th>
+                                <th style="width: 62px; max-width: 68px; white-space: normal; line-height: 1.15; text-align: center;">Word<br>Count</th>
                                 <th>Due Date</th>
-                                <th>Actions</th>
+                                <th style="width: 64px; max-width: 68px; text-align: center;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1674,18 +1692,16 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Notes Column -->
-                                    <td>
+                                    <td style="min-width: 190px; max-width: 260px; white-space: normal; word-break: break-word; text-align: <?= !empty($job['notes']) ? 'left' : 'center' ?>; font-size: 0.78rem;">
                                         <?php if (!empty($job['notes'])): ?>
-                                            <span class="d-inline-block text-truncate" style="max-width: 120px;" title="<?= h($job['notes']) ?>">
-                                                <?= h(substr($job['notes'], 0, 30)) . (strlen($job['notes']) > 30 ? '...' : '') ?>
-                                            </span>
+                                            <?= nl2br(h($job['notes'])) ?>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
                                     </td>
                                     
                                     <!-- Queries Column -->
-                                    <td>
+                                    <td class="text-center">
                                         <?php if (!empty($job['queries'])): ?>
                                             <span class="d-inline-block text-truncate" style="max-width: 120px;" title="<?= h($job['queries']) ?>">
                                                 <?= h(substr($job['queries'], 0, 30)) . (strlen($job['queries']) > 30 ? '...' : '') ?>
@@ -1696,9 +1712,9 @@ require 'header.php';
                                     </td>
                                     
                                     <!-- Word Count Column -->
-                                    <td>
+                                    <td style="width: 68px; max-width: 72px; white-space: nowrap; text-align: center;">
                                         <?php if (!empty($job['word_count']) && $job['word_count'] > 0): ?>
-                                            <span class="badge bg-primary">
+                                            <span class="badge bg-primary" style="font-size: 0.72rem; padding: 3px 6px;">
                                                 <?= number_format($job['word_count']) ?>
                                             </span>
                                         <?php else: ?>
@@ -1708,18 +1724,24 @@ require 'header.php';
                                     
                                     <td><?= formatDate($job['due_date']) ?></td>
                                     
-                                    <td>
+                                    <td style="width: 64px; max-width: 68px; text-align: center; padding: 4px 2px;">
                                         <div class="btn-group btn-group-sm">
-                                            <a href="jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" title="Edit">
+                                            <a href="jobs.php?mode=edit&id=<?= (int)$job['job_id'] ?>" class="btn btn-warning" style="padding: 2px 5px;" title="Edit">
                                                 <i class="fa fa-edit"></i>
                                             </a>
+                                            <?php if ($can_delete_job): ?>
                                             <form method="post" class="d-inline" onsubmit="return confirm('Delete this job?');">
                                                 <input type="hidden" name="action" value="delete" />
                                                 <input type="hidden" name="job_id" value="<?= (int)$job['job_id'] ?>" />
-                                                <button type="submit" class="btn btn-danger" title="Delete">
+                                                <button type="submit" class="btn btn-danger" style="padding: 2px 5px;" title="Delete">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             </form>
+                                            <?php else: ?>
+                                            <button type="button" class="btn btn-secondary" disabled style="padding: 2px 5px; opacity: 0.55; cursor: not-allowed;" title="Delete disabled for your login">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
