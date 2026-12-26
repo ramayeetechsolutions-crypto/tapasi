@@ -274,3 +274,82 @@ if (!function_exists('getMeetingProcessProduction')) {
         return null; // Unknown / unmapped process -> caller can use its default fallback
     }
 }
+
+if (!function_exists('getProductionLeaveMap')) {
+    /**
+     * Returns [employee_username => leave_days] for the given date range,
+     * matching production.php (Approved leave_applications + production_daily_leaves).
+     */
+    function getProductionLeaveMap($mysqli, $from_date, $to_date) {
+        $from = substr(trim((string)$from_date), 0, 10);
+        $to   = substr(trim((string)$to_date), 0, 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            return [];
+        }
+
+        $daily_leaves = [];
+
+        // 1. Approved leaves from leave_applications (excluding Sundays)
+        $chk_la = @$mysqli->query("SHOW TABLES LIKE 'leave_applications'");
+        if ($chk_la && $chk_la->num_rows > 0) {
+            $stmt_la = $mysqli->prepare("SELECT employee_username, request_type, from_date, to_date
+                FROM leave_applications
+                WHERE status = 'Approved' AND from_date <= ? AND to_date >= ?");
+            if ($stmt_la) {
+                $stmt_la->bind_param("ss", $to, $from);
+                $stmt_la->execute();
+                $res_la = $stmt_la->get_result();
+                while ($lrow = $res_la->fetch_assoc()) {
+                    $u = trim((string)$lrow['employee_username']);
+                    if ($u === '') continue;
+                    $ld = new DateTime(max($from, $lrow['from_date']));
+                    $le = new DateTime(min($to, $lrow['to_date']));
+                    while ($ld <= $le) {
+                        if ((int)$ld->format('N') !== 7) {
+                            $daily_leaves[$u][$ld->format('Y-m-d')] = 'L';
+                        }
+                        $ld->modify('+1 day');
+                    }
+                }
+                $stmt_la->close();
+            }
+        }
+
+        // 2. Manual daily leaves from production_daily_leaves (overrides approved leaves)
+        $chk_dl = @$mysqli->query("SHOW TABLES LIKE 'production_daily_leaves'");
+        if ($chk_dl && $chk_dl->num_rows > 0) {
+            $stmt_dl = $mysqli->prepare("SELECT employee_username, leave_date, leave_code
+                FROM production_daily_leaves
+                WHERE leave_date BETWEEN ? AND ?");
+            if ($stmt_dl) {
+                $stmt_dl->bind_param("ss", $from, $to);
+                $stmt_dl->execute();
+                $res_dl = $stmt_dl->get_result();
+                while ($dl_row = $res_dl->fetch_assoc()) {
+                    $u = trim((string)$dl_row['employee_username']);
+                    $d = trim((string)$dl_row['leave_date']);
+                    if ($u === '' || $d === '') continue;
+                    $daily_leaves[$u][$d] = strtoupper(trim((string)$dl_row['leave_code']));
+                }
+                $stmt_dl->close();
+            }
+        }
+
+        // 3. Sum leave days per employee
+        $leave_map = [];
+        foreach ($daily_leaves as $u => $dates) {
+            $sum = 0.0;
+            foreach ($dates as $code) {
+                $c = strtoupper(trim((string)$code));
+                if ($c === '' || $c === 'H') continue;
+                if (strpos($c, '1/2-') === 0) {
+                    $sum += 0.5;
+                } else {
+                    $sum += 1.0;
+                }
+            }
+            $leave_map[$u] = (fmod($sum, 1.0) == 0.0) ? (int)$sum : $sum;
+        }
+        return $leave_map;
+    }
+}

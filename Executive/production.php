@@ -125,8 +125,8 @@ if ($start_date !== '' && $end_date !== '') {
     $range_start = sprintf('%04d-01-01', $yr);
     $range_end   = sprintf('%04d-12-31', $yr);
 } else {
-    $range_start  = date('Y-m-d');
-    $range_end    = date('Y-m-d');
+    $range_start  = date('Y-m-01');
+    $range_end    = date('Y-m-t');
 }
 
 if (strtotime($range_end) < strtotime($range_start)) {

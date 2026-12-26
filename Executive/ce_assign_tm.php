@@ -236,16 +236,6 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
                 echo json_encode(['success' => false, 'message' => 'Please assign an FQA TM before marking FQA Assignment as Completed.']);
                 exit;
             }
-
-            // Allow FQA Completed when CE & REF are unassigned, but block if either CE or REF is in process / assigned and not completed
-            $ce_done = ($curr_ce_status === 'Completed');
-            $ref_done = ($curr_ref_status === 'Completed');
-            $ce_in_process = (!$ce_done && ($curr_ce_status === 'In Progress' || trim((string)($curr_data['assigned_to_content'] ?? '')) !== ''));
-            $ref_in_process = (!$ref_done && ($curr_ref_status === 'In Progress' || trim((string)($curr_data['assigned_to_img'] ?? '')) !== ''));
-            if ($ce_in_process || $ref_in_process) {
-                echo json_encode(['success' => false, 'message' => 'Please complete the in-process CE / REF Assignment before marking FQA as Completed.']);
-                exit;
-            }
         }
     }
 
@@ -1803,6 +1793,7 @@ renderUqAssignAssets();
                             <th>Due Date</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -2116,11 +2107,18 @@ renderUqAssignAssets();
                                             }
                                         ?>
                                     </td>
+                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                        <?php if (!empty($row['job_notes'])): ?>
+                                            <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="15" class="empty-state">
+                                <td colspan="16" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending Assignments</h6>
                                     <p class="text-muted small">All CE jobs have been assigned or completed.</p>
@@ -2255,31 +2253,6 @@ renderUqAssignAssets();
                 newStatus = chk.checked ? 'Completed' : 'In Progress';
             }
 
-            if (newStatus === 'Completed' && type === 'fqa') {
-                const row = document.getElementById('row-' + ceId);
-                if (row) {
-                    const isStageInProcess = (stCell) => {
-                        if (!stCell) return false;
-                        if (stCell.classList.contains('uq-state-completed')) return false;
-                        if (stCell.classList.contains('uq-state-inprogress')) return true;
-                        const ipChk = stCell.querySelector('.uq-chk-ip');
-                        if (ipChk && ipChk.checked) return true;
-                        const tmName = stCell.querySelector('.uq-tm-name');
-                        if (tmName && tmName.textContent.trim() !== '') return true;
-                        const sel = stCell.querySelector('.uq-assign-dropdown-wrap select');
-                        if (sel && ((sel.getAttribute('data-assigned') || '').trim() !== '' || (sel.value || '').trim() !== '')) return true;
-                        return false;
-                    };
-                    const ceCell = row.querySelector('td[data-stage="ce"]');
-                    const refCell = row.querySelector('td[data-stage="ref"]');
-                    if (isStageInProcess(ceCell) || isStageInProcess(refCell)) {
-                        showNotification('warning', 'Please complete the in-process CE / REF Assignment before marking FQA as Completed!');
-                        uqSyncCheckboxesFromState(cell, prevState);
-                        return;
-                    }
-                }
-            }
-
             uqSyncCheckboxesFromState(cell, newStatus);
             const ipChk = cell ? cell.querySelector('.uq-chk-ip') : null;
             const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
@@ -2349,20 +2322,6 @@ renderUqAssignAssets();
                         showNotification('danger', 'Please select a ' + stageLabel + ' Team Member before marking as Completed!');
                         if (select) { select.value = prevValue; }
                         return;
-                    }
-
-                    // Check if either CE or REF is Completed before allowing FQA Completed
-                    if (type === 'fqa') {
-                        let ceSelect = Array.from(row.querySelectorAll('select')).find(s => (s.getAttribute('onchange') || '').includes("'ce'"));
-                        let refSelect = Array.from(row.querySelectorAll('select')).find(s => (s.getAttribute('onchange') || '').includes("'ref'"));
-                        let ceDone = ceSelect && ceSelect.value === 'Completed';
-                        let refDone = refSelect && refSelect.value === 'Completed';
-
-                        if (!ceDone && !refDone) {
-                            showNotification('danger', 'Please complete either CE Assignment or REF Assignment before marking FQA as Completed!');
-                            if (select) { select.value = prevValue; }
-                            return;
-                        }
                     }
 
                     let startTitle = type === 'ce' ? 'CE Start' : (type === 'ref' ? 'REF Start' : 'FQA Start');

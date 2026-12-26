@@ -1242,6 +1242,7 @@ renderUqAssignAssets();
                             <th>Due Date</th>
                             <th>Moved</th>
                             <th>TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                             
                         </tr>
                     </thead>
@@ -1631,14 +1632,21 @@ renderUqAssignAssets();
                                         $tat = getWorkingDaysWithoutSunday($row['created_at'] ?? $row['job_date_received'], $end_d);
                                         $bg = $pag_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                                     ?>
-                                    <td>
+                                                                        <td>
                                         <span class="badge <?= $bg ?>"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
+                                    </td>
+                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                        <?php if (!empty($row['job_notes'])): ?>
+                                            <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="18" class="empty-state">
+                                <td colspan="19" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending TS Assignments</h6>
                                     <p class="text-muted small">All TS jobs have been assigned, completed, or are still waiting on CE to upload files.</p>
