@@ -48,7 +48,8 @@ $check_columns = [
     'priority' => "VARCHAR(50) NULL DEFAULT NULL",
     'remarks' => "VARCHAR(255) NULL DEFAULT NULL",
     'le_comp_date' => "DATE NULL DEFAULT NULL",
-    'leqc_comp_date' => "DATE NULL DEFAULT NULL"
+    'leqc_comp_date' => "DATE NULL DEFAULT NULL",
+    'moved_by' => "VARCHAR(100) NULL DEFAULT NULL"
 ];
 foreach ($check_columns as $col => $definition) {
     $check = $mysqli->query("SHOW COLUMNS FROM le LIKE '$col'");
@@ -299,6 +300,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
                 );
             }
             if ($field === 'status_button' && $val === 'Moved') {
+                if ($current_username !== '') {
+                    $u_mb = $mysqli->prepare("UPDATE le SET moved_by = ? WHERE id = ?");
+                    if ($u_mb) {
+                        $u_mb->bind_param("si", $current_username, $le_id);
+                        $u_mb->execute();
+                        $u_mb->close();
+                    }
+                }
                 $le_carry = $mysqli->prepare("SELECT le.job_id, le.priority, le.remarks AS le_remarks, ce.remarks AS ce_remarks, ce.priority AS ce_priority FROM le LEFT JOIN ce ON ce.job_id = le.job_id WHERE le.id = ?");
                 if ($le_carry) {
                     $le_carry->bind_param("i", $le_id);
@@ -1304,6 +1313,7 @@ renderUqAssignAssets();
                             <th>Moved</th>
                             <th>Priority</th>
                             <th>TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1547,14 +1557,21 @@ renderUqAssignAssets();
                                         $tat = getWorkingDaysWithoutSunday($row['job_date'] ?? $row['date'], $end_d);
                                         $bg = $le_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                                     ?>
-                                    <td>
+                                                                        <td>
                                         <span class="badge <?= $bg ?>"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
+                                    </td>
+                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                        <?php if (!empty($row['job_notes'])): ?>
+                                            <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="10" class="empty-state">
+                                <td colspan="11" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending LE Assignments</h6>
                                     <p class="text-muted small">All CE completed jobs have been assigned for LE or no CE completed jobs are available.</p>

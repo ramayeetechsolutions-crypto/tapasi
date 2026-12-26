@@ -355,7 +355,7 @@ $where_sql = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
 // MODIFIED QUERY: Fetching all required fields to match QC Assign view
 $sql = "SELECT 
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal_issue, j.article,
-    jm.job_name AS process, j.file_path as jfile_path, j.assigned_to, j.due_date,
+    jm.job_name AS process, j.file_path as jfile_path, j.assigned_to, j.notes AS job_notes, j.due_date,
     j.assigned_ce, j.assigned_le, j.assigned_pag,
     
     qc.id AS qc_id, qc.status AS qc_status, qc.assigned_to_qc, qc.qc_start_time, qc.qc_end_time, qc.qc_date,
@@ -1077,6 +1077,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>Status</th>
                             <th class="num-col">H</th>
                             <th class="num-col">TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1278,9 +1279,16 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td>
                                 <span id="tat_badge_<?= $qc_rec_id ?>" class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
                             </td>
+                                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                <?php if (!empty($row['job_notes'])): ?>
+                                    <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                <?php else: ?>
+                                    <span class="text-muted">-</span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="24" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

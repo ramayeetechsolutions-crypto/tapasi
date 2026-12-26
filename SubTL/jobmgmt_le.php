@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || 
@@ -261,7 +261,7 @@ $where_sql = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
 // MODIFIED QUERY: Prioritizing LE table data for EQ, Images, Tables, and Word Count
 $sql = "SELECT 
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal, j.issue, j.journal_issue, j.article,
-    jm.job_name AS process, j.due_date, j.assigned_to AS fqa_user,
+    jm.job_name AS process, j.notes AS job_notes, j.due_date, j.assigned_to AS fqa_user,
     ce.status AS ce_status, ce.ce_date, ce.assigned_to_content, ce.assigned_to_img, ce.ref, 
     COALESCE(NULLIF(le.word_count, 0), NULLIF(ce.word_count, 0), NULLIF(j.word_count, 0), 0) AS word_count,
     le.eq, ce.eq AS ce_eq, 
@@ -997,6 +997,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>Priority</th>
 <th class="num-col">H</th>
 <th class="num-col">TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1158,9 +1159,16 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 <td>
                                     <span id="tat_badge_<?= $le_rec_id ?>" class="badge <?= $bg ?>" style="padding: 2px 6px !important; font-size: 0.72rem !important; border-radius: 4px !important;"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
                                 </td>
+                                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                <?php if (!empty($row['job_notes'])): ?>
+                                    <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                <?php else: ?>
+                                    <span class="text-muted">-</span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="20" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="21" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

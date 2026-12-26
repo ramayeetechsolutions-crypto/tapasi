@@ -14,6 +14,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 require_once 'db.php';
+require_once __DIR__ . '/../meeting_production_helper.php';
 
 // --- AUTO ENSURE COLUMNS EXIST IN weekly_targets ---
 $chk_cols = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'reason'");
@@ -416,6 +417,7 @@ $stmt_external_error = $mysqli->prepare($external_error_sql);
 // 2. Fetch all team members under this TL with Filters & Ascending Order
 $team_data = [];
 $small_box_rows = [];
+$prod_leave_map = getProductionLeaveMap($mysqli, $w1_from, $w1_to);
 if (!empty($user_employee_name)) {
     $tm_sql = "SELECT em.employee_id, em.employee_username, em.employee_name, em.process, em.joining_date 
                FROM employee_master em 
@@ -605,6 +607,7 @@ if (!empty($user_employee_name)) {
                 $sb_leave = (int)$leave_count;
                 $sb_total_points = round($sb_daily_points * $sb_days, 2);
             }
+            $sb_leave = $prod_leave_map[$emp_username] ?? 0;
 
             // Summary Metrics using Main Total Points, 2nd Box Total Points & 2-type Error Points
             $prod_pct = ($sb_total_points > 0) ? round(($main_total_points / $sb_total_points) * 100, 2) : 0;
@@ -1143,7 +1146,7 @@ if (!function_exists('h')) {
     <!-- FILTER FORM (Matching XML Meeting Report) -->
     <div class="card mb-3 shadow-sm border-0">
         <div class="card-body py-3">
-            <form method="GET" class="row g-3 align-items-end">
+            <form method="GET" class="row g-2 align-items-end flex-lg-nowrap">
                 <?php
                 $active_tab = $_GET['active_tab'] ?? '#weeklyReportPane';
                 if (!in_array($active_tab, ['#weeklyReportPane', '#pointsTargetPane', '#chartPane'], true)) {
@@ -1151,15 +1154,15 @@ if (!function_exists('h')) {
                 }
                 ?>
                 <input type="hidden" name="active_tab" id="activeTabInput" value="<?= h($active_tab) ?>">
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Start Date</label>
                     <input type="date" name="start_date" class="form-control form-control-sm" value="<?= h($w1_from) ?>">
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">End Date</label>
                     <input type="date" name="end_date" class="form-control form-control-sm" value="<?= h($w1_to) ?>">
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Select Week</label>
                     <select id="week_selector" class="form-select form-select-sm">
                         <option value="">Custom Date</option>
@@ -1177,7 +1180,7 @@ if (!function_exists('h')) {
                         ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Select Month</label>
                     <select id="month_selector" class="form-select form-select-sm">
                         <option value="">Select Month</option>
@@ -1210,7 +1213,7 @@ if (!function_exists('h')) {
                         ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Select Year</label>
                     <select id="year_selector" class="form-select form-select-sm">
                         <option value="">Select Year</option>
@@ -1228,7 +1231,7 @@ if (!function_exists('h')) {
                         ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Team Member</label>
                     <select name="filter_tm" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
@@ -1248,7 +1251,7 @@ if (!function_exists('h')) {
                     }
                     $process_btn_label = !empty($selected_process_names) ? implode(', ', $selected_process_names) : 'Select Processes';
                 ?>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Process</label>
                     <div style="position: relative;">
                         <button class="btn w-100 bg-white shadow-none" type="button" id="processBtn" onclick="toggleProcessMenu(event)" title="<?= h($process_btn_label) ?>" style="border: 1px solid #dee2e6; font-size: 0.875rem; padding: 0.25rem 0.5rem; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
@@ -1273,9 +1276,9 @@ if (!function_exists('h')) {
                 <input type="hidden" name="filter_week" id="hidden_week" value="<?= h($filter_week) ?>">
                 <input type="hidden" name="filter_year" id="hidden_year" value="<?= h($filter_year) ?>">
 
-                <div class="col-12 mt-3">
-                    <button type="submit" class="btn btn-primary btn-sm me-2"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="le_meeting.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+                <div class="col-12 col-md-auto d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="le_meeting.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>
@@ -1462,8 +1465,8 @@ if (!function_exists('h')) {
                                 <td class="text-primary-fw fw-bold" id="main_net_prod_<?= $emp_id_safe ?>"><?= number_format((float)$emp['net_prod_pct'], 2, '.', '') ?>%</td>
                                 <td>
                                     <span id="main_leave_<?= $emp_id_safe ?>"
-                                          class="fw-bold <?= ((int)$emp['leave'] > 0) ? 'text-danger' : 'text-primary' ?>">
-                                        <?= (int)$emp['leave'] ?>
+                                          class="fw-bold <?= ((float)$emp['leave'] > 0) ? 'text-danger' : 'text-primary' ?>">
+                                        <?= h($emp['leave']) ?>
                                     </span>
                                 </td>
                                 <!-- EDIT OPTIONS RESTORED WITH MODAL TRIGGERS -->
@@ -1560,14 +1563,7 @@ if (!function_exists('h')) {
                                            style="width: 60px;">
                                 </td>
                                 <td>
-                                    <input type="number" step="1" min="0" max="31"
-                                           class="inline-edit-input sb-input sb-leave text-danger"
-                                           id="sb_leave_<?= $sb_id ?>"
-                                           data-emp-id="<?= $sb_id ?>"
-                                           value="<?= (int)$sb['leave'] ?>"
-                                           oninput="onSmallBoxFieldInput('<?= $sb_id ?>', 'leave')"
-                                           onchange="onSmallBoxFieldChange('<?= $sb_id ?>', 'leave')"
-                                           style="width: 58px;">
+                                    <span id="sb_leave_<?= $sb_id ?>" class="fw-bold <?= ((float)$sb['leave'] > 0) ? 'text-danger' : 'text-muted' ?>"><?= h($sb['leave']) ?></span>
                                 </td>
                                 <td>
                                     <input type="number" step="0.01" min="0"
@@ -1859,7 +1855,7 @@ if (!function_exists('h')) {
         const targetVal = parseFloat(targetEl ? targetEl.textContent : 0) || 0;
         const dailyVal = parseFloat(dailyEl ? dailyEl.value : 0) || 0;
         const daysVal = parseFloat(daysEl ? daysEl.value : 0) || 0;
-        const leaveVal = Math.max(0, parseInt(leaveEl ? leaveEl.value : 0, 10) || 0);
+        const leaveVal = Math.max(0, parseFloat(leaveEl ? (leaveEl.value !== undefined ? leaveEl.value : leaveEl.textContent) : 0) || 0);
         const totalVal = parseFloat(totalEl ? totalEl.value : 0) || 0;
 
         syncSmallBoxLeaveToMain(empId, leaveVal);

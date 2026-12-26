@@ -19,7 +19,13 @@ if ($col_chk && ($col_row = $col_chk->fetch_assoc())) {
         $mysqli->query("ALTER TABLE `mail_subject_master` MODIFY COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'Need to Assign'");
     }
 }
-$allowed_statuses = ['Assigned', 'Need to Assign', 'Hold', 'Withdraw'];
+$allowed_statuses = ['Assigned', 'Need to Assign', 'Hold', 'Withdraw', 'To be Download'];
+
+// Ensure mail_subject_master.created_by exists
+$cb_chk = $mysqli->query("SHOW COLUMNS FROM `mail_subject_master` LIKE 'created_by'");
+if ($cb_chk && $cb_chk->num_rows == 0) {
+    $mysqli->query("ALTER TABLE `mail_subject_master` ADD COLUMN `created_by` VARCHAR(100) NULL DEFAULT NULL AFTER `status`");
+}
 
 // Helper functions
 function h($s) { 
@@ -55,8 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         if ($action === 'add') {
-            $stmt = $mysqli->prepare("INSERT INTO mail_subject_master (mail_subject, date, status, created_date, last_updated) VALUES (?, ?, 'Need to Assign', NOW(), NOW())");
-            $stmt->bind_param("ss", $mail_subject, $date);
+            $stmt = $mysqli->prepare("INSERT INTO mail_subject_master (mail_subject, date, status, created_by, created_date, last_updated) VALUES (?, ?, 'Need to Assign', ?, NOW(), NOW())");
+            $stmt->bind_param("sss", $mail_subject, $date, $logged_user);
             $stmt->execute();
             redirect_with(['msg' => "Added successfully", 'type' => 'success']);
         }
@@ -208,6 +214,14 @@ if (!empty($types)) {
     $mail_subjects = $stmt->get_result();
 } else {
     $mail_subjects = $mysqli->query($sql);
+}
+
+$emp_map = [];
+$emp_res = $mysqli->query("SELECT employee_username, employee_name FROM employee_master");
+if ($emp_res) {
+    while ($e = $emp_res->fetch_assoc()) {
+        $emp_map[$e['employee_username']] = $e['employee_name'];
+    }
 }
 ?>
 
@@ -362,6 +376,26 @@ if (!empty($types)) {
                 <input type="hidden" name="action" value="bulk_delete">
             </form>
 
+            <!-- Quick Filter -->
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body py-2 px-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-10">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light"><i class="fas fa-search text-muted"></i></span>
+                                <input type="text" id="quickFilterSearch" class="form-control" placeholder="Quick Filter: Search Mail Subject...">
+                            </div>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-center justify-content-end gap-2">
+                            <button type="button" id="quickFilterReset" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-undo me-1"></i> Reset
+                            </button>
+                            <span class="badge bg-secondary" id="quickFilterCount"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="card shadow-sm border-0">
                 <div class="table-responsive">
                     <table class="table table-hover table-striped table-bordered align-middle mb-0">
@@ -395,15 +429,28 @@ if (!empty($types)) {
                                         'Assigned'       => 'bg-success',
                                         'Hold'           => 'bg-warning text-dark',
                                         'Withdraw'       => 'bg-danger',
+                                        'To be Download' => 'bg-dark',
                                         default          => 'bg-secondary',
                                     };
+                                    $created_by_id = trim((string)($row['created_by'] ?? ''));
+                                    $created_by_name = $created_by_id !== '' ? trim((string)($emp_map[$created_by_id] ?? '')) : '';
+                                    $created_by_label = $created_by_id !== ''
+                                        ? ($created_by_name !== '' ? $created_by_name : $created_by_id)
+                                        : '';
+                                    $row_date_iso = (!empty($row['date']) && $row['date'] !== '0000-00-00' && $row['date'] !== '0000-00-00 00:00:00') ? date('Y-m-d', strtotime($row['date'])) : '';
                                 ?>
-                                <tr>
+                                <tr class="mail-subject-row" data-subject="<?= h(strtolower($row['mail_subject'] ?? '')) ?>" data-status="<?= h($cur_status) ?>" data-date="<?= h($row_date_iso) ?>">
                                     <td class="text-center">
                                         <input type="checkbox" class="withdraw-row-chk" value="<?= (int)$row['mail_id'] ?>" style="width: 16px; height: 16px; accent-color: #dc3545; <?= $can_delete_mail ? 'cursor: pointer;' : 'opacity: 0.55; cursor: not-allowed;' ?>" <?= $can_delete_mail ? 'title="Select for bulk delete"' : 'disabled title="Delete disabled for your login"' ?>>
                                     </td>
-                                    <td><?= $i ?></td>
-                                  <td><?= h($row['mail_subject']) ?></td>
+                                    <td class="row-sno"><?= $i ?></td>
+                                    <td>
+                                        <?php if ($created_by_label !== ''): ?>
+                                            <span class="mail-subject-hover" data-created-by="<?= h($created_by_label) ?>" style="cursor: pointer;"><?= h($row['mail_subject']) ?></span>
+                                        <?php else: ?>
+                                            <?= h($row['mail_subject']) ?>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><span class="badge bg-info"><?= formatDate($row['date']) ?></span></td>
                                     <td>
                                         <span class="badge <?= $badge_class ?> status-badge" role="button" title="Click to change status" style="cursor:pointer;">
@@ -454,7 +501,8 @@ if (!empty($types)) {
             'Need to Assign': 'bg-primary',
             'Assigned': 'bg-success',
             'Hold': 'bg-warning text-dark',
-            'Withdraw': 'bg-danger'
+            'Withdraw': 'bg-danger',
+            'To be Download': 'bg-dark'
         };
 
         function updateBulkDeleteUI() {
@@ -563,6 +611,66 @@ if (!empty($types)) {
                     badge.classList.remove('d-none');
                 });
             });
+        });
+
+        // Quick Filter logic
+        const qfSearch = document.getElementById('quickFilterSearch');
+        const qfReset = document.getElementById('quickFilterReset');
+        const qfCount = document.getElementById('quickFilterCount');
+
+        function applyQuickFilter() {
+            const term = (qfSearch ? qfSearch.value.trim().toLowerCase() : '');
+            const rows = document.querySelectorAll('tr.mail-subject-row');
+            let visible = 0;
+            rows.forEach(function (tr) {
+                const subj = tr.getAttribute('data-subject') || '';
+                const match = (!term || subj.includes(term));
+                tr.style.display = match ? '' : 'none';
+                if (match) {
+                    visible++;
+                    const sno = tr.querySelector('.row-sno');
+                    if (sno) sno.textContent = visible;
+                }
+            });
+            if (qfCount) qfCount.textContent = visible + ' / ' + rows.length;
+        }
+
+        if (qfSearch) qfSearch.addEventListener('input', applyQuickFilter);
+        if (qfReset) {
+            qfReset.addEventListener('click', function () {
+                if (qfSearch) qfSearch.value = '';
+                applyQuickFilter();
+            });
+        }
+        applyQuickFilter();
+
+        // Creator hover tooltip on Mail Subject (Excel comment style)
+        const tipStyle = document.createElement('style');
+        tipStyle.textContent = '#mailCreatorPopup{position:fixed;z-index:99999;display:none;background:#fffbeb;color:#1e293b;border:1px solid #d97706;border-radius:4px;padding:5px 10px;font-size:0.78rem;font-weight:500;box-shadow:2px 4px 10px rgba(0,0,0,0.18);pointer-events:none;white-space:nowrap;}#mailCreatorPopup::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent #dc2626 transparent transparent;}';
+        document.head.appendChild(tipStyle);
+
+        const hoverTip = document.createElement('div');
+        hoverTip.id = 'mailCreatorPopup';
+        document.body.appendChild(hoverTip);
+
+        document.addEventListener('mouseover', function (e) {
+            const el = e.target.closest('.mail-subject-hover');
+            if (!el) return;
+            const info = (el.getAttribute('data-created-by') || '').trim();
+            if (!info) return;
+            hoverTip.textContent = info;
+            hoverTip.style.display = 'block';
+        });
+        document.addEventListener('mousemove', function (e) {
+            if (hoverTip.style.display === 'block') {
+                hoverTip.style.left = Math.min(window.innerWidth - hoverTip.offsetWidth - 10, e.clientX + 12) + 'px';
+                hoverTip.style.top = Math.max(8, e.clientY - hoverTip.offsetHeight - 8) + 'px';
+            }
+        });
+        document.addEventListener('mouseout', function (e) {
+            if (e.target.closest('.mail-subject-hover')) {
+                hoverTip.style.display = 'none';
+            }
         });
     });
     </script>

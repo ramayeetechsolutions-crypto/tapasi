@@ -487,6 +487,7 @@ $qc_query = "SELECT qc.*,
                     j.journal_issue as jobs_issue, 
                     j.article as jobs_article,
                     j.process_id,
+                    j.notes as job_notes,
                     j.due_date as job_due_date,
                     j.dispatch_date as job_dispatch_date,
                     j.file_path as job_file_path,
@@ -1017,6 +1018,7 @@ renderUqAssignAssets();
                             <th>Path</th>
                             <th style="min-width: 80px; text-align: center;">Status</th>
                             <th>TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1246,14 +1248,21 @@ renderUqAssignAssets();
                                         $tat = getWorkingDaysWithoutSunday($row['date_received'] ?? $row['created_at'], $end_d);
                                         $bg = $qc_done ? 'bg-success' : ($tat > 5 ? 'bg-danger' : 'bg-warning text-dark');
                                     ?>
-                                    <td>
+                                                                        <td>
                                         <span class="badge <?= $bg ?>"><?= $tat ?> <?= ($tat == 1) ? 'Day' : 'Days' ?></span>
+                                    </td>
+                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                        <?php if (!empty($row['job_notes'])): ?>
+                                            <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endwhile; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="23" class="empty-state">
+                                <td colspan="24" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending QC Assignments</h6>
                                     <p class="text-muted small">All jobs have been assigned, or there are no jobs that have completed the PAG phase yet.</p>

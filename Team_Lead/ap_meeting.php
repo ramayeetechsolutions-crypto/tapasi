@@ -1147,7 +1147,7 @@ if (!empty($team_data)) {
     <!-- FILTER FORM (Matching XML Meeting Report) -->
     <div class="card mb-3 shadow-sm border-0">
         <div class="card-body py-3">
-            <form method="GET" class="row g-3 align-items-end">
+            <form method="GET" class="row g-2 align-items-end flex-lg-nowrap">
                 <?php
                 $active_tab = $_GET['active_tab'] ?? '#weeklyReportPane';
                 if (!in_array($active_tab, ['#weeklyReportPane', '#pointsTargetPane', '#chartPane'], true)) {
@@ -1155,15 +1155,15 @@ if (!empty($team_data)) {
                 }
                 ?>
                 <input type="hidden" name="active_tab" id="activeTabInput" value="<?= h($active_tab) ?>">
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Start Date</label>
                     <input type="date" name="start_date" class="form-control form-control-sm" value="<?= h($w1_from) ?>">
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">End Date</label>
                     <input type="date" name="end_date" class="form-control form-control-sm" value="<?= h($w1_to) ?>">
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Select Week</label>
                     <select id="week_selector" class="form-select form-select-sm">
                         <option value="">Custom Date</option>
@@ -1181,7 +1181,7 @@ if (!empty($team_data)) {
                         ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Select Month</label>
                     <select id="month_selector" class="form-select form-select-sm">
                         <option value="">Select Month</option>
@@ -1214,7 +1214,7 @@ if (!empty($team_data)) {
                         ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Select Year</label>
                     <select id="year_selector" class="form-select form-select-sm">
                         <option value="">Select Year</option>
@@ -1232,7 +1232,7 @@ if (!empty($team_data)) {
                         ?>
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Team Member</label>
                     <select name="filter_tm" class="form-select form-select-sm">
                         <option value="">All Team Members</option>
@@ -1252,7 +1252,7 @@ if (!empty($team_data)) {
                     }
                     $process_btn_label = !empty($selected_process_names) ? implode(', ', $selected_process_names) : 'Select Processes';
                 ?>
-                <div class="col-md-2">
+                <div class="col-6 col-md" style="min-width: 0;">
                     <label class="form-label small fw-bold mb-1">Process</label>
                     <div style="position: relative;">
                         <button class="btn w-100 bg-white shadow-none" type="button" id="processBtn" onclick="toggleProcessMenu(event)" title="<?= h($process_btn_label) ?>" style="border: 1px solid #dee2e6; font-size: 0.875rem; padding: 0.25rem 0.5rem; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
@@ -1277,9 +1277,9 @@ if (!empty($team_data)) {
                 <input type="hidden" name="filter_week" id="hidden_week" value="<?= h($filter_week) ?>">
                 <input type="hidden" name="filter_year" id="hidden_year" value="<?= h($filter_year) ?>">
 
-                <div class="col-12 mt-3">
-                    <button type="submit" class="btn btn-primary btn-sm me-2"><i class="fas fa-filter me-1"></i> Apply Filters</button>
-                    <a href="ap_meeting.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo me-1"></i> Reset</a>
+                <div class="col-12 col-md-auto d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="fas fa-filter me-1"></i> Apply Filters</button>
+                    <a href="ap_meeting.php" class="btn btn-outline-secondary btn-sm text-nowrap"><i class="fas fa-undo me-1"></i> Reset</a>
                 </div>
             </form>
         </div>

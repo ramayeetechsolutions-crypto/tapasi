@@ -289,7 +289,7 @@ $qc_crx_path_expr = $has_qc_crx
     : "NULL";
 
 $where[] = "(
-    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML', 'COMBINED+CE') AND (le.status_button = 'Moved' OR le.status IN ('Completed', 'Done', 'LE & LE-QC Done')))
+    (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML', 'COMBINED+CE') AND le.status_button = 'Moved')
     OR (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS') AND $qc_crx_moved_cond)
     OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML', 'COMBINED+CE', 'TS', 'PAG', 'CE+TS', 'CE+PAG', 'TS+XML', 'PAG+XML', 'CE+TS+XML', 'CE+PAG+XML', 'DIRECTTS'))
 )";
@@ -382,13 +382,23 @@ $qc_crx_last_upd_expr = $has_qc_crx
     ? "COALESCE(CASE WHEN YEAR(qcr.last_updated) > 0 THEN qcr.last_updated END, qc.last_updated)"
     : "qc.last_updated";
 
+$has_le_moved_by_res = $mysqli->query("SHOW COLUMNS FROM le LIKE 'moved_by'");
+$has_le_moved_by = ($has_le_moved_by_res && $has_le_moved_by_res->num_rows > 0);
+if ($has_le_moved_by_res) $has_le_moved_by_res->free();
+$le_moved_by_expr = $has_le_moved_by ? "NULLIF(TRIM(le.moved_by), '')" : "NULL";
+
+$has_ce_fqa_st_res = $mysqli->query("SHOW COLUMNS FROM ce LIKE 'fqa_status'");
+$has_ce_fqa_st = ($has_ce_fqa_st_res && $has_ce_fqa_st_res->num_rows > 0);
+if ($has_ce_fqa_st_res) $has_ce_fqa_st_res->free();
+$ce_fqa_status_expr = $has_ce_fqa_st ? "ce.fqa_status AS ce_fqa_status" : "'' AS ce_fqa_status";
+
 // Main query - updated to include dispatch_date from jobs and data from job_uploads
 $sql = "SELECT 
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal_issue, j.article,
     jm.job_name AS process, $qc_crx_dispatch_expr AS dispatch_date, j.file_path as jfile_path, j.assigned_to, j.assigned_ce, j.assigned_pag,
     j.h_ce, j.h_le, j.h_ts, j.h_qc,
     ce.eq as ce_eq, ce.ref as ce_ref, ce.images as ce_images, ce.tables_count as ce_tables,
-    ce.ce_date, ce.done_by AS ce_done_by, ce.status AS ce_status, ce.assigned_to_content, ce.last_updated AS ce_last_updated,
+    ce.ce_date, ce.done_by AS ce_done_by, ce.status AS ce_status, $ce_fqa_status_expr, ce.assigned_to_content, ce.last_updated AS ce_last_updated,
     le.le_date, le.done_by AS le_done_by, le.status AS le_status,
     le.last_updated AS le_moved_date, le.assigned_to_le, le.assigned_to_le_qc, le.status_button AS le_status_button,
     le.eq AS le_eq, le.images AS le_images, le.tables_count AS le_tables, le.word_count AS le_word_count,
@@ -396,7 +406,7 @@ $sql = "SELECT
     pag.pag_date, pag.done_by AS pag_done_by, pag.status AS pag_status, pag.assigned_to_pag, pag.last_updated AS pag_last_updated,
     $qc_crx_date_expr AS qc_date, qc.done_by AS qc_done_by, $qc_crx_status_expr AS qc_status, $qc_crx_assigned_expr AS assigned_to_qc, $qc_crx_upload_expr AS qc_upload_by, $qc_crx_last_upd_expr AS qc_last_updated,
     pag.eq AS pag_eq, pag.pages, pag.images, pag.tables_count, j.due_date, qc.rtat, qc.atat,
-    ju.upload_date, COALESCE($qc_crx_upload_expr, ju.upload_by) AS upload_by, ju.file_path,
+    ju.upload_date, COALESCE($qc_crx_upload_expr, $le_moved_by_expr, ju.upload_by) AS upload_by, ju.file_path,
     COALESCE($qc_crx_path_expr, NULLIF(TRIM(qc.path), ''), NULLIF(TRIM(ju.file_path), '')) AS display_path
 
 FROM jobs j
@@ -1142,13 +1152,24 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                                 $ce_required = in_array('CE', $required_stages);
                                 $ce_emp = $ce_required ? trim((string)(!empty($row['assigned_to_content']) ? $row['assigned_to_content'] : (!empty($row['assigned_ce']) ? $row['assigned_ce'] : ($row['ce_done_by'] ?? '')))) : '';
                                 $ce_st = $ce_required ? ($row['ce_status'] ?? 'Need to Assign') : '';
-                                $ce_done_with_emp = ($ce_emp !== '' && isStageDone($ce_st));
-                                $ce_cell_cls = $ce_required ? ($ce_done_with_emp ? 'stage-cell-completed' : ($ce_st === 'In Progress' && $ce_emp !== '' ? 'stage-cell-progress' : '')) : '';
+                                $ce_fqa_raw = $ce_required ? trim((string)($row['assigned_to'] ?? '')) : '';
+                                $ce_fqa_st = strtolower(trim((string)($row['ce_fqa_status'] ?? '')));
+                                $ce_fqa_done = ($ce_fqa_raw !== '' && isset($emp_map[$ce_fqa_raw]) && (in_array($ce_fqa_st, ['completed', 'done', 'fqa completed'], true) || isStageDone($ce_st)));
+                                $ce_fqa_emp = $ce_fqa_done ? $ce_fqa_raw : '';
+                                $ce_done_with_emp = (($ce_emp !== '' || $ce_fqa_emp !== '') && isStageDone($ce_st));
+                                $ce_cell_cls = $ce_required ? ($ce_done_with_emp ? 'stage-cell-completed' : ($ce_st === 'In Progress' && ($ce_emp !== '' || $ce_fqa_emp !== '') ? 'stage-cell-progress' : '')) : '';
                             ?>
                             <td class="<?= $ce_cell_cls ?>">
-                            <?php if ($ce_required && $ce_emp !== ''): ?>
-                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($ce_emp, $emp_map)) ?>"><?= h($ce_emp) ?></div>
-                                <?php if (!$ce_done_with_emp && $ce_st !== 'In Progress'): ?>
+                            <?php if ($ce_required && ($ce_emp !== '' || $ce_fqa_emp !== '')): ?>
+                                <div class="fw-normal">
+                                    <?php if ($ce_emp !== ''): ?>
+                                        <span class="emp-id-hover" data-emp-name="<?= h(nameOf($ce_emp, $emp_map)) ?>"><?= h($ce_emp) ?></span>
+                                    <?php else: ?>—<?php endif; ?>
+                                    <?php if ($ce_fqa_emp !== ''): ?>
+                                        / <span class="emp-id-hover" data-emp-name="<?= h(nameOf($ce_fqa_emp, $emp_map)) ?>"><?= h($ce_fqa_emp) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (!$ce_done_with_emp && $ce_st !== 'In Progress' && !isStageDone($ce_st)): ?>
                                     <span class="badge mt-1 bg-secondary"><?= h($ce_st) ?></span>
                                 <?php endif; ?>
                             <?php else: ?>—<?php endif; ?>
@@ -1164,11 +1185,18 @@ $le_is_done_flag = (isStageDone($row['le_status']) && ($row['process'] !== 'CE' 
                             ?>
                             <td class="<?= $le_cell_cls ?>">
                             <?php if ($le_required): ?>
-                                <?php $le_emp_id = ($row['assigned_to_le'] ?: $row['le_done_by']); ?>
-                                <div class="fw-normal emp-id-hover" data-emp-name="<?= h(nameOf($le_emp_id, $emp_map)) ?>"><?= h($le_emp_id ?: '—') ?></div>
-                                <?php if (!empty($row['assigned_to_le_qc'])): ?>
-                                    <div class="small emp-id-hover" data-emp-name="<?= h(nameOf($row['assigned_to_le_qc'], $emp_map)) ?>">LE-QC: <?= h($row['assigned_to_le_qc']) ?></div>
-                                <?php endif; ?>
+                                <?php
+                                    $le_emp_id = trim((string)($row['assigned_to_le'] ?: $row['le_done_by']));
+                                    $le_qc_id = trim((string)($row['assigned_to_le_qc'] ?? ''));
+                                ?>
+                                <div class="fw-normal">
+                                    <?php if ($le_emp_id !== ''): ?>
+                                        <span class="emp-id-hover" data-emp-name="<?= h(nameOf($le_emp_id, $emp_map)) ?>"><?= h($le_emp_id) ?></span>
+                                    <?php else: ?>—<?php endif; ?>
+                                    <?php if ($le_qc_id !== ''): ?>
+                                        / <span class="emp-id-hover" data-emp-name="<?= h(nameOf($le_qc_id, $emp_map)) ?>"><?= h($le_qc_id) ?></span>
+                                    <?php endif; ?>
+                                </div>
                                 <?php if (!$le_completed_now && !$le_in_progress_now): ?>
                                     <span class="badge mt-1 bg-secondary">Need to Assign</span>
                                 <?php endif; ?>

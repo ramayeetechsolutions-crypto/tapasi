@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 // Helper functions
 function formatDateTime($datetime, $format = 'd-m-Y H:i') {
     if (empty($datetime) || 
@@ -291,7 +291,7 @@ if ($emp_res) {
 $sql = "SELECT 
     -- Jobs table fields
     j.job_id, j.job_date, c.client_name, c.team_client_name, j.journal, j.issue, j.journal_issue, j.article,
-    jm.job_name AS process, j.dispatch_date, j.file_path as jfile_path, j.assigned_to, j.due_date,
+    jm.job_name AS process, j.dispatch_date, j.file_path as jfile_path, j.assigned_to, j.notes AS job_notes, j.due_date,
     COALESCE(NULLIF(ce.word_count, 0), j.word_count, 0) AS word_count,
     
     -- CE table fields
@@ -1139,6 +1139,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>Status</th>
                             <th class="num-col">H</th>
                             <th class="num-col">TAT</th>
+                            <th style="width: 680px; min-width: 680px; max-width: 680px;">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1389,9 +1390,16 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
 
                             <!-- TAT -->
                             <td><?= $tat_display ?></td>
+                                                    <td style="width: 680px; min-width: 680px; max-width: 680px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; font-size: 0.78rem; text-align: left; vertical-align: middle;">
+                                <?php if (!empty($row['job_notes'])): ?>
+                                    <div style="width: 660px; max-width: 660px; white-space: normal !important; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;"><?= nl2br(h($row['job_notes'])) ?></div>
+                                <?php else: ?>
+                                    <span class="text-muted">-</span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                         <?php endforeach; else: ?>
-                        <tr><td colspan="24" class="text-center">No jobs found assigned to you.</td></tr>
+                        <tr><td colspan="25" class="text-center">No jobs found assigned to you.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
