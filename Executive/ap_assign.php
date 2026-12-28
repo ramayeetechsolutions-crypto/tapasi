@@ -346,7 +346,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'toggle_pause') {
     $id = (int)($_POST['id'] ?? 0);
     $stage = trim($_POST['stage'] ?? '');
     $member = trim($_POST['member'] ?? '');
-    $allowedBase = ['img_member_2', 'supplements', 'supplements_2', 'process'];
+    $allowedBase = ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'];
     if (!in_array($stage, $allowedBase, true)) {
         echo json_encode(['success' => false, 'message' => 'Invalid stage.']);
         exit;
@@ -365,7 +365,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
     $status = trim($_POST['status'] ?? '');
     $member = trim($_POST['member'] ?? '');
 
-    $multiStages = ['img_member_2', 'supplements', 'supplements_2', 'process'];
+    $multiStages = ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'];
     if ($member !== '' && in_array($stage, $multiStages, true)) {
         ensureApMemberStatusesTable($mysqli);
         $pauseStage = $stage . ':' . strtolower($member);
@@ -438,10 +438,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
     }
     $stmt->bind_param("si", $status, $id);
     if ($stmt->execute()) {
-        if (in_array($stage, ['img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
+        if (in_array($stage, ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
             syncStagePauseLifecycle($mysqli, 'ap', $id, $stage, $status);
             // Also keep single-member row in ap_member_statuses in sync if a single member is assigned
-            $colM = ($stage === 'process') ? 'process_member' : (($stage === 'supplements_2') ? 'supplements_member_2' : (($stage === 'img_member_2') ? 'img_member_2' : 'supplements_member'));
+            $colM = ($stage === 'process') ? 'process_member' : (($stage === 'supplements_2') ? 'supplements_member_2' : (($stage === 'img_member') ? 'img_member' : (($stage === 'img_member_2') ? 'img_member_2' : 'supplements_member')));
             $mRes = $mysqli->query("SELECT `$colM` AS m FROM ap_assign WHERE id = $id");
             $mRow = $mRes ? $mRes->fetch_assoc() : null;
             $mList = apParseMemberList($mRow['m'] ?? '');
@@ -594,14 +594,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
         $stmt->bind_param("si", $assigned_to, $id);
     }
     $prev_stage_st = 'Need to Assign';
-    if (in_array($type, ['img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
+    if (in_array($type, ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
         $prev_res = $mysqli->query("SELECT `$col_status` AS st FROM ap_assign WHERE id = $id");
         if ($prev_res && ($pr = $prev_res->fetch_assoc())) {
             $prev_stage_st = $pr['st'] ?: 'Need to Assign';
         }
     }
     if ($stmt->execute()) {
-        if (in_array($type, ['img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
+        if (in_array($type, ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
             apSyncMembersOnAssign($mysqli, $id, $type, ($assigned_to === '__UNASSIGN__' ? '' : $assigned_to), $prev_stage_st);
         }
         echo json_encode(['success' => true]);
@@ -1087,11 +1087,12 @@ renderUqAssignAssets();
                             <?php
                                 $ap_pause_map = loadStagePauseMap($mysqli, 'ap');
                                 $ap_member_status_map = apLoadMemberStatusesMap($mysqli);
-                                $buildApMemberItems = function($rowId, $stage, $rawMembers, $fallbackStatus) use ($tms, $ap_member_status_map, $ap_pause_map) {
+                                $buildApMemberItems = function($rowId, $stage, $rawMembers, $fallbackStatus) use ($tms, $img_tms, $ap_member_status_map, $ap_pause_map) {
                                     $list = apParseMemberList($rawMembers);
+                                    $memberList = ($stage === 'img_member') ? $img_tms : $tms;
                                     $items = [];
                                     foreach ($list as $mu) {
-                                        $mn = uqResolveDisplayName($mu, $tms);
+                                        $mn = uqResolveDisplayName($mu, $memberList);
                                         $mst = apGetMemberStageStatus($ap_member_status_map, $rowId, $stage, $mu, $fallbackStatus);
                                         $pKey = $stage . ':' . strtolower($mu);
                                         $isPaused = !empty($ap_pause_map[(int)$rowId][$pKey]) || (!empty($ap_pause_map[(int)$rowId][$stage]) && count($list) === 1);
@@ -1231,27 +1232,39 @@ renderUqAssignAssets();
                                         </div>
                                     </td>
 
-                                    <!-- 7b. IMG Members (Assign Cell) -->
+                                    <!-- 7b. IMG Members (Multi-Select Assign Cell) -->
                                     <?php 
                                         $img_m = trim($row['img_member'] ?? '');
                                         $img_st = $row['img_member_status'] ?? 'Need to Assign';
-                                        $img_state_cls = getUqAssignCellStateClass($img_m, $img_st);
+                                        $img_items = $buildApMemberItems($row['id'], 'img_member', $img_m, $img_st);
+                                        $img_single_st = (count($img_items) === 1) ? $img_items[0]['status'] : $img_st;
+                                        $img_single_paused = (count($img_items) === 1) ? $img_items[0]['is_paused'] : false;
+                                        $img_single_u = (count($img_items) === 1) ? htmlspecialchars($img_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
+                                        $img_state_cls = getUqAssignCellStateClass($img_m, $img_single_st);
                                     ?>
                                     <td class="assignment-cell uq-assign-cell <?= $img_state_cls ?>" data-stage="img_member" data-id="<?= $row['id'] ?>">
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $img_m,
-                                            'status'           => $img_st,
+                                            'status'           => $img_single_st,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
                                             'tms'              => $img_tms,
                                             'select_class'     => 'assign-select img-member-select-' . $row['id'],
                                             'assign_onchange'  => "assignTM(" . $row['id'] . ", 'img_member', this.value, this)",
-                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member', 'In Progress')",
-                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member', 'Completed')",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member', 'In Progress', '" . $img_single_u . "')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'img_member', 'Completed', '" . $img_single_u . "')",
                                             'placeholder'                => 'Select IMG TM',
                                             'completed_clean'            => true,
                                             'allow_self_assign'          => true,
                                             'only_assigned_can_complete' => true,
+                                            'multi_select'               => true,
+                                            'row_id'                     => (int)$row['id'],
+                                            'stage'                      => 'img_member',
+                                            'multi_assign_fn'            => 'assignMultiTM',
+                                            'show_pause_btn'             => true,
+                                            'is_paused'                  => $img_single_paused,
+                                            'pause_onclick'              => "uqApTogglePause(this, " . $row['id'] . ", 'img_member', '" . $img_single_u . "')",
+                                            'member_items'               => $img_items,
                                         ]) ?>
                                     </td>
 
@@ -1601,7 +1614,7 @@ renderUqAssignAssets();
                         return;
                     }
                     if (typeof showNotification === 'function') showNotification('success', 'Assigned successfully!');
-                    if (assignedTo && assignedTo.includes(',')) {
+                    if (type === 'img_member' || (assignedTo && assignedTo.includes(','))) {
                         location.reload();
                         return;
                     }
@@ -1849,7 +1862,7 @@ renderUqAssignAssets();
                         return;
                     }
                     if (typeof showNotification === 'function') showNotification('success', 'Assigned successfully!');
-                    if (assignedTo && assignedTo.includes(',')) {
+                    if (type === 'img_member' || (assignedTo && assignedTo.includes(','))) {
                         location.reload();
                         return;
                     }
@@ -1924,7 +1937,7 @@ renderUqAssignAssets();
                         return;
                     }
                     if (typeof showNotification === 'function') showNotification('success', 'Assigned successfully!');
-                    if (assignedTo && assignedTo.includes(',')) {
+                    if (type === 'img_member' || (assignedTo && assignedTo.includes(','))) {
                         location.reload();
                         return;
                     }

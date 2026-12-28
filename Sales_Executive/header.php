@@ -517,7 +517,7 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                         </a>
                         <ul class="nav-dropdown">
                             <li><a href="my_system_details.php" class="<?= $currentPage === 'my_system_details.php' ? 'active' : '' ?>"><i class="fas fa-desktop"></i> System Details</a></li>
-                            <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
+                            <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> System Complaints</a></li>
                         </ul>
                     </li>
 

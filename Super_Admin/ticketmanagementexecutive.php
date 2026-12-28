@@ -862,7 +862,7 @@ if ($current_user_name) {
                             <tr>
                                 <th>S.No</th>
                                 <th>Emp ID</th>
-                                <th>Employee Name</th>
+                                <th>Name</th>
                                 <th>Ticket ID</th>
                                 <th>Date</th>
                                 <th>Team</th>

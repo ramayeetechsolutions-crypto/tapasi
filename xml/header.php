@@ -705,7 +705,7 @@ if ($row = $result->fetch_assoc()) {
                                 </a>
                             </li>
                             <?php endif; ?>
-                            <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
+                            <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> System Complaints</a></li>
                         </ul>
                     </li>
                     <!-- UPDATED XML JOBS SECTION -->

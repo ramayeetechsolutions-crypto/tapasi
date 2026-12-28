@@ -10,6 +10,8 @@ error_reporting(E_ALL);
 date_default_timezone_set('Asia/Kolkata');
 
 require 'db.php';
+require_once __DIR__ . '/../stage_pause_helper.php';
+require_once __DIR__ . '/../includes/pag_member_status_helper.php';
 
 function getWorkingDaysWithoutSunday($startDate, $endDate = null) {
     if (empty($startDate) || $startDate == '0000-00-00' || $startDate == '0000-00-00 00:00:00' || $startDate == '30-11--0001') {
@@ -47,6 +49,7 @@ function formatDate($date, $format = 'd-m-Y') {
 // --- AUTO FIX DB SCHEMA (Run once per session on GET, single SHOW COLUMNS query) ---
 if (empty($_SESSION['pag_schema_checked_v1']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $check_columns = [
+        'img_path' => "VARCHAR(500) NULL DEFAULT NULL",
         'pag_start_time' => "TIME NULL DEFAULT NULL",
         'pag_end_time' => "TIME NULL DEFAULT NULL",
         'img_start_time' => "TIME NULL DEFAULT NULL",
@@ -149,12 +152,55 @@ if ($effective_manager) {
     }
 }
 
+if (empty($_SESSION['pag_img_path_checked']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $chk_img_path = $mysqli->query("SHOW COLUMNS FROM pag LIKE 'img_path'");
+    if ($chk_img_path && $chk_img_path->num_rows == 0) {
+        $mysqli->query("ALTER TABLE pag ADD COLUMN `img_path` VARCHAR(500) NULL DEFAULT NULL");
+    }
+    $_SESSION['pag_img_path_checked'] = true;
+}
+
+// --- START: Pause / Resume Stage Timer AJAX ---
+if (isset($_POST['ajax']) && $_POST['ajax'] === 'toggle_pause') {
+    header('Content-Type: application/json');
+    $pag_id = (int)($_POST['pag_id'] ?? 0);
+    $stage = trim($_POST['stage'] ?? '');
+    $member = trim($_POST['member'] ?? '');
+    if ($stage !== 'word') {
+        echo json_encode(['success' => false, 'message' => 'Invalid stage.']);
+        exit;
+    }
+    ensurePagMemberStatusesTable($mysqli);
+    $pauseStage = ($member !== '') ? ($stage . ':' . strtolower($member)) : $stage;
+    echo json_encode(handleStagePauseAjax($mysqli, 'pag', $pag_id, $pauseStage, [$pauseStage]));
+    exit;
+}
+
 // --- START: Status Update AJAX ---
 if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     header('Content-Type: application/json');
     $pag_id = (int)$_POST['pag_id'];
     $target_type = $_POST['type'] ?? 'pag'; // 'pag', 'word', or 'ts_fqa'
     $new_status = trim($_POST['status']);
+    $member = trim($_POST['member'] ?? '');
+
+    if ($target_type === 'word' && $member !== '') {
+        ensurePagMemberStatusesTable($mysqli);
+        $pauseStage = 'word:' . strtolower($member);
+        $is_done_req = in_array($new_status, ['Completed', 'W-Complete', 'ID_Complete'], true);
+        if ($is_done_req && (isStagePaused($mysqli, 'pag', $pag_id, $pauseStage) || isStagePaused($mysqli, 'pag', $pag_id, 'word'))) {
+            echo json_encode(['success' => false, 'message' => 'Task is paused. Please resume it first before marking as Completed.']);
+            exit;
+        }
+        $res = pagSetMemberStatus($mysqli, $pag_id, 'word', $member, $new_status);
+        if ($res['success']) {
+            syncStagePauseLifecycle($mysqli, 'pag', $pag_id, $pauseStage, pagNormalizeMemberUiStatus($new_status));
+            echo json_encode(['success' => true, 'status' => $res['aggregate_status']]);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'Failed to update member status.']);
+        }
+        exit;
+    }
 
     // Fetch current times AND statuses
     $get_stat = $mysqli->prepare("SELECT pag_start_time, pag_end_time, img_start_time, img_end_time, ts_fqa_start_time, ts_fqa_end_time, word_status, pag_status_col, table_status, ts_fqa_status FROM pag WHERE id = ?");
@@ -204,6 +250,15 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
     $stmt->bind_param("ssi", $new_status, $main_status, $pag_id);
 
     if ($stmt->execute()) {
+        if ($target_type === 'word') {
+            syncStagePauseLifecycle($mysqli, 'pag', $pag_id, 'word', pagNormalizeMemberUiStatus($new_status));
+            $mRes = $mysqli->query("SELECT assigned_to_img FROM pag WHERE id = $pag_id");
+            $mRow = $mRes ? $mRes->fetch_assoc() : null;
+            $mList = pagParseMemberList($mRow['assigned_to_img'] ?? '');
+            if (count($mList) === 1) {
+                pagSetMemberStatus($mysqli, $pag_id, 'word', $mList[0], $new_status);
+            }
+        }
         echo json_encode(['success' => true, 'status' => $new_status]);
     } else {
         echo json_encode(['success' => false, 'message' => $mysqli->error]);
@@ -258,7 +313,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['eq', 'images', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
+    $allowed_fields = ['eq', 'images', 'img_path', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
     if (in_array($field, $allowed_fields)) {
         if (($field === 'assigned_to_table' || $field === 'assigned_to_ts_fqa' || $field === 'assigned_to_table_fqa') && !$is_tl_or_subtl && $val !== '') {
             $chk_stmt = $mysqli->prepare("SELECT $field FROM pag WHERE id = ?");
@@ -360,15 +415,18 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     $job_id = (int)$_POST['job_id'];
     $type = $_POST['type']; // 'pag', 'word' (images), or 'ts_fqa'
     $assigned_to = trim($_POST['assigned_to']);
+    if ($assigned_to === '__UNASSIGN__') {
+        $assigned_to = '';
+    }
     
     $response = ['success' => false, 'message' => ''];
     try {
-        if ($assigned_to === '' && !$is_tl_or_subtl) {
+        if ($assigned_to === '' && !$is_tl_or_subtl && $type !== 'word') {
             throw new Exception('Only SubTL and Team Lead have access to unassign members.');
         }
         
-        // Permission check: Executives can only self-assign to unassigned jobs. Only SubTL/TL can assign others or reassign.
-        if (!$is_tl_or_subtl) {
+        // Permission check: Executives can only self-assign to unassigned jobs for TS/TS_FQA. Image Assign supports multi-select for TL/SubTL/TM.
+        if (!$is_tl_or_subtl && $type !== 'word') {
             $chk_stmt = $mysqli->prepare("SELECT assigned_to_pag, assigned_to_img, assigned_to_ts_fqa FROM pag WHERE id = ?");
             $chk_stmt->bind_param("i", $pag_id);
             $chk_stmt->execute();
@@ -407,6 +465,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $col_end = 'img_end_time';
         }
 
+        $prev_word_st = 'Need to Assign';
+        if ($type === 'word') {
+            $pwRes = $mysqli->query("SELECT word_status FROM pag WHERE id = $pag_id");
+            if ($pwRes && ($pwr = $pwRes->fetch_assoc())) {
+                $prev_word_st = $pwr['word_status'] ?: 'Need to Assign';
+            }
+        }
+
         if ($assigned_to === '') {
             $update_pag = "UPDATE pag SET $field = NULL, $status_col = 'Need to Assign', $col_start = NULL, $col_end = NULL, last_updated = NOW() WHERE id = ?";
             $stmt = $mysqli->prepare($update_pag);
@@ -419,6 +485,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
         }
         if (!$stmt->execute()) throw new Exception('Error updating Assignment: ' . $stmt->error);
         $stmt->close();
+
+        if ($type === 'word') {
+            pagSyncMembersOnAssign($mysqli, $pag_id, 'word', $assigned_to, $prev_word_st);
+        }
         
         $mysqli->commit();
         $response['success'] = true;
@@ -548,10 +618,11 @@ if (!empty($pag_tm_filter)) {
 }
 
 if (!empty($images_tm_filter)) {
-    $where_conditions[] = "(pag.assigned_to_img = ? OR pag.assigned_to_table = ?)";
+    $where_conditions[] = "(pag.assigned_to_img = ? OR FIND_IN_SET(?, REPLACE(pag.assigned_to_img, ' ', '')) > 0 OR pag.assigned_to_table = ?)";
     $params[] = $images_tm_filter;
     $params[] = $images_tm_filter;
-    $types .= 'ss';
+    $params[] = $images_tm_filter;
+    $types .= 'sss';
 }
 
 if (!empty($employee_filter)) {
@@ -559,14 +630,15 @@ if (!empty($employee_filter)) {
     $where_conditions[] = "(
         pag.assigned_to_pag = ? 
         OR pag.assigned_to_img = ? 
+        OR FIND_IN_SET(?, REPLACE(pag.assigned_to_img, ' ', '')) > 0
         OR pag.assigned_to_table = ? 
         OR (p.job_name LIKE '%CE%' AND ce.assigned_to_content = ?) 
         OR le.assigned_to_le = ?
     )";
-    for ($k = 0; $k < 5; $k++) {
+    for ($k = 0; $k < 6; $k++) {
         $params[] = $employee_filter;
     }
-    $types .= 'sssss';
+    $types .= 'ssssss';
 }
 
 $where_sql = implode(' AND ', $where_conditions);
@@ -1158,6 +1230,31 @@ renderUqAssignAssets();
                     </thead>
                     <tbody>
                         <?php if (!empty($pag_rows)): ?>
+                            <?php
+                                $pag_pause_map = loadStagePauseMap($mysqli, 'pag');
+                                $pag_member_status_map = pagLoadMemberStatusesMap($mysqli);
+                                $buildPagImgItems = function($rowId, $rawMembers, $fallbackStatus) use ($image_filter_tms, $pag_member_status_map, $pag_pause_map) {
+                                    $list = pagParseMemberList($rawMembers);
+                                    $items = [];
+                                    foreach ($list as $mu) {
+                                        $mn = uqResolveDisplayName($mu, $image_filter_tms);
+                                        $mst = pagGetMemberStageStatus($pag_member_status_map, $rowId, 'word', $mu, $fallbackStatus);
+                                        $pKey = 'word:' . strtolower($mu);
+                                        $isPaused = !empty($pag_pause_map[(int)$rowId][$pKey]) || (!empty($pag_pause_map[(int)$rowId]['word']) && count($list) === 1);
+                                        $muEsc = htmlspecialchars($mu, ENT_QUOTES, 'UTF-8');
+                                        $items[] = [
+                                            'username'      => $mu,
+                                            'name'          => $mn,
+                                            'status'        => $mst,
+                                            'is_paused'     => $isPaused,
+                                            'ip_onchange'   => "uqPagToggleStatus(this, " . (int)$rowId . ", 'word', 'W-In process', '$muEsc')",
+                                            'done_onchange' => "uqPagToggleStatus(this, " . (int)$rowId . ", 'word', 'W-Complete', '$muEsc')",
+                                            'pause_onclick' => "uqPagTogglePause(this, " . (int)$rowId . ", 'word', '$muEsc')",
+                                        ];
+                                    }
+                                    return $items;
+                                };
+                            ?>
                             <?php foreach ($pag_rows as $row): 
                                 $has_pag = !empty($row['assigned_to_pag']);
                                 $has_word = !empty($row['assigned_to_img']);
@@ -1206,28 +1303,46 @@ renderUqAssignAssets();
                                     <td class="col-article" style="width: 135px; min-width: 135px; max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= h($row['articles'] ?? '') ?>"><?= h($row['articles'] ?? 'N/A') ?></td>
                                     
                                     <!-- Images (Inline Editable) & Image Assign -->
-                                    <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['images'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'images', this.value)"></td>
+                                    <td class="text-center">
+                                        <div class="d-flex flex-column align-items-center gap-1">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['images'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'images', this.value)">
+                                            <input type="text" class="form-control form-control-sm p-1 text-center" style="min-width: 110px; font-size: 11px;" placeholder="Enter Path" value="<?= h($row['img_path'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'img_path', this.value)">
+                                        </div>
+                                    </td>
                                     <?php
                                         $assigned_img_col = trim($row['assigned_to_img'] ?? '');
                                         $img_col_done = in_array($word_stat, ['W-Complete', 'ID_Complete', 'Completed']);
                                         $img_col_inprogress = (!$img_col_done && in_array($word_stat, ['W-In process', 'In Progress']));
                                         $img_col_curr_status = $img_col_done ? 'Completed' : ($img_col_inprogress ? 'In Progress' : 'Need to Assign');
-                                        $img_col_state_cls = getUqAssignCellStateClass($assigned_img_col, $img_col_curr_status);
+                                        $img_items = $buildPagImgItems($row['id'], $assigned_img_col, $img_col_curr_status);
+                                        $img_single_st = (count($img_items) === 1) ? $img_items[0]['status'] : $img_col_curr_status;
+                                        $img_single_paused = (count($img_items) === 1) ? $img_items[0]['is_paused'] : false;
+                                        $img_single_u = (count($img_items) === 1) ? htmlspecialchars($img_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
+                                        $img_col_state_cls = getUqAssignCellStateClass($assigned_img_col, $img_single_st);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $img_col_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_img_col, $img_col_curr_status) ?>" data-stage="word" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $img_col_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_img_col, $img_single_st) ?>" data-stage="word" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
                                         <?= renderUqAssignCellInner([
                                             'assigned_user'    => $assigned_img_col,
-                                            'status'           => $img_col_curr_status,
+                                            'status'           => $img_single_st,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
                                             'tms'              => $image_filter_tms,
                                             'select_class'     => 'assign-select img-select-' . $row['id'],
                                             'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'word', this)",
-                                            'ip_onchange'      => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-In process')",
-                                            'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-Complete')",
+                                            'ip_onchange'      => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-In process', '" . $img_single_u . "')",
+                                            'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-Complete', '" . $img_single_u . "')",
                                             'placeholder'      => 'Select Image TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
+                                            'show_all_members' => true,
+                                            'multi_select'     => true,
+                                            'row_id'           => (int)$row['id'],
+                                            'stage'            => 'word',
+                                            'multi_assign_fn'  => 'assignPagMultiImg',
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => $img_single_paused,
+                                            'pause_onclick'    => "uqPagTogglePause(this, " . $row['id'] . ", 'word', '" . $img_single_u . "')",
+                                            'member_items'     => $img_items,
                                         ]) ?>
                                     </td>
                                     <!-- Tables -->
@@ -1512,9 +1627,53 @@ renderUqAssignAssets();
             });
         }
 
-        function uqPagToggleStatus(chk, pagId, type, targetStatus) {
+        function uqPagTogglePause(btn, pagId, stage, memberUsername = '') {
+            if (!btn) return;
+            btn.disabled = true;
+            fetch('uq_pag_process.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `ajax=toggle_pause&pag_id=${pagId}&stage=${encodeURIComponent(stage)}&member=${encodeURIComponent(memberUsername || '')}`
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.success) {
+                    const isPaused = (parseInt(data.is_paused, 10) === 1);
+                    btn.setAttribute('data-paused', isPaused ? '1' : '0');
+                    btn.classList.toggle('is-paused', isPaused);
+                    btn.title = isPaused ? 'Paused - Click to Resume' : 'Pause Timer';
+                    btn.innerHTML = `<i class="fas ${isPaused ? 'fa-play' : 'fa-pause'}"></i>`;
+                    const scope = btn.closest('.uq-multi-member-row') || btn.closest('td.uq-assign-cell');
+                    const doneChk = scope ? scope.querySelector('.uq-chk-done') : null;
+                    if (doneChk) {
+                        doneChk.disabled = isPaused;
+                        doneChk.style.cursor = isPaused ? 'not-allowed' : 'pointer';
+                        doneChk.style.opacity = isPaused ? '0.55' : '1';
+                        const lbl = doneChk.closest('label');
+                        if (lbl) lbl.title = isPaused ? 'Paused - Resume first before marking Completed' : 'Completed (records End Time)';
+                    }
+                    showNotification('info', isPaused ? 'Timer paused.' : 'Timer resumed.');
+                } else {
+                    showNotification('danger', data.message || 'Could not update pause state');
+                }
+            })
+            .catch(() => { btn.disabled = false; });
+        }
+
+        function uqPagToggleStatus(chk, pagId, type, targetStatus, memberUsername = '') {
+            const multiRow = chk.closest('.uq-multi-member-row');
             const cell = chk.closest('td.uq-assign-cell');
-            const prevState = uqGetCellPrevState(cell);
+            const scope = multiRow || cell;
+            const prevState = multiRow
+                ? (multiRow.classList.contains('uq-row-completed') ? 'Completed' : (multiRow.classList.contains('uq-row-inprogress') ? 'In Progress' : 'Assigned'))
+                : uqGetCellPrevState(cell);
+            const pauseBtn = scope ? scope.querySelector('.uq-btn-pause') : null;
+            if ((targetStatus === 'Completed' || targetStatus === 'W-Complete' || targetStatus === 'FQA completed') && chk.checked && pauseBtn && pauseBtn.getAttribute('data-paused') === '1') {
+                chk.checked = false;
+                showNotification('warning', 'Task is paused. Please resume it first before marking as Completed.');
+                return;
+            }
             let newStatus = targetStatus;
             let uiState = 'Assigned';
 
@@ -1551,16 +1710,29 @@ renderUqAssignAssets();
                 }
             }
 
-            uqSyncCheckboxesFromState(cell, uiState);
-            const ipChk = cell ? cell.querySelector('.uq-chk-ip') : null;
-            const doneChk = cell ? cell.querySelector('.uq-chk-done') : null;
+            const applyScopeState = (st) => {
+                if (multiRow) {
+                    const ipC = multiRow.querySelector('.uq-chk-ip');
+                    const dnC = multiRow.querySelector('.uq-chk-done');
+                    if (ipC) ipC.checked = (st === 'In Progress' || st === 'Completed');
+                    if (dnC) dnC.checked = (st === 'Completed');
+                    multiRow.classList.remove('uq-row-assigned', 'uq-row-inprogress', 'uq-row-completed');
+                    multiRow.classList.add(st === 'Completed' ? 'uq-row-completed' : (st === 'In Progress' ? 'uq-row-inprogress' : 'uq-row-assigned'));
+                } else {
+                    uqSyncCheckboxesFromState(cell, st);
+                }
+            };
+
+            applyScopeState(uiState);
+            const ipChk = scope ? scope.querySelector('.uq-chk-ip') : null;
+            const doneChk = scope ? scope.querySelector('.uq-chk-done') : null;
             if (ipChk) ipChk.disabled = true;
             if (doneChk) doneChk.disabled = true;
 
             fetch('uq_pag_process.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'ajax=update_status&pag_id=' + pagId + '&type=' + encodeURIComponent(type) + '&status=' + encodeURIComponent(newStatus)
+                body: 'ajax=update_status&pag_id=' + pagId + '&type=' + encodeURIComponent(type) + '&status=' + encodeURIComponent(newStatus) + '&member=' + encodeURIComponent(memberUsername || '')
             })
             .then(response => response.json())
             .then(data => {
@@ -1568,7 +1740,26 @@ renderUqAssignAssets();
                 if (doneChk) doneChk.disabled = false;
                 if (data.success) {
                     showNotification('success', 'Status updated successfully!');
-                    if (uiState === 'Completed' && cell) {
+                    if (pauseBtn) {
+                        pauseBtn.disabled = (uiState !== 'In Progress');
+                        if (uiState !== 'In Progress') {
+                            pauseBtn.setAttribute('data-paused', '0');
+                            pauseBtn.classList.remove('is-paused');
+                            pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                            pauseBtn.title = 'Start In Progress first to Pause';
+                        } else {
+                            pauseBtn.title = 'Pause Timer';
+                        }
+                    }
+                    if (multiRow && cell) {
+                        const aggSt = data.status || '';
+                        const aggUi = (aggSt === 'W-Complete' || aggSt === 'Completed') ? 'Completed' : ((aggSt === 'W-In process' || aggSt === 'In Progress') ? 'In Progress' : 'Assigned');
+                        uqSetCellState(cell, aggUi);
+                    } else if (uiState === 'Completed' && cell) {
+                        if (type === 'word') {
+                            location.reload();
+                            return;
+                        }
                         const nameEl = cell.querySelector('.uq-tm-name');
                         const displayName = nameEl ? nameEl.textContent.trim() : '';
                         const sel = cell.querySelector('.uq-assign-dropdown-wrap select');
@@ -1577,13 +1768,13 @@ renderUqAssignAssets();
                         uqSetCompletedCleanView(cell, displayName, memberId, isTlOrSubtl);
                     }
                 } else {
-                    uqSyncCheckboxesFromState(cell, prevState);
+                    applyScopeState(prevState);
                     showNotification('danger', 'Error updating status: ' + (data.message || ''));
                 }
             }).catch(error => {
                 if (ipChk) ipChk.disabled = false;
                 if (doneChk) doneChk.disabled = false;
-                uqSyncCheckboxesFromState(cell, prevState);
+                applyScopeState(prevState);
                 console.error('Error:', error);
             });
         }
@@ -1790,6 +1981,30 @@ renderUqAssignAssets();
             });
         }
         
+        window.assignPagMultiImg = function(pagId, stage, assignedTo, displayNames, cell) {
+            const isUnassign = (assignedTo === '__UNASSIGN__');
+            if (!isUnassign && !assignedTo) return;
+            const sendVal = isUnassign ? '' : assignedTo;
+            const jobId = cell ? (cell.getAttribute('data-job-id') || '0') : '0';
+            showLoading();
+            fetch('uq_pag_process.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'ajax=quick_assign&pag_id=' + encodeURIComponent(pagId) + '&job_id=' + encodeURIComponent(jobId) + '&type=word&assigned_to=' + encodeURIComponent(sendVal)
+            })
+            .then(r => r.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    showNotification('success', isUnassign ? 'Image member unassigned successfully!' : 'Image members assigned successfully!');
+                    location.reload();
+                } else {
+                    showNotification('danger', data.message || 'Assignment failed');
+                }
+            })
+            .catch(() => { hideLoading(); });
+        };
+
         // Quick assign function
         function quickAssign(pagId, jobId, type, selectElement) {
             const selectedValue = (selectElement.value || '').trim();

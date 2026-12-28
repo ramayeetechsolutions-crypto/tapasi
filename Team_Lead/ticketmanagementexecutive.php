@@ -14,8 +14,13 @@ $current_user = $_SESSION['username'] ?? '';
 $employee_username = $current_user;
 $current_user_name = '';
 
-// Prepare SQL query to fetch employee_name
-$sql = "SELECT `employee_name` FROM `employee_master` WHERE `employee_username` = ?";
+// Prepare SQL query to fetch employee_name, team_id, team_name
+$current_team_id = 0;
+$current_team_name = '';
+$sql = "SELECT em.`employee_name`, em.`team_id`, COALESCE(tm.`team_name`, '') AS team_name
+        FROM `employee_master` em
+        LEFT JOIN `team_master` tm ON em.team_id = tm.team_id
+        WHERE em.`employee_username` = ?";
 $stmt = $mysqli->prepare($sql);
 $stmt->bind_param("s", $employee_username);
 $stmt->execute();
@@ -24,6 +29,8 @@ $result = $stmt->get_result();
 if ($result->num_rows > 0) {
     $row = $result->fetch_assoc();
     $current_user_name = $row['employee_name'];
+    $current_team_id = (int)($row['team_id'] ?? 0);
+    $current_team_name = trim((string)($row['team_name'] ?? ''));
 } 
 
 // Get current user's reporting manager name
@@ -44,9 +51,9 @@ $manager_stmt->close();
 $tlTeamMembers = [];
 $is_tl_user = in_array($_SESSION['role_name'] ?? '', ['TL', 'Sub TL', 'Team Leader']);
 if ($current_user_name !== '') {
-    $tm_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE reporting_manager = ? AND status = 'Active' ORDER BY employee_name ASC");
+    $tm_stmt = $mysqli->prepare("SELECT employee_name FROM employee_master WHERE (TRIM(reporting_manager) = TRIM(?) OR TRIM(reporting_manager) = TRIM(?) OR (? > 0 AND team_id = ?)) AND status = 'Active' ORDER BY employee_name ASC");
     if ($tm_stmt) {
-        $tm_stmt->bind_param("s", $current_user_name);
+        $tm_stmt->bind_param("ssii", $current_user_name, $employee_username, $current_team_id, $current_team_id);
         $tm_stmt->execute();
         $tm_res = $tm_stmt->get_result();
         while ($tm_row = $tm_res->fetch_assoc()) {
@@ -216,17 +223,32 @@ if ($sortOrder !== 'ASC' && $sortOrder !== 'DESC') {
 
 // Build query to get:
 // 1. Tickets created by current user
-// 2. Tickets created by employees where current user is their reporting manager
-$sql = "SELECT c.*, (SELECT em.employee_username FROM employee_master em WHERE em.employee_name = c.created_by LIMIT 1) AS employee_id FROM tbl_complaints c 
-        WHERE (c.created_by = ? 
-        OR c.created_by IN (
-            SELECT employee_name 
-            FROM employee_master 
-            WHERE reporting_manager = ?
-        ))";
+// 2. Tickets created by employees where current user is their reporting manager or same team (and Image department for Image TL)
+$is_image_tl = (stripos($current_team_name, 'image') !== false);
+$dept_cond = $is_image_tl ? " OR LOWER(TRIM(COALESCE(c.department, ''))) = 'image'" : "";
+$team_where_sql = "(
+    LOWER(TRIM(c.created_by)) COLLATE utf8mb4_general_ci = LOWER(TRIM(?)) COLLATE utf8mb4_general_ci
+    OR LOWER(TRIM(c.created_by)) COLLATE utf8mb4_general_ci = LOWER(TRIM(?)) COLLATE utf8mb4_general_ci
+    OR EXISTS (
+        SELECT 1 FROM employee_master em
+        WHERE (
+            LOWER(TRIM(em.reporting_manager)) COLLATE utf8mb4_general_ci = LOWER(TRIM(?)) COLLATE utf8mb4_general_ci
+            OR LOWER(TRIM(em.reporting_manager)) COLLATE utf8mb4_general_ci = LOWER(TRIM(?)) COLLATE utf8mb4_general_ci
+            OR (? > 0 AND em.team_id = ?)
+        )
+        AND (
+            LOWER(TRIM(c.created_by)) COLLATE utf8mb4_general_ci = LOWER(TRIM(em.employee_name)) COLLATE utf8mb4_general_ci
+            OR LOWER(TRIM(c.created_by)) COLLATE utf8mb4_general_ci = LOWER(TRIM(em.employee_username)) COLLATE utf8mb4_general_ci
+        )
+    )
+    $dept_cond
+)";
 
-$params = [$current_user_name, $current_user_name];
-$types = 'ss';
+$sql = "SELECT c.*, (SELECT em.employee_username FROM employee_master em WHERE em.employee_name COLLATE utf8mb4_general_ci = c.created_by COLLATE utf8mb4_general_ci OR em.employee_username COLLATE utf8mb4_general_ci = c.created_by COLLATE utf8mb4_general_ci LIMIT 1) AS employee_id FROM tbl_complaints c 
+        WHERE $team_where_sql";
+
+$params = [$current_user_name, $employee_username, $current_user_name, $employee_username, $current_team_id, $current_team_id];
+$types = 'ssssii';
 
 if ($q !== '') {
     $sql .= " AND (c.created_by LIKE ? OR c.issues LIKE ? OR c.cabin LIKE ? OR c.system_no LIKE ?)";
@@ -260,43 +282,25 @@ $stmt->execute();
 $tickets = $stmt->get_result();
 
 // Get statistics - for current user AND their team members
-$total_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c 
-              WHERE c.created_by = ? 
-              OR c.created_by IN (
-                  SELECT employee_name 
-                  FROM employee_master 
-                  WHERE reporting_manager = ?
-              )";
+$total_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c WHERE $team_where_sql";
 $stmt = $mysqli->prepare($total_sql);
-$stmt->bind_param("ss", $current_user_name, $current_user_name);
+$stmt->bind_param("ssssii", $current_user_name, $employee_username, $current_user_name, $employee_username, $current_team_id, $current_team_id);
 $stmt->execute();
 $total_result = $stmt->get_result();
 $totalTickets = $total_result->fetch_assoc()['cnt'];
 $stmt->close();
 
-$pending_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c 
-                WHERE (c.created_by = ? 
-                OR c.created_by IN (
-                    SELECT employee_name 
-                    FROM employee_master 
-                    WHERE reporting_manager = ?
-                )) AND (c.status IS NULL OR c.status != 'Closed')";
+$pending_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c WHERE $team_where_sql AND (c.status IS NULL OR c.status != 'Closed')";
 $stmt = $mysqli->prepare($pending_sql);
-$stmt->bind_param("ss", $current_user_name, $current_user_name);
+$stmt->bind_param("ssssii", $current_user_name, $employee_username, $current_user_name, $employee_username, $current_team_id, $current_team_id);
 $stmt->execute();
 $pending_result = $stmt->get_result();
 $pendingTickets = $pending_result->fetch_assoc()['cnt'];
 $stmt->close();
 
-$closed_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c 
-               WHERE (c.created_by = ? 
-               OR c.created_by IN (
-                   SELECT employee_name 
-                   FROM employee_master 
-                   WHERE reporting_manager = ?
-               )) AND c.status = 'Closed'";
+$closed_sql = "SELECT COUNT(*) as cnt FROM tbl_complaints c WHERE $team_where_sql AND c.status = 'Closed'";
 $stmt = $mysqli->prepare($closed_sql);
-$stmt->bind_param("ss", $current_user_name, $current_user_name);
+$stmt->bind_param("ssssii", $current_user_name, $employee_username, $current_user_name, $employee_username, $current_team_id, $current_team_id);
 $stmt->execute();
 $closed_result = $stmt->get_result();
 $closedTickets = $closed_result->fetch_assoc()['cnt'];
@@ -795,7 +799,8 @@ if ($current_user_name) {
                             <tr>
                                 <th>Ticket ID</th>
                                 <th>Date</th>
-                                <th>Employee Name</th>
+                                <th>Employee ID</th>
+                                <th>Name</th>
                                 <th>Team</th>
                                 <th>System</th>
                                 <th>Cabin</th>
