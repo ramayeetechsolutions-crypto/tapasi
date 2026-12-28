@@ -939,7 +939,7 @@ if ($row = $result->fetch_assoc()) {
                 <i class="fas fa-boxes"></i>Team System Details
             </a>
         </li>
-        <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> Complaints</a></li>
+        <li><a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>"><i class="fas fa-headset"></i> System Complaints</a></li>
     </ul>
     
 </li>

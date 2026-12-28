@@ -746,7 +746,7 @@ if (empty($currentUserSystemData['team'])) {
                                 <th>TICKET ID</th>
                                 <th>DATE</th>
                                 <th>EMPLOYEE ID</th>
-                                <th>EMPLOYEE NAME</th>
+                                <th>NAME</th>
                                 <th>TEAM</th>
                                 <th>SYSTEM</th>
                                 <th>CABIN</th>

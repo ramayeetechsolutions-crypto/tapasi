@@ -895,7 +895,7 @@ $username    = htmlspecialchars($_SESSION['username'] ?? 'User');
                             </li>
                             <li>
                                 <a href="ticketmanagementexecutive.php" class="<?= $currentPage === 'ticketmanagementexecutive.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-ticket-alt"></i> Complaints
+                                    <i class="fas fa-ticket-alt"></i> System Complaints
                                 </a>
                             </li>
                         </ul>

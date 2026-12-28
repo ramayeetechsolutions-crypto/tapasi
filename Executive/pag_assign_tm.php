@@ -49,6 +49,7 @@ function formatDate($date, $format = 'd-m-Y') {
 // --- AUTO FIX DB SCHEMA (Run once per session on GET, single SHOW COLUMNS query) ---
 if (empty($_SESSION['pag_schema_checked_v1']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $check_columns = [
+        'img_path' => "VARCHAR(500) NULL DEFAULT NULL",
         'pag_start_time' => "TIME NULL DEFAULT NULL",
         'pag_end_time' => "TIME NULL DEFAULT NULL",
         'img_start_time' => "TIME NULL DEFAULT NULL",
@@ -162,6 +163,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'toggle_pause') {
     $stage = trim((string)($_POST['stage'] ?? ''));
     echo json_encode(handleStagePauseAjax($mysqli, 'pag', $pag_id, $stage, ['table', 'table_fqa', 'word', 'template', 'pag', 'ts_fqa']));
     exit;
+}
+
+if (empty($_SESSION['pag_img_path_checked']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $chk_img_path = $mysqli->query("SHOW COLUMNS FROM pag LIKE 'img_path'");
+    if ($chk_img_path && $chk_img_path->num_rows == 0) {
+        $mysqli->query("ALTER TABLE pag ADD COLUMN `img_path` VARCHAR(500) NULL DEFAULT NULL");
+    }
+    $_SESSION['pag_img_path_checked'] = true;
 }
 
 // --- START: Status Update AJAX ---
@@ -284,7 +293,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
     $field = $_POST['field'];
     $val = trim($_POST['value']);
     
-    $allowed_fields = ['eq', 'images', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'template_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
+    $allowed_fields = ['eq', 'images', 'img_path', 'tables_count', 'pages', 'pag_start_time', 'pag_end_time', 'img_start_time', 'img_end_time', 'table_status', 'table_start_time', 'table_end_time', 'assigned_to_table', 'remarks', 'note', 'path', 'priority', 'wp_count', 'template_count', 'ts_fqa_status', 'assigned_to_ts_fqa', 'ts_fqa_start_time', 'ts_fqa_end_time', 'ts_fqa_count', 'table_fqa_count', 'table_fqa_status', 'assigned_to_table_fqa', 'table_fqa_start_time', 'table_fqa_end_time'];
     if (in_array($field, $allowed_fields)) {
         if (($field === 'assigned_to_table' || $field === 'assigned_to_ts_fqa' || $field === 'assigned_to_table_fqa') && !$is_tl_or_subtl && $val !== '') {
             $chk_stmt = $mysqli->prepare("SELECT $field FROM pag WHERE id = ?");
@@ -1304,10 +1313,10 @@ renderUqAssignAssets();
                                     <!-- EQN, Pages, Images (Inline Editable) -->
                                     <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['eq'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'eq', this.value)"></td>
                                     <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['pages'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pages', this.value)"></td>
-                                    <td>
+                                    <td class="text-center">
                                         <div class="d-flex flex-column align-items-center gap-1">
                                             <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['images'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'images', this.value)">
-                                            <input type="text" class="form-control form-control-sm p-1" style="min-width: 110px; font-size: 11px;" placeholder="Enter Path" value="<?= h($row['path'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value)">
+                                            <input type="text" class="form-control form-control-sm p-1 text-center" style="min-width: 110px; font-size: 11px;" placeholder="Enter Path" value="<?= h($row['img_path'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'img_path', this.value)">
                                         </div>
                                     </td>
                                     <!-- Tables -->

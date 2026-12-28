@@ -572,7 +572,7 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                             
                             <!-- IMG Members -->
                             <td>
-                                <?= getStatusBadge($row['img_member_status'] ?? 'Need to Assign', $img_mem, $emp_map, $ap_comp_dt) ?>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'img_member', $img_mem, $row['img_member_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <!-- IMG Member 2 (AP) -->

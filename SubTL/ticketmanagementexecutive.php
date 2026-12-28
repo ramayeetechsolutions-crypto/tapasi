@@ -795,7 +795,8 @@ if ($current_user_name) {
                             <tr>
                                 <th>Ticket ID</th>
                                 <th>Date</th>
-                                <th>Employee Name</th>
+                                <th>Employee ID</th>
+                                <th>Name</th>
                                 <th>Team</th>
                                 <th>System</th>
                                 <th>Cabin</th>

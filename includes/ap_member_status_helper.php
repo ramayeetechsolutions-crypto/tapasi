@@ -144,6 +144,7 @@ if (!function_exists('apSetMemberStatus')) {
 
         // Ensure all currently assigned sibling members exist in ap_member_statuses as 'Need to Assign'
         $stageCols = [
+            'img_member'    => 'img_member',
             'img_member_2'  => 'img_member_2',
             'supplements'   => 'supplements_member',
             'supplements_2' => 'supplements_member_2',
@@ -191,6 +192,7 @@ if (!function_exists('apRecalcAggregateStageStatus')) {
     function apRecalcAggregateStageStatus($mysqli, $apId, $stage) {
         $apId = (int)$apId;
         $stageCols = [
+            'img_member'    => ['member' => 'img_member',           'status' => 'img_member_status',    'start' => 'img_member_start_time',    'end' => 'img_member_end_time'],
             'img_member_2'  => ['member' => 'img_member_2',         'status' => 'img_member_status_2',  'start' => 'img_member_start_time_2',  'end' => 'img_member_end_time_2'],
             'supplements'   => ['member' => 'supplements_member',   'status' => 'supplements_status',   'start' => 'supplements_start_time',   'end' => 'supplements_end_time'],
             'supplements_2' => ['member' => 'supplements_member_2', 'status' => 'supplements_status_2', 'start' => 'supplements_start_time_2', 'end' => 'supplements_end_time_2'],
