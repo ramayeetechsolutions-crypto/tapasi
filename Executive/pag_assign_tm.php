@@ -1304,7 +1304,12 @@ renderUqAssignAssets();
                                     <!-- EQN, Pages, Images (Inline Editable) -->
                                     <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['eq'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'eq', this.value)"></td>
                                     <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['pages'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pages', this.value)"></td>
-                                    <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['images'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'images', this.value)"></td>
+                                    <td>
+                                        <div class="d-flex flex-column align-items-center gap-1">
+                                            <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['images'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'images', this.value)">
+                                            <input type="text" class="form-control form-control-sm p-1" style="min-width: 110px; font-size: 11px;" placeholder="Enter Path" value="<?= h($row['path'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'path', this.value)">
+                                        </div>
+                                    </td>
                                     <!-- Tables -->
                                     <?php
                                         $assigned_table = trim($row['assigned_to_table'] ?? '');

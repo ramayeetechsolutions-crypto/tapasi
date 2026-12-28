@@ -1062,14 +1062,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                 }
                         ?>
                         <?php
-                            $le_final_comp_dt = '';
-                            if (!empty($row['le_comp_date']) && $row['le_comp_date'] !== '0000-00-00') {
-                                $le_final_comp_dt = $row['le_comp_date'];
-                            } elseif (!empty($row['leqc_comp_date']) && $row['leqc_comp_date'] !== '0000-00-00') {
-                                $le_final_comp_dt = $row['leqc_comp_date'];
-                            } elseif (in_array($row['final_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) {
-                                $le_final_comp_dt = (!empty($row['le_date']) && $row['le_date'] !== '0000-00-00') ? $row['le_date'] : ($row['last_updated'] ?? '');
-                            }
+                            $le_final_comp_dt = (!empty($row['le_comp_date']) && $row['le_comp_date'] !== '0000-00-00') ? $row['le_comp_date'] : '';
                         ?>
                         <tr>
                             <td style="font-weight: 400 !important;"><?= $le_final_comp_dt !== '' ? formatDateOnly($le_final_comp_dt, 'd M') : '—' ?></td>
@@ -1099,12 +1092,8 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <td><span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 2px 6px !important; border-radius: 4px !important; font-size: 0.72rem !important; font-weight: 600 !important;"><?= h($row['process']) ?></span></td>
                             <td><?= formatDateOnly($row['due_date'], 'd M') ?></td>
                             <?php
-                                $le_comp_dt = (!empty($row['le_comp_date']) && $row['le_comp_date'] !== '0000-00-00')
-                                    ? $row['le_comp_date']
-                                    : ((!empty($row['le_date']) && $row['le_date'] !== '0000-00-00') ? $row['le_date'] : ($row['last_updated'] ?? ''));
-                                $leqc_comp_dt = (!empty($row['leqc_comp_date']) && $row['leqc_comp_date'] !== '0000-00-00')
-                                    ? $row['leqc_comp_date']
-                                    : ((!empty($row['le_date']) && $row['le_date'] !== '0000-00-00') ? $row['le_date'] : ($row['last_updated'] ?? ''));
+                                $le_comp_dt = (!empty($row['le_comp_date']) && $row['le_comp_date'] !== '0000-00-00') ? $row['le_comp_date'] : '';
+                                $leqc_comp_dt = (!empty($row['leqc_comp_date']) && $row['leqc_comp_date'] !== '0000-00-00') ? $row['leqc_comp_date'] : '';
                             ?>
                             <td><?= getStatusBadge($ce_stat, $row['assigned_to_content'] ?? '', $emp_map, $row['ce_date'] ?? '') ?></td>
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '0' ?></td>
