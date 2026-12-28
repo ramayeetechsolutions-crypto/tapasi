@@ -44,8 +44,26 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
         $dept_stmt->close();
     }
 
+    $getTableCols = function ($tbl) use ($mysqli) {
+        $cols = [];
+        try {
+            $res = $mysqli->query("SHOW COLUMNS FROM `$tbl`");
+            if ($res) {
+                while ($r = $res->fetch_assoc()) {
+                    $cols[] = $r['Field'];
+                }
+                $res->free();
+            }
+        } catch (\Throwable $e) {
+            // Ignore missing table errors
+        }
+        return $cols;
+    };
+
+    $dq_sql = '';
     if ($uq_daily_mode === 'ts') {
-        $ts_cols = ['assigned_to_pag', 'assigned_to_img', 'assigned_to_template', 'assigned_to_table', 'assigned_to_ts_fqa', 'assigned_to_table_fqa'];
+        $avail = $getTableCols('pag');
+        $ts_cols = array_values(array_intersect(['assigned_to_pag', 'assigned_to_img', 'assigned_to_template', 'assigned_to_table', 'assigned_to_ts_fqa', 'assigned_to_table_fqa'], $avail));
         $unions = [];
         foreach ($ts_cols as $col) {
             $unions[] = "SELECT id, TRIM($col) AS uname, COALESCE(CAST(NULLIF(pages, '') AS UNSIGNED), 0) AS page_cnt
@@ -53,11 +71,14 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                          WHERE $col IS NOT NULL AND TRIM($col) != ''
                            AND (DATE(pag_date) = CURDATE() OR DATE(last_updated) = CURDATE())";
         }
-        $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
-                   FROM (" . implode("\nUNION\n", $unions) . ") t
-                   GROUP BY t.uname";
+        if (!empty($unions)) {
+            $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
+                       FROM (" . implode("\nUNION\n", $unions) . ") t
+                       GROUP BY t.uname";
+        }
     } elseif ($uq_daily_mode === 'qc_crx') {
-        $qc_crx_cols = ['assigned_to_qc', 'pag_crx_assigned_to'];
+        $avail = $getTableCols('qc_crx');
+        $qc_crx_cols = array_values(array_intersect(['assigned_to_qc', 'pag_crx_assigned_to'], $avail));
         $unions = [];
         foreach ($qc_crx_cols as $col) {
             $unions[] = "SELECT q.id, TRIM(q.$col) AS uname, COALESCE(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), '0'), '') AS UNSIGNED), 0) AS page_cnt
@@ -66,11 +87,14 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                          WHERE q.$col IS NOT NULL AND TRIM(q.$col) != ''
                            AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())";
         }
-        $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
-                   FROM (" . implode("\nUNION\n", $unions) . ") t
-                   GROUP BY t.uname";
+        if (!empty($unions)) {
+            $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
+                       FROM (" . implode("\nUNION\n", $unions) . ") t
+                       GROUP BY t.uname";
+        }
     } else {
-        $qc_cols = ['assigned_to_qc', 'assigned_to_qc_fqa', 'pag_crx_assigned_to'];
+        $avail = $getTableCols('qc');
+        $qc_cols = array_values(array_intersect(['assigned_to_qc', 'assigned_to_qc_fqa', 'pag_crx_assigned_to'], $avail));
         $unions = [];
         foreach ($qc_cols as $col) {
             $unions[] = "SELECT q.id, TRIM(q.$col) AS uname, COALESCE(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), q.pages), '') AS UNSIGNED), 0) AS page_cnt
@@ -79,12 +103,21 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                          WHERE q.$col IS NOT NULL AND TRIM(q.$col) != ''
                            AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())";
         }
-        $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
-                   FROM (" . implode("\nUNION\n", $unions) . ") t
-                   GROUP BY t.uname";
+        if (!empty($unions)) {
+            $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
+                       FROM (" . implode("\nUNION\n", $unions) . ") t
+                       GROUP BY t.uname";
+        }
     }
 
-    $dq_res = @$mysqli->query($dq_sql);
+    $dq_res = false;
+    if ($dq_sql !== '') {
+        try {
+            $dq_res = $mysqli->query($dq_sql);
+        } catch (\Throwable $e) {
+            $dq_res = false;
+        }
+    }
     if ($dq_res) {
         while ($dq_r = $dq_res->fetch_assoc()) {
             $un = trim((string)($dq_r['uname'] ?? ''));
