@@ -310,6 +310,12 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
                         $u_mb->close();
                     }
                 }
+                $u_disp = $mysqli->prepare("UPDATE jobs j JOIN job_master jm ON j.process_id = jm.job_id JOIN le ON le.job_id = j.job_id SET j.dispatch_date = CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date ELSE CURDATE() END WHERE le.id = ? AND UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'LE', 'CE+LE')");
+                if ($u_disp) {
+                    $u_disp->bind_param("i", $le_id);
+                    $u_disp->execute();
+                    $u_disp->close();
+                }
                 $le_carry = $mysqli->prepare("SELECT le.job_id, le.priority, le.remarks AS le_remarks, ce.remarks AS ce_remarks, ce.priority AS ce_priority FROM le LEFT JOIN ce ON ce.job_id = le.job_id WHERE le.id = ?");
                 if ($le_carry) {
                     $le_carry->bind_param("i", $le_id);

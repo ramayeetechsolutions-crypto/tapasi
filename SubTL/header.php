@@ -540,6 +540,7 @@ if ($result && $row = $result->fetch_assoc()) {
     </style>
 </head>
 <body>
+    <?php if (empty($_GET['embed'])): ?>
     <header>
         <div class="header-container">
             <div class="menu-toggle" id="menuToggle">
@@ -564,8 +565,8 @@ if ($result && $row = $result->fetch_assoc()) {
                     $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                     $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                     $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                    $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php'];
-                    $jobsPages = ['client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
+                    $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php'];
+                    $jobsPages = ['client_overview.php', 'client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                     ?>
                     <li>
                         <a href="<?= $dash_url ?>" class="<?php echo in_array($currentPage, ['dashboard_exec.php', 'dashboard_tl.php', 'wk_ce.php', 'wk_ts.php', 'wk_ap.php']) ? 'active' : ''; ?>">
@@ -668,6 +669,11 @@ if ($result && $row = $result->fetch_assoc()) {
                                     <i class="fas fa-industry"></i> Production
                                 </a>
                             </li>
+                            <li>
+                                <a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-handshake"></i> Meeting
+                                </a>
+                            </li>
                             <?php endif; ?>
                         </ul>
                     </li>  
@@ -753,6 +759,11 @@ if ($result && $row = $result->fetch_assoc()) {
                                 </a>
                             </li>
                             <li>
+                                <a href="client_overview.php" class="<?= $currentPage === 'client_overview.php' ? 'active' : '' ?>">
+                                    <i class="fas fa-users"></i> Client Overview
+                                </a>
+                            </li>
+                            <!-- <li>
                                 <a href="client_data.php" class="<?= $currentPage === 'client_data.php' ? 'active' : '' ?>">
                                     <i class="fas fa-users"></i> Client Data
                                 </a>
@@ -771,7 +782,7 @@ if ($result && $row = $result->fetch_assoc()) {
                                 <a href="client_priority.php" class="<?= $currentPage === 'client_priority.php' ? 'active' : '' ?>">
                                     <i class="fas fa-exclamation-circle"></i> Client Priority
                                 </a>
-                            </li>
+                            </li> -->
                             <li>
                                 <a href="tm_queries.php" class="<?= $currentPage === 'tm_queries.php' ? 'active' : '' ?>">
                                     <i class="fas fa-question-circle"></i> Queries
@@ -810,6 +821,7 @@ if ($result && $row = $result->fetch_assoc()) {
             </div>
         </div>
     </header>
+    <?php endif; ?>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>

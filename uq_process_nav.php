@@ -100,11 +100,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-file-alt"></i> CE Report
             </a>
         </li>
-        <li>
+        <!-- <li>
             <a href="<?= $subtl_prefix ?>ce_meeting.php" class="<?= $currentPage === 'ce_meeting.php' ? 'active' : '' ?>">
                 <i class="fas fa-handshake"></i> CE Meeting
             </a>
-        </li>
+        </li> -->
         <li>
             <a href="<?= $subtl_prefix ?>process_notifications.php?process=CE" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'CE') ? 'active' : '' ?>">
                 <i class="fas fa-bell"></i> CE Notification<?= renderPnBadge($pn_unread['CE']) ?>
@@ -132,11 +132,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-file-alt"></i> LE Report
             </a>
         </li>
-        <li>
+        <!-- <li>
             <a href="<?= $subtl_prefix ?>le_meeting.php" class="<?= $currentPage === 'le_meeting.php' ? 'active' : '' ?>">
                 <i class="fas fa-handshake"></i> LE Meeting
             </a>
-        </li>
+        </li> -->
         <li>
             <a href="<?= $subtl_prefix ?>process_notifications.php?process=LE" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'LE') ? 'active' : '' ?>">
                 <i class="fas fa-bell"></i> LE Notification<?= renderPnBadge($pn_unread['LE']) ?>
@@ -169,11 +169,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-file-alt"></i> TS Report
             </a>
         </li>
-        <li>
+        <!-- <li>
             <a href="<?= $subtl_prefix ?>ts_meeting.php" class="<?= $currentPage === 'ts_meeting.php' ? 'active' : '' ?>">
                 <i class="fas fa-handshake"></i> TS Meeting
             </a>
-        </li>
+        </li> -->
         <li>
             <a href="<?= $subtl_prefix ?>process_notifications.php?process=TS" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'TS') ? 'active' : '' ?>">
                 <i class="fas fa-bell"></i> TS Notification<?= renderPnBadge($pn_unread['TS']) ?>
@@ -201,11 +201,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fas fa-file-alt"></i> QC Report
             </a>
         </li>
-        <li>
+        <!-- <li>
             <a href="<?= $subtl_prefix ?>qc_meeting.php" class="<?= $currentPage === 'qc_meeting.php' ? 'active' : '' ?>">
                 <i class="fas fa-handshake"></i> QC Meeting
             </a>
-        </li>
+        </li> -->
         <li>
             <a href="<?= $subtl_prefix ?>process_notifications.php?process=QC" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'QC') ? 'active' : '' ?>">
                 <i class="fas fa-bell"></i> QC Notification<?= renderPnBadge($pn_unread['QC']) ?>
@@ -238,11 +238,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
                 <i class="fa fa-bar-chart"></i> AP Report
             </a>
         </li>
-        <li>
+        <!-- <li>
             <a href="<?= $subtl_prefix ?>ap_meeting.php" class="<?= $currentPage === 'ap_meeting.php' ? 'active' : '' ?>">
                 <i class="fas fa-handshake"></i> AP Meeting
             </a>
-        </li>
+        </li> -->
         <li>
             <a href="<?= $subtl_prefix ?>process_notifications.php?process=AP" class="<?= ($currentPage === 'process_notifications.php' && $currentProcessParam === 'AP') ? 'active' : '' ?>">
                 <i class="fas fa-bell"></i> AP Notification<?= renderPnBadge($pn_unread['AP']) ?>

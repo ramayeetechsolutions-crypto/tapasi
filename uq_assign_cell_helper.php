@@ -798,7 +798,7 @@ if (!function_exists('renderUqAssignCellInner')) {
                 break;
             }
         }
-        $can_update_status = !$only_assigned_can_complete || $is_cur_in_assigned;
+        $can_update_status = $is_tl_or_subtl || $is_cur_in_assigned;
 
         $is_unassigned  = ($assigned_user === '');
         $is_completed   = ($status === 'Completed');
@@ -903,7 +903,7 @@ if (!function_exists('renderUqAssignCellInner')) {
                     $m_ip_on = (string)($mitem['ip_onchange'] ?? $ip_onchange);
                     $m_done_on = (string)($mitem['done_onchange'] ?? $done_onchange);
                     $m_pause_on = (string)($mitem['pause_onclick'] ?? $pause_onclick);
-                    $m_can_upd = !$only_assigned_can_complete || (strcasecmp($mu, $current_username) === 0);
+                    $m_can_upd = $is_tl_or_subtl || (strcasecmp($mu, $current_username) === 0);
                 ?>
                     <div class="uq-multi-member-row <?= $m_row_cls ?>" data-member="<?= $h($mu) ?>">
                         <?php if ($multi_select && ($is_tl_or_subtl || $allow_self_assign)): ?>

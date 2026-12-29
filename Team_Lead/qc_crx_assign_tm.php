@@ -241,7 +241,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_to_report') {
     $qc_id = (int)$_POST['qc_id'];
     $job_id = isset($_POST['job_id']) ? (int)$_POST['job_id'] : 0;
     // Mark is_moved = 1 without overwriting qc_crx_stage so stage details are preserved in the report
-    $stmt = $mysqli->prepare("UPDATE qc_crx SET is_moved = 1, last_updated = NOW() WHERE id = ?");
+    $stmt = $mysqli->prepare("UPDATE qc_crx SET is_moved = 1, dispatch_date = CASE WHEN YEAR(dispatch_date) > 0 THEN dispatch_date ELSE CURDATE() END, last_updated = NOW() WHERE id = ?");
     $stmt->bind_param("i", $qc_id);
     if ($stmt->execute()) {
         $stmt->close();
@@ -250,14 +250,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_to_report') {
         $jid = $job_id > 0 ? $job_id : (int)($c_row['job_id'] ?? 0);
 
         if ($jid > 0) {
-            $mysqli->query("UPDATE qc_crx SET is_moved = 1, last_updated = NOW() WHERE job_id = $jid");
+            $mysqli->query("UPDATE qc_crx SET is_moved = 1, dispatch_date = CASE WHEN YEAR(dispatch_date) > 0 THEN dispatch_date ELSE CURDATE() END, last_updated = NOW() WHERE job_id = $jid");
             if ($c_row) {
                 // Sync qc_crx details to qc table for Input & Output sheet
                 $q_tm = $c_row['assigned_to_qc'] ?? '';
                 $q_st = !empty($c_row['qc_start_time']) ? $c_row['qc_start_time'] : null;
                 $q_et = !empty($c_row['qc_end_time']) ? $c_row['qc_end_time'] : null;
                 $q_dt = (!empty($c_row['qc_date']) && $c_row['qc_date'] !== '0000-00-00 00:00:00') ? $c_row['qc_date'] : null;
-                $q_disp = (!empty($c_row['dispatch_date']) && $c_row['dispatch_date'] !== '0000-00-00') ? $c_row['dispatch_date'] : null;
+                $q_disp = (!empty($c_row['dispatch_date']) && $c_row['dispatch_date'] !== '0000-00-00') ? $c_row['dispatch_date'] : date('Y-m-d');
                 $q_up = $c_row['upload_by'] ?? '';
                 $q_path = $c_row['path'] ?? '';
                 $q_pri = $c_row['priority'] ?? '';

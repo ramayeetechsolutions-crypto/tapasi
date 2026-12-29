@@ -364,8 +364,19 @@ $qc_crx_join_sql = $has_qc_crx
     ) qcr ON qcr.job_id = j.job_id"
     : "";
 $qc_crx_dispatch_expr = $has_qc_crx
-    ? "COALESCE(CASE WHEN YEAR(qcr.dispatch_date) > 0 THEN qcr.dispatch_date END, CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END)"
-    : "COALESCE(CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END, CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END)";
+    ? "COALESCE(
+        CASE WHEN YEAR(qcr.dispatch_date) > 0 THEN qcr.dispatch_date END,
+        CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END,
+        CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END,
+        CASE WHEN UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'LE', 'CE+LE') AND le.status_button = 'Moved' AND YEAR(le.last_updated) > 0 THEN le.last_updated END,
+        CASE WHEN qcr.id IS NOT NULL THEN (CASE WHEN (qcr.is_moved = 1 OR qcr.qc_crx_stage = 'Moved') AND YEAR(qcr.last_updated) > 0 THEN qcr.last_updated END) WHEN qc.is_moved = 1 AND YEAR(qc.last_updated) > 0 THEN qc.last_updated END
+    )"
+    : "COALESCE(
+        CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END,
+        CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END,
+        CASE WHEN UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'LE', 'CE+LE') AND le.status_button = 'Moved' AND YEAR(le.last_updated) > 0 THEN le.last_updated END,
+        CASE WHEN qc.is_moved = 1 AND YEAR(qc.last_updated) > 0 THEN qc.last_updated END
+    )";
 $qc_crx_date_expr = $has_qc_crx
     ? "COALESCE(CASE WHEN YEAR(qcr.qc_date) > 0 THEN qcr.qc_date END, qc.qc_date)"
     : "qc.qc_date";
