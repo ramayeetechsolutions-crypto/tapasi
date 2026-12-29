@@ -56,6 +56,7 @@ $masterPages = ['client_master.php', 'services_master.php', 'math_category_maste
 $clientPages = ['nda_details.php', 'client_followup.php', 'client_rate_list.php', 'inactive_clients.php'];
 $servicePages = ['client_services.php', 'client_transactions.php'];
 $calcPages = ['math_charges.php', 'sales_calculation.php'];
+$clientDataPages = ['client_data.php'];
 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
 ?>
@@ -571,6 +572,19 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                     </li>
                      <li><a href="sales_calculation.php" class="<?= $currentPage === 'sales_calculation.php' ? 'active' : '' ?>"><i class="fa fa-briefcase"></i> Sales Calculation</a></li>
                        <li><a href="publisher_payment.php" class="<?= $currentPage === 'publisher_payment.php' ? 'active' : '' ?>"><i class="fa fa-database"></i> Sales OT</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Client Data -->
+                    <?php $activeCdTab = $_GET['active_tab'] ?? 'clientStatusPane'; ?>
+                    <li>
+                        <a href="#" onclick="return false;"
+                            class="<?php echo (in_array($currentPage, $clientDataPages)) ? 'active' : ''; ?>">
+                            <i class="fas fa-users"></i> Client Data
+                        </a>
+                        <ul class="nav-dropdown">
+                            <li><a href="client_data.php?active_tab=clientStatusPane" class="<?= ($currentPage === 'client_data.php' && $activeCdTab !== 'tsPagSummaryPane') ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Client Status Summary</a></li>
+                            <li><a href="client_data.php?active_tab=tsPagSummaryPane" class="<?= ($currentPage === 'client_data.php' && $activeCdTab === 'tsPagSummaryPane') ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> UQ Client Pages</a></li>
                         </ul>
                     </li>
                     

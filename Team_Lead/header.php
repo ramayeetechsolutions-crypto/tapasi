@@ -871,7 +871,7 @@ if ($row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'team_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'production_report.php'];
+                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'production_report.php', 'wk_client_report.php', 'wk_team_summary.php', 'wk_production_report.php', 'wk_meeting_report.php', 'wk_error_log.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php'];
                 $jobsPages = ['client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
@@ -949,12 +949,19 @@ if ($row = $result->fetch_assoc()) {
     <ul class="nav-dropdown">
     <?php
     $is_tps001 = (strtoupper(trim((string)($_SESSION['username'] ?? ''))) === 'TPS001');
-    if (empty($is_image_team)):
-        $client_rep_href = $is_tps001 ? 'wk_client_report.php' : 'client_report.php';
-        $client_rep_active = $is_tps001 ? ($currentPage === 'wk_client_report.php') : ($currentPage === 'client_report.php');
+    if ($is_tps001): ?>
+        <li><a href="wk_client_report.php" class="<?= $currentPage === 'wk_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
+        <li><a href="wk_team_summary.php" class="<?= $currentPage === 'wk_team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
+        <li><a href="wk_production_report.php" class="<?= $currentPage === 'wk_production_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Production Report</a></li>
+        <li><a href="wk_meeting_report.php" class="<?= $currentPage === 'wk_meeting_report.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
+        <li><a href="wk_error_log.php" class="<?= $currentPage === 'wk_error_log.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
+        <li><a href="wk_ce_invoice.php" class="<?= $currentPage === 'wk_ce_invoice.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> CE Invoice</a></li>
+        <li><a href="wk_ce_tat_report.php" class="<?= $currentPage === 'wk_ce_tat_report.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> CE TAT Report</a></li>
+    <?php else:
+        if (empty($is_image_team)):
     ?>
     <li>
-        <a href="<?= $client_rep_href ?>" class="<?= $client_rep_active ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
+        <a href="client_report.php" class="<?= $currentPage === 'client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
     <?php endif; ?>
          <li><a href="team_count_report.php" class="<?= $currentPage === 'team_count_report.php' ? 'active' : '' ?>"><i class="fas fa-diagram-project"></i> Team Report</a></li>
              <li class="nav-item">
@@ -995,6 +1002,7 @@ if ($row = $result->fetch_assoc()) {
         <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
         <li><a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>"><i class="fas fa-industry"></i> Production</a></li>
         <?php endif; ?>
+    <?php endif; ?>
     </ul>
 </li>
 <?php if (!empty($is_tps001)):

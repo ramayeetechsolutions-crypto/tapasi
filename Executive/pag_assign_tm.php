@@ -1501,6 +1501,7 @@ renderUqAssignAssets();
                                             'done_onchange'    => 'uqPagToggleStatus(this, ' . $row['id'] . ", 'word', 'W-Complete')",
                                             'placeholder'      => 'Select Word TM',
                                             'completed_clean'  => true,
+                                            'allow_self_assign' => true,
                                             'show_pause_btn'   => true,
                                             'is_paused'        => !empty($pag_pause_map[(int)$row['id']]['word']),
                                             'pause_onclick'    => 'uqPagTogglePause(this, ' . $row['id'] . ", 'word')",
