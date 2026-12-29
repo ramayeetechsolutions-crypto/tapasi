@@ -340,10 +340,15 @@ for ($w = 1; $w <= 53; $w++) {
 $rs_esc = $mysqli->real_escape_string($range_start);
 $re_esc = $mysqli->real_escape_string($range_end);
 
-// 1. Load all active clients from Sales Client Master
+// 1. Load UQ clients matching Job Entry client dropdown
+$chk_ct_cd = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
+if ($chk_ct_cd && $chk_ct_cd->num_rows === 0) {
+    $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
+}
+
 $clients = [];
 $client_name_map = [];
-$c_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status = 'Active' ORDER BY client_name ASC");
+$c_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY client_name ASC");
 if ($c_res) {
     while ($c = $c_res->fetch_assoc()) {
         $cid = (int)$c['client_id'];
@@ -369,13 +374,9 @@ if ($c_res) {
 }
 
 // Load UQ Client Details entries and dropdown clients (UQ, Common & UQ & XML, matching xml_clients.php)
-$chk_ct_cd = $mysqli->query("SHOW COLUMNS FROM `client_master` LIKE 'client_team'");
-if ($chk_ct_cd && $chk_ct_cd->num_rows === 0) {
-    $mysqli->query("ALTER TABLE `client_master` ADD COLUMN `client_team` VARCHAR(20) NOT NULL DEFAULT 'Common' AFTER `team_client_name`");
-}
 
 $uq_detail_clients = [];
-$udc_res = $mysqli->query("SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY team_client_name, client_name");
+$udc_res = $mysqli->query("SELECT client_id, client_name, team_client_name, company_name, production_email FROM client_master WHERE status = 'Active' AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY client_name");
 if ($udc_res) {
     while ($r = $udc_res->fetch_assoc()) {
         $uq_detail_clients[] = $r;
@@ -620,6 +621,37 @@ foreach ($clients as $c) {
         $totals[$k] += $c[$k];
     }
 }
+
+// Sort Client Status Summary: non-zero rows by total files DESC, all-zero rows at bottom
+$status_clients = array_values($clients);
+usort($status_clients, function ($a, $b) {
+    $ta = (int)$a['completed'] + (int)$a['in_ce'] + (int)$a['in_le'] + (int)$a['in_pag'] + (int)$a['in_ap'];
+    $tb = (int)$b['completed'] + (int)$b['in_ce'] + (int)$b['in_le'] + (int)$b['in_pag'] + (int)$b['in_ap'];
+    if (($ta === 0) !== ($tb === 0)) {
+        return ($ta === 0) ? 1 : -1;
+    }
+    if ($ta !== $tb) {
+        return $tb <=> $ta;
+    }
+    return strcasecmp((string)$a['name'], (string)$b['name']);
+});
+
+// Sort UQ Client Pages: non-zero rows by articles/pages DESC, all-zero rows at bottom
+$pag_clients = array_values($clients);
+usort($pag_clients, function ($a, $b) {
+    $za = ((int)$a['ts_articles'] === 0 && (int)$a['ts_pages'] === 0);
+    $zb = ((int)$b['ts_articles'] === 0 && (int)$b['ts_pages'] === 0);
+    if ($za !== $zb) {
+        return $za ? 1 : -1;
+    }
+    if ((int)$a['ts_pages'] !== (int)$b['ts_pages']) {
+        return (int)$b['ts_pages'] <=> (int)$a['ts_pages'];
+    }
+    if ((int)$a['ts_articles'] !== (int)$b['ts_articles']) {
+        return (int)$b['ts_articles'] <=> (int)$a['ts_articles'];
+    }
+    return strcasecmp((string)$a['name'], (string)$b['name']);
+});
 ?>
 <?php require 'header.php'; ?>
 <!DOCTYPE html>
@@ -638,6 +670,7 @@ foreach ($clients as $c) {
             margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;
         }
         .client-table { border-collapse: separate !important; border-spacing: 0 !important; }
+        .client-table thead { position: sticky; top: 0; z-index: 10; }
         .client-table thead th {
             background-color: #5e6b77 !important; color: #ffffff !important;
             border: 1px solid #dee2e6 !important; font-weight: 600; font-size: 12.5px;
@@ -765,7 +798,7 @@ foreach ($clients as $c) {
             <?php endif; ?>
             <div class="card shadow-sm">
                 <div class="card-body p-0">
-                    <div class="table-responsive" style="max-height: 650px;">
+                    <div class="table-responsive" style="overflow: visible;">
                         <table id="clientStatusTable" class="table table-bordered table-hover client-table mb-0">
                             <thead class="table-dark sticky-top">
                                 <tr>
@@ -788,7 +821,7 @@ foreach ($clients as $c) {
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($clients as $c): ?>
+                                <?php foreach ($status_clients as $c): ?>
                                 <tr>
                                     <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($c['name']) ?></td>
                                     <td class="text-center"><?= $c['completed'] ?></td>
@@ -835,15 +868,15 @@ foreach ($clients as $c) {
 
         <!-- Tab 2: UQ Client Pages -->
         <div class="tab-pane fade <?= $active_cd_tab === 'tsPagSummaryPane' ? 'show active' : '' ?>" id="tsPagSummaryPane" role="tabpanel">
-            <div class="card shadow-sm">
+            <div class="card shadow-sm mx-auto" style="max-width: 650px;">
                 <div class="card-body p-0">
-                    <div class="table-responsive" style="max-height: 650px;">
+                    <div class="table-responsive" style="overflow: visible;">
                         <table id="clientPagTable" class="table table-bordered table-hover client-table mb-0" style="table-layout: fixed; width: 100%;">
                             <thead class="table-dark sticky-top">
                                 <tr>
-                                    <th style="width: 380px;">Client</th>
-                                    <th class="text-center" style="width: 240px;">Articles</th>
-                                    <th class="text-center">Pages</th>
+                                    <th style="width: 50%;">Client</th>
+                                    <th class="text-center" style="width: 25%;">Articles</th>
+                                    <th class="text-center" style="width: 25%;">Pages</th>
                                 </tr>
                                 <tr class="row-total text-dark">
                                     <td>Total</td>
@@ -852,7 +885,7 @@ foreach ($clients as $c) {
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($clients as $c): ?>
+                                <?php foreach ($pag_clients as $c): ?>
                                 <tr>
                                     <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($c['name']) ?></td>
                                     <td class="text-center"><?= $c['ts_articles'] ?></td>
@@ -1001,7 +1034,7 @@ foreach ($clients as $c) {
                         </div>
                     </div>
                     <div class="card-body p-0">
-                        <div class="table-responsive" style="max-height: 650px;">
+                        <div class="table-responsive" style="overflow: visible;">
                             <table id="uqClientDetailsTable" class="table table-bordered table-hover client-table mb-0">
                                 <thead class="table-dark sticky-top">
                                     <tr>

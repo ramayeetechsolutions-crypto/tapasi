@@ -250,6 +250,7 @@ natcasesort($client_options);
         }
         .priority-table { border-collapse: separate !important; border-spacing: 0 !important; }
         .priority-table th, .priority-table td { font-size: 12.5px; padding: 6px 10px; vertical-align: middle; border-color: #dee2e6 !important; }
+        .priority-table .col-articles { width: 240px; min-width: 240px; max-width: 240px; white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
         .priority-table thead th { background-color: #5e6b77 !important; color: #fff !important; border-color: #dee2e6 !important; text-transform: uppercase; font-weight: 600; letter-spacing: 0.025em; padding: 8px 10px; box-shadow: none !important; }
         .badge-need-assign { background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-weight: 600; }
         .badge-in-progress { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; font-weight: 600; }
@@ -345,7 +346,7 @@ natcasesort($client_options);
                             <th style="width: 55px;" class="text-center">#</th>
                             <th>Client</th>
                             <th>Issue</th>
-                            <th>Articles</th>
+                            <th class="col-articles">Articles</th>
                             <th class="text-center">Department</th>
                             <th class="text-center">Priority</th>
                             <th class="text-center">Status</th>
@@ -368,7 +369,7 @@ natcasesort($client_options);
                                 <td class="text-center text-muted"><?= $idx + 1 ?></td>
                                 <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($row['client']) ?></td>
                                 <td><?= h($row['issue']) ?></td>
-                                <td><?= h($row['articles']) ?></td>
+                                <td class="col-articles"><?= h($row['articles']) ?></td>
                                 <td class="text-center"><span class="badge bg-secondary"><?= h($row['department']) ?></span></td>
                                 <td class="text-center"><span class="badge <?= $prBadge ?>"><?= h($row['priority']) ?></span></td>
                                 <td class="text-center">

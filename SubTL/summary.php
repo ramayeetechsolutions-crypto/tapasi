@@ -441,10 +441,14 @@ $gt['le_pending']  = $le_run;
 $gt['pag_pending'] = $pag_run;
 $gt['ap_pending']  = $ap_run;
 
-$uq_monthly_achievement = (int)($gt['ce_upld'] + $gt['pag_upld'] + $gt['ap_upld']);
+$uq_monthly_achievement = (int)$gt['pag_pages'];
 $uq_opening_backlog     = (int)($ce_opening + $le_opening + $pag_opening + $ap_opening);
 $uq_total_input         = (int)($gt['ce_rcd'] + $gt['pag_rcd'] + $gt['ap_rcd']);
-$uq_closing_backlog     = (int)($gt['ce_pending'] + $gt['le_pending'] + $gt['pag_pending'] + $gt['ap_pending']);
+$qc_files_in_hand = 0;
+if ($r_qc_ih = $mysqli->query("SELECT COUNT(*) FROM qc WHERE COALESCE(is_moved, 0) = 0 AND LOWER(TRIM(COALESCE(status,''))) NOT IN ('completed', 'done')")) {
+    $qc_files_in_hand = (int)$r_qc_ih->fetch_row()[0];
+}
+$uq_closing_backlog     = $qc_files_in_hand;
 $uq_period_label        = date('M Y', strtotime($range_start));
 
 function initTatWeeks($weeks) {
@@ -614,13 +618,13 @@ for ($w = 1; $w <= 53; $w++) {
         }
         .summary-cards-strip {
             display: grid;
-            grid-template-columns: repeat(10, minmax(0, 1fr));
+            grid-template-columns: repeat(8, minmax(0, 1fr));
             gap: 8px;
             margin-bottom: 12px;
         }
         @media (max-width: 1199.98px) {
             .summary-cards-strip {
-                grid-template-columns: repeat(5, minmax(0, 1fr));
+                grid-template-columns: repeat(4, minmax(0, 1fr));
             }
         }
         @media (max-width: 575.98px) {
@@ -886,23 +890,11 @@ for ($w = 1; $w <= 53; $w++) {
             <div class="sm-label" style="color:#059669;">Monthly Achv</div>
             <div class="sm-sub">Completed</div>
         </div>
-        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#f3e8ff 0%,#e9d5ff 100%); border-left-color:#8b5cf6;">
-            <div class="sm-icon" style="background:#ddd6fe; color:#6d28d9;"><i class="fas fa-hourglass-half"></i></div>
-            <div class="sm-val"><?= number_format($uq_opening_backlog) ?></div>
-            <div class="sm-label" style="color:#6d28d9;">Opening Backlog</div>
-            <div class="sm-sub">Prior Month</div>
-        </div>
-        <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%); border-left-color:#3b82f6;">
-            <div class="sm-icon" style="background:#c7d2fe; color:#1d4ed8;"><i class="fas fa-inbox"></i></div>
-            <div class="sm-val"><?= number_format($uq_total_input) ?></div>
-            <div class="sm-label" style="color:#1d4ed8;">Total Input</div>
-            <div class="sm-sub" title="<?= h($uq_period_label) ?>"><?= h($uq_period_label) ?></div>
-        </div>
         <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%); border-left-color:#f59e0b;">
             <div class="sm-icon" style="background:#fde68a; color:#b45309;"><i class="fas fa-flag"></i></div>
             <div class="sm-val"><?= number_format($uq_closing_backlog) ?></div>
             <div class="sm-label" style="color:#b45309;">Closing Backlog</div>
-            <div class="sm-sub">Current Balance</div>
+            <div class="sm-sub">QC Files in Hand</div>
         </div>
         <div class="summary-mini-kpi" style="background:linear-gradient(135deg,#eef2ff 0%,#e0e7ff 100%); border-left-color:#3b82f6;">
             <div class="sm-icon" style="background:#c7d2fe; color:#1d4ed8;"><i class="fas fa-edit"></i></div>
