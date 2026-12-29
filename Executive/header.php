@@ -31,13 +31,18 @@ session_write_close();
 // --- DATABASE LOGIC FOR DYNAMIC MENU ---
 
 // Step 1: Fetch employee process IDs
-$sql = "SELECT em.process, em.team_id, tm.team_name,
+$sql = "SELECT em.process, em.team_id, tm.team_name, em.reporting_manager,
                CASE WHEN EXISTS (
                    SELECT 1 FROM employee_master rm
                    LEFT JOIN team_master rtm ON rm.team_id = rtm.team_id
                    WHERE TRIM(rm.employee_name) = TRIM(em.reporting_manager)
                      AND LOWER(rtm.team_name) LIKE '%image%'
-               ) THEN 1 ELSE 0 END AS is_rm_image
+               ) THEN 1 ELSE 0 END AS is_rm_image,
+               CASE WHEN EXISTS (
+                   SELECT 1 FROM employee_master rm
+                   WHERE REPLACE(LOWER(TRIM(rm.employee_name)), ' ', '') = REPLACE(LOWER(TRIM(em.reporting_manager)), ' ', '')
+                     AND (rm.team_id = 6 OR UPPER(TRIM(rm.employee_username)) = 'TPS001')
+               ) THEN 1 ELSE 0 END AS is_rm_wk_ce
         FROM employee_master em
         LEFT JOIN team_master tm ON em.team_id = tm.team_id
         WHERE em.employee_id = ?";
@@ -48,10 +53,14 @@ $result = $stmt->get_result();
 
 $show_ce = $show_le = $show_pag = $show_qc = $show_faq = false;
 $user_team_id = 0;
+$is_wk_ce_exec = (strtoupper(trim((string)($_SESSION['username'] ?? ''))) === 'TPS001');
 $is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
 
 if ($row = $result->fetch_assoc()) {
     $user_team_id = (int)($row['team_id'] ?? 0);
+    if ($user_team_id === 6 || !empty($row['is_rm_wk_ce']) || (stripos((string)($row['team_name'] ?? ''), 'wk') !== false && stripos((string)($row['team_name'] ?? ''), 'ce') !== false)) {
+        $is_wk_ce_exec = true;
+    }
     if (stripos((string)($row['team_name'] ?? ''), 'image') !== false || !empty($row['is_rm_image'])) {
         $is_image_team = true;
     }
@@ -555,7 +564,7 @@ if ($result && $row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php'];
                 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php'];
+                $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'wk_client_report.php', 'wk_team_summary.php', 'wk_production_report.php', 'wk_meeting_report.php', 'wk_error_log.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php'];
                 $jobsPages = ['client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 ?>
                 <ul class="nav-menu">
@@ -630,6 +639,15 @@ if ($result && $row = $result->fetch_assoc()) {
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Reports</a>
                         <ul class="nav-dropdown">
+                            <?php if (!empty($is_wk_ce_exec)): ?>
+                            <li><a href="wk_client_report.php" class="<?= $currentPage === 'wk_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
+                            <li><a href="wk_team_summary.php" class="<?= $currentPage === 'wk_team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
+                            <li><a href="wk_production_report.php" class="<?= $currentPage === 'wk_production_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Production Report</a></li>
+                            <li><a href="wk_meeting_report.php" class="<?= $currentPage === 'wk_meeting_report.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
+                            <li><a href="wk_error_log.php" class="<?= $currentPage === 'wk_error_log.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
+                            <li><a href="wk_ce_invoice.php" class="<?= $currentPage === 'wk_ce_invoice.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> CE Invoice</a></li>
+                            <li><a href="wk_ce_tat_report.php" class="<?= $currentPage === 'wk_ce_tat_report.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> CE TAT Report</a></li>
+                            <?php else: ?>
                             <?php if (!empty($is_image_team)): ?>
                             <li>
                                 <a href="error_entry_wk.php" class="<?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>">
@@ -660,8 +678,25 @@ if ($result && $row = $result->fetch_assoc()) {
                                 </a>
                             </li>
                             <?php endif; ?>
+                            <?php endif; ?>
                         </ul>
                     </li>  
+                    <?php if (!empty($is_wk_ce_exec)):
+                        $wkCeJobPages = ['wk_ce_summary.php', 'wk_ce_process.php', 'wk_ce_status.php', 'wk_ce_queries.php', 'wk_ce_upload.php', 'wk_ce_notifications.php'];
+                    ?>
+                    <!-- CE Jobs (WK-CE Executive) -->
+                    <li>
+                        <a href="wk_ce_summary.php" class="<?= in_array($currentPage, $wkCeJobPages, true) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> CE Jobs</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="wk_ce_summary.php" class="<?= $currentPage === 'wk_ce_summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> CE Summary</a></li>
+                            <li><a href="wk_ce_process.php" class="<?= $currentPage === 'wk_ce_process.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> CE Process</a></li>
+                            <li><a href="wk_ce_status.php" class="<?= $currentPage === 'wk_ce_status.php' ? 'active' : '' ?>"><i class="fas fa-palette"></i> CE Job Status</a></li>
+                            <li><a href="wk_ce_queries.php" class="<?= $currentPage === 'wk_ce_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> CE Queries</a></li>
+                            <li><a href="wk_ce_upload.php" class="<?= $currentPage === 'wk_ce_upload.php' ? 'active' : '' ?>"><i class="fas fa-cloud-upload-alt"></i> CE Upload</a></li>
+                            <li><a href="wk_ce_notifications.php" class="<?= $currentPage === 'wk_ce_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> CE Notification</a></li>
+                        </ul>
+                    </li>
+                    <?php endif; ?>
                     <!-- Image Jobs (Image Team Only - TL & Team Members) -->
                     <?php if (!empty($is_image_team)): ?>
                     <li>

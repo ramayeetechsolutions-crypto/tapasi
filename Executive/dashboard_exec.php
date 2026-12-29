@@ -185,6 +185,33 @@ if ($today_stmt) {
 
 // Total jobs count
 $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_count;
+
+// WK-CE Executive dashboard metrics (matches Team_Lead/dashboard_tl.php for TPS001)
+if (!empty($is_wk_ce_exec)) {
+    $active_client_count = max(0, (int)$client_count - (int)$passive_client_count);
+    $inactive_client_count = 0;
+    if ($inact_res = $mysqli->query("SELECT COUNT(*) FROM client_master WHERE status = 'Inactive'")) {
+        $inactive_client_count = (int)$inact_res->fetch_row()[0];
+    }
+    $total_client_count = (int)$client_count + $inactive_client_count;
+    $nta_per = $total_jobs_count > 0 ? round(($need_to_assign_count / $total_jobs_count) * 100) : 0;
+    $ip_per  = $total_jobs_count > 0 ? round(($in_progress_count / $total_jobs_count) * 100) : 0;
+    $c_per   = $total_jobs_count > 0 ? round(($completed_count / $total_jobs_count) * 100) : 0;
+    $ce_ip = 0;
+    if ($r_ce_ip = $mysqli->query("SELECT COUNT(*) FROM ce WHERE status = 'In Progress'")) {
+        $ce_ip = (int)$r_ce_ip->fetch_row()[0];
+    }
+    $le_ip = 0;
+    if ($r_le_ip = $mysqli->query("SELECT COUNT(*) FROM le WHERE status = 'In Progress'")) {
+        $le_ip = (int)$r_le_ip->fetch_row()[0];
+    }
+    $today_input_count = (int)$today_jobs_count;
+    $today_output_count = 0;
+    if ($r_out = $mysqli->query("SELECT COUNT(q.id) FROM qc q JOIN jobs j ON q.job_id = j.job_id WHERE q.status = 'Completed' AND DATE(q.last_updated) = '" . $mysqli->real_escape_string($today) . "' AND j.assigned_to = '" . $mysqli->real_escape_string($current_user_name) . "'")) {
+        $today_output_count = (int)$r_out->fetch_row()[0];
+    }
+    $current_ip_count = $ce_ip;
+}
 ?>
 
 <main class="main-content">
@@ -201,6 +228,87 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         </span>
     </div>
     
+    <?php if (!empty($is_wk_ce_exec)): ?>
+    <!-- WK-CE ROW 1: JOURNALS -->
+    <div class="row mb-3 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-blue h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-book"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Journals</div>
+                    <div class="sys-kpi-value"><?= (int)$total_client_count ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Active Journals</div>
+                    <div class="sys-kpi-value"><?= number_format((int)$active_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-pause-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Passive Journals</div>
+                    <div class="sys-kpi-value"><?= number_format((int)$passive_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-rose h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-ban"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Inactive Journals</div>
+                    <div class="sys-kpi-value"><?= number_format((int)$inactive_client_count) ?></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WK-CE ROW 2: JOBS -->
+    <div class="row mb-4 g-3">
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-cyan h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-tasks"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Total Jobs</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$total_jobs_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ccfbf1; color: #0f766e;">100%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-amber h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-clock"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Need to Assign</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$need_to_assign_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #b45309;"><?= $nta_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-indigo h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-spinner"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">In Progress</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$in_progress_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8;"><?= $ip_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="sys-kpi-card kpi-emerald h-100">
+                <div class="sys-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="sys-kpi-body">
+                    <div class="sys-kpi-label">Completed</div>
+                    <div class="sys-kpi-value d-flex align-items-center gap-2"><?= (int)$completed_count ?> <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #d1fae5; color: #047857;"><?= $c_per ?>%</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php else: ?>
     <div class="row mb-4 g-3">
         <div class="col-md-3 col-sm-6">
             <div class="sys-kpi-card kpi-blue h-100">
@@ -266,6 +374,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <!-- Quick Stats Section -->
     <div class="row mt-4">
@@ -276,6 +385,35 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                 </div>
                 <div class="card-body">
                     <div class="today-stats">
+                        <?php if (!empty($is_wk_ce_exec)): ?>
+                        <div class="today-stat-item">
+                            <div class="today-stat-icon bg-primary">
+                                <i class="fas fa-file-import"></i>
+                            </div>
+                            <div class="today-stat-info">
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_input_count) ?></h4>
+                                <p style="color: #64748b !important;">Input Article</p>
+                            </div>
+                        </div>
+                        <div class="today-stat-item">
+                            <div class="today-stat-icon bg-success">
+                                <i class="fas fa-file-export"></i>
+                            </div>
+                            <div class="today-stat-info">
+                                <h4 style="color: #1e293b !important;"><?= number_format($today_output_count) ?></h4>
+                                <p style="color: #64748b !important;">Output Article</p>
+                            </div>
+                        </div>
+                        <div class="today-stat-item">
+                            <div class="today-stat-icon bg-warning text-white">
+                                <i class="fas fa-spinner fa-spin"></i>
+                            </div>
+                            <div class="today-stat-info">
+                                <h4 style="color: #1e293b !important;"><?= number_format($current_ip_count) ?></h4>
+                                <p style="color: #64748b !important;">In Progress Articles</p>
+                            </div>
+                        </div>
+                        <?php else: ?>
                         <div class="today-stat-item">
                             <div class="today-stat-icon bg-primary">
                                 <i class="fas fa-plus-circle"></i>
@@ -303,6 +441,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                                 <p style="color: #64748b !important;">Total Jobs</p>
                             </div>
                         </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -311,9 +450,49 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
         <div class="col-lg-6 col-md-12 mb-4">
             <div class="card h-100">
                 <div class="card-header bg-white">
-                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i>Job Status Distribution</h5>
+                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i><?= !empty($is_wk_ce_exec) ? 'Job In-Progress Distribution' : 'Job Status Distribution' ?></h5>
                 </div>
-                <div class="card-body">
+                <div class="card-body<?= !empty($is_wk_ce_exec) ? ' d-flex flex-column' : '' ?>">
+                    <?php if (!empty($is_wk_ce_exec)): ?>
+                    <div class="table-responsive flex-grow-1 d-flex">
+                        <table class="table table-hover table-bordered align-middle mb-0 text-center w-100" style="height: 100%;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-start">Process</th>
+                                    <th>In-Progress</th>
+                                    <th>Completed</th>
+                                    <th>Pending</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="text-start fw-semibold">Reference</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-start fw-semibold">Tables</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-start fw-semibold">CE</td>
+                                    <td><?= (int)$ce_ip ?></td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-start fw-semibold">LE</td>
+                                    <td><?= (int)$le_ip ?></td>
+                                    <td>0</td>
+                                    <td>0</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php else: ?>
                     <div class="progress-stats">
                         <div class="progress-item">
                             <div class="d-flex justify-content-between mb-1">
@@ -355,6 +534,7 @@ $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_coun
                             </div>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
