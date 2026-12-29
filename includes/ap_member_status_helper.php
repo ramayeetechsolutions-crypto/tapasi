@@ -146,6 +146,8 @@ if (!function_exists('apSetMemberStatus')) {
         $stageCols = [
             'img_member'    => 'img_member',
             'img_member_2'  => 'img_member_2',
+            'logo_member'   => 'logo_member',
+            'cover_member'  => 'cover_member',
             'supplements'   => 'supplements_member',
             'supplements_2' => 'supplements_member_2',
             'process'       => 'process_member',
@@ -194,6 +196,8 @@ if (!function_exists('apRecalcAggregateStageStatus')) {
         $stageCols = [
             'img_member'    => ['member' => 'img_member',           'status' => 'img_member_status',    'start' => 'img_member_start_time',    'end' => 'img_member_end_time'],
             'img_member_2'  => ['member' => 'img_member_2',         'status' => 'img_member_status_2',  'start' => 'img_member_start_time_2',  'end' => 'img_member_end_time_2'],
+            'logo_member'   => ['member' => 'logo_member',          'status' => 'logo_member_status',   'start' => 'logo_member_start_time',   'end' => 'logo_member_end_time'],
+            'cover_member'  => ['member' => 'cover_member',         'status' => 'cover_member_status',  'start' => 'cover_member_start_time',  'end' => 'cover_member_end_time'],
             'supplements'   => ['member' => 'supplements_member',   'status' => 'supplements_status',   'start' => 'supplements_start_time',   'end' => 'supplements_end_time'],
             'supplements_2' => ['member' => 'supplements_member_2', 'status' => 'supplements_status_2', 'start' => 'supplements_start_time_2', 'end' => 'supplements_end_time_2'],
             'process'       => ['member' => 'process_member',       'status' => 'process_status',       'start' => 'process_start_time',       'end' => 'process_end_time'],
