@@ -67,7 +67,7 @@ $masterPages = ['client_master.php', 'services_master.php', 'math_category_maste
 $clientPages = ['nda_details.php', 'client_followup.php', 'client_rate_list.php', 'inactive_clients.php'];
 $servicePages = ['client_services.php', 'client_transactions.php'];
 $calcPages = ['math_charges.php', 'sales_calculation.php'];
-$clientDataPages = ['client_data.php'];
+$clientDataPages = ['client_data.php', 'uq_xml_data.php'];
 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
 $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
 ?>
@@ -608,8 +608,9 @@ $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
                             <i class="fas fa-users"></i> Client Data
                         </a>
                         <ul class="nav-dropdown">
-                            <li><a href="client_data.php?active_tab=clientStatusPane" class="<?= ($currentPage === 'client_data.php' && $activeCdTab !== 'tsPagSummaryPane') ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Client Status Summary</a></li>
+                            <li><a href="client_data.php?active_tab=clientStatusPane" class="<?= ($currentPage === 'client_data.php' && $activeCdTab !== 'tsPagSummaryPane') ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> UQ Client Status Summary</a></li>
                             <li><a href="client_data.php?active_tab=tsPagSummaryPane" class="<?= ($currentPage === 'client_data.php' && $activeCdTab === 'tsPagSummaryPane') ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> UQ Client Pages</a></li>
+                            <li><a href="uq_xml_data.php" class="<?= ($currentPage === 'uq_xml_data.php') ? 'active' : '' ?>"><i class="fas fa-file-code"></i> XML Upload</a></li>
                         </ul>
                     </li>
                     
