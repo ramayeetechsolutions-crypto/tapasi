@@ -429,7 +429,7 @@ if ($stmt_user) {
     $stmt_user->execute();
     $stmt_user->bind_result($logged_in_name, $user_reporting_manager, $user_team_name);
     if ($stmt_user->fetch()) {
-        $is_uq_team = (strtoupper(trim((string)$user_team_name)) === 'UQ');
+        $is_uq_team = (stripos(trim((string)$user_team_name), 'UQ') !== false);
     }
     $stmt_user->close();
 }
