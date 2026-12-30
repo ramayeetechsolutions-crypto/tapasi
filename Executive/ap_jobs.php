@@ -74,7 +74,7 @@ if ($uid_chk > 0) {
         $tm_chk->bind_param("i", $uid_chk);
         $tm_chk->execute();
         $tm_row = $tm_chk->get_result()->fetch_assoc();
-        if ($tm_row && strtoupper(trim($tm_row['team_name'] ?? '')) === 'UQ') {
+        if ($tm_row && stripos(trim((string)($tm_row['team_name'] ?? '')), 'UQ') !== false) {
             $is_uq_team = true;
         }
         $tm_chk->close();
