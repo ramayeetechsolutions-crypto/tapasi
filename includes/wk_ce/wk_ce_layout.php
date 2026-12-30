@@ -39,6 +39,128 @@ $ce_jobs_pages = [
 ];
 $is_ce_jobs_active = in_array($wk_ce_page, $ce_jobs_pages, true);
 $is_reports_active = ($wk_ce_page === 'wk_client_report.php');
+
+// Shared dropdown options across WK-CE sheets
+$wk_remarks_options = [
+    'Hold',
+    'Ignore',
+    'Query',
+    'Query - Mail sent',
+    'Query Resolved',
+    'Hold Released',
+    'Chk mail',
+    'Chk new ins',
+    'Notification mail not rcvd',
+    'New source',
+    'New FP',
+    'New source/FP',
+    'Notification through mail',
+    'New zip file',
+    'Offline',
+    'Editorial',
+    'Revised File',
+    'Reprocess',
+    'Raise query for unnumber ref',
+    'APA Style Ref',
+    'Able to download',
+    'Abstract file',
+];
+$wk_jow_mail_options = ['Mail', 'JOW', 'JOW+Mail'];
+$wk_process_options  = ['TE+CE', 'TE Only'];
+$wk_us_uk_options    = ['US', 'UK'];
+$wk_status_options   = ['Uploaded', 'Uploaded - Mail', 'Uploaded - FTP'];
+
+if (!function_exists('wk_calc_tat_days')) {
+    /**
+     * Calculate TAT in days: targetDate - (revisedDate ?: recDate).
+     */
+    function wk_calc_tat_days($targetDate, $recDate, $revDate = '') {
+        $base = trim((string)$revDate) !== '' ? trim((string)$revDate) : trim((string)$recDate);
+        $tgt  = trim((string)$targetDate);
+        if ($base === '' || $tgt === '') return '';
+        $t1 = strtotime($base);
+        $t2 = strtotime($tgt);
+        if ($t1 === false || $t2 === false) return '';
+        return (int)round(($t2 - $t1) / 86400);
+    }
+}
+
+// Ensure wk_ce_jobs table exists for CE Process <-> CE Queries flow
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $mysqli->query("CREATE TABLE IF NOT EXISTS `wk_ce_jobs` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `rec_date` VARCHAR(20) NOT NULL DEFAULT '',
+        `rev_date` VARCHAR(20) NOT NULL DEFAULT '',
+        `journal` VARCHAR(150) NOT NULL DEFAULT '',
+        `article_id` VARCHAR(150) NOT NULL DEFAULT '',
+        `jow_mail` VARCHAR(50) NOT NULL DEFAULT 'Mail',
+        `wk_pe` VARCHAR(100) NOT NULL DEFAULT '',
+        `process` VARCHAR(50) NOT NULL DEFAULT 'TE+CE',
+        `us_uk` VARCHAR(20) NOT NULL DEFAULT 'US',
+        `remarks` VARCHAR(150) NOT NULL DEFAULT '',
+        `notes` TEXT,
+        `notes_file` VARCHAR(255) NOT NULL DEFAULT '',
+        `priority` VARCHAR(100) NOT NULL DEFAULT '',
+        `ref_cnt` VARCHAR(30) NOT NULL DEFAULT '',
+        `tbl_cnt` VARCHAR(30) NOT NULL DEFAULT '',
+        `fm_cnt` VARCHAR(30) NOT NULL DEFAULT '',
+        `content_wc` VARCHAR(30) NOT NULL DEFAULT '',
+        `ce_wc` VARCHAR(30) NOT NULL DEFAULT '',
+        `fqa_cnt` VARCHAR(30) NOT NULL DEFAULT '',
+        `le_wc` VARCHAR(30) NOT NULL DEFAULT '',
+        `le_fqa_wc` VARCHAR(30) NOT NULL DEFAULT '',
+        `final_wc` VARCHAR(30) NOT NULL DEFAULT '',
+        `status` VARCHAR(100) NOT NULL DEFAULT '',
+        `uploaded_by` VARCHAR(150) NOT NULL DEFAULT '',
+        `uploaded_dt` VARCHAR(20) NOT NULL DEFAULT '',
+        `emp` VARCHAR(150) NOT NULL DEFAULT '',
+        `time_info` VARCHAR(150) NOT NULL DEFAULT '',
+        `stage_status` VARCHAR(50) NOT NULL DEFAULT 'Need to Assign',
+        `stage_data` TEXT NULL,
+        `is_query` TINYINT(1) NOT NULL DEFAULT 0,
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    $sdChk = $mysqli->query("SHOW COLUMNS FROM `wk_ce_jobs` LIKE 'stage_data'");
+    if ($sdChk && $sdChk->num_rows === 0) {
+        @$mysqli->query("ALTER TABLE `wk_ce_jobs` ADD COLUMN `stage_data` TEXT NULL AFTER `stage_status`");
+    }
+
+    $cntChk = $mysqli->query("SELECT COUNT(*) AS cnt FROM `wk_ce_jobs`");
+    if ($cntChk && ($cntRow = $cntChk->fetch_assoc()) && (int)$cntRow['cnt'] === 0) {
+        $todayStr = date('Y-m-d');
+        $seedStmt = $mysqli->prepare("INSERT INTO `wk_ce_jobs`
+            (`rec_date`, `rev_date`, `journal`, `article_id`, `jow_mail`, `wk_pe`, `process`, `us_uk`, `remarks`, `notes`, `ref_cnt`, `tbl_cnt`, `fm_cnt`, `content_wc`, `ce_wc`, `fqa_cnt`, `le_wc`, `le_fqa_wc`, `final_wc`, `status`, `uploaded_by`, `uploaded_dt`, `emp`, `time_info`, `stage_status`, `is_query`)
+            VALUES
+            (?, '', 'IJMY', 'IJMY_68_25', 'Mail', 'Kavita', 'TE+CE', 'US', 'New source', '', '70', '5', '10', '3500', '3500', '1', '3500', '3500', '4000', 'Uploaded', 'Saranya', ?, 'V. Dharani (TPS058)', '14/12/2026 St: 05:25 PM En: 6:15 PM', 'In Process', 0),
+            (?, '', 'IJMY', 'IJMY_46_25', 'Mail', 'Kavita', 'TE+CE', 'US', 'Query', 'Mail', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'Need to Assign', 0)");
+        if ($seedStmt) {
+            $seedStmt->bind_param("sss", $todayStr, $todayStr, $todayStr);
+            $seedStmt->execute();
+            $seedStmt->close();
+        }
+    }
+}
+
+if (!function_exists('wk_handle_note_upload')) {
+    function wk_handle_note_upload(array $file): string {
+        if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            return '';
+        }
+        $uploadDir = __DIR__ . '/../../uploads/wk_ce_notes';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0775, true);
+        }
+        $orig = basename((string)($file['name'] ?? 'attachment'));
+        $safe = preg_replace('/[^A-Za-z0-9._-]/', '_', $orig);
+        $destName = time() . '_' . mt_rand(100, 999) . '_' . $safe;
+        if (@move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $destName)) {
+            return $destName;
+        }
+        return '';
+    }
+}
 ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
@@ -91,7 +213,7 @@ $is_reports_active = ($wk_ce_page === 'wk_client_report.php');
 }
 .wk-ce-header-bar {
     background: #6c757d;
-    color: #ffffff;
+    color: #ffffff !important;
     padding: 12px 18px;
     border-radius: 10px;
     margin-bottom: 16px;
@@ -101,11 +223,16 @@ $is_reports_active = ($wk_ce_page === 'wk_client_report.php');
     flex-wrap: wrap;
     gap: 10px;
 }
-.wk-ce-header-bar h4 {
+html body .wk-ce-header-bar h4,
+html body .wk-ce-header-bar h5 {
     margin: 0;
     font-size: 1.15rem;
     font-weight: 700;
-    color: #ffffff;
+    color: #ffffff !important;
+}
+html body .wk-ce-header-bar h4 i,
+html body .wk-ce-header-bar h5 i {
+    color: #ffffff !important;
 }
 .wk-kpi-card {
     background: #ffffff;
@@ -164,6 +291,10 @@ $is_reports_active = ($wk_ce_page === 'wk_client_report.php');
     vertical-align: middle;
     text-align: center;
     padding: 6px;
+}
+html body table.wk-jobs-table thead th:nth-child(-n+6),
+html body table.wk-jobs-table tbody td:nth-child(-n+6) {
+    text-align: left !important;
 }
 .wk-st-inprocess { background-color: #fd7e14 !important; color: #ffffff !important; font-weight: 600; }
 .wk-st-completed { background-color: #198754 !important; color: #ffffff !important; font-weight: 600; }

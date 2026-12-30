@@ -21,7 +21,7 @@ $stage_cols = [
         <div class="card-body py-2">
             <form class="row g-2 align-items-end">
                 <div class="col-md-3"><label class="form-label small fw-semibold mb-1">Search</label><input type="text" class="form-control form-control-sm" placeholder="Journal, Article ID, WK PE..."></div>
-                <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Process</label><select class="form-select form-select-sm"><option value="">All</option><option>TE+CE</option><option>CE</option></select></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Process</label><select class="form-select form-select-sm"><option value="">All</option><?php foreach ($wk_process_options as $po): ?><option><?= wk_h($po) ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-2"><label class="form-label small fw-semibold mb-1">Employee</label><select class="form-select form-select-sm"><option value="">All Employees</option><?php foreach ($wk_employees as $emp): ?><option><?= wk_h($emp['name']) ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-2"><label class="form-label small fw-semibold mb-1">From Date</label><input type="date" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><label class="form-label small fw-semibold mb-1">To Date</label><input type="date" class="form-control form-control-sm"></div>
@@ -32,7 +32,7 @@ $stage_cols = [
 
     <div class="wk-table-card">
         <div class="table-responsive" style="max-height: 70vh;">
-            <table class="table table-bordered table-hover align-middle mb-0 wk-table">
+            <table class="table table-bordered table-hover align-middle mb-0 wk-table wk-jobs-table">
                 <thead style="position: sticky; top: 0; z-index: 5;">
                     <tr>
                         <th>S.No</th>
