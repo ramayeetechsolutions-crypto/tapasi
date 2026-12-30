@@ -83,6 +83,27 @@ foreach ($img_cols as $col_name => $col_def) {
     }
 }
 
+$fm_tbl_ref_cols = [
+    'fm_member'      => "VARCHAR(255) DEFAULT NULL AFTER img_member_end_time_2",
+    'fm_status'      => "VARCHAR(50) DEFAULT 'Need to Assign' AFTER fm_member",
+    'fm_start_time'  => "TIME DEFAULT NULL AFTER fm_status",
+    'fm_end_time'    => "TIME DEFAULT NULL AFTER fm_start_time",
+    'tbl_member'     => "VARCHAR(255) DEFAULT NULL AFTER fm_end_time",
+    'tbl_status'     => "VARCHAR(50) DEFAULT 'Need to Assign' AFTER tbl_member",
+    'tbl_start_time' => "TIME DEFAULT NULL AFTER tbl_status",
+    'tbl_end_time'   => "TIME DEFAULT NULL AFTER tbl_start_time",
+    'ref_member'     => "VARCHAR(255) DEFAULT NULL AFTER tbl_end_time",
+    'ref_status'     => "VARCHAR(50) DEFAULT 'Need to Assign' AFTER ref_member",
+    'ref_start_time' => "TIME DEFAULT NULL AFTER ref_status",
+    'ref_end_time'   => "TIME DEFAULT NULL AFTER ref_start_time",
+];
+foreach ($fm_tbl_ref_cols as $col_name => $col_def) {
+    $chk_col = $mysqli->query("SHOW COLUMNS FROM ap_assign LIKE '$col_name'");
+    if ($chk_col && $chk_col->num_rows == 0) {
+        $mysqli->query("ALTER TABLE ap_assign ADD COLUMN `$col_name` $col_def");
+    }
+}
+
 function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES);
 }
@@ -346,7 +367,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'toggle_pause') {
     $id = (int)($_POST['id'] ?? 0);
     $stage = trim($_POST['stage'] ?? '');
     $member = trim($_POST['member'] ?? '');
-    $allowedBase = ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'];
+    $allowedBase = ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'fm', 'tbl', 'ref', 'process'];
     if (!in_array($stage, $allowedBase, true)) {
         echo json_encode(['success' => false, 'message' => 'Invalid stage.']);
         exit;
@@ -365,7 +386,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
     $status = trim($_POST['status'] ?? '');
     $member = trim($_POST['member'] ?? '');
 
-    $multiStages = ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'];
+    $multiStages = ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'fm', 'tbl', 'ref', 'process'];
     if ($member !== '' && in_array($stage, $multiStages, true)) {
         ensureApMemberStatusesTable($mysqli);
         $pauseStage = $stage . ':' . strtolower($member);
@@ -399,6 +420,18 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
         $col_status = 'supplements_status_2';
         $col_start  = 'supplements_start_time_2';
         $col_end    = 'supplements_end_time_2';
+    } elseif ($stage === 'fm') {
+        $col_status = 'fm_status';
+        $col_start  = 'fm_start_time';
+        $col_end    = 'fm_end_time';
+    } elseif ($stage === 'tbl') {
+        $col_status = 'tbl_status';
+        $col_start  = 'tbl_start_time';
+        $col_end    = 'tbl_end_time';
+    } elseif ($stage === 'ref') {
+        $col_status = 'ref_status';
+        $col_start  = 'ref_start_time';
+        $col_end    = 'ref_end_time';
     } elseif ($stage === 'img_member_2') {
         $col_status = 'img_member_status_2';
         $col_start  = 'img_member_start_time_2';
@@ -438,10 +471,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'update_status') {
     }
     $stmt->bind_param("si", $status, $id);
     if ($stmt->execute()) {
-        if (in_array($stage, ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'process'], true)) {
+        if (in_array($stage, ['img_member', 'img_member_2', 'supplements', 'supplements_2', 'fm', 'tbl', 'ref', 'process'], true)) {
             syncStagePauseLifecycle($mysqli, 'ap', $id, $stage, $status);
             // Also keep single-member row in ap_member_statuses in sync if a single member is assigned
-            $colM = ($stage === 'process') ? 'process_member' : (($stage === 'supplements_2') ? 'supplements_member_2' : (($stage === 'img_member') ? 'img_member' : (($stage === 'img_member_2') ? 'img_member_2' : 'supplements_member')));
+            $colM = ($stage === 'process') ? 'process_member' : (($stage === 'supplements_2') ? 'supplements_member_2' : (($stage === 'fm') ? 'fm_member' : (($stage === 'tbl') ? 'tbl_member' : (($stage === 'ref') ? 'ref_member' : (($stage === 'img_member') ? 'img_member' : (($stage === 'img_member_2') ? 'img_member_2' : 'supplements_member'))))));
             $mRes = $mysqli->query("SELECT `$colM` AS m FROM ap_assign WHERE id = $id");
             $mRow = $mRes ? $mRes->fetch_assoc() : null;
             $mList = apParseMemberList($mRow['m'] ?? '');
@@ -481,11 +514,31 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'inline_edit') {
         'img_member_start_time', 'img_member_end_time',
         'img_member_start_time_2', 'img_member_end_time_2',
         'note', 'path', 'status', 'remarks',
-        'start_time', 'end_time', 'total_hrs', 'dispatch_date', 'tat'
+        'start_time', 'end_time', 'total_hrs', 'dispatch_date', 'tat', 'article_count'
     ];
 
     if (!in_array($field, $allowed)) {
         echo json_encode(['success' => false, 'message' => 'Field not allowed']);
+        exit;
+    }
+
+    if ($field === 'article_count') {
+        $wc = max(0, (int)$value);
+        $q_job = $mysqli->query("SELECT job_id FROM ap_assign WHERE id = " . (int)$id . " LIMIT 1");
+        $j_row = $q_job ? $q_job->fetch_assoc() : null;
+        $linked_job_id = (int)($j_row['job_id'] ?? 0);
+        if ($linked_job_id <= 0) {
+            echo json_encode(['success' => false, 'message' => 'No linked job found for this row']);
+            exit;
+        }
+        $stmt = $mysqli->prepare("UPDATE jobs SET word_count = ? WHERE job_id = ?");
+        $stmt->bind_param("ii", $wc, $linked_job_id);
+        $success = $stmt->execute();
+        $stmt->close();
+        if ($success) {
+            $mysqli->query("UPDATE ap_assign SET last_updated = NOW() WHERE id = " . (int)$id);
+        }
+        echo json_encode(['success' => $success]);
         exit;
     }
 
@@ -553,6 +606,15 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
     } elseif ($type === 'supplements_2') {
         $col_member = 'supplements_member_2';
         $col_status = 'supplements_status_2';
+    } elseif ($type === 'fm') {
+        $col_member = 'fm_member';
+        $col_status = 'fm_status';
+    } elseif ($type === 'tbl') {
+        $col_member = 'tbl_member';
+        $col_status = 'tbl_status';
+    } elseif ($type === 'ref') {
+        $col_member = 'ref_member';
+        $col_status = 'ref_status';
     } elseif ($type === 'img_member_2') {
         $col_member = 'img_member_2';
         $col_status = 'img_member_status_2';
@@ -579,8 +641,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] === 'quick_assign') {
     }
 
     if ($assigned_to === '' || $assigned_to === '__UNASSIGN__') {
-        $col_start = ($type === 'process') ? 'process_start_time' : (($type === 'supplements_2') ? 'supplements_start_time_2' : (($type === 'img_member') ? 'img_member_start_time' : (($type === 'img_member_2') ? 'img_member_start_time_2' : 'supplements_start_time')));
-        $col_end   = ($type === 'process') ? 'process_end_time'   : (($type === 'supplements_2') ? 'supplements_end_time_2'   : (($type === 'img_member') ? 'img_member_end_time'   : (($type === 'img_member_2') ? 'img_member_end_time_2'   : 'supplements_end_time')));
+        $col_start = ($type === 'process') ? 'process_start_time' : (($type === 'supplements_2') ? 'supplements_start_time_2' : (($type === 'fm') ? 'fm_start_time' : (($type === 'tbl') ? 'tbl_start_time' : (($type === 'ref') ? 'ref_start_time' : (($type === 'img_member') ? 'img_member_start_time' : (($type === 'img_member_2') ? 'img_member_start_time_2' : 'supplements_start_time'))))));
+        $col_end   = ($type === 'process') ? 'process_end_time'   : (($type === 'supplements_2') ? 'supplements_end_time_2'   : (($type === 'fm') ? 'fm_end_time'   : (($type === 'tbl') ? 'tbl_end_time'   : (($type === 'ref') ? 'ref_end_time'   : (($type === 'img_member') ? 'img_member_end_time'   : (($type === 'img_member_2') ? 'img_member_end_time_2'   : 'supplements_end_time'))))));
         $stmt = $mysqli->prepare("UPDATE ap_assign SET `$col_member` = NULL, `$col_status` = 'Need to Assign', `$col_start` = NULL, `$col_end` = NULL, last_updated = NOW() WHERE id = ?");
         $stmt->bind_param("i", $id);
     } else {
@@ -1070,8 +1132,9 @@ renderUqAssignAssets();
                             <th>Supplements</th>
                             <th style="min-width: 170px;">IMG Members</th>
                             <th style="min-width: 170px;">IMG Member 2 (AP)</th>
-                            <th style="min-width: 170px;">Suppl. Member 1</th>
-                            <th style="min-width: 170px;">Suppl. Member 2</th>
+                            <th style="min-width: 170px;">FM Members</th>
+                            <th style="min-width: 170px;">TBL</th>
+                            <th style="min-width: 170px;">REF</th>
                             <th>Path</th>
                             <th>Status</th>
                             <th>Remarks</th>
@@ -1135,15 +1198,17 @@ renderUqAssignAssets();
 
                                     <!-- 3. Journal / Article (Editable) -->
                                     <td>
-                                        <input type="text" class="form-control form-control-sm editable-input" style="min-width: 150px;"
+                                        <input type="text" class="form-control form-control-sm editable-input" style="min-width: 150px; text-align: left !important;"
                                                value="<?= h($row['mail_subject'] ?? '') ?>" 
                                                placeholder="Journal / Article"
                                                onchange="updateField(<?= $row['id'] ?>, 'mail_subject', this.value)">
                                     </td>
 
-                                    <!-- 4. Article Count (Read-Only from Jobs table) -->
+                                    <!-- 4. Article Count (Editable, updates jobs.word_count) -->
                                     <td class="align-middle text-center">
-                                        <?= !empty($row['article_count']) ? h($row['article_count']) : '0' ?>
+                                        <input type="number" min="0" class="form-control form-control-sm editable-input text-center" style="width: 80px; margin: 0 auto;"
+                                               value="<?= !empty($row['article_count']) ? (int)$row['article_count'] : 0 ?>"
+                                               onchange="updateField(<?= $row['id'] ?>, 'article_count', this.value)">
                                     </td>
 
                                     <!-- 5. Process (Dropdown) -->
@@ -1161,7 +1226,7 @@ renderUqAssignAssets();
 
                                     <!-- 9. Note (Editable) -->
                                     <td>
-                                        <input type="text" class="form-control form-control-sm editable-input" style="width: 120px;"
+                                        <input type="text" class="form-control form-control-sm editable-input" style="width: 120px; text-align: left !important;"
                                                value="<?= h($row['note'] ?? '') ?>" 
                                                placeholder="Note..."
                                                onchange="updateField(<?= $row['id'] ?>, 'note', this.value)">
@@ -1304,81 +1369,117 @@ renderUqAssignAssets();
                                         ]) ?>
                                     </td>
 
-                                    <!-- 8. Suppl. Member (Multi-Select Assign Cell) -->
+                                    <!-- 8. FM Members (Multi-Select Assign Cell) -->
                                     <?php 
-                                        $s_member = trim($row['supplements_member'] ?? '');
-                                        $s_st = $row['supplements_status'] ?? 'Need to Assign';
-                                        $s_items = $buildApMemberItems($row['id'], 'supplements', $s_member, $s_st);
-                                        $s_single_st = (count($s_items) === 1) ? $s_items[0]['status'] : $s_st;
-                                        $s_single_paused = (count($s_items) === 1) ? $s_items[0]['is_paused'] : false;
-                                        $s_single_u = (count($s_items) === 1) ? htmlspecialchars($s_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
-                                        $s_state_cls = getUqAssignCellStateClass($s_member, $s_single_st);
+                                        $fm_member = trim($row['fm_member'] ?? '');
+                                        $fm_st = $row['fm_status'] ?? 'Need to Assign';
+                                        $fm_items = $buildApMemberItems($row['id'], 'fm', $fm_member, $fm_st);
+                                        $fm_single_st = (count($fm_items) === 1) ? $fm_items[0]['status'] : $fm_st;
+                                        $fm_single_paused = (count($fm_items) === 1) ? $fm_items[0]['is_paused'] : false;
+                                        $fm_single_u = (count($fm_items) === 1) ? htmlspecialchars($fm_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
+                                        $fm_state_cls = getUqAssignCellStateClass($fm_member, $fm_single_st);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $s_state_cls ?>" data-stage="supplements" data-id="<?= $row['id'] ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $fm_state_cls ?>" data-stage="fm" data-id="<?= $row['id'] ?>">
                                         <?= renderUqAssignCellInner([
-                                            'assigned_user'    => $s_member,
-                                            'status'           => $s_single_st,
+                                            'assigned_user'    => $fm_member,
+                                            'status'           => $fm_single_st,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
                                             'tms'              => $tms,
-                                            'select_class'     => 'assign-select suppl-select-' . $row['id'],
-                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'supplements', this.value, this)",
-                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements', 'In Progress', '" . $s_single_u . "')",
-                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements', 'Completed', '" . $s_single_u . "')",
-                                            'placeholder'      => 'Select Suppl. TM',
+                                            'select_class'     => 'assign-select fm-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'fm', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'fm', 'In Progress', '" . $fm_single_u . "')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'fm', 'Completed', '" . $fm_single_u . "')",
+                                            'placeholder'      => 'Select FM TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
                                             'show_all_members' => true,
                                             'multi_select'     => true,
                                             'row_id'           => (int)$row['id'],
-                                            'stage'            => 'supplements',
+                                            'stage'            => 'fm',
                                             'multi_assign_fn'  => 'assignMultiTM',
                                             'show_pause_btn'   => true,
-                                            'is_paused'        => $s_single_paused,
-                                            'pause_onclick'    => "uqApTogglePause(this, " . $row['id'] . ", 'supplements', '" . $s_single_u . "')",
-                                            'member_items'     => $s_items,
+                                            'is_paused'        => $fm_single_paused,
+                                            'pause_onclick'    => "uqApTogglePause(this, " . $row['id'] . ", 'fm', '" . $fm_single_u . "')",
+                                            'member_items'     => $fm_items,
                                         ]) ?>
                                     </td>
 
-                                    <!-- 8b. Suppl. Member 2 (Multi-Select Assign Cell) -->
+                                    <!-- 8b. TBL (Multi-Select Assign Cell) -->
                                     <?php 
-                                        $s2_member = trim($row['supplements_member_2'] ?? '');
-                                        $s2_st = $row['supplements_status_2'] ?? 'Need to Assign';
-                                        $s2_items = $buildApMemberItems($row['id'], 'supplements_2', $s2_member, $s2_st);
-                                        $s2_single_st = (count($s2_items) === 1) ? $s2_items[0]['status'] : $s2_st;
-                                        $s2_single_paused = (count($s2_items) === 1) ? $s2_items[0]['is_paused'] : false;
-                                        $s2_single_u = (count($s2_items) === 1) ? htmlspecialchars($s2_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
-                                        $s2_state_cls = getUqAssignCellStateClass($s2_member, $s2_single_st);
+                                        $tbl_member = trim($row['tbl_member'] ?? '');
+                                        $tbl_st = $row['tbl_status'] ?? 'Need to Assign';
+                                        $tbl_items = $buildApMemberItems($row['id'], 'tbl', $tbl_member, $tbl_st);
+                                        $tbl_single_st = (count($tbl_items) === 1) ? $tbl_items[0]['status'] : $tbl_st;
+                                        $tbl_single_paused = (count($tbl_items) === 1) ? $tbl_items[0]['is_paused'] : false;
+                                        $tbl_single_u = (count($tbl_items) === 1) ? htmlspecialchars($tbl_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
+                                        $tbl_state_cls = getUqAssignCellStateClass($tbl_member, $tbl_single_st);
                                     ?>
-                                    <td class="assignment-cell uq-assign-cell <?= $s2_state_cls ?>" data-stage="supplements_2" data-id="<?= $row['id'] ?>">
+                                    <td class="assignment-cell uq-assign-cell <?= $tbl_state_cls ?>" data-stage="tbl" data-id="<?= $row['id'] ?>">
                                         <?= renderUqAssignCellInner([
-                                            'assigned_user'    => $s2_member,
-                                            'status'           => $s2_single_st,
+                                            'assigned_user'    => $tbl_member,
+                                            'status'           => $tbl_single_st,
                                             'is_tl_or_subtl'   => $is_tl_or_subtl,
                                             'current_username' => $current_username,
                                             'tms'              => $tms,
-                                            'select_class'     => 'assign-select suppl2-select-' . $row['id'],
-                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'supplements_2', this.value, this)",
-                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements_2', 'In Progress', '" . $s2_single_u . "')",
-                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'supplements_2', 'Completed', '" . $s2_single_u . "')",
-                                            'placeholder'      => 'Select Suppl. TM',
+                                            'select_class'     => 'assign-select tbl-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'tbl', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'tbl', 'In Progress', '" . $tbl_single_u . "')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'tbl', 'Completed', '" . $tbl_single_u . "')",
+                                            'placeholder'      => 'Select TBL TM',
                                             'completed_clean'  => true,
                                             'allow_self_assign' => true,
                                             'show_all_members' => true,
                                             'multi_select'     => true,
                                             'row_id'           => (int)$row['id'],
-                                            'stage'            => 'supplements_2',
+                                            'stage'            => 'tbl',
                                             'multi_assign_fn'  => 'assignMultiTM',
                                             'show_pause_btn'   => true,
-                                            'is_paused'        => $s2_single_paused,
-                                            'pause_onclick'    => "uqApTogglePause(this, " . $row['id'] . ", 'supplements_2', '" . $s2_single_u . "')",
-                                            'member_items'     => $s2_items,
+                                            'is_paused'        => $tbl_single_paused,
+                                            'pause_onclick'    => "uqApTogglePause(this, " . $row['id'] . ", 'tbl', '" . $tbl_single_u . "')",
+                                            'member_items'     => $tbl_items,
+                                        ]) ?>
+                                    </td>
+
+                                    <!-- 8c. REF (Multi-Select Assign Cell) -->
+                                    <?php 
+                                        $ref_member = trim($row['ref_member'] ?? '');
+                                        $ref_st = $row['ref_status'] ?? 'Need to Assign';
+                                        $ref_items = $buildApMemberItems($row['id'], 'ref', $ref_member, $ref_st);
+                                        $ref_single_st = (count($ref_items) === 1) ? $ref_items[0]['status'] : $ref_st;
+                                        $ref_single_paused = (count($ref_items) === 1) ? $ref_items[0]['is_paused'] : false;
+                                        $ref_single_u = (count($ref_items) === 1) ? htmlspecialchars($ref_items[0]['username'], ENT_QUOTES, 'UTF-8') : '';
+                                        $ref_state_cls = getUqAssignCellStateClass($ref_member, $ref_single_st);
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $ref_state_cls ?>" data-stage="ref" data-id="<?= $row['id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $ref_member,
+                                            'status'           => $ref_single_st,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $tms,
+                                            'select_class'     => 'assign-select ref-select-' . $row['id'],
+                                            'assign_onchange'  => "assignTM(" . $row['id'] . ", 'ref', this.value, this)",
+                                            'ip_onchange'      => "uqApToggleStatus(this, " . $row['id'] . ", 'ref', 'In Progress', '" . $ref_single_u . "')",
+                                            'done_onchange'    => "uqApToggleStatus(this, " . $row['id'] . ", 'ref', 'Completed', '" . $ref_single_u . "')",
+                                            'placeholder'      => 'Select REF TM',
+                                            'completed_clean'  => true,
+                                            'allow_self_assign' => true,
+                                            'show_all_members' => true,
+                                            'multi_select'     => true,
+                                            'row_id'           => (int)$row['id'],
+                                            'stage'            => 'ref',
+                                            'multi_assign_fn'  => 'assignMultiTM',
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => $ref_single_paused,
+                                            'pause_onclick'    => "uqApTogglePause(this, " . $row['id'] . ", 'ref', '" . $ref_single_u . "')",
+                                            'member_items'     => $ref_items,
                                         ]) ?>
                                     </td>
 
                                     <!-- 10. Path (Editable) -->
                                     <td>
-                                        <input type="text" class="form-control form-control-sm editable-input" style="width: 140px;"
+                                        <input type="text" class="form-control form-control-sm editable-input" style="width: 140px; text-align: left !important;"
                                                value="<?= h($row['path'] ?? '') ?>" 
                                                placeholder="Folder/File Path"
                                                onchange="updateField(<?= $row['id'] ?>, 'path', this.value)">
@@ -1388,7 +1489,7 @@ renderUqAssignAssets();
                                     <td>
                                         <?php
                                             $curr_row_status = $row['status'] ?? 'Need to Assign';
-                                            if (($curr_row_status === 'In Process' || $curr_row_status === '') && empty($row['process_member']) && empty($row['supplements_member'])) {
+                                            if (($curr_row_status === 'In Process' || $curr_row_status === '') && empty($row['process_member']) && empty($row['fm_member']) && empty($row['tbl_member']) && empty($row['ref_member']) && empty($row['supplements_member'])) {
                                                 $curr_row_status = 'Need to Assign';
                                             }
                                         ?>
