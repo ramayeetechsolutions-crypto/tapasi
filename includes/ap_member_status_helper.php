@@ -150,6 +150,9 @@ if (!function_exists('apSetMemberStatus')) {
             'cover_member'  => 'cover_member',
             'supplements'   => 'supplements_member',
             'supplements_2' => 'supplements_member_2',
+            'fm'            => 'fm_member',
+            'tbl'           => 'tbl_member',
+            'ref'           => 'ref_member',
             'process'       => 'process_member',
         ];
         if (isset($stageCols[$stage])) {
@@ -200,6 +203,9 @@ if (!function_exists('apRecalcAggregateStageStatus')) {
             'cover_member'  => ['member' => 'cover_member',         'status' => 'cover_member_status',  'start' => 'cover_member_start_time',  'end' => 'cover_member_end_time'],
             'supplements'   => ['member' => 'supplements_member',   'status' => 'supplements_status',   'start' => 'supplements_start_time',   'end' => 'supplements_end_time'],
             'supplements_2' => ['member' => 'supplements_member_2', 'status' => 'supplements_status_2', 'start' => 'supplements_start_time_2', 'end' => 'supplements_end_time_2'],
+            'fm'            => ['member' => 'fm_member',            'status' => 'fm_status',            'start' => 'fm_start_time',            'end' => 'fm_end_time'],
+            'tbl'           => ['member' => 'tbl_member',           'status' => 'tbl_status',           'start' => 'tbl_start_time',           'end' => 'tbl_end_time'],
+            'ref'           => ['member' => 'ref_member',           'status' => 'ref_status',           'start' => 'ref_start_time',           'end' => 'ref_end_time'],
             'process'       => ['member' => 'process_member',       'status' => 'process_status',       'start' => 'process_start_time',       'end' => 'process_end_time'],
         ];
         if (!isset($stageCols[$stage])) return 'Need to Assign';
