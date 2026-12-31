@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Start session and check login
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -1125,9 +1125,9 @@ if (!function_exists('h')) {
             <div class="meeting-kpi-card kpi-cyan">
                 <div class="meeting-kpi-icon"><i class="fas fa-chart-line"></i></div>
                 <div>
-                    <div class="meeting-kpi-label">Avg Net Prod %</div>
+                    <div class="meeting-kpi-label">Avg Gross Prod %</div>
                     <div class="meeting-kpi-value"><?= $dash_avg_prod ?>%</div>
-                    <div class="meeting-kpi-sub">Net production</div>
+                    <div class="meeting-kpi-sub">Gross production</div>
                 </div>
             </div>
         </div>
@@ -1404,22 +1404,21 @@ if (!function_exists('h')) {
             <table class="table table-hover table-striped table-bordered align-middle" id="leMainTable">
                 <thead>
                     <tr>
-                        <th>ID</th>
                         <th>Name</th>
                         <th>Exp</th>
                         <th>Process</th>
                         <th>Target</th>
                         <th>Production</th>
                         <th>Points</th>
-                        <th>Extra Points</th>
-                        <th>Total Points</th>
-                        <th>Internal Error</th>
-                        <th>Error Points</th>
-                        <th>External Error</th>
-                        <th>Error Points</th>
-                        <th>Production %</th>
-                        <th>Accuracy %</th>
-                        <th>NET Prod %</th>
+                        <th>Extra<br>Points</th>
+                        <th>Total<br>Points</th>
+                        <th>Internal<br>Error</th>
+                        <th>Error<br>Points</th>
+                        <th>External<br>Error</th>
+                        <th>Error<br>Points</th>
+                        <th>Production<br>%</th>
+                        <th>Accuracy<br>%</th>
+                        <th>Gross Prod<br>%</th>
                         <th>Leave</th>
                         <!-- Week columns moved to the second row -->
                         <th>Week <?= $w1 ?></th>
@@ -1434,8 +1433,7 @@ if (!function_exists('h')) {
                             $emp_id_safe = h($emp['id']);
                         ?>
                             <tr>
-                                <td class="fw-500"><?= $emp_id_safe ?></td>
-                                <td class="text-start fw-500" style="white-space: nowrap;"><?= h($emp['name']) ?></td>
+                                <td class="text-start fw-500" style="white-space: nowrap;"><div><?= h($emp['name']) ?></div><small class="text-primary fw-semibold"><?= $emp_id_safe ?></small></td>
                                 <td style="white-space: nowrap;"><?= h($emp['exp']) ?></td>
                                 <td><span class="badge bg-light text-dark border"><?= h($emp['process']) ?></span></td>
                                 <td class="text-danger-fw"><?= h($emp['target']) ?></td>
@@ -1503,7 +1501,7 @@ if (!function_exists('h')) {
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="21" class="text-center py-4">No team members found under your profile.</td>
+                            <td colspan="20" class="text-center py-4">No team members found under your profile.</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>
@@ -1525,13 +1523,12 @@ if (!function_exists('h')) {
                         <th colspan="2" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_to)) ?></th>
                     </tr>
                     <tr>
-                        <th>ID</th>
                         <th>Members</th>
                         <th>Target</th>
                         <th>Daily Points</th>
                         <th>Days</th>
                         <th>Leave</th>
-                        <th>Total Points</th>
+                        <th>Total<br>Points</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1910,7 +1907,7 @@ if (!function_exists('h')) {
         labels: chartLabels,
         datasets: [
             {
-                label: 'NET Prod',
+                label: 'Gross Prod',
                 data: netProdValues,
                 backgroundColor: '#1d4ed8', // Blue color
                 borderRadius: 4,

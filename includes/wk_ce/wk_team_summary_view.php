@@ -1,18 +1,188 @@
 <?php
 require __DIR__ . '/wk_ce_layout.php';
 
-$team_summary_rows = [
-    ['process' => 'Auditors', 'id' => 'TPS014', 'name' => 'R. Nalini',      'cl' => 0, 'sl' => 1, 'el' => 0, 'l' => 0, 'd1_p1' => '35,179', 'd1_p2' => '3', 'd2_p1' => '', 'd3_p1' => '30,760', 'd3_p2' => '', 'd4_p1' => '', 'w1' => '65,939', 'd5_p1' => '32,511', 'd5_p2' => '1', 'd6_p1' => '38,986', 'd6_p2' => '1', 'd7_p1' => '45,910', 'd7_p2' => '1', 'd8_p1' => 'SL-Aug', 'd8_p2' => '', 'tot_ce' => '362,269', 'tot_qc' => '10'],
-    ['process' => 'Auditors', 'id' => 'TPS062', 'name' => 'P. Saranya',     'cl' => 0, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '31,904', 'd1_p2' => '3', 'd2_p1' => '', 'd3_p1' => '34,575', 'd3_p2' => '', 'd4_p1' => '', 'w1' => '66,479', 'd5_p1' => '34,165', 'd5_p2' => '',  'd6_p1' => '36,565', 'd6_p2' => '1', 'd7_p1' => '34,192', 'd7_p2' => '1', 'd8_p1' => '33,165', 'd8_p2' => '1', 'tot_ce' => '395,493', 'tot_qc' => '10'],
-    ['process' => 'Auditors', 'id' => 'TPSN01', 'name' => 'S. Gayathri',    'cl' => 0, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '20,666', 'd1_p2' => '1', 'd2_p1' => '', 'd3_p1' => '23,621', 'd3_p2' => '1', 'd4_p1' => '', 'w1' => '44,287', 'd5_p1' => '22,363', 'd5_p2' => '1', 'd6_p1' => '22,321', 'd6_p2' => '1', 'd7_p1' => '30,042', 'd7_p2' => '1', 'd8_p1' => '19,656', 'd8_p2' => '1', 'tot_ce' => '253,588', 'tot_qc' => '7'],
-    ['process' => 'Auditors', 'id' => 'TPSN03', 'name' => 'K. Nisha',       'cl' => 0, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '12,586', 'd1_p2' => '3', 'd2_p1' => '', 'd3_p1' => '26,473', 'd3_p2' => '1', 'd4_p1' => '', 'w1' => '39,059', 'd5_p1' => '25,906', 'd5_p2' => '',  'd6_p1' => '25,969', 'd6_p2' => '1', 'd7_p1' => '17,460', 'd7_p2' => '1', 'd8_p1' => '22,758', 'd8_p2' => '1', 'tot_ce' => '251,772', 'tot_qc' => '10'],
-    ['process' => 'Auditors', 'id' => 'TPS028', 'name' => 'S. Soundharya',  'cl' => 0, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '20,316', 'd1_p2' => '',  'd2_p1' => '', 'd3_p1' => '20,631', 'd3_p2' => '',  'd4_p1' => '', 'w1' => '40,947', 'd5_p1' => '26,031', 'd5_p2' => '',  'd6_p1' => '19,098', 'd6_p2' => '',  'd7_p1' => '18,107', 'd7_p2' => '',  'd8_p1' => '21,215', 'd8_p2' => '',  'tot_ce' => '223,441', 'tot_qc' => '0'],
-    ['process' => 'Auditors', 'id' => 'TPSN06', 'name' => 'K. Sivaranjani', 'cl' => 0, 'sl' => 0, 'el' => 1, 'l' => 1, 'd1_p1' => '23,088', 'd1_p2' => '',  'd2_p1' => '', 'd3_p1' => '19,953', 'd3_p2' => '',  'd4_p1' => '', 'w1' => '43,041', 'd5_p1' => '44,079', 'd5_p2' => '',  'd6_p1' => '19,571', 'd6_p2' => '',  'd7_p1' => '18,503', 'd7_p2' => '',  'd8_p1' => '17,790', 'd8_p2' => '',  'tot_ce' => '253,279', 'tot_qc' => '0'],
-    ['process' => 'CE',       'id' => 'TPS009', 'name' => 'N. Rekha',       'cl' => 1, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '11,185', 'd1_p2' => '',  'd2_p1' => '', 'd3_p1' => '18,991', 'd3_p2' => '',  'd4_p1' => '', 'w1' => '30,176', 'd5_p1' => '16,700', 'd5_p2' => '',  'd6_p1' => '23,359', 'd6_p2' => '',  'd7_p1' => 'CL-Aug', 'd7_p2' => '',  'd8_p1' => '21,678', 'd8_p2' => '',  'tot_ce' => '185,774', 'tot_qc' => '0'],
-    ['process' => 'CE',       'id' => 'TPS018', 'name' => 'S. Karthik',     'cl' => 0, 'sl' => 1, 'el' => 0, 'l' => 0, 'd1_p1' => '22,218', 'd1_p2' => '',  'd2_p1' => '', 'd3_p1' => '27,522', 'd3_p2' => '',  'd4_p1' => '', 'w1' => '49,740', 'd5_p1' => '18,101', 'd5_p2' => '',  'd6_p1' => 'SL-Jun', 'd6_p2' => '',  'd7_p1' => '26,229', 'd7_p2' => '',  'd8_p1' => '23,432', 'd8_p2' => '',  'tot_ce' => '197,580', 'tot_qc' => '0'],
-    ['process' => 'CE',       'id' => 'TPS029', 'name' => 'J. Arivukkarasi','cl' => 0, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '17,357', 'd1_p2' => '',  'd2_p1' => '', 'd3_p1' => '17,596', 'd3_p2' => '',  'd4_p1' => '', 'w1' => '34,953', 'd5_p1' => '15,103', 'd5_p2' => '',  'd6_p1' => '17,089', 'd6_p2' => '',  'd7_p1' => '20,735', 'd7_p2' => '',  'd8_p1' => '19,397', 'd8_p2' => '',  'tot_ce' => '200,408', 'tot_qc' => '0'],
-    ['process' => 'CE',       'id' => 'TPSN04', 'name' => 'J. Swetha',      'cl' => 0, 'sl' => 0, 'el' => 0, 'l' => 0, 'd1_p1' => '22,018', 'd1_p2' => '5,878', 'd2_p1' => '', 'd3_p1' => '14,331', 'd3_p2' => '', 'd4_p1' => '', 'w1' => '36,349', 'd5_p1' => '2,770', 'd5_p2' => '20,285', 'd6_p1' => '25,741', 'd6_p2' => '', 'd7_p1' => '15,133', 'd7_p2' => '', 'd8_p1' => '18,423', 'd8_p2' => '', 'tot_ce' => '187,435', 'tot_qc' => '26,163'],
-];
+$fSearch  = trim($_GET['search'] ?? '');
+$fProcess = trim($_GET['process'] ?? '');
+$fMonth   = trim($_GET['month'] ?? date('Y-m'));
+if (!preg_match('/^\d{4}-\d{2}$/', $fMonth)) {
+    $fMonth = date('Y-m');
+}
+$fWeek    = trim($_GET['week'] ?? '');
+
+// 1. Load process_master map (process_id => process_name)
+$procMap = [];
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $pmRes = @$mysqli->query("SELECT process_id, process_name FROM process_master");
+    if ($pmRes) {
+        while ($pm = $pmRes->fetch_assoc()) {
+            $procMap[(int)$pm['process_id']] = trim((string)$pm['process_name']);
+        }
+        $pmRes->free();
+    }
+}
+
+// 2. Load WK-CE Employee Profile members (matching Team_Lead/employee_master.php for TPS001 / CE team)
+$empProfiles = [];
+$membersData = [];
+$processOptions = [];
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $tlName = 'R. Shanthi';
+    $tlUser = 'TPS001';
+    $tlRes = @$mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE employee_username = 'TPS001' LIMIT 1");
+    if ($tlRes && ($tlRow = $tlRes->fetch_assoc())) {
+        $tlUser = trim((string)$tlRow['employee_username']);
+        $tlName = trim((string)$tlRow['employee_name']);
+        $tlRes->free();
+    }
+    $tlNameEsc = $mysqli->real_escape_string($tlName);
+    $tlUserEsc = $mysqli->real_escape_string($tlUser);
+
+    $emRes = @$mysqli->query("SELECT employee_username, employee_name, process FROM employee_master WHERE status = 'Active' AND (reporting_manager = '$tlNameEsc' OR reporting_manager = '$tlUserEsc' OR team_id = 6) AND employee_username != '$tlUserEsc' ORDER BY employee_username ASC");
+    if ($emRes) {
+        while ($em = $emRes->fetch_assoc()) {
+            $uname = strtoupper(trim((string)($em['employee_username'] ?? '')));
+            if ($uname === '') continue;
+            $procNames = [];
+            $rawProc = trim((string)($em['process'] ?? ''));
+            if ($rawProc !== '') {
+                foreach (explode(',', $rawProc) as $pid) {
+                    $pidInt = (int)trim($pid);
+                    if ($pidInt > 0 && isset($procMap[$pidInt])) {
+                        $procNames[] = $procMap[$pidInt];
+                    }
+                }
+            }
+            $procStr = !empty($procNames) ? implode(', ', $procNames) : '—';
+            $empProfiles[$uname] = [
+                'id'      => trim((string)$em['employee_username']),
+                'name'    => trim((string)($em['employee_name'] ?: $em['employee_username'])),
+                'process' => $procStr,
+            ];
+            $membersData[$uname] = [
+                'id'      => $empProfiles[$uname]['id'],
+                'name'    => $empProfiles[$uname]['name'],
+                'process' => $procStr,
+                'cl'      => 0,
+                'sl'      => 0,
+                'el'      => 0,
+                'l'       => 0,
+                'daily'   => [],
+                'tot_ce'  => 0,
+                'tot_qc'  => 0,
+            ];
+            if ($procStr !== '—') {
+                foreach ($procNames as $pn) {
+                    $processOptions[$pn] = $pn;
+                }
+            }
+        }
+        $emRes->free();
+    }
+}
+
+// 3. Build dates & weeks for selected month
+$mStart = $fMonth . '-01';
+$mEnd   = date('Y-m-t', strtotime($mStart));
+$allDates = [];
+$curDt = new DateTime($mStart);
+$endDt = new DateTime($mEnd);
+$weekIdx = 1;
+$weeksMap = []; // 'W1' => [dates...]
+while ($curDt <= $endDt) {
+    $dStr = $curDt->format('Y-m-d');
+    $isSun = ((int)$curDt->format('w') === 0);
+    $wKey = 'W' . $weekIdx;
+    $allDates[$dStr] = [
+        'date'   => $dStr,
+        'label'  => $curDt->format('d-M'),
+        'is_sun' => $isSun,
+        'week'   => $wKey,
+    ];
+    $weeksMap[$wKey][] = $dStr;
+    if ($isSun) {
+        $weekIdx++;
+    }
+    $curDt->modify('+1 day');
+}
+
+// 4. Collect assigned members & daily production from wk_ce_jobs.stage_data
+$stageKeysP1 = ['ref_cnt', 'tbl_cnt', 'fm_cnt', 'content_wc', 'ce_wc', 'le_wc'];
+$stageKeysP2 = ['fqa_cnt', 'le_fqa_wc'];
+$allStageKeys = array_merge($stageKeysP1, $stageKeysP2);
+
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $jRes = $mysqli->query("SELECT `rec_date`, `uploaded_dt`, `updated_at`, `stage_data`, `ref_cnt`, `tbl_cnt`, `fm_cnt`, `content_wc`, `ce_wc`, `fqa_cnt`, `le_wc`, `le_fqa_wc` FROM `wk_ce_jobs` WHERE `stage_data` IS NOT NULL AND `stage_data` != ''");
+    if ($jRes) {
+        while ($jr = $jRes->fetch_assoc()) {
+            $stageMap = json_decode((string)$jr['stage_data'], true);
+            if (!is_array($stageMap)) continue;
+
+            foreach ($allStageKeys as $sk) {
+                $st = $stageMap[$sk] ?? null;
+                if (!is_array($st) || empty($st['user'])) continue;
+
+                $uRaw   = trim((string)$st['user']);
+                $uKey   = strtoupper($uRaw);
+
+                // Only include members who are in WK-CE Employee Profile
+                if (!isset($membersData[$uKey])) continue;
+
+                // Determine date for this stage's work
+                $endTs   = (int)($st['end_ts'] ?? 0);
+                $startTs = (int)($st['start_ts'] ?? 0);
+                $stStat  = trim((string)($st['status'] ?? ''));
+                $workDate = '';
+                if ($endTs > 0) {
+                    $workDate = date('Y-m-d', $endTs);
+                } elseif ($startTs > 0) {
+                    $workDate = date('Y-m-d', $startTs);
+                } elseif ($stStat === 'Completed') {
+                    $workDate = !empty($jr['uploaded_dt']) ? trim((string)$jr['uploaded_dt']) : (!empty($jr['rec_date']) ? trim((string)$jr['rec_date']) : '');
+                }
+
+                if ($workDate !== '' && isset($allDates[$workDate]) && ($stStat === 'Completed' || $endTs > 0 || $startTs > 0)) {
+                    $val = is_numeric($jr[$sk] ?? '') ? (int)$jr[$sk] : 0;
+                    if (!isset($membersData[$uKey]['daily'][$workDate])) {
+                        $membersData[$uKey]['daily'][$workDate] = ['p1' => 0, 'p2' => 0];
+                    }
+                    if (in_array($sk, $stageKeysP1, true)) {
+                        $membersData[$uKey]['daily'][$workDate]['p1'] += $val;
+                        $membersData[$uKey]['tot_ce'] += $val;
+                    } else {
+                        $membersData[$uKey]['daily'][$workDate]['p2'] += $val;
+                        $membersData[$uKey]['tot_qc'] += $val;
+                    }
+                }
+            }
+        }
+        $jRes->free();
+    }
+}
+
+ksort($processOptions, SORT_NATURAL | SORT_FLAG_CASE);
+uasort($membersData, function ($a, $b) {
+    $cmp = strcasecmp($a['process'], $b['process']);
+    return $cmp !== 0 ? $cmp : strcasecmp($a['id'], $b['id']);
+});
+
+// Apply Search & Process filters
+$filteredMembers = array_filter($membersData, function ($m) use ($fSearch, $fProcess) {
+    if ($fSearch !== '') {
+        if (stripos($m['id'], $fSearch) === false && stripos($m['name'], $fSearch) === false) {
+            return false;
+        }
+    }
+    if ($fProcess !== '') {
+        $procs = array_map('trim', explode(',', $m['process']));
+        if (!in_array($fProcess, $procs, true)) {
+            return false;
+        }
+    }
+    return true;
+});
+
+// Apply Week filter to displayed columns
+$displayWeeks = ($fWeek !== '' && isset($weeksMap[$fWeek])) ? [$fWeek => $weeksMap[$fWeek]] : $weeksMap;
 ?>
     <div class="wk-ce-header-bar">
         <h4><i class="fas fa-users me-2"></i>Team Summary (WK-CE)</h4>
@@ -23,36 +193,36 @@ $team_summary_rows = [
 
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body py-2">
-            <form class="row g-2 align-items-end">
+            <form method="GET" action="" class="row g-2 align-items-end">
                 <div class="col-md-3">
                     <label class="form-label small fw-semibold mb-1">Search</label>
-                    <input type="text" class="form-control form-control-sm" placeholder="ID or Employee Name...">
+                    <input type="text" name="search" value="<?= wk_h($fSearch) ?>" class="form-control form-control-sm" placeholder="ID or Employee Name...">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Process</label>
-                    <select class="form-select form-select-sm">
+                    <select name="process" class="form-select form-select-sm">
                         <option value="">All</option>
-                        <option>Auditors</option>
-                        <option>CE</option>
+                        <?php foreach ($processOptions as $po): ?>
+                            <option value="<?= wk_h($po) ?>" <?= $fProcess === $po ? 'selected' : '' ?>><?= wk_h($po) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Month</label>
-                    <input type="month" class="form-control form-control-sm" value="2026-10">
+                    <input type="month" name="month" value="<?= wk_h($fMonth) ?>" class="form-control form-control-sm">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Week</label>
-                    <select class="form-select form-select-sm">
-                        <option value="">All Weeks (W1–W5)</option>
-                        <option>W1</option>
-                        <option>W2</option>
-                        <option>W3</option>
-                        <option>W4</option>
-                        <option>W5</option>
+                    <select name="week" class="form-select form-select-sm">
+                        <option value="">All Weeks (W1–W<?= count($weeksMap) ?>)</option>
+                        <?php foreach ($weeksMap as $wkKey => $_): ?>
+                            <option value="<?= wk_h($wkKey) ?>" <?= $fWeek === $wkKey ? 'selected' : '' ?>><?= wk_h($wkKey) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-1">
-                    <button type="button" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter"></i></button>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter me-1"></i>Apply</button>
+                    <a href="<?= wk_h(basename($_SERVER['PHP_SELF'])) ?>" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo"></i></a>
                 </div>
             </form>
         </div>
@@ -70,67 +240,70 @@ $team_summary_rows = [
                         <th rowspan="2">SL</th>
                         <th rowspan="2">EL</th>
                         <th rowspan="2">L</th>
-                        <th colspan="2">01-Oct</th>
-                        <th>02-Oct</th>
-                        <th colspan="2">03-Oct</th>
-                        <th>04-Oct</th>
-                        <th rowspan="2">W1</th>
-                        <th colspan="2">05-Oct</th>
-                        <th colspan="2">06-Oct</th>
-                        <th colspan="2">07-Oct</th>
-                        <th colspan="2">08-Oct</th>
+                        <?php foreach ($displayWeeks as $wkKey => $wkDates): ?>
+                            <?php foreach ($wkDates as $dStr):
+                                $dInfo = $allDates[$dStr];
+                                $sunStyle = $dInfo['is_sun'] ? 'background-color: #6b7280 !important;' : '';
+                            ?>
+                                <th colspan="2" style="<?= $sunStyle ?>"><?= wk_h($dInfo['label']) ?></th>
+                            <?php endforeach; ?>
+                            <th rowspan="2"><?= wk_h($wkKey) ?></th>
+                        <?php endforeach; ?>
                         <th rowspan="2">Total CE</th>
                         <th rowspan="2">Total QC</th>
                     </tr>
                     <tr>
-                        <th>P1</th><th>P2</th>
-                        <th>P1</th>
-                        <th>P1</th><th>P2</th>
-                        <th>P1</th>
-                        <th>P1</th><th>P2</th>
-                        <th>P1</th><th>P2</th>
-                        <th>P1</th><th>P2</th>
-                        <th>P1</th><th>P2</th>
+                        <?php foreach ($displayWeeks as $wkKey => $wkDates): ?>
+                            <?php foreach ($wkDates as $dStr):
+                                $dInfo = $allDates[$dStr];
+                                $sunStyle = $dInfo['is_sun'] ? 'background-color: #6b7280 !important;' : '';
+                            ?>
+                                <th style="<?= $sunStyle ?>">P1</th>
+                                <th style="<?= $sunStyle ?>">P2</th>
+                            <?php endforeach; ?>
+                        <?php endforeach; ?>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php
-                    $leaveBadge = function ($val) {
-                        $v = trim((string)$val);
-                        if ($v !== '' && preg_match('/^(CL|SL|EL|L)/i', $v)) {
-                            return '<span class="badge bg-warning text-dark">' . wk_h($v) . '</span>';
-                        }
-                        return wk_h($v);
-                    };
-                    foreach ($team_summary_rows as $r):
-                    ?>
-                    <tr>
-                        <td class="fw-semibold"><?= wk_h($r['process']) ?></td>
-                        <td class="fw-semibold text-primary"><?= wk_h($r['id']) ?></td>
-                        <td class="text-start fw-semibold"><?= wk_h($r['name']) ?></td>
-                        <td><?= (int)$r['cl'] ?></td>
-                        <td><?= (int)$r['sl'] ?></td>
-                        <td><?= (int)$r['el'] ?></td>
-                        <td><?= (int)$r['l'] ?></td>
-                        <td><?= $leaveBadge($r['d1_p1']) ?></td>
-                        <td><?= wk_h($r['d1_p2']) ?></td>
-                        <td><?= wk_h($r['d2_p1']) ?></td>
-                        <td><?= wk_h($r['d3_p1']) ?></td>
-                        <td><?= wk_h($r['d3_p2']) ?></td>
-                        <td><?= wk_h($r['d4_p1']) ?></td>
-                        <td class="fw-bold bg-light"><?= wk_h($r['w1']) ?></td>
-                        <td><?= $leaveBadge($r['d5_p1']) ?></td>
-                        <td><?= wk_h($r['d5_p2']) ?></td>
-                        <td><?= $leaveBadge($r['d6_p1']) ?></td>
-                        <td><?= wk_h($r['d6_p2']) ?></td>
-                        <td><?= $leaveBadge($r['d7_p1']) ?></td>
-                        <td><?= wk_h($r['d7_p2']) ?></td>
-                        <td><?= $leaveBadge($r['d8_p1']) ?></td>
-                        <td><?= wk_h($r['d8_p2']) ?></td>
-                        <td class="fw-bold text-primary"><?= wk_h($r['tot_ce']) ?></td>
-                        <td class="fw-bold text-success"><?= wk_h($r['tot_qc']) ?></td>
-                    </tr>
-                    <?php endforeach; ?>
+                    <?php if (empty($filteredMembers)): ?>
+                        <?php
+                            $colCount = 9;
+                            foreach ($displayWeeks as $wkDates) {
+                                $colCount += (count($wkDates) * 2) + 1;
+                            }
+                        ?>
+                        <tr><td colspan="<?= $colCount ?>" class="text-center text-muted py-4">No assigned members found.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($filteredMembers as $m): ?>
+                        <tr>
+                            <td class="fw-semibold"><?= wk_h($m['process']) ?></td>
+                            <td class="fw-semibold text-primary"><?= wk_h($m['id']) ?></td>
+                            <td class="text-start fw-semibold"><?= wk_h($m['name']) ?></td>
+                            <td><?= (int)$m['cl'] ?></td>
+                            <td><?= (int)$m['sl'] ?></td>
+                            <td><?= (int)$m['el'] ?></td>
+                            <td><?= (int)$m['l'] ?></td>
+                            <?php foreach ($displayWeeks as $wkKey => $wkDates):
+                                $wkTotal = 0;
+                            ?>
+                                <?php foreach ($wkDates as $dStr):
+                                    $dInfo = $allDates[$dStr];
+                                    $dayData = $m['daily'][$dStr] ?? ['p1' => 0, 'p2' => 0];
+                                    $p1 = (int)$dayData['p1'];
+                                    $p2 = (int)$dayData['p2'];
+                                    $wkTotal += $p1;
+                                    $sunBg = $dInfo['is_sun'] ? 'background-color: #d1d5db !important;' : '';
+                                ?>
+                                    <td style="<?= $sunBg ?>"><?= $p1 > 0 ? number_format($p1) : '' ?></td>
+                                    <td style="<?= $sunBg ?>"><?= $p2 > 0 ? number_format($p2) : '' ?></td>
+                                <?php endforeach; ?>
+                                <td class="fw-bold bg-light"><?= $wkTotal > 0 ? number_format($wkTotal) : '0' ?></td>
+                            <?php endforeach; ?>
+                            <td class="fw-bold text-primary"><?= number_format((int)$m['tot_ce']) ?></td>
+                            <td class="fw-bold text-success"><?= number_format((int)$m['tot_qc']) ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>

@@ -692,7 +692,7 @@ if ($result && $row = $result->fetch_assoc()) {
                             </li>
                             <li>
                                 <a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>">
-                                    <i class="fas fa-handshake"></i> Meeting
+                                    <i class="fas fa-handshake"></i> Meeting Report
                                 </a>
                             </li>
                             <?php endif; ?>
