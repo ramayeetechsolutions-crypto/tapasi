@@ -35,6 +35,8 @@ $result = $stmt->get_result();
 
 $tl = $team = false;
 $is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
+require_once __DIR__ . '/../includes/wk_ts/wk_ts_access.php';
+$is_wk_ts_tl = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username'] ?? '');
 
 if ($row = $result->fetch_assoc()) {
     $tl=$row['user_role_id'];
@@ -872,7 +874,7 @@ if ($row = $result->fetch_assoc()) {
                 $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'team_system_details.php', 'ticketmanagementexecutive.php'];
-                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'production_report.php', 'wk_client_report.php', 'wk_team_summary.php', 'wk_production_report.php', 'wk_meeting_report.php', 'wk_error_log.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php'];
+                $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'production_report.php', 'wk_client_report.php', 'wk_team_summary.php', 'wk_production_report.php', 'wk_meeting_report.php', 'wk_error_log.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php', 'wk_ts_client_report.php', 'wk_ts_team_summary.php', 'wk_ts_production_report.php', 'wk_ts_meeting_report.php', 'wk_ts_error_log.php', 'wk_ts_invoice.php', 'wk_ts_tat_report.php'];
                 $jobsPages = ['client_overview.php', 'client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
@@ -958,6 +960,14 @@ if ($row = $result->fetch_assoc()) {
         <li><a href="wk_error_log.php" class="<?= $currentPage === 'wk_error_log.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
         <li><a href="wk_ce_invoice.php" class="<?= $currentPage === 'wk_ce_invoice.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> CE Invoice</a></li>
         <li><a href="wk_ce_tat_report.php" class="<?= $currentPage === 'wk_ce_tat_report.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> CE TAT Report</a></li>
+    <?php elseif (!empty($is_wk_ts_tl)): ?>
+        <li><a href="wk_ts_client_report.php" class="<?= $currentPage === 'wk_ts_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
+        <li><a href="wk_ts_team_summary.php" class="<?= $currentPage === 'wk_ts_team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
+        <li><a href="wk_ts_production_report.php" class="<?= $currentPage === 'wk_ts_production_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Production Report</a></li>
+        <li><a href="wk_ts_meeting_report.php" class="<?= $currentPage === 'wk_ts_meeting_report.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
+        <li><a href="wk_ts_error_log.php" class="<?= $currentPage === 'wk_ts_error_log.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
+        <li><a href="wk_ts_invoice.php" class="<?= $currentPage === 'wk_ts_invoice.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> TS Invoice</a></li>
+        <li><a href="wk_ts_tat_report.php" class="<?= $currentPage === 'wk_ts_tat_report.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> TS TAT Report</a></li>
     <?php else:
         if (empty($is_image_team)):
     ?>
@@ -1020,6 +1030,23 @@ if ($row = $result->fetch_assoc()) {
         <li><a href="wk_ce_queries.php" class="<?= $currentPage === 'wk_ce_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> CE Queries</a></li>
         <li><a href="wk_ce_upload.php" class="<?= $currentPage === 'wk_ce_upload.php' ? 'active' : '' ?>"><i class="fas fa-cloud-upload-alt"></i> CE Upload</a></li>
         <li><a href="wk_ce_notifications.php" class="<?= $currentPage === 'wk_ce_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> CE Notification</a></li>
+    </ul>
+</li>
+<?php endif; ?>
+
+<?php if (!empty($is_wk_ts_tl)):
+    $wkTsJobPages = ['wk_ts_summary.php', 'wk_ts_process.php', 'wk_ts_status.php', 'wk_ts_queries.php', 'wk_ts_upload.php', 'wk_ts_notifications.php'];
+?>
+<!-- TS (WK-TS TL) -->
+<li>
+    <a href="wk_ts_summary.php" class="<?= in_array($currentPage, $wkTsJobPages, true) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> TS</a>
+    <ul class="nav-dropdown">
+        <li><a href="wk_ts_summary.php" class="<?= $currentPage === 'wk_ts_summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> TS Summary</a></li>
+        <li><a href="wk_ts_process.php" class="<?= $currentPage === 'wk_ts_process.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> TS Process</a></li>
+        <li><a href="wk_ts_status.php" class="<?= $currentPage === 'wk_ts_status.php' ? 'active' : '' ?>"><i class="fas fa-palette"></i> TS Job Status</a></li>
+        <li><a href="wk_ts_queries.php" class="<?= $currentPage === 'wk_ts_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> TS Queries</a></li>
+        <li><a href="wk_ts_upload.php" class="<?= $currentPage === 'wk_ts_upload.php' ? 'active' : '' ?>"><i class="fas fa-cloud-upload-alt"></i> TS Upload</a></li>
+        <li><a href="wk_ts_notifications.php" class="<?= $currentPage === 'wk_ts_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> TS Notification</a></li>
     </ul>
 </li>
 <?php endif; ?>
