@@ -395,7 +395,7 @@ if (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)) {
                             </div>
                             <div class="today-stat-info">
                                 <h4 style="color: #1e293b !important;"><?= number_format($today_input_count) ?></h4>
-                                <p style="color: #64748b !important;">Input Article</p>
+                                <p style="color: #64748b !important;">Input Articles</p>
                             </div>
                         </div>
                         <div class="today-stat-item">
@@ -404,7 +404,7 @@ if (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)) {
                             </div>
                             <div class="today-stat-info">
                                 <h4 style="color: #1e293b !important;"><?= number_format($today_output_count) ?></h4>
-                                <p style="color: #64748b !important;">Output Article</p>
+                                <p style="color: #64748b !important;">Output Articles</p>
                             </div>
                         </div>
                         <div class="today-stat-item">
@@ -461,10 +461,10 @@ if (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)) {
                         <table class="table table-hover table-bordered align-middle mb-0 text-center w-100" style="height: 100%;">
                             <thead class="table-light">
                                 <tr>
-                                    <th class="text-start">Process</th>
-                                    <th>In-Progress</th>
-                                    <th>Completed</th>
-                                    <th>Pending</th>
+                                    <th class="text-center" style="text-align: center !important;">Process</th>
+                                    <th class="text-center" style="text-align: center !important;">In-Progress</th>
+                                    <th class="text-center" style="text-align: center !important;">Completed</th>
+                                    <th class="text-center" style="text-align: center !important;">Pending</th>
                                 </tr>
                             </thead>
                             <tbody>

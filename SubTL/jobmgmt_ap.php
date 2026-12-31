@@ -123,7 +123,7 @@ if ($results->num_rows > 0) {
         
         if ($final_status === 'Completed') {
             $status_counts['Completed']++;
-        } elseif ($final_status !== 'Hold' && empty($row['process_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) {
+        } elseif ($final_status !== 'Hold' && empty($row['process_member']) && empty($row['fm_member']) && empty($row['tbl_member']) && empty($row['ref_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) {
             $status_counts['Need to Assign']++;
         } else {
             $status_counts['In Progress']++;
@@ -518,9 +518,10 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                             <th>Process Members</th>
                             <th class="num-col">Supplements</th>
                             <th>IMG Members</th>
-                            <th>IMG Member 2 (AP)</th>
-                            <th>Suppl. Member 1</th>
-                            <th>Suppl. Member 2</th>
+                            <th>IMG Members 2 (AP)</th>
+                            <th>FM Members</th>
+                            <th>TBL Members</th>
+                            <th>REF Members</th>
                             <th>Path</th>
                             <th>Status</th>
                             <th>Remarks</th>
@@ -547,11 +548,9 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                            $p_mem = $row['process_member'];
                            $p_display = (!empty($p_mem) && isset($emp_map[$p_mem])) ? $emp_map[$p_mem] . ' (' . $p_mem . ')' : $p_mem;
                            
-                           $s_mem = $row['supplements_member'];
-                           $s_display = (!empty($s_mem) && isset($emp_map[$s_mem])) ? $emp_map[$s_mem] . ' (' . $s_mem . ')' : $s_mem;
-
-                           $s2_mem = $row['supplements_member_2'] ?? '';
-                           $s2_display = (!empty($s2_mem) && isset($emp_map[$s2_mem])) ? $emp_map[$s2_mem] . ' (' . $s2_mem . ')' : $s2_mem;
+                           $fm_mem = $row['fm_member'] ?? '';
+                           $tbl_mem = $row['tbl_member'] ?? '';
+                           $ref_mem = $row['ref_member'] ?? '';
 
                            $img_mem = $row['img_member'] ?? '';
                            $img2_mem = $row['img_member_2'] ?? '';
@@ -580,14 +579,19 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                                 <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'img_member_2', $img2_mem, $row['img_member_status_2'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
-                            <!-- Suppl. Member 1 -->
+                            <!-- FM Members -->
                             <td>
-                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'supplements', $s_mem, $row['supplements_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'fm', $fm_mem, $row['fm_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
-                            <!-- Suppl. Member 2 -->
+                            <!-- TBL -->
                             <td>
-                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'supplements_2', $s2_mem, $row['supplements_status_2'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'tbl', $tbl_mem, $row['tbl_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
+                            </td>
+
+                            <!-- REF -->
+                            <td>
+                                <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'ref', $ref_mem, $row['ref_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
                             <td><?=h($row['path'] ?? '—')?></td>
@@ -595,7 +599,7 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                                 <?php 
                                     if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
                                     else if ($row['status'] === 'Hold') echo '<span class="badge bg-danger">Hold</span>';
-                                    else if (empty($row['process_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) echo '<span class="badge bg-primary">Need to Assign</span>';
+                                    else if (empty($row['process_member']) && empty($row['fm_member']) && empty($row['tbl_member']) && empty($row['ref_member']) && empty($row['supplements_member']) && empty($row['supplements_member_2'])) echo '<span class="badge bg-primary">Need to Assign</span>';
                                     else echo '<span class="badge" style="background-color: #fd7e14 !important; color: white !important;">In Process</span>';
                                 ?>
                             </td>
