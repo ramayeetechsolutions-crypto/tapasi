@@ -1131,10 +1131,10 @@ renderUqAssignAssets();
                             <th style="min-width: 170px;">Process Members</th>
                             <th>Supplements</th>
                             <th style="min-width: 170px;">IMG Members</th>
-                            <th style="min-width: 170px;">IMG Member 2 (AP)</th>
+                            <th style="min-width: 170px;">IMG Members 2 (AP)</th>
                             <th style="min-width: 170px;">FM Members</th>
-                            <th style="min-width: 170px;">TBL</th>
-                            <th style="min-width: 170px;">REF</th>
+                            <th style="min-width: 170px;">TBL Members</th>
+                            <th style="min-width: 170px;">REF Members</th>
                             <th>Path</th>
                             <th>Status</th>
                             <th>Remarks</th>
