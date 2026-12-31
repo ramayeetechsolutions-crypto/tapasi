@@ -342,6 +342,11 @@ html body .sys-kpi-card.kpi-amber {
 .table tbody td .fw-semibold {
     font-weight: 400 !important;
 }
+.table tbody td.text-start,
+.table-sticky-assign tbody td.text-start,
+#jobTable.table-sticky-assign tbody td.text-start {
+    text-align: left !important;
+}
 </style>
 
 <?php
@@ -558,16 +563,16 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                         <tr>
                             <td><?= formatDateOnly($row['date'], 'd M') ?></td>
                             <td class="client-name-cell"><?=h($row['client'])?></td>
-                            <td><?=h($row['mail_subject'])?></td>
+                            <td class="text-start"><?=h($row['mail_subject'])?></td>
                             <td class="text-center"><?= !empty($row['article_count']) ? h($row['article_count']) : '0' ?></td>
                             <td><span class="badge bg-secondary"><?=h($row['process'])?></span></td>
-                            <td><?=h($row['note'] ?? '—')?></td>
+                            <td class="text-start"><?=h($row['note'] ?? '—')?></td>
                             <?php $ap_comp_dt = !empty($row['dispatch_date']) ? $row['dispatch_date'] : ($row['date'] ?? ''); ?>
                             <!-- Process Members -->
                             <td>
                                 <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'process', $p_mem, $row['process_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
-                            <td><?=h($row['supplements'])?></td>
+                            <td class="text-start"><?=h($row['supplements'])?></td>
                             
                             <!-- IMG Members -->
                             <td>
@@ -594,7 +599,7 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                                 <?= getApMultiStatusHtml($ap_member_status_map, $row['id'], 'ref', $ref_mem, $row['ref_status'] ?? 'Need to Assign', $emp_map, $ap_comp_dt) ?>
                             </td>
 
-                            <td><?=h($row['path'] ?? '—')?></td>
+                            <td class="text-start"><?=h($row['path'] ?? '—')?></td>
                             <td>
                                 <?php 
                                     if ($row['status'] === 'Completed') echo '<span class="badge bg-success">Completed</span>';
