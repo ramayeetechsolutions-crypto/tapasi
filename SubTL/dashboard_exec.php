@@ -258,6 +258,9 @@ if (!empty($is_wk_ts_subtl)) {
     </div>
 
     
+    <?php if (!empty($wk_ap_role)): ?>
+    <?php require_once __DIR__ . '/../includes/wk_ap/wk_ap_reports.php'; wk_ap_dashboard_cards(); ?>
+    <?php else: ?>
     <?php if (!empty($is_wk_ts_subtl)): ?>
     <?php tapasi_render_wk_ts_kpi_cards($total_client_count, $active_client_count, $passive_client_count, $inactive_client_count, $total_jobs_count, $need_to_assign_count, $in_progress_count, $completed_count, $nta_per, $ip_per, $c_per); ?>
     <?php else: ?>
@@ -596,6 +599,8 @@ if (!empty($is_wk_ts_subtl)) {
         
        
     </div>
+
+    <?php endif; ?>
 
 </main>
 

@@ -49,6 +49,9 @@ $result = $stmt->get_result();
 $show_ce = $show_le = $show_pag = $show_qc = $show_faq = false;
 $user_team_id = 0;
 $is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_menu.php';
+$wk_ap_role = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '');
 require_once __DIR__ . '/../includes/wk_ts/wk_ts_access.php';
 $is_wk_ts_subtl = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username'] ?? '');
 
@@ -727,6 +730,7 @@ if ($result && $row = $result->fetch_assoc()) {
                         </ul>
                     </li>
                     <?php endif; ?>
+                    <?php if ($wk_ap_role !== '') wk_ap_menu_jobs($currentPage); ?>
                     <!-- Image Jobs (Image Team Only - TL & Team Members) -->
                     <?php if (!empty($is_image_team)): ?>
                     <li>

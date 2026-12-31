@@ -34,13 +34,9 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 $tl = $team = false;
-// Matched by username: logins from the `users` table put users.id (not employee_id) in the session.
-$apStmt = $mysqli->prepare("SELECT 1 FROM employee_master em JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_username = ? AND em.status = 'Active' AND tm.team_name = 'WK_AP' LIMIT 1");
-$apUser = (string)($_SESSION['username'] ?? '');
-$apStmt->bind_param("s", $apUser);
-$apStmt->execute();
-$is_wk_ap_tl = (bool)$apStmt->get_result()->fetch_row();
-$apStmt->close();
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_menu.php';
+$wk_ap_role = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '');
 $is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
 require_once __DIR__ . '/../includes/wk_ts/wk_ts_access.php';
 $is_wk_ts_tl = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username'] ?? '');
@@ -882,6 +878,7 @@ if ($row = $result->fetch_assoc()) {
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'team_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'production_report.php', 'wk_client_report.php', 'wk_team_summary.php', 'wk_production_report.php', 'wk_meeting_report.php', 'wk_error_log.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php', 'wk_ts_client_report.php', 'wk_ts_team_summary.php', 'wk_ts_production_report.php', 'wk_ts_meeting_report.php', 'wk_ts_error_log.php', 'wk_ts_invoice.php', 'wk_ts_tat_report.php'];
+                $reportPages = array_merge($reportPages, array_keys(wk_ap_report_pages()));
                 $jobsPages = ['client_overview.php', 'client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
@@ -959,7 +956,9 @@ if ($row = $result->fetch_assoc()) {
     <ul class="nav-dropdown">
     <?php
     $is_tps001 = (strtoupper(trim((string)($_SESSION['username'] ?? ''))) === 'TPS001');
-    if ($is_tps001): ?>
+    if ($wk_ap_role === 'tl'): // WK_AP sees only its own reports, as WK-CE and WK-TS do
+        wk_ap_menu_reports($currentPage);
+    elseif ($is_tps001): ?>
         <li><a href="wk_client_report.php" class="<?= $currentPage === 'wk_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
         <li><a href="wk_team_summary.php" class="<?= $currentPage === 'wk_team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
         <li><a href="wk_production_report.php" class="<?= $currentPage === 'wk_production_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Production Report</a></li>
@@ -1024,63 +1023,7 @@ if ($row = $result->fetch_assoc()) {
     <?php endif; ?>
     </ul>
 </li>
-<?php if (!empty($is_wk_ap_tl)):
-    $wkApPages = ['wk_ap_process.php', 'wk_ap_status.php', 'wk_ap_queries.php', 'wk_ap_upload.php', 'wk_ap_meeting.php', 'wk_ap_report.php', 'wk_ap_client_report.php', 'wk_ap_error_report.php', 'wk_ap_notification.php', 'wk_ap_instruction.php'];
-?>
-<!-- WK_AP (WK-AP TL) -->
-<li>
-    <a href="wk_ap_process.php" class="<?= in_array($currentPage, $wkApPages, true) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> WK_AP</a>
-    <ul class="nav-dropdown">
-    <?php $wkApTab = strtoupper((string)($_GET['tab'] ?? 'CRX')); ?>
-        <li>
-            <a href="wk_ap_process.php" class="<?= $currentPage === 'wk_ap_process.php' ? 'active' : '' ?>" style="display:flex; justify-content:space-between; align-items:center;">
-                <span><i class="fas fa-tasks"></i> AP Process</span>
-                <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
-            </a>
-            <ul class="nav-subdropdown">
-                <li><a href="wk_ap_process.php?tab=CRX" class="<?= $currentPage === 'wk_ap_process.php' && $wkApTab === 'CRX' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_Crx</a></li>
-                <li><a href="wk_ap_process.php?tab=CWDC" class="<?= $currentPage === 'wk_ap_process.php' && $wkApTab === 'CWDC' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_CWDC</a></li>
-            </ul>
-        </li>
-        <li>
-            <a href="wk_ap_status.php" class="<?= $currentPage === 'wk_ap_status.php' ? 'active' : '' ?>" style="display:flex; justify-content:space-between; align-items:center;">
-                <span><i class="fas fa-palette"></i> AP Job Status</span>
-                <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
-            </a>
-            <ul class="nav-subdropdown">
-                <li><a href="wk_ap_status.php?tab=CRX" class="<?= $currentPage === 'wk_ap_status.php' && $wkApTab === 'CRX' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_Crx</a></li>
-                <li><a href="wk_ap_status.php?tab=CWDC" class="<?= $currentPage === 'wk_ap_status.php' && $wkApTab === 'CWDC' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_CWDC</a></li>
-            </ul>
-        </li>
-        <li>
-            <a href="wk_ap_queries.php" class="<?= $currentPage === 'wk_ap_queries.php' ? 'active' : '' ?>" style="display:flex; justify-content:space-between; align-items:center;">
-                <span><i class="fas fa-question-circle"></i> AP Query</span>
-                <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
-            </a>
-            <ul class="nav-subdropdown">
-                <li><a href="wk_ap_queries.php?tab=CRX" class="<?= $currentPage === 'wk_ap_queries.php' && $wkApTab === 'CRX' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_Crx</a></li>
-                <li><a href="wk_ap_queries.php?tab=CWDC" class="<?= $currentPage === 'wk_ap_queries.php' && $wkApTab === 'CWDC' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_CWDC</a></li>
-            </ul>
-        </li>
-        <li>
-            <a href="wk_ap_upload.php" class="<?= $currentPage === 'wk_ap_upload.php' ? 'active' : '' ?>" style="display:flex; justify-content:space-between; align-items:center;">
-                <span><i class="fas fa-cloud-upload-alt"></i> AP Upload</span>
-                <i class="fas fa-chevron-right" style="font-size:10px; margin:0;"></i>
-            </a>
-            <ul class="nav-subdropdown">
-                <li><a href="wk_ap_upload.php?tab=CRX" class="<?= $currentPage === 'wk_ap_upload.php' && $wkApTab === 'CRX' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_Crx</a></li>
-                <li><a href="wk_ap_upload.php?tab=CWDC" class="<?= $currentPage === 'wk_ap_upload.php' && $wkApTab === 'CWDC' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> WK_CWDC</a></li>
-            </ul>
-        </li>
-        <li><a href="wk_ap_meeting.php" class="<?= $currentPage === 'wk_ap_meeting.php' ? 'active' : '' ?>"><i class="fas fa-handshake"></i> AP Meeting</a></li>
-        <li><a href="wk_ap_report.php" class="<?= $currentPage === 'wk_ap_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> AP Report</a></li>
-        <li><a href="wk_ap_client_report.php" class="<?= $currentPage === 'wk_ap_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> AP Client Report</a></li>
-        <li><a href="wk_ap_error_report.php" class="<?= $currentPage === 'wk_ap_error_report.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> AP Error Report</a></li>
-        <li><a href="wk_ap_notification.php" class="<?= $currentPage === 'wk_ap_notification.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> AP Notification</a></li>
-        <li><a href="wk_ap_instruction.php" class="<?= $currentPage === 'wk_ap_instruction.php' ? 'active' : '' ?>"><i class="fas fa-clipboard-list"></i> AP Instruction</a></li>
-    </ul>
-</li>
-<?php endif; ?>
+<?php if ($wk_ap_role !== '') wk_ap_menu_jobs($currentPage); ?>
 
 <?php if (!empty($is_tps001)):
     $wkCeJobPages = ['wk_ce_summary.php', 'wk_ce_process.php', 'wk_ce_status.php', 'wk_ce_queries.php', 'wk_ce_upload.php', 'wk_ce_notifications.php'];
