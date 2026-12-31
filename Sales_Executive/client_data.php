@@ -297,19 +297,13 @@ if ($start_month !== '' && $end_month === '' && $start_date !== '') {
 } elseif ($end_month !== '' && $start_month === '' && $end_date !== '') {
     $start_date = $end_month . '-01';
 }
-$filter_week  = trim($_GET['week'] ?? '');
-$filter_month = trim($_GET['month'] ?? '');
-$filter_year  = trim($_GET['year'] ?? '');
+$filter_client = trim($_GET['client'] ?? '');
+$filter_month  = trim($_GET['month'] ?? '');
+$filter_year   = trim($_GET['year'] ?? '');
 
 if ($start_date !== '' && $end_date !== '') {
     $range_start = $start_date;
     $range_end   = $end_date;
-} elseif ($filter_week !== '' && preg_match('/^(\d{4})-W(\d{2})$/', $filter_week, $m)) {
-    $dto = new DateTime();
-    $dto->setISODate((int)$m[1], (int)$m[2]);
-    $range_start = $dto->format('Y-m-d');
-    $dto->modify('+6 days');
-    $range_end   = $dto->format('Y-m-d');
 } elseif ($filter_month !== '' && ctype_digit($filter_month)) {
     $yr = ($filter_year !== '' && ctype_digit($filter_year)) ? (int)$filter_year : (int)date('Y');
     $mo = max(1, min(12, (int)$filter_month));
@@ -332,13 +326,6 @@ if (strtotime($range_end) < strtotime($range_start)) {
 }
 
 $cur_yr = (int)date('Y');
-$week_options = [];
-for ($w = 1; $w <= 53; $w++) {
-    $val = sprintf('%04d-W%02d', $cur_yr, $w);
-    $dto = new DateTime();
-    $dto->setISODate($cur_yr, $w);
-    $week_options[$val] = "Week $w (" . $dto->format('d-m-Y') . ")";
-}
 $rs_esc = $mysqli->real_escape_string($range_start);
 $re_esc = $mysqli->real_escape_string($range_end);
 
@@ -420,6 +407,238 @@ if ($uq_mode === 'add' || $uq_mode === 'edit') {
 }
 if (!in_array($active_cd_tab, ['clientStatusPane', 'tsPagSummaryPane', 'clientDetailsPane'], true)) {
     $active_cd_tab = 'clientStatusPane';
+}
+
+// Keep an untouched template of $clients for per-month range calculations
+$base_clients_template = $clients;
+
+if (!function_exists('cd_compute_range_data')) {
+    function cd_compute_range_data(mysqli $mysqli, string $rs, string $re, array $clients, array $client_name_map, string $filter_client = ''): array {
+        $rs_esc = $mysqli->real_escape_string($rs);
+        $re_esc = $mysqli->real_escape_string($re);
+
+        // 2. Completed count from Input Output Sheet logic (per client_id)
+        $comp_sql = "SELECT j.client_id, COUNT(*) AS cnt
+            FROM jobs j
+            JOIN job_master jm ON j.process_id = jm.job_id
+            LEFT JOIN ce ON ce.job_id = j.job_id
+            LEFT JOIN le ON le.job_id = j.job_id
+            LEFT JOIN pag ON pag.job_id = j.job_id
+            LEFT JOIN qc ON qc.job_id = j.job_id
+            WHERE (
+                (UPPER(REPLACE(jm.job_name, ' ', '')) IN ('CE', 'CE+XML')
+                 AND LOWER(TRIM(COALESCE(le.status,''))) LIKE '%completed%'
+                 AND le.status_button = 'Moved')
+                OR (UPPER(REPLACE(jm.job_name, ' ', '')) NOT IN ('CE', 'CE+XML')
+                    AND (
+                        LOWER(TRIM(COALESCE(qc.status,''))) LIKE '%completed%'
+                        OR (qc.dispatch_date IS NOT NULL AND YEAR(qc.dispatch_date) > 0)
+                        OR (j.dispatch_date IS NOT NULL AND YEAR(j.dispatch_date) > 0)
+                    ))
+            )
+              AND DATE(COALESCE(
+                  CASE WHEN YEAR(qc.dispatch_date) > 0 THEN qc.dispatch_date END,
+                  CASE WHEN YEAR(j.dispatch_date) > 0 THEN j.dispatch_date END,
+                  le.last_updated,
+                  j.job_date
+              )) BETWEEN '$rs_esc' AND '$re_esc'
+            GROUP BY j.client_id";
+        $r_comp = $mysqli->query($comp_sql);
+        if ($r_comp) {
+            while ($r = $r_comp->fetch_assoc()) {
+                $cid = (int)$r['client_id'];
+                if (isset($clients[$cid])) {
+                    $clients[$cid]['completed'] = (int)$r['cnt'];
+                }
+            }
+            $r_comp->free();
+        }
+
+        // 3. In CE (not completed / in progress)
+        $r_ce = $mysqli->query("SELECT j.client_id, COUNT(*) AS cnt
+            FROM ce c
+            JOIN jobs j ON j.job_id = c.job_id
+            WHERE LOWER(TRIM(COALESCE(c.status,''))) NOT LIKE '%completed%'
+              AND LOWER(TRIM(COALESCE(c.status,''))) NOT LIKE '%done%'
+              AND DATE(j.job_date) BETWEEN '$rs_esc' AND '$re_esc'
+            GROUP BY j.client_id");
+        if ($r_ce) {
+            while ($r = $r_ce->fetch_assoc()) {
+                $cid = (int)$r['client_id'];
+                if (isset($clients[$cid])) {
+                    $clients[$cid]['in_ce'] = (int)$r['cnt'];
+                }
+            }
+            $r_ce->free();
+        }
+
+        // 4. In LE (not completed / in progress)
+        $r_le = $mysqli->query("SELECT j.client_id, COUNT(*) AS cnt
+            FROM le l
+            JOIN jobs j ON j.job_id = l.job_id
+            WHERE LOWER(TRIM(COALESCE(l.status,''))) NOT LIKE '%completed%'
+              AND LOWER(TRIM(COALESCE(l.status,''))) NOT LIKE '%done%'
+              AND DATE(COALESCE(CASE WHEN YEAR(l.date) > 0 THEN l.date END, l.created_at, j.job_date)) BETWEEN '$rs_esc' AND '$re_esc'
+            GROUP BY j.client_id");
+        if ($r_le) {
+            while ($r = $r_le->fetch_assoc()) {
+                $cid = (int)$r['client_id'];
+                if (isset($clients[$cid])) {
+                    $clients[$cid]['in_le'] = (int)$r['cnt'];
+                }
+            }
+            $r_le->free();
+        }
+
+        // 5. In PAG (not completed / in progress)
+        $r_pag = $mysqli->query("SELECT j.client_id, COUNT(*) AS cnt
+            FROM pag p
+            JOIN jobs j ON j.job_id = p.job_id
+            WHERE LOWER(TRIM(COALESCE(p.status,''))) NOT LIKE '%completed%'
+              AND LOWER(TRIM(COALESCE(p.status,''))) NOT LIKE '%done%'
+              AND DATE(COALESCE(CASE WHEN YEAR(p.date) > 0 THEN p.date END, p.created_at, j.job_date)) BETWEEN '$rs_esc' AND '$re_esc'
+            GROUP BY j.client_id");
+        if ($r_pag) {
+            while ($r = $r_pag->fetch_assoc()) {
+                $cid = (int)$r['client_id'];
+                if (isset($clients[$cid])) {
+                    $clients[$cid]['in_pag'] = (int)$r['cnt'];
+                }
+            }
+            $r_pag->free();
+        }
+
+        // 6. In AP (not completed / in progress)
+        $r_ap = $mysqli->query("SELECT COALESCE(NULLIF(j.client_id, 0), 0) AS cid, a.client AS ap_client, COUNT(*) AS cnt
+            FROM ap_assign a
+            LEFT JOIN jobs j ON j.job_id = a.job_id
+            WHERE LOWER(TRIM(COALESCE(a.status,''))) NOT LIKE '%completed%'
+              AND LOWER(TRIM(COALESCE(a.status,''))) NOT LIKE '%done%'
+              AND DATE(COALESCE(CASE WHEN YEAR(a.date) > 0 THEN a.date END, a.created_at)) BETWEEN '$rs_esc' AND '$re_esc'
+            GROUP BY cid, ap_client");
+        if ($r_ap) {
+            while ($r = $r_ap->fetch_assoc()) {
+                $cid = (int)$r['cid'];
+                if ($cid === 0 && !empty($r['ap_client'])) {
+                    $key = strtolower(trim((string)$r['ap_client']));
+                    $cid = $client_name_map[$key] ?? 0;
+                }
+                if ($cid > 0 && isset($clients[$cid])) {
+                    $clients[$cid]['in_ap'] += (int)$r['cnt'];
+                }
+            }
+            $r_ap->free();
+        }
+
+        // 7. TS / Pagination Client Summary (Completed TS files & pages)
+        $r_ts = $mysqli->query("SELECT j.client_id,
+                COUNT(*) AS articles,
+                COALESCE(SUM(COALESCE(NULLIF(p.pages, 0), j.page_count, 0)), 0) AS pages
+            FROM pag p
+            JOIN jobs j ON j.job_id = p.job_id
+            WHERE LOWER(TRIM(COALESCE(p.status,''))) LIKE '%completed%'
+              AND DATE(COALESCE(CASE WHEN YEAR(p.pag_date) > 0 THEN p.pag_date END, p.last_updated, j.job_date)) BETWEEN '$rs_esc' AND '$re_esc'
+            GROUP BY j.client_id");
+        if ($r_ts) {
+            while ($r = $r_ts->fetch_assoc()) {
+                $cid = (int)$r['client_id'];
+                if (isset($clients[$cid])) {
+                    $clients[$cid]['ts_articles'] = (int)$r['articles'];
+                    $clients[$cid]['ts_pages']    = (int)$r['pages'];
+                }
+            }
+            $r_ts->free();
+        }
+
+        // Save base counts before applying manual entries
+        foreach ($clients as $ck => $cv) {
+            $clients[$ck]['base_completed'] = $cv['completed'];
+            $clients[$ck]['base_in_ce']     = $cv['in_ce'];
+            $clients[$ck]['base_in_le']     = $cv['in_le'];
+            $clients[$ck]['base_in_pag']    = $cv['in_pag'];
+            $clients[$ck]['base_in_ap']     = $cv['in_ap'];
+            $clients[$ck]['has_manual']     = false;
+        }
+
+        // 8. Add manual entries from Add Entry modal
+        $r_man = $mysqli->query("SELECT client_id, client_name, completed, in_ce, in_le, in_pag, in_ap FROM client_data_manual_entries WHERE entry_date BETWEEN '$rs_esc' AND '$re_esc'");
+        if ($r_man) {
+            while ($mr = $r_man->fetch_assoc()) {
+                $mcid = !empty($mr['client_id']) ? (int)$mr['client_id'] : 0;
+                $mname = trim((string)($mr['client_name'] ?? ''));
+                $target_key = null;
+                if ($mcid > 0 && isset($clients[$mcid])) {
+                    $target_key = $mcid;
+                } elseif ($mname !== '' && isset($client_name_map[strtolower($mname)])) {
+                    $target_key = $client_name_map[strtolower($mname)];
+                } elseif ($mname !== '') {
+                    $target_key = 'custom_' . strtolower($mname);
+                    if (!isset($clients[$target_key])) {
+                        $clients[$target_key] = [
+                            'client_id' => 0,
+                            'name' => $mname,
+                            'raw_name' => $mname,
+                            'completed' => 0, 'in_ce' => 0, 'in_le' => 0, 'in_pag' => 0, 'in_ap' => 0,
+                            'base_completed' => 0, 'base_in_ce' => 0, 'base_in_le' => 0, 'base_in_pag' => 0, 'base_in_ap' => 0,
+                            'has_manual' => true,
+                            'ts_articles' => 0, 'ts_pages' => 0,
+                        ];
+                    }
+                }
+                if ($target_key !== null && isset($clients[$target_key])) {
+                    $clients[$target_key]['completed']  += (int)$mr['completed'];
+                    $clients[$target_key]['in_ce']      += (int)$mr['in_ce'];
+                    $clients[$target_key]['in_le']      += (int)$mr['in_le'];
+                    $clients[$target_key]['in_pag']     += (int)$mr['in_pag'];
+                    $clients[$target_key]['in_ap']      += (int)$mr['in_ap'];
+                    $clients[$target_key]['has_manual']  = true;
+                }
+            }
+            $r_man->free();
+        }
+
+        if ($filter_client !== '') {
+            $clients = array_filter($clients, function ($c) use ($filter_client) {
+                return strcasecmp(trim((string)$c['name']), $filter_client) === 0
+                    || strcasecmp(trim((string)($c['raw_name'] ?? '')), $filter_client) === 0;
+            });
+        }
+
+        $totals = [
+            'completed' => 0, 'in_ce' => 0, 'in_le' => 0, 'in_pag' => 0, 'in_ap' => 0,
+            'ts_articles' => 0, 'ts_pages' => 0,
+        ];
+        foreach ($clients as $c) {
+            foreach ($totals as $k => $v) {
+                $totals[$k] += $c[$k];
+            }
+        }
+
+        return ['clients' => $clients, 'totals' => $totals];
+    }
+}
+
+$cd_has_month_range = ($start_month !== '' || $end_month !== '');
+$cd_range_months = [];
+if ($cd_has_month_range) {
+    $sm = preg_match('/^\d{4}-\d{2}$/', $start_month) ? $start_month : $end_month;
+    $em = preg_match('/^\d{4}-\d{2}$/', $end_month)   ? $end_month   : $start_month;
+    if ($sm !== '' && $em !== '') {
+        if ($em < $sm) { $t = $sm; $sm = $em; $em = $t; }
+        $cur = new DateTime($sm . '-01');
+        $end = new DateTime($em . '-01');
+        while ($cur <= $end) {
+            $mStart = $cur->format('Y-m-01');
+            $mEnd   = $cur->format('Y-m-t');
+            $cd_range_months[$cur->format('Y-m')] = [
+                'label' => $cur->format('M Y'),
+                'start' => $mStart,
+                'end'   => $mEnd,
+                'data'  => cd_compute_range_data($mysqli, $mStart, $mEnd, $base_clients_template, $client_name_map, $filter_client),
+            ];
+            $cur->modify('+1 month');
+        }
+    }
 }
 
 // 2. Completed count from Input Output Sheet logic (per client_id)
@@ -612,6 +831,23 @@ if ($r_man) {
     $r_man->free();
 }
 
+// Build client dropdown options before filtering
+$client_filter_options = [];
+foreach ($clients as $c) {
+    $cname = trim((string)$c['name']);
+    if ($cname !== '') {
+        $client_filter_options[$cname] = $cname;
+    }
+}
+natcasesort($client_filter_options);
+
+if ($filter_client !== '') {
+    $clients = array_filter($clients, function ($c) use ($filter_client) {
+        return strcasecmp(trim((string)$c['name']), $filter_client) === 0
+            || strcasecmp(trim((string)($c['raw_name'] ?? '')), $filter_client) === 0;
+    });
+}
+
 // Compute Totals
 $totals = [
     'completed' => 0, 'in_ce' => 0, 'in_le' => 0, 'in_pag' => 0, 'in_ap' => 0,
@@ -691,11 +927,11 @@ foreach ($clients as $c) {
                     <input type="month" name="end_month" value="<?= h($end_month) ?>" class="form-control form-control-sm">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small mb-1 fw-semibold">Select Week</label>
-                    <select name="week" class="form-select form-select-sm">
-                        <option value="">Select Week</option>
-                        <?php foreach ($week_options as $wk_val => $wk_lbl): ?>
-                            <option value="<?= h($wk_val) ?>" <?= $filter_week === $wk_val ? 'selected' : '' ?>><?= h($wk_lbl) ?></option>
+                    <label class="form-label small mb-1 fw-semibold">Select Client</label>
+                    <select name="client" class="form-select form-select-sm">
+                        <option value="">All Clients</option>
+                        <?php foreach ($client_filter_options as $cl_name): ?>
+                            <option value="<?= h($cl_name) ?>" <?= strcasecmp($filter_client, $cl_name) === 0 ? 'selected' : '' ?>><?= h($cl_name) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -751,10 +987,26 @@ foreach ($clients as $c) {
                     <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
                 </div>
             <?php endif; ?>
-            <div class="card shadow-sm">
+            <?php
+                $csTables = !empty($cd_range_months)
+                    ? $cd_range_months
+                    : ['all' => ['label' => '', 'start' => $range_start, 'end' => $range_end, 'data' => ['clients' => $clients, 'totals' => $totals]]];
+            ?>
+            <?php foreach ($csTables as $tblKey => $tblInfo):
+                $tblClients = $tblInfo['data']['clients'];
+                $tblTotals  = $tblInfo['data']['totals'];
+                $tblLabel   = $tblInfo['label'];
+            ?>
+            <div class="card shadow-sm <?= $tblLabel !== '' ? 'mb-3' : '' ?>">
+                <?php if ($tblLabel !== ''): ?>
+                    <div class="card-header py-2 bg-dark text-white d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small"><i class="fas fa-calendar-alt me-1"></i> Client Status Summary (<?= h($tblLabel) ?>)</span>
+                        <span class="badge bg-light text-dark">Clients: <?= count($tblClients) ?></span>
+                    </div>
+                <?php endif; ?>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 650px;">
-                        <table id="clientStatusTable" class="table table-bordered table-hover client-table mb-0">
+                        <table <?= $tblLabel === '' ? 'id="clientStatusTable"' : '' ?> class="table table-bordered table-hover client-table mb-0">
                             <thead class="table-dark sticky-top">
                                 <tr>
                                     <th class="col-clients">Clients</th>
@@ -767,16 +1019,16 @@ foreach ($clients as $c) {
                                 </tr>
                                 <tr class="row-total text-dark">
                                     <td>Total</td>
-                                    <td class="text-center"><?= number_format($totals['completed']) ?></td>
-                                    <td class="text-center"><?= number_format($totals['in_ce']) ?></td>
-                                    <td class="text-center"><?= number_format($totals['in_le']) ?></td>
-                                    <td class="text-center"><?= number_format($totals['in_pag']) ?></td>
-                                    <td class="text-center"><?= number_format($totals['in_ap']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['completed']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['in_ce']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['in_le']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['in_pag']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['in_ap']) ?></td>
                                     <td></td>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($clients as $c): ?>
+                                <?php foreach ($tblClients as $c): ?>
                                 <tr>
                                     <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($c['name']) ?></td>
                                     <td class="text-center"><?= $c['completed'] ?></td>
@@ -805,8 +1057,8 @@ foreach ($clients as $c) {
                                             <input type="hidden" name="action" value="delete_client_entry">
                                             <input type="hidden" name="client_id" value="<?= (int)$c['client_id'] ?>">
                                             <input type="hidden" name="client_name" value="<?= h($c['name']) ?>">
-                                            <input type="hidden" name="range_start" value="<?= h($range_start) ?>">
-                                            <input type="hidden" name="range_end" value="<?= h($range_end) ?>">
+                                            <input type="hidden" name="range_start" value="<?= h($tblInfo['start']) ?>">
+                                            <input type="hidden" name="range_end" value="<?= h($tblInfo['end']) ?>">
                                             <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete Manual Entries">
                                                 <i class="fas fa-trash-alt"></i>
                                             </button>
@@ -819,15 +1071,32 @@ foreach ($clients as $c) {
                     </div>
                 </div>
             </div>
+            <?php endforeach; ?>
         </div>
 
         <?php elseif ($active_cd_tab === 'tsPagSummaryPane'): ?>
         <!-- Tab 2: UQ Client Pages -->
         <div class="tab-pane fade show active" id="tsPagSummaryPane" role="tabpanel">
-            <div class="card shadow-sm">
+            <?php
+                $pgTables = !empty($cd_range_months)
+                    ? $cd_range_months
+                    : ['all' => ['label' => '', 'start' => $range_start, 'end' => $range_end, 'data' => ['clients' => $clients, 'totals' => $totals]]];
+            ?>
+            <?php foreach ($pgTables as $tblKey => $tblInfo):
+                $tblClients = $tblInfo['data']['clients'];
+                $tblTotals  = $tblInfo['data']['totals'];
+                $tblLabel   = $tblInfo['label'];
+            ?>
+            <div class="card shadow-sm <?= $tblLabel !== '' ? 'mb-3' : '' ?>">
+                <?php if ($tblLabel !== ''): ?>
+                    <div class="card-header py-2 bg-dark text-white d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small"><i class="fas fa-calendar-alt me-1"></i> UQ Client Pages (<?= h($tblLabel) ?>)</span>
+                        <span class="badge bg-light text-dark">Clients: <?= count($tblClients) ?></span>
+                    </div>
+                <?php endif; ?>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height: 650px;">
-                        <table id="clientPagTable" class="table table-bordered table-hover client-table mb-0" style="table-layout: fixed; width: 100%;">
+                        <table <?= $tblLabel === '' ? 'id="clientPagTable"' : '' ?> class="table table-bordered table-hover client-table mb-0" style="table-layout: fixed; width: 100%;">
                             <thead class="table-dark sticky-top">
                                 <tr>
                                     <th style="width: 380px;">Client</th>
@@ -836,12 +1105,12 @@ foreach ($clients as $c) {
                                 </tr>
                                 <tr class="row-total text-dark">
                                     <td>Total</td>
-                                    <td class="text-center"><?= number_format($totals['ts_articles']) ?></td>
-                                    <td class="text-center"><?= number_format($totals['ts_pages']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['ts_articles']) ?></td>
+                                    <td class="text-center"><?= number_format($tblTotals['ts_pages']) ?></td>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($clients as $c): ?>
+                                <?php foreach ($tblClients as $c): ?>
                                 <tr>
                                     <td class="fw-semibold" style="color: #0d6efd !important;"><?= h($c['name']) ?></td>
                                     <td class="text-center"><?= $c['ts_articles'] ?></td>
@@ -853,6 +1122,7 @@ foreach ($clients as $c) {
                     </div>
                 </div>
             </div>
+            <?php endforeach; ?>
         </div>
 
         <?php elseif ($active_cd_tab === 'clientDetailsPane'): ?>
