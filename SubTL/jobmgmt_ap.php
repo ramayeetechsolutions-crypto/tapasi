@@ -518,10 +518,10 @@ function getApMultiStatusHtml($memberMap, $apId, $stage, $rawMembers, $fallbackS
                             <th>Process Members</th>
                             <th class="num-col">Supplements</th>
                             <th>IMG Members</th>
-                            <th>IMG Member 2 (AP)</th>
+                            <th>IMG Members 2 (AP)</th>
                             <th>FM Members</th>
-                            <th>TBL</th>
-                            <th>REF</th>
+                            <th>TBL Members</th>
+                            <th>REF Members</th>
                             <th>Path</th>
                             <th>Status</th>
                             <th>Remarks</th>
