@@ -1018,7 +1018,7 @@ if ($row = $result->fetch_assoc()) {
         <?php if ($team == 2): ?>
         <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
         <li><a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>"><i class="fas fa-industry"></i> Production</a></li>
-        <li><a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Meeting</a></li>
+        <li><a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Meeting Report</a></li>
         <?php endif; ?>
     <?php endif; ?>
     </ul>

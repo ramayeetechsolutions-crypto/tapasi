@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Helper function to safely print data and prevent errors
 if (!function_exists('h')) {
     function h($s) {
@@ -1326,9 +1326,9 @@ if (!empty($team_data)) {
             <div class="meeting-kpi-card kpi-cyan">
                 <div class="meeting-kpi-icon"><i class="fas fa-chart-line"></i></div>
                 <div>
-                    <div class="meeting-kpi-label">Avg Net Prod %</div>
+                    <div class="meeting-kpi-label">Avg Gross Prod %</div>
                     <div class="meeting-kpi-value"><?= $dash_avg_prod ?>%</div>
-                    <div class="meeting-kpi-sub">Net production</div>
+                    <div class="meeting-kpi-sub">Gross production</div>
                 </div>
             </div>
         </div>
@@ -1605,22 +1605,21 @@ if (!empty($team_data)) {
             <table class="table table-hover table-bordered align-middle" id="ceMainTable">
                 <thead>
                     <tr>
-                        <th>ID</th>
                         <th>Name</th>
                         <th>Exp</th>
                         <th>Process</th>
                         <th>Target</th>
                         <th>Production</th>
                         <th>Points</th>
-                        <th>Extra Points</th>
-                        <th>Total Points</th>
-                        <th>Internal Error</th>
-                        <th>Error Points</th>
-                        <th>External Error</th>
-                        <th>Error Points</th>
-                        <th>Production %</th>
-                        <th>Accuracy %</th>
-                        <th>NET Prod %</th>
+                        <th>Extra<br>Points</th>
+                        <th>Total<br>Points</th>
+                        <th>Internal<br>Error</th>
+                        <th>Error<br>Points</th>
+                        <th>External<br>Error</th>
+                        <th>Error<br>Points</th>
+                        <th>Production<br>%</th>
+                        <th>Accuracy<br>%</th>
+                        <th>Gross Prod<br>%</th>
                         <th>Leave</th>
                         <th>Week <?= $w1 ?></th>
                         <th>Week <?= $w2 ?></th>
@@ -1641,8 +1640,7 @@ if (!empty($team_data)) {
                             ?>
                                 <tr class="<?= $row_cls . $end_cls ?>" data-emp-row="<?= $emp_id_safe ?>">
                                     <?php if ($p_idx === 0): ?>
-                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell fw-500"><?= $emp_id_safe ?></td>
-                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell text-start fw-500" style="white-space: nowrap;"><?= h($emp['name']) ?></td>
+                                        <td rowspan="<?= $row_span ?>" class="emp-span-cell text-start fw-500" style="white-space: nowrap;"><div><?= h($emp['name']) ?></div><small class="text-primary fw-semibold"><?= $emp_id_safe ?></small></td>
                                         <td rowspan="<?= $row_span ?>" class="emp-span-cell" style="white-space: nowrap;"><?= h($emp['exp']) ?></td>
                                     <?php endif; ?>
 
@@ -1715,7 +1713,7 @@ if (!empty($team_data)) {
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="21" class="text-center py-4">No team members found under your profile.</td>
+                            <td colspan="20" class="text-center py-4">No team members found under your profile.</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>
@@ -1737,13 +1735,12 @@ if (!empty($team_data)) {
                         <th colspan="2" style="background-color: #475569 !important;"><?= date('d-M-y', strtotime($w1_to)) ?></th>
                     </tr>
                     <tr>
-                        <th>ID</th>
                         <th>Members</th>
                         <th>Target</th>
                         <th>Daily Points</th>
                         <th>Days</th>
                         <th>Leave</th>
-                        <th>Total Points</th>
+                        <th>Total<br>Points</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -2155,7 +2152,7 @@ if (!empty($team_data)) {
         labels: chartLabels,
         datasets: [
             {
-                label: 'NET Prod',
+                label: 'Gross Prod',
                 data: netProdValues,
                 backgroundColor: '#1d4ed8', // Changed to match your Blue
                 borderRadius: 4,
