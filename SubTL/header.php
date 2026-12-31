@@ -49,6 +49,8 @@ $result = $stmt->get_result();
 $show_ce = $show_le = $show_pag = $show_qc = $show_faq = false;
 $user_team_id = 0;
 $is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
+require_once __DIR__ . '/../includes/wk_ts/wk_ts_access.php';
+$is_wk_ts_subtl = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username'] ?? '');
 
 if ($row = $result->fetch_assoc()) {
     $user_team_id = (int)($row['team_id'] ?? 0);
@@ -565,7 +567,7 @@ if ($result && $row = $result->fetch_assoc()) {
                     $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                     $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                     $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                    $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php'];
+                    $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'wk_ts_client_report.php', 'wk_ts_team_summary.php', 'wk_ts_production_report.php', 'wk_ts_meeting_report.php', 'wk_ts_error_log.php', 'wk_ts_tat_report.php'];
                     $jobsPages = ['client_overview.php', 'client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                     ?>
                     <li>
@@ -640,6 +642,14 @@ if ($result && $row = $result->fetch_assoc()) {
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $reportPages) ? 'active' : '' ?>"><i class="fas fa-file-invoice"></i> Reports</a>
                         <ul class="nav-dropdown">
+                            <?php if (!empty($is_wk_ts_subtl)): ?>
+                            <li><a href="wk_ts_client_report.php" class="<?= $currentPage === 'wk_ts_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
+                            <li><a href="wk_ts_team_summary.php" class="<?= $currentPage === 'wk_ts_team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
+                            <li><a href="wk_ts_production_report.php" class="<?= $currentPage === 'wk_ts_production_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Production Report</a></li>
+                            <li><a href="wk_ts_meeting_report.php" class="<?= $currentPage === 'wk_ts_meeting_report.php' ? 'active' : '' ?>"><i class="fas fa-file-alt"></i> Meeting Report</a></li>
+                            <li><a href="wk_ts_error_log.php" class="<?= $currentPage === 'wk_ts_error_log.php' ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Error Log</a></li>
+                            <li><a href="wk_ts_tat_report.php" class="<?= $currentPage === 'wk_ts_tat_report.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> TS TAT Report</a></li>
+                            <?php else: ?>
                             <?php if (!empty($is_image_team)): ?>
                             <li>
                                 <a href="error_entry_wk.php" class="<?= $currentPage === 'error_entry_wk.php' ? 'active' : '' ?>">
@@ -675,8 +685,25 @@ if ($result && $row = $result->fetch_assoc()) {
                                 </a>
                             </li>
                             <?php endif; ?>
+                            <?php endif; ?>
                         </ul>
                     </li>  
+                    <?php if (!empty($is_wk_ts_subtl)):
+                        $wkTsJobPages = ['wk_ts_summary.php', 'wk_ts_process.php', 'wk_ts_status.php', 'wk_ts_queries.php', 'wk_ts_upload.php', 'wk_ts_notifications.php'];
+                    ?>
+                    <!-- TS (WK-TS SubTL) -->
+                    <li>
+                        <a href="wk_ts_summary.php" class="<?= in_array($currentPage, $wkTsJobPages, true) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> TS</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="wk_ts_summary.php" class="<?= $currentPage === 'wk_ts_summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> TS Summary</a></li>
+                            <li><a href="wk_ts_process.php" class="<?= $currentPage === 'wk_ts_process.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> TS Process</a></li>
+                            <li><a href="wk_ts_status.php" class="<?= $currentPage === 'wk_ts_status.php' ? 'active' : '' ?>"><i class="fas fa-palette"></i> TS Job Status</a></li>
+                            <li><a href="wk_ts_queries.php" class="<?= $currentPage === 'wk_ts_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> TS Queries</a></li>
+                            <li><a href="wk_ts_upload.php" class="<?= $currentPage === 'wk_ts_upload.php' ? 'active' : '' ?>"><i class="fas fa-cloud-upload-alt"></i> TS Upload</a></li>
+                            <li><a href="wk_ts_notifications.php" class="<?= $currentPage === 'wk_ts_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> TS Notification</a></li>
+                        </ul>
+                    </li>
+                    <?php endif; ?>
                     <!-- Image Jobs (Image Team Only - TL & Team Members) -->
                     <?php if (!empty($is_image_team)): ?>
                     <li>

@@ -9,6 +9,8 @@ include 'header.php';
 // Get current user
 $current_user = $_SESSION['username'] ?? '';
 $is_wk_ce_tl = ((int)($team ?? 0) === 6 || strtoupper(trim($current_user)) === 'TPS001');
+require_once __DIR__ . '/../includes/wk_ts/wk_ts_dashboard_widgets.php';
+$is_wk_ts_dashboard = !empty($is_wk_ts_tl);
 
 // Get username from request (example: from form, session, or GET/POST)
 $employee_username = $current_user; // Replace with actual username source
@@ -467,6 +469,8 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
             </div>
         </div>
     </div>
+    <?php elseif (!empty($is_wk_ts_dashboard)): ?>
+    <?php tapasi_render_wk_ts_kpi_cards($total_client_count, $active_client_count, $passive_client_count, $inactive_client_count, $total_jobs_count, $need_to_assign_count, $in_progress_count, $completed_count, $nta_per, $ip_per, $c_per); ?>
     <?php else: ?>
         <!-- ROW 1: CLIENTS -->
     <div class="row mb-3 g-3">
@@ -632,7 +636,7 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                 <div class="card-header bg-white py-3">
                     <h5 class="mb-0" style="font-weight: 700; color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i>Job In-Progress Distribution</h5>
                 </div>
-                <div class="card-body<?= $is_wk_ce_tl ? ' d-flex flex-column' : '' ?>">
+                <div class="card-body<?= ($is_wk_ce_tl || !empty($is_wk_ts_dashboard)) ? ' d-flex flex-column' : '' ?>">
                     <?php if ($is_wk_ce_tl): ?>
                     <div class="table-responsive flex-grow-1 d-flex">
                         <table class="table table-hover table-bordered align-middle mb-0 text-center w-100" style="height: 100%;">
@@ -672,6 +676,8 @@ $qc_per  = round(($qc_ip / $total_assigned) * 100);
                             </tbody>
                         </table>
                     </div>
+                    <?php elseif (!empty($is_wk_ts_dashboard)): ?>
+                    <?php tapasi_render_wk_ts_distribution_table(); ?>
                     <?php else: ?>
                     <div class="progress-stats">
                         

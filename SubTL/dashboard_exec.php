@@ -237,6 +237,10 @@ $qc_per   = ($qc_total > 0) ? round(($qc_ip / $qc_total) * 100) : 0;
 
 // Today's Overview count update
 $current_ip_count = $ce_ip;
+require_once __DIR__ . '/../includes/wk_ts/wk_ts_dashboard_widgets.php';
+if (!empty($is_wk_ts_subtl)) {
+    $current_ip_count = 0;
+}
 ?>
 
 <main class="main-content">
@@ -254,6 +258,9 @@ $current_ip_count = $ce_ip;
     </div>
 
     
+    <?php if (!empty($is_wk_ts_subtl)): ?>
+    <?php tapasi_render_wk_ts_kpi_cards($total_client_count, $active_client_count, $passive_client_count, $inactive_client_count, $total_jobs_count, $need_to_assign_count, $in_progress_count, $completed_count, $nta_per, $ip_per, $c_per); ?>
+    <?php else: ?>
     <!-- ROW 1: CLIENTS -->
     <div class="row mb-3 g-3">
         <div class="col-md-3 col-sm-6">
@@ -373,6 +380,7 @@ $current_ip_count = $ce_ip;
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <!-- <div class="stats-cards">
         <div class="stat-card">
@@ -483,7 +491,10 @@ $current_ip_count = $ce_ip;
                 <i class="fas fa-chart-pie me-2"></i>Job In-Progress Distribution
             </h5>
         </div>
-        <div class="card-body">
+        <div class="card-body<?= !empty($is_wk_ts_subtl) ? ' d-flex flex-column' : '' ?>">
+            <?php if (!empty($is_wk_ts_subtl)): ?>
+                <?php tapasi_render_wk_ts_distribution_table(); ?>
+            <?php else: ?>
             <div class="progress-stats">
                 <!-- CE Progress -->
                 <div class="progress-item mb-4">
@@ -541,6 +552,7 @@ $current_ip_count = $ce_ip;
                     </div>
                 </div>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>

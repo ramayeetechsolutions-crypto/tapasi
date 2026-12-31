@@ -186,8 +186,9 @@ if ($today_stmt) {
 // Total jobs count
 $total_jobs_count = $need_to_assign_count + $in_progress_count + $completed_count;
 
-// WK-CE Executive dashboard metrics (matches Team_Lead/dashboard_tl.php for TPS001)
-if (!empty($is_wk_ce_exec)) {
+// WK-CE / WK-TS Executive dashboard metrics (matches Team_Lead/dashboard_tl.php)
+require_once __DIR__ . '/../includes/wk_ts/wk_ts_dashboard_widgets.php';
+if (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)) {
     $active_client_count = max(0, (int)$client_count - (int)$passive_client_count);
     $inactive_client_count = 0;
     if ($inact_res = $mysqli->query("SELECT COUNT(*) FROM client_master WHERE status = 'Inactive'")) {
@@ -308,6 +309,8 @@ if (!empty($is_wk_ce_exec)) {
             </div>
         </div>
     </div>
+    <?php elseif (!empty($is_wk_ts_exec)): ?>
+    <?php tapasi_render_wk_ts_kpi_cards($total_client_count, $active_client_count, $passive_client_count, $inactive_client_count, $total_jobs_count, $need_to_assign_count, $in_progress_count, $completed_count, $nta_per, $ip_per, $c_per); ?>
     <?php else: ?>
     <div class="row mb-4 g-3">
         <div class="col-md-3 col-sm-6">
@@ -385,7 +388,7 @@ if (!empty($is_wk_ce_exec)) {
                 </div>
                 <div class="card-body">
                     <div class="today-stats">
-                        <?php if (!empty($is_wk_ce_exec)): ?>
+                        <?php if (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)): ?>
                         <div class="today-stat-item">
                             <div class="today-stat-icon bg-primary">
                                 <i class="fas fa-file-import"></i>
@@ -450,9 +453,9 @@ if (!empty($is_wk_ce_exec)) {
         <div class="col-lg-6 col-md-12 mb-4">
             <div class="card h-100">
                 <div class="card-header bg-white">
-                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i><?= !empty($is_wk_ce_exec) ? 'Job In-Progress Distribution' : 'Job Status Distribution' ?></h5>
+                    <h5 style="color: #2c3e50 !important;"><i class="fas fa-chart-pie me-2" style="color: #2c3e50 !important;"></i><?= (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)) ? 'Job In-Progress Distribution' : 'Job Status Distribution' ?></h5>
                 </div>
-                <div class="card-body<?= !empty($is_wk_ce_exec) ? ' d-flex flex-column' : '' ?>">
+                <div class="card-body<?= (!empty($is_wk_ce_exec) || !empty($is_wk_ts_exec)) ? ' d-flex flex-column' : '' ?>">
                     <?php if (!empty($is_wk_ce_exec)): ?>
                     <div class="table-responsive flex-grow-1 d-flex">
                         <table class="table table-hover table-bordered align-middle mb-0 text-center w-100" style="height: 100%;">
@@ -492,6 +495,8 @@ if (!empty($is_wk_ce_exec)) {
                             </tbody>
                         </table>
                     </div>
+                    <?php elseif (!empty($is_wk_ts_exec)): ?>
+                    <?php tapasi_render_wk_ts_distribution_table(); ?>
                     <?php else: ?>
                     <div class="progress-stats">
                         <div class="progress-item">
