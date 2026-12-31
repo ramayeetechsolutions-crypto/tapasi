@@ -85,6 +85,24 @@ if (!function_exists('wk_calc_tat_days')) {
     }
 }
 
+if (!function_exists('wk_extract_journal_from_article')) {
+    /**
+     * Extract journal name/code prefix from an Article ID (e.g. "ijves_216_26" -> "ijves").
+     */
+    function wk_extract_journal_from_article($articleId): string {
+        $art = trim((string)$articleId);
+        if ($art === '') return '';
+        if (strpos($art, '_') !== false) {
+            $part = trim(explode('_', $art, 2)[0]);
+            if ($part !== '') return $part;
+        }
+        if (preg_match('/^([A-Za-z]+)/', $art, $m)) {
+            return $m[1];
+        }
+        return '';
+    }
+}
+
 // Ensure wk_ce_jobs table exists for CE Process <-> CE Queries flow
 if (isset($mysqli) && $mysqli instanceof mysqli) {
     $mysqli->query("CREATE TABLE IF NOT EXISTS `wk_ce_jobs` (
@@ -118,6 +136,7 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
         `stage_status` VARCHAR(50) NOT NULL DEFAULT 'Need to Assign',
         `stage_data` TEXT NULL,
         `is_query` TINYINT(1) NOT NULL DEFAULT 0,
+        `is_uploaded` TINYINT(1) NOT NULL DEFAULT 0,
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -125,6 +144,10 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
     $sdChk = $mysqli->query("SHOW COLUMNS FROM `wk_ce_jobs` LIKE 'stage_data'");
     if ($sdChk && $sdChk->num_rows === 0) {
         @$mysqli->query("ALTER TABLE `wk_ce_jobs` ADD COLUMN `stage_data` TEXT NULL AFTER `stage_status`");
+    }
+    $upChk = $mysqli->query("SHOW COLUMNS FROM `wk_ce_jobs` LIKE 'is_uploaded'");
+    if ($upChk && $upChk->num_rows === 0) {
+        @$mysqli->query("ALTER TABLE `wk_ce_jobs` ADD COLUMN `is_uploaded` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_query`");
     }
 
     $cntChk = $mysqli->query("SELECT COUNT(*) AS cnt FROM `wk_ce_jobs`");

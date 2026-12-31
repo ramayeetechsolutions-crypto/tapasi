@@ -216,6 +216,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($mysqli) && $mysqli instanceo
                         }
                         $rRcd     = '';
                         $rDate    = ($idxDate !== null && isset($r[$idxDate])) ? trim((string)$r[$idxDate]) : '';
+                        if ($rDate !== '') {
+                            $rDate = preg_replace('/\s+\d{2}:\d{2}(:\d{2})?$/', '', $rDate);
+                        }
                         $rJournal = ($idxJournal !== null && isset($r[$idxJournal])) ? trim((string)$r[$idxJournal]) : '';
                         $rPubcode = ($idxPubcode !== null && isset($r[$idxPubcode])) ? trim((string)$r[$idxPubcode]) : '';
                         $rSrPe    = ($idxSrPe !== null && isset($r[$idxSrPe])) ? trim((string)$r[$idxSrPe]) : '';
@@ -421,7 +424,10 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                                         <input type="month" class="form-control form-control-sm wk-rcd-month" value="<?= wk_h($rcdMonthVal) ?>" title="For Month (e.g. Sep 2026)" style="width: 124px; height: 22px; min-height: 22px; font-size: 10.5px; padding: 1px 4px;">
                                     </div>
                                 </td>
-                                <td class="text-nowrap"><?= wk_h($cr['report_date']) ?></td>
+                                <?php
+                                    $dispDate = preg_replace('/\s+\d{2}:\d{2}(:\d{2})?$/', '', trim((string)$cr['report_date']));
+                                ?>
+                                <td class="text-nowrap"><?= wk_h($dispDate) ?></td>
                                 <td class="text-start fw-semibold text-primary"><?= wk_h($cr['journal']) ?></td>
                                 <td class="fw-bold"><?= wk_h($cr['pubcode']) ?></td>
                                 <td><?= wk_h($cr['sr_pe']) ?></td>

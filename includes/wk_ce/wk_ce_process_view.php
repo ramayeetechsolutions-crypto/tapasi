@@ -17,10 +17,11 @@ $wk_flash_type       = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($mysqli) && $mysqli instanceof mysqli) {
     $act = $_POST['wk_action'] ?? '';
-    if ($act === 'save_row' || $act === 'move_to_queries') {
+    if ($act === 'save_row' || $act === 'move_to_queries' || $act === 'move_to_upload') {
         $jid = (int)($_POST['job_id'] ?? 0);
         if ($jid > 0) {
             $isQuery    = ($act === 'move_to_queries') ? 1 : 0;
+            $isUploaded = ($act === 'move_to_upload') ? 1 : 0;
             $rec_date   = trim($_POST['rec_date'] ?? '');
             $rev_date   = trim($_POST['rev_date'] ?? '');
             $jow_mail   = trim($_POST['jow_mail'] ?? 'Mail');
@@ -45,22 +46,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($mysqli) && $mysqli instanceo
 
             $newFile = !empty($_FILES['notes_file']) ? wk_handle_note_upload($_FILES['notes_file']) : '';
             if ($newFile !== '') {
-                $stmt = $mysqli->prepare("UPDATE `wk_ce_jobs` SET `rec_date`=?, `rev_date`=?, `jow_mail`=?, `process`=?, `us_uk`=?, `remarks`=?, `notes`=?, `notes_file`=?, `priority`=?, `ref_cnt`=?, `tbl_cnt`=?, `fm_cnt`=?, `content_wc`=?, `ce_wc`=?, `fqa_cnt`=?, `le_wc`=?, `le_fqa_wc`=?, `final_wc`=?, `status`=?, `uploaded_by`=?, `uploaded_dt`=?, `stage_data`=?, `is_query`=? WHERE `id`=?");
+                $stmt = $mysqli->prepare("UPDATE `wk_ce_jobs` SET `rec_date`=?, `rev_date`=?, `jow_mail`=?, `process`=?, `us_uk`=?, `remarks`=?, `notes`=?, `notes_file`=?, `priority`=?, `ref_cnt`=?, `tbl_cnt`=?, `fm_cnt`=?, `content_wc`=?, `ce_wc`=?, `fqa_cnt`=?, `le_wc`=?, `le_fqa_wc`=?, `final_wc`=?, `status`=?, `uploaded_by`=?, `uploaded_dt`=?, `stage_data`=?, `is_query`=?, `is_uploaded`=? WHERE `id`=?");
                 if ($stmt) {
-                    $stmt->bind_param("ssssssssssssssssssssssii", $rec_date, $rev_date, $jow_mail, $process, $us_uk, $remarks, $notes, $newFile, $priority, $ref_cnt, $tbl_cnt, $fm_cnt, $content_wc, $ce_wc, $fqa_cnt, $le_wc, $le_fqa_wc, $final_wc, $status, $uploaded_by, $uploaded_dt, $stage_data, $isQuery, $jid);
+                    $stmt->bind_param("ssssssssssssssssssssssiii", $rec_date, $rev_date, $jow_mail, $process, $us_uk, $remarks, $notes, $newFile, $priority, $ref_cnt, $tbl_cnt, $fm_cnt, $content_wc, $ce_wc, $fqa_cnt, $le_wc, $le_fqa_wc, $final_wc, $status, $uploaded_by, $uploaded_dt, $stage_data, $isQuery, $isUploaded, $jid);
                     $stmt->execute();
                     $stmt->close();
                 }
             } else {
-                $stmt = $mysqli->prepare("UPDATE `wk_ce_jobs` SET `rec_date`=?, `rev_date`=?, `jow_mail`=?, `process`=?, `us_uk`=?, `remarks`=?, `notes`=?, `priority`=?, `ref_cnt`=?, `tbl_cnt`=?, `fm_cnt`=?, `content_wc`=?, `ce_wc`=?, `fqa_cnt`=?, `le_wc`=?, `le_fqa_wc`=?, `final_wc`=?, `status`=?, `uploaded_by`=?, `uploaded_dt`=?, `stage_data`=?, `is_query`=? WHERE `id`=?");
+                $stmt = $mysqli->prepare("UPDATE `wk_ce_jobs` SET `rec_date`=?, `rev_date`=?, `jow_mail`=?, `process`=?, `us_uk`=?, `remarks`=?, `notes`=?, `priority`=?, `ref_cnt`=?, `tbl_cnt`=?, `fm_cnt`=?, `content_wc`=?, `ce_wc`=?, `fqa_cnt`=?, `le_wc`=?, `le_fqa_wc`=?, `final_wc`=?, `status`=?, `uploaded_by`=?, `uploaded_dt`=?, `stage_data`=?, `is_query`=?, `is_uploaded`=? WHERE `id`=?");
                 if ($stmt) {
-                    $stmt->bind_param("sssssssssssssssssssssii", $rec_date, $rev_date, $jow_mail, $process, $us_uk, $remarks, $notes, $priority, $ref_cnt, $tbl_cnt, $fm_cnt, $content_wc, $ce_wc, $fqa_cnt, $le_wc, $le_fqa_wc, $final_wc, $status, $uploaded_by, $uploaded_dt, $stage_data, $isQuery, $jid);
+                    $stmt->bind_param("sssssssssssssssssssssiii", $rec_date, $rev_date, $jow_mail, $process, $us_uk, $remarks, $notes, $priority, $ref_cnt, $tbl_cnt, $fm_cnt, $content_wc, $ce_wc, $fqa_cnt, $le_wc, $le_fqa_wc, $final_wc, $status, $uploaded_by, $uploaded_dt, $stage_data, $isQuery, $isUploaded, $jid);
                     $stmt->execute();
                     $stmt->close();
                 }
             }
             if ($act === 'move_to_queries') {
                 $wk_flash_msg = 'Job moved to CE Queries sheet.';
+            } elseif ($act === 'move_to_upload') {
+                $wk_flash_msg = 'Job moved to CE Upload sheet.';
             }
         }
     } elseif ($act === 'add_job') {
@@ -68,6 +71,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($mysqli) && $mysqli instanceo
         $rev_date   = trim($_POST['rev_date'] ?? '');
         $journal    = trim($_POST['journal'] ?? '');
         $article_id = trim($_POST['article_id'] ?? '');
+        if ($journal === '' && $article_id !== '') {
+            $journal = wk_extract_journal_from_article($article_id);
+        }
         $jow_mail   = trim($_POST['jow_mail'] ?? 'Mail');
         $wk_pe      = trim($_POST['wk_pe'] ?? '');
         $process    = trim($_POST['process'] ?? 'TE+CE');
@@ -85,19 +91,162 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($mysqli) && $mysqli instanceo
             }
             $stmt->close();
         }
+    } elseif ($act === 'import_excel') {
+        if (!empty($_FILES['excel_file']['tmp_name']) && is_uploaded_file($_FILES['excel_file']['tmp_name'])) {
+            $tmpPath  = $_FILES['excel_file']['tmp_name'];
+            $origName = $_FILES['excel_file']['name'] ?? '';
+            $ext      = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+            $rows     = [];
+
+            if ($ext === 'xlsx') {
+                $xlsxLib = __DIR__ . '/../../simplexlsx-master/src/SimpleXLSX.php';
+                if (file_exists($xlsxLib)) {
+                    require_once $xlsxLib;
+                    if ($xlsx = \Shuchkin\SimpleXLSX::parse($tmpPath)) {
+                        $rows = $xlsx->rows();
+                    } else {
+                        $wk_flash_msg  = 'Excel parse error: ' . \Shuchkin\SimpleXLSX::parseError();
+                        $wk_flash_type = 'danger';
+                    }
+                } else {
+                    $wk_flash_msg  = 'SimpleXLSX library not found.';
+                    $wk_flash_type = 'danger';
+                }
+            } elseif ($ext === 'csv') {
+                if (($handle = fopen($tmpPath, 'r')) !== false) {
+                    while (($data = fgetcsv($handle)) !== false) {
+                        $rows[] = $data;
+                    }
+                    fclose($handle);
+                }
+            } else {
+                $wk_flash_msg  = 'Please upload a valid .xlsx or .csv file.';
+                $wk_flash_type = 'danger';
+            }
+
+            if (!empty($rows) && $wk_flash_type !== 'danger') {
+                $headerRow = array_map(function ($v) {
+                    $s = strtolower(trim((string)$v));
+                    return preg_replace('/^\xEF\xBB\xBF/', '', $s);
+                }, $rows[0]);
+
+                $idxArticle = null;
+                foreach ($headerRow as $idx => $col) {
+                    if ($col === 'article id' || $col === 'article_id' || $col === 'articleid') {
+                        $idxArticle = $idx;
+                        break;
+                    }
+                }
+                if ($idxArticle === null) {
+                    foreach ($headerRow as $idx => $col) {
+                        if (strpos($col, 'article id') !== false || strpos($col, 'article_id') !== false) {
+                            $idxArticle = $idx;
+                            break;
+                        }
+                    }
+                }
+
+                if ($idxArticle === null) {
+                    $wk_flash_msg  = 'Could not find an "Article ID" column in the uploaded file.';
+                    $wk_flash_type = 'danger';
+                } else {
+                    $todayStr = date('Y-m-d');
+                    $ins = $mysqli->prepare("INSERT INTO `wk_ce_jobs` (`rec_date`, `journal`, `article_id`, `is_query`, `is_uploaded`) VALUES (?, ?, ?, 0, 0)");
+                    $imported = 0;
+                    if ($ins) {
+                        for ($i = 1; $i < count($rows); $i++) {
+                            $artId = isset($rows[$i][$idxArticle]) ? trim((string)$rows[$i][$idxArticle]) : '';
+                            if ($artId === '') {
+                                continue;
+                            }
+                            $artJournal = wk_extract_journal_from_article($artId);
+                            $ins->bind_param("sss", $todayStr, $artJournal, $artId);
+                            if ($ins->execute()) {
+                                $imported++;
+                            }
+                        }
+                        $ins->close();
+                    }
+                    $wk_flash_msg = "Imported $imported Article ID(s) into CE Process.";
+                }
+            } elseif ($wk_flash_type !== 'danger') {
+                $wk_flash_msg  = 'The uploaded file is empty.';
+                $wk_flash_type = 'danger';
+            }
+        } else {
+            $wk_flash_msg  = 'Please choose an Excel (.xlsx or .csv) file to upload.';
+            $wk_flash_type = 'danger';
+        }
     }
+}
+
+// Filters
+$fSearch   = trim($_GET['search'] ?? '');
+$fProcess  = trim($_GET['process'] ?? '');
+$fUsUk     = trim($_GET['us_uk'] ?? '');
+$fEmployee = trim($_GET['employee'] ?? '');
+$fFromDate = trim($_GET['from_date'] ?? '');
+$fToDate   = trim($_GET['to_date'] ?? '');
+
+$where  = ['`is_query` = 0', '`is_uploaded` = 0'];
+$params = [];
+$types  = '';
+if ($fSearch !== '') {
+    $like = '%' . $fSearch . '%';
+    $where[] = "(`journal` LIKE ? OR `article_id` LIKE ? OR `wk_pe` LIKE ?)";
+    $params[] = $like; $params[] = $like; $params[] = $like;
+    $types .= 'sss';
+}
+if ($fProcess !== '') {
+    $where[] = "`process` = ?";
+    $params[] = $fProcess;
+    $types .= 's';
+}
+if ($fUsUk !== '') {
+    $where[] = "`us_uk` = ?";
+    $params[] = $fUsUk;
+    $types .= 's';
+}
+if ($fEmployee !== '') {
+    $likeEmp = '%' . $fEmployee . '%';
+    $empName = $wk_emp_map[$fEmployee] ?? $fEmployee;
+    $likeEmpName = '%' . $empName . '%';
+    $where[] = "(`emp` LIKE ? OR `emp` LIKE ? OR `stage_data` LIKE ? OR `stage_data` LIKE ? OR `uploaded_by` LIKE ? OR `uploaded_by` LIKE ?)";
+    $params[] = $likeEmp; $params[] = $likeEmpName;
+    $params[] = $likeEmp; $params[] = $likeEmpName;
+    $params[] = $likeEmp; $params[] = $likeEmpName;
+    $types .= 'ssssss';
+}
+if ($fFromDate !== '') {
+    $where[] = "`rec_date` >= ?";
+    $params[] = $fFromDate;
+    $types .= 's';
+}
+if ($fToDate !== '') {
+    $where[] = "`rec_date` <= ?";
+    $params[] = $fToDate;
+    $types .= 's';
 }
 
 $sample_rows = [];
 if (isset($mysqli) && $mysqli instanceof mysqli) {
-    $res = $mysqli->query("SELECT * FROM `wk_ce_jobs` WHERE `is_query` = 0 ORDER BY id DESC");
-    if ($res) {
-        $sn = 1;
-        while ($r = $res->fetch_assoc()) {
-            $r['sno']  = $sn++;
-            $r['time'] = $r['time_info'] ?? '';
-            $sample_rows[] = $r;
+    $sql = "SELECT * FROM `wk_ce_jobs` WHERE " . implode(' AND ', $where) . " ORDER BY id DESC";
+    $stmt = $mysqli->prepare($sql);
+    if ($stmt) {
+        if (!empty($params)) {
+            $stmt->bind_param($types, ...$params);
         }
+        $stmt->execute();
+        $res = $stmt->get_result();
+        if ($res) {
+            $sn = 1;
+            while ($r = $res->fetch_assoc()) {
+                $r['sno']  = $sn++;
+                $r['time'] = $r['time_info'] ?? '';
+                $sample_rows[] = $r;
+            }
+        }
+        $stmt->close();
     }
 }
 
@@ -115,6 +264,9 @@ $stage_cols = [
     <div class="wk-ce-header-bar">
         <h4><i class="fas fa-tasks me-2"></i>CE Process — Job Entry &amp; Assign</h4>
         <div class="d-flex gap-2">
+            <button type="button" class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#importWkCeExcelModal">
+                <i class="fas fa-file-import me-1"></i> Import Excel
+            </button>
             <button type="button" class="btn btn-success btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#addWkCeJobModal">
                 <i class="fas fa-plus me-1"></i> Add Job
             </button>
@@ -134,48 +286,48 @@ $stage_cols = [
     <!-- Filters -->
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body py-2">
-            <form class="row g-2 align-items-end">
+            <form method="GET" action="" class="row g-2 align-items-end">
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Search</label>
-                    <input type="text" class="form-control form-control-sm" placeholder="Journal, Article ID, WK PE...">
+                    <input type="text" name="search" value="<?= wk_h($fSearch) ?>" class="form-control form-control-sm" placeholder="Journal, Article ID, WK PE...">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Process</label>
-                    <select class="form-select form-select-sm">
+                    <select name="process" class="form-select form-select-sm">
                         <option value="">All Processes</option>
                         <?php foreach ($wk_process_options as $po): ?>
-                            <option><?= wk_h($po) ?></option>
+                            <option value="<?= wk_h($po) ?>" <?= $fProcess === $po ? 'selected' : '' ?>><?= wk_h($po) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-1">
                     <label class="form-label small fw-semibold mb-1">US/UK</label>
-                    <select class="form-select form-select-sm">
+                    <select name="us_uk" class="form-select form-select-sm">
                         <option value="">All</option>
-                        <option>US</option>
-                        <option>UK</option>
+                        <option value="US" <?= $fUsUk === 'US' ? 'selected' : '' ?>>US</option>
+                        <option value="UK" <?= $fUsUk === 'UK' ? 'selected' : '' ?>>UK</option>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">Employee</label>
-                    <select class="form-select form-select-sm">
+                    <select name="employee" class="form-select form-select-sm">
                         <option value="">All Employees</option>
                         <?php foreach ($wk_employees as $emp): ?>
-                            <option value="<?= wk_h($emp['username']) ?>"><?= wk_h($emp['name']) ?> (<?= wk_h($emp['username']) ?>)</option>
+                            <option value="<?= wk_h($emp['username']) ?>" <?= $fEmployee === $emp['username'] ? 'selected' : '' ?>><?= wk_h($emp['name']) ?> (<?= wk_h($emp['username']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">From Date</label>
-                    <input type="date" class="form-control form-control-sm">
+                    <input type="date" name="from_date" value="<?= wk_h($fFromDate) ?>" class="form-control form-control-sm">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label small fw-semibold mb-1">To Date</label>
-                    <input type="date" class="form-control form-control-sm">
+                    <input type="date" name="to_date" value="<?= wk_h($fToDate) ?>" class="form-control form-control-sm">
                 </div>
                 <div class="col-md-1 d-flex gap-1">
-                    <button type="button" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter"></i></button>
-                    <button type="reset" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo"></i></button>
+                    <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter"></i></button>
+                    <a href="<?= wk_h(basename($_SERVER['PHP_SELF'])) ?>" class="btn btn-outline-secondary btn-sm"><i class="fas fa-undo"></i></a>
                 </div>
             </form>
         </div>
@@ -271,7 +423,8 @@ $stage_cols = [
                                 <input type="date" data-field="rev_date" class="form-control form-control-sm wk-rev-date wk-row-input" value="<?= wk_h($revDateVal) ?>" style="width: 122px; font-size: 11px;">
                             </td>
                             <td class="wk-first-tat fw-semibold text-center"><?= $firstTat !== '' ? (int)$firstTat : '—' ?></td>
-                            <td class="fw-semibold text-primary"><?= wk_h($row['journal']) ?></td>
+                            <?php $dispJournal = trim((string)$row['journal']) !== '' ? $row['journal'] : wk_extract_journal_from_article($row['article_id']); ?>
+                            <td class="fw-semibold text-primary"><?= wk_h($dispJournal) ?></td>
                             <td class="fw-semibold"><?= wk_h($row['article_id']) ?></td>
                             <td>
                                 <select data-field="jow_mail" class="form-select form-select-sm wk-row-input" style="min-width: 95px; font-size: 11px;">
@@ -411,15 +564,21 @@ $stage_cols = [
                             </td>
                             <td class="wk-end-tat fw-semibold text-center"><?= $endTat !== '' ? (int)$endTat : '—' ?></td>
                             <td class="text-center">
-                                <?php $canMove = (strcasecmp((string)$row['remarks'], 'Query') === 0); ?>
+                                <?php
+                                    $isQueryRem = (strcasecmp((string)$row['remarks'], 'Query') === 0);
+                                    $hasUpload  = (trim((string)$row['uploaded_by']) !== '' || trim((string)$row['uploaded_dt']) !== '');
+                                    $canMove    = ($isQueryRem || $hasUpload);
+                                    $moveAct    = $isQueryRem ? 'move_to_queries' : ($hasUpload ? 'move_to_upload' : 'move_to_queries');
+                                    $moveTitle  = $isQueryRem ? 'Move to CE Queries' : ($hasUpload ? 'Move to CE Upload' : 'Select Query in Remarks or fill Uploaded By / Uploaded Date to enable Move');
+                                ?>
                                 <form method="POST" action="" class="d-inline wk-move-form">
-                                    <input type="hidden" name="wk_action" value="move_to_queries">
+                                    <input type="hidden" name="wk_action" class="wk-move-action" value="<?= $moveAct ?>">
                                     <input type="hidden" name="job_id" value="<?= (int)$row['id'] ?>">
                                     <button type="submit"
                                         class="btn btn-success btn-sm wk-move-btn"
                                         style="font-size: 11px; padding: 2px 10px; white-space: nowrap;"
                                         <?= $canMove ? '' : 'disabled' ?>
-                                        title="<?= $canMove ? 'Move to CE Queries' : 'Select Query in Remarks to enable Move' ?>">
+                                        title="<?= wk_h($moveTitle) ?>">
                                         <i class="fas fa-paper-plane me-1"></i>Move
                                     </button>
                                 </form>
@@ -428,6 +587,34 @@ $stage_cols = [
                     <?php endforeach; ?>
                 </tbody>
             </table>
+        </div>
+    </div>
+</div>
+
+<!-- Import Excel Modal (Article ID only) -->
+<div class="modal fade" id="importWkCeExcelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" action="" enctype="multipart/form-data">
+                <input type="hidden" name="wk_action" value="import_excel">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title"><i class="fas fa-file-import me-2"></i>Import Article IDs from Excel / CSV</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Select Excel / CSV File (.xlsx, .csv)</label>
+                        <input type="file" name="excel_file" accept=".xlsx,.csv" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="small text-muted">
+                        Only the <strong>Article ID</strong> column will be extracted and added to CE Process. Any other columns in the file will be ignored.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload me-1"></i>Import</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -446,8 +633,8 @@ $stage_cols = [
                     <div class="row g-2">
                         <div class="col-md-4"><label class="form-label small fw-semibold">Rec. Date</label><input type="date" name="rec_date" class="form-control form-control-sm" value="<?= date('Y-m-d') ?>"></div>
                         <div class="col-md-4"><label class="form-label small fw-semibold">Revised Date</label><input type="date" name="rev_date" class="form-control form-control-sm"></div>
-                        <div class="col-md-4"><label class="form-label small fw-semibold">Journal</label><input type="text" name="journal" class="form-control form-control-sm" placeholder="e.g. IJMY"></div>
-                        <div class="col-md-4"><label class="form-label small fw-semibold">Article ID</label><input type="text" name="article_id" class="form-control form-control-sm" placeholder="e.g. IJMY_68_25"></div>
+                        <div class="col-md-4"><label class="form-label small fw-semibold">Journal</label><input type="text" name="journal" id="addWkCeJournal" class="form-control form-control-sm" placeholder="Auto from Article ID (e.g. IJMY)"></div>
+                        <div class="col-md-4"><label class="form-label small fw-semibold">Article ID</label><input type="text" name="article_id" id="addWkCeArticleId" class="form-control form-control-sm" placeholder="e.g. IJMY_68_25"></div>
                         <div class="col-md-4"><label class="form-label small fw-semibold">JOW/Mail</label><select name="jow_mail" class="form-select form-select-sm"><?php foreach ($wk_jow_mail_options as $jo): ?><option <?= $jo === 'Mail' ? 'selected' : '' ?>><?= wk_h($jo) ?></option><?php endforeach; ?></select></div>
                         <div class="col-md-4"><label class="form-label small fw-semibold">WK PE</label><input type="text" name="wk_pe" class="form-control form-control-sm"></div>
                         <div class="col-md-4"><label class="form-label small fw-semibold">Process</label><select name="process" class="form-select form-select-sm"><?php foreach ($wk_process_options as $po): ?><option><?= wk_h($po) ?></option><?php endforeach; ?></select></div>
@@ -699,14 +886,37 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    document.querySelectorAll('.wk-remarks-select').forEach(function (sel) {
-        sel.addEventListener('change', function () {
-            var tr = this.closest('tr');
-            var moveBtn = tr ? tr.querySelector('.wk-move-btn') : null;
-            if (!moveBtn) return;
-            var isQuery = (this.value.trim().toLowerCase() === 'query');
-            moveBtn.disabled = !isQuery;
-            moveBtn.title = isQuery ? 'Move to Query Sheet' : 'Select Query in Remarks to enable Move';
+    function updateMoveButtonState(tr) {
+        if (!tr) return;
+        var moveBtn = tr.querySelector('.wk-move-btn');
+        var actInp  = tr.querySelector('.wk-move-action');
+        if (!moveBtn || !actInp) return;
+
+        var remSel = tr.querySelector('.wk-remarks-select');
+        var upBy   = tr.querySelector('[data-field="uploaded_by"]');
+        var upDt   = tr.querySelector('[data-field="uploaded_dt"]');
+
+        var isQuery   = remSel && remSel.value.trim().toLowerCase() === 'query';
+        var hasUpload = (upBy && upBy.value.trim() !== '') || (upDt && upDt.value.trim() !== '');
+
+        if (isQuery) {
+            actInp.value = 'move_to_queries';
+            moveBtn.disabled = false;
+            moveBtn.title = 'Move to CE Queries';
+        } else if (hasUpload) {
+            actInp.value = 'move_to_upload';
+            moveBtn.disabled = false;
+            moveBtn.title = 'Move to CE Upload';
+        } else {
+            actInp.value = 'move_to_queries';
+            moveBtn.disabled = true;
+            moveBtn.title = 'Select Query in Remarks or fill Uploaded By / Uploaded Date to enable Move';
+        }
+    }
+
+    document.querySelectorAll('.wk-remarks-select, [data-field="uploaded_by"], [data-field="uploaded_dt"]').forEach(function (el) {
+        el.addEventListener('change', function () {
+            updateMoveButtonState(this.closest('tr'));
         });
     });
 
@@ -720,12 +930,21 @@ document.addEventListener('DOMContentLoaded', function () {
         frm.addEventListener('submit', function (e) {
             var tr = this.closest('tr');
             var remSel = tr ? tr.querySelector('.wk-remarks-select') : null;
-            if (!remSel || remSel.value.trim().toLowerCase() !== 'query') {
+            var upBy   = tr ? tr.querySelector('[data-field="uploaded_by"]') : null;
+            var upDt   = tr ? tr.querySelector('[data-field="uploaded_dt"]') : null;
+            var isQuery   = remSel && remSel.value.trim().toLowerCase() === 'query';
+            var hasUpload = (upBy && upBy.value.trim() !== '') || (upDt && upDt.value.trim() !== '');
+
+            if (!isQuery && !hasUpload) {
                 e.preventDefault();
-                alert('Move is only allowed when Remarks is set to Query.');
+                alert('Select Query in Remarks or fill Uploaded By / Uploaded Date to Move.');
                 return;
             }
-            // Attach all current row values to the move form so they persist into CE Queries
+            var actInp = frm.querySelector('.wk-move-action');
+            if (actInp) {
+                actInp.value = isQuery ? 'move_to_queries' : 'move_to_upload';
+            }
+            // Attach all current row values to the move form so they persist into CE Queries / CE Upload
             tr.querySelectorAll('.wk-row-input[data-field]').forEach(function (el) {
                 var h = document.createElement('input');
                 h.type = 'hidden';
@@ -740,5 +959,25 @@ document.addEventListener('DOMContentLoaded', function () {
             frm.appendChild(sd);
         });
     });
+    var addArtInp = document.getElementById('addWkCeArticleId');
+    var addJrnInp = document.getElementById('addWkCeJournal');
+    if (addArtInp && addJrnInp) {
+        var jrnManuallyEdited = false;
+        addJrnInp.addEventListener('input', function () {
+            jrnManuallyEdited = (this.value.trim() !== '');
+        });
+        addArtInp.addEventListener('input', function () {
+            if (jrnManuallyEdited) return;
+            var val = this.value.trim();
+            var jrn = '';
+            if (val.indexOf('_') !== -1) {
+                jrn = val.split('_')[0].trim();
+            } else {
+                var m = val.match(/^([A-Za-z]+)/);
+                if (m) jrn = m[1];
+            }
+            addJrnInp.value = jrn;
+        });
+    }
 });
 </script>

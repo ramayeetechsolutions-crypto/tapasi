@@ -567,7 +567,9 @@ if ($result && $row = $result->fetch_assoc()) {
                     $myAccountPages = ['employee_regby_emp.php', 'employee.php', 'employee_leave.php'];
                     $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                     $systemPages = ['my_system_details.php', 'ticketmanagementexecutive.php'];
-                    $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'wk_ts_client_report.php', 'wk_ts_team_summary.php', 'wk_ts_production_report.php', 'wk_ts_meeting_report.php', 'wk_ts_error_log.php', 'wk_ts_tat_report.php'];
+                    $reportPages = ['error_entry_team.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'wk_ts_client_report.php', 'wk_ts_team_summary.php', 'wk_ts_production_report.php', 'wk_ts_meeting_report.php', 'wk_ts_error_log.php', 'wk_ts_tat_report.php', 'wk_client_report.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php'];
+                    $wkCeAllPages = ['wk_ce.php', 'wk_ce_summary.php', 'wk_ce_process.php', 'wk_ce_status.php', 'wk_ce_queries.php', 'wk_ce_upload.php', 'wk_ce_notifications.php', 'wk_client_report.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php'];
+                    $is_wk_ce_subtl = (stripos((string)($_SESSION['teamname'] ?? ''), 'wk') !== false && empty($is_wk_ts_subtl)) || in_array($currentPage, $wkCeAllPages, true);
                     $jobsPages = ['client_overview.php', 'client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                     ?>
                     <li>
@@ -686,6 +688,11 @@ if ($result && $row = $result->fetch_assoc()) {
                             </li>
                             <?php endif; ?>
                             <?php endif; ?>
+                            <?php if (!empty($is_wk_ce_subtl)): ?>
+                            <li><a href="wk_client_report.php" class="<?= $currentPage === 'wk_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report (WK-CE)</a></li>
+                            <li><a href="wk_ce_invoice.php" class="<?= $currentPage === 'wk_ce_invoice.php' ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> CE Invoice</a></li>
+                            <li><a href="wk_ce_tat_report.php" class="<?= $currentPage === 'wk_ce_tat_report.php' ? 'active' : '' ?>"><i class="fas fa-clock"></i> CE TAT Report</a></li>
+                            <?php endif; ?>
                         </ul>
                     </li>  
                     <?php if (!empty($is_wk_ts_subtl)):
@@ -701,6 +708,22 @@ if ($result && $row = $result->fetch_assoc()) {
                             <li><a href="wk_ts_queries.php" class="<?= $currentPage === 'wk_ts_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> TS Queries</a></li>
                             <li><a href="wk_ts_upload.php" class="<?= $currentPage === 'wk_ts_upload.php' ? 'active' : '' ?>"><i class="fas fa-cloud-upload-alt"></i> TS Upload</a></li>
                             <li><a href="wk_ts_notifications.php" class="<?= $currentPage === 'wk_ts_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> TS Notification</a></li>
+                        </ul>
+                    </li>
+                    <?php endif; ?>
+                    <?php if (!empty($is_wk_ce_subtl)):
+                        $wkCeJobPages = ['wk_ce_summary.php', 'wk_ce_process.php', 'wk_ce_status.php', 'wk_ce_queries.php', 'wk_ce_upload.php', 'wk_ce_notifications.php'];
+                    ?>
+                    <!-- CE Jobs (WK-CE SubTL) -->
+                    <li>
+                        <a href="wk_ce_summary.php" class="<?= in_array($currentPage, $wkCeJobPages, true) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> CE Jobs</a>
+                        <ul class="nav-dropdown">
+                            <li><a href="wk_ce_summary.php" class="<?= $currentPage === 'wk_ce_summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-pie"></i> CE Summary</a></li>
+                            <li><a href="wk_ce_process.php" class="<?= $currentPage === 'wk_ce_process.php' ? 'active' : '' ?>"><i class="fas fa-tasks"></i> CE Process</a></li>
+                            <li><a href="wk_ce_status.php" class="<?= $currentPage === 'wk_ce_status.php' ? 'active' : '' ?>"><i class="fas fa-palette"></i> CE Job Status</a></li>
+                            <li><a href="wk_ce_queries.php" class="<?= $currentPage === 'wk_ce_queries.php' ? 'active' : '' ?>"><i class="fas fa-question-circle"></i> CE Queries</a></li>
+                            <li><a href="wk_ce_upload.php" class="<?= $currentPage === 'wk_ce_upload.php' ? 'active' : '' ?>"><i class="fas fa-cloud-upload-alt"></i> CE Upload</a></li>
+                            <li><a href="wk_ce_notifications.php" class="<?= $currentPage === 'wk_ce_notifications.php' ? 'active' : '' ?>"><i class="fas fa-bell"></i> CE Notification</a></li>
                         </ul>
                     </li>
                     <?php endif; ?>

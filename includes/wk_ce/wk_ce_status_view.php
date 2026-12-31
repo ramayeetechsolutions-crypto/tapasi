@@ -28,7 +28,7 @@ $fEmployee = trim($_GET['employee'] ?? '');
 $fFromDate = trim($_GET['from_date'] ?? '');
 $fToDate   = trim($_GET['to_date'] ?? '');
 
-$where  = ['1=1'];
+$where  = ['`is_query` = 0', '`is_uploaded` = 0'];
 $params = [];
 $types  = '';
 if ($fSearch !== '') {
@@ -146,7 +146,8 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                                 <td class="text-nowrap"><?= wk_h($row['rec_date']) ?></td>
                                 <td class="text-nowrap"><?= $row['rev_date'] !== '' ? wk_h($row['rev_date']) : '—' ?></td>
                                 <td><?= $tat !== '' ? (int)$tat : '—' ?></td>
-                                <td class="fw-semibold text-primary"><?= wk_h($row['journal']) ?></td>
+                                <?php $dispJournal = trim((string)$row['journal']) !== '' ? $row['journal'] : wk_extract_journal_from_article($row['article_id']); ?>
+                                <td class="fw-semibold text-primary"><?= wk_h($dispJournal) ?></td>
                                 <td class="fw-semibold"><?= wk_h($row['article_id']) ?></td>
                                 <td><?= wk_h($row['jow_mail']) ?></td>
                                 <td><?= wk_h($row['wk_pe']) ?></td>
