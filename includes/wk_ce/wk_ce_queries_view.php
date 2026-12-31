@@ -179,7 +179,8 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                                 <td class="text-nowrap"><?= wk_h($qr['rec_date']) ?></td>
                                 <td class="text-nowrap"><?= $qr['rev_date'] !== '' ? wk_h($qr['rev_date']) : '—' ?></td>
                                 <td><?= $tat !== '' ? (int)$tat : '—' ?></td>
-                                <td class="fw-semibold text-primary"><?= wk_h($qr['journal']) ?></td>
+                                <?php $dispJournal = trim((string)$qr['journal']) !== '' ? $qr['journal'] : wk_extract_journal_from_article($qr['article_id']); ?>
+                                <td class="fw-semibold text-primary"><?= wk_h($dispJournal) ?></td>
                                 <td class="fw-semibold"><?= wk_h($qr['article_id']) ?></td>
                                 <td><?= wk_h($qr['jow_mail']) ?></td>
                                 <td><?= wk_h($qr['wk_pe']) ?></td>
