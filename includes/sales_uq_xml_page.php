@@ -15,11 +15,13 @@ if (!function_exists('h')) {
  * applying optional client, issue, process, month, and year filters.
  */
 function sales_xml_fetch_rows(mysqli $mysqli, array $filters): array {
-    $client  = trim($filters['client'] ?? '');
-    $issue   = trim($filters['issue'] ?? '');
-    $process = trim($filters['process'] ?? '');
-    $month   = trim($filters['month'] ?? '');
-    $year    = trim($filters['year'] ?? '');
+    $client     = trim($filters['client'] ?? '');
+    $issue      = trim($filters['issue'] ?? '');
+    $process    = trim($filters['process'] ?? '');
+    $startMonth = trim($filters['start_month'] ?? '');
+    $endMonth   = trim($filters['end_month'] ?? '');
+    $month      = trim($filters['month'] ?? '');
+    $year       = trim($filters['year'] ?? '');
 
     $where  = "j.job_status = 'Despatched' AND (j.job_status != 'Rework/Correction' AND j.job_status != 'Sample')";
     $params = [];
@@ -43,16 +45,41 @@ function sales_xml_fetch_rows(mysqli $mysqli, array $filters): array {
         $types   .= 's';
     }
 
-    if ($month !== '') {
-        $where   .= " AND DATE_FORMAT(j.despatched_date, '%b') = ?";
-        $params[] = $month;
-        $types   .= 's';
+    $hasRange = false;
+    if ($startMonth !== '' && preg_match('/^\d{4}-\d{2}$/', $startMonth)) {
+        if ($endMonth === '' || !preg_match('/^\d{4}-\d{2}$/', $endMonth)) {
+            $endMonth = $startMonth;
+        }
+        $hasRange = true;
+    } elseif ($endMonth !== '' && preg_match('/^\d{4}-\d{2}$/', $endMonth)) {
+        $startMonth = $endMonth;
+        $hasRange = true;
     }
 
-    if ($year !== '') {
-        $where   .= " AND YEAR(j.despatched_date) = ?";
-        $params[] = $year;
-        $types   .= 's';
+    if ($hasRange) {
+        if ($endMonth < $startMonth) {
+            $tmp = $startMonth;
+            $startMonth = $endMonth;
+            $endMonth = $tmp;
+        }
+        $rangeStart = $startMonth . '-01';
+        $rangeEnd   = date('Y-m-t', strtotime($endMonth . '-01'));
+        $where   .= " AND DATE(j.despatched_date) BETWEEN ? AND ?";
+        $params[] = $rangeStart;
+        $params[] = $rangeEnd;
+        $types   .= 'ss';
+    } else {
+        if ($month !== '') {
+            $where   .= " AND DATE_FORMAT(j.despatched_date, '%b') = ?";
+            $params[] = $month;
+            $types   .= 's';
+        }
+
+        if ($year !== '') {
+            $where   .= " AND YEAR(j.despatched_date) = ?";
+            $params[] = $year;
+            $types   .= 's';
+        }
     }
 
     $sql = "
@@ -211,11 +238,13 @@ function sales_xml_build_summaries(array $rows): array {
 // Handle Excel download BEFORE any HTML output
 if (isset($_GET['action']) && $_GET['action'] === 'download_sales_xml_excel') {
     $filters = [
-        'client'  => $_GET['client']  ?? '',
-        'issue'   => $_GET['issue']   ?? '',
-        'process' => $_GET['process'] ?? '',
-        'month'   => $_GET['month']   ?? '',
-        'year'    => $_GET['year']    ?? '',
+        'client'      => $_GET['client']      ?? '',
+        'issue'       => $_GET['issue']       ?? '',
+        'process'     => $_GET['process']     ?? '',
+        'start_month' => $_GET['start_month'] ?? '',
+        'end_month'   => $_GET['end_month']   ?? '',
+        'month'       => $_GET['month']       ?? '',
+        'year'        => $_GET['year']        ?? '',
     ];
 
     $rows    = sales_xml_fetch_rows($mysqli, $filters);
@@ -369,11 +398,17 @@ function sales_xml_render_page(mysqli $mysqli): void {
     $defaultMonth = date('M');
     $defaultYear  = date('Y');
 
+    $startMonth = trim($_GET['start_month'] ?? '');
+    $endMonth   = trim($_GET['end_month'] ?? '');
+    $hasRange   = ($startMonth !== '' || $endMonth !== '');
+
     $filters = [
-        'client'  => trim($_GET['client'] ?? ''),
-        'process' => trim($_GET['process'] ?? ''),
-        'month'   => $isFiltered ? trim($_GET['month'] ?? '') : $defaultMonth,
-        'year'    => $isFiltered ? trim($_GET['year'] ?? '') : $defaultYear,
+        'client'      => trim($_GET['client'] ?? ''),
+        'process'     => trim($_GET['process'] ?? ''),
+        'start_month' => $startMonth,
+        'end_month'   => $endMonth,
+        'month'       => ($isFiltered && !$hasRange) ? trim($_GET['month'] ?? '') : ($hasRange ? '' : $defaultMonth),
+        'year'        => ($isFiltered && !$hasRange) ? trim($_GET['year'] ?? '') : ($hasRange ? '' : $defaultYear),
     ];
 
     // Fetch dropdown options from dispatched jobs
@@ -439,14 +474,37 @@ function sales_xml_render_page(mysqli $mysqli): void {
     $detailCols = ['nlm', 'jats', 'clockss', 'scielo', 'ebsco', 'pubmed', 'biblat', 'doaj', 'html_1', 'new_html', 'direct_html'];
 
     $excelUrl = '?' . http_build_query([
-        'action'  => 'download_sales_xml_excel',
-        'client'  => $filters['client'],
-        'process' => $filters['process'],
-        'month'   => $filters['month'],
-        'year'    => $filters['year'],
+        'action'      => 'download_sales_xml_excel',
+        'client'      => $filters['client'],
+        'process'     => $filters['process'],
+        'start_month' => $filters['start_month'],
+        'end_month'   => $filters['end_month'],
+        'month'       => $filters['month'],
+        'year'        => $filters['year'],
     ]);
 
-    $periodLabel = trim(($filters['month'] !== '' ? $filters['month'] : 'All Months') . ' ' . ($filters['year'] !== '' ? $filters['year'] : 'All Years'));
+    // Build month range list when Start Month / End Month is active
+    $rangeMonths = [];
+    if ($hasRange) {
+        $sm = preg_match('/^\d{4}-\d{2}$/', $startMonth) ? $startMonth : $endMonth;
+        $em = preg_match('/^\d{4}-\d{2}$/', $endMonth)   ? $endMonth   : $startMonth;
+        if ($sm !== '' && $em !== '') {
+            if ($em < $sm) { $t = $sm; $sm = $em; $em = $t; }
+            $cur = new DateTime($sm . '-01');
+            $end = new DateTime($em . '-01');
+            while ($cur <= $end) {
+                $rangeMonths[$cur->format('Y-m')] = $cur->format('M Y');
+                $cur->modify('+1 month');
+            }
+        }
+    }
+
+    if (!empty($rangeMonths)) {
+        $labels = array_values($rangeMonths);
+        $periodLabel = count($labels) > 1 ? ($labels[0] . ' - ' . end($labels)) : $labels[0];
+    } else {
+        $periodLabel = trim(($filters['month'] !== '' ? $filters['month'] : 'All Months') . ' ' . ($filters['year'] !== '' ? $filters['year'] : 'All Years'));
+    }
     ?>
     <style>
         .sales-xml-wrap { padding: 18px 22px; background: #f5f7fa; min-height: calc(100vh - 120px); }
@@ -485,7 +543,15 @@ function sales_xml_render_page(mysqli $mysqli): void {
             <div class="p-3">
                 <form method="GET" action="" class="row g-2 align-items-end">
                     <input type="hidden" name="filter_applied" value="1">
-                    <div class="col-md-3">
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small fw-bold mb-1">Start Month</label>
+                        <input type="month" name="start_month" value="<?= h($filters['start_month']) ?>" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label text-muted small fw-bold mb-1">End Month</label>
+                        <input type="month" name="end_month" value="<?= h($filters['end_month']) ?>" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
                         <label class="form-label text-muted small fw-bold mb-1">Client Name</label>
                         <select name="client" class="form-select form-select-sm">
                             <option value="">All Clients</option>
@@ -494,7 +560,7 @@ function sales_xml_render_page(mysqli $mysqli): void {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label class="form-label text-muted small fw-bold mb-1">Process</label>
                         <select name="process" class="form-select form-select-sm">
                             <option value="">All Processes</option>
@@ -512,7 +578,7 @@ function sales_xml_render_page(mysqli $mysqli): void {
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-1">
+                    <div class="col-md-2">
                         <label class="form-label text-muted small fw-bold mb-1">Year</label>
                         <select name="year" class="form-select form-select-sm">
                             <option value="">All</option>
@@ -536,6 +602,58 @@ function sales_xml_render_page(mysqli $mysqli): void {
             </div>
         </div>
 
+        <?php if (!empty($rangeMonths)): ?>
+            <?php foreach ($rangeMonths as $ymKey => $ymLabel):
+                $mRows  = $summary['monthSummary'][$ymKey] ?? [];
+                if (!empty($mRows)) {
+                    ksort($mRows, SORT_NATURAL | SORT_FLAG_CASE);
+                }
+                $mGrand = $summary['monthGrand'][$ymKey] ?? null;
+                $mCount = $mGrand ? (int)$mGrand['count'] : 0;
+            ?>
+            <div class="sales-xml-card">
+                <div class="sales-xml-card-hdr">
+                    <span><i class="fas fa-chart-pie me-2"></i>Summary (<?= h($ymLabel) ?>)</span>
+                    <span class="small">Total Articles: <strong><?= $mCount ?></strong></span>
+                </div>
+                <div class="p-2" style="max-height: 550px; overflow: auto;">
+                    <table class="table table-sm table-hover mb-0 sales-xml-table">
+                        <thead>
+                            <tr>
+                                <th class="text-start sticky-col">CLIENT NAME</th>
+                                <th>Count of ARTICLE NAME</th>
+                                <?php foreach ($summary['sumCols'] as $sc): ?>
+                                    <th><?= h($sumLabels[$sc]) ?></th>
+                                <?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($mRows)): ?>
+                                <tr><td colspan="13" class="text-center text-muted py-3">No dispatched XML records found for <?= h($ymLabel) ?>.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($mRows as $cName => $stats): ?>
+                                    <tr>
+                                        <td class="fw-semibold sticky-col"><?= h($cName) ?></td>
+                                        <td class="text-center"><?= (int)$stats['count'] ?></td>
+                                        <?php foreach ($summary['sumCols'] as $sc): ?>
+                                            <td class="text-center"><?= h(sales_xml_fmt_sum($stats[$sc])) ?></td>
+                                        <?php endforeach; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                                <tr class="grand-total-row">
+                                    <td class="sticky-col">Grand Total</td>
+                                    <td class="text-center"><?= $mCount ?></td>
+                                    <?php foreach ($summary['sumCols'] as $sc): ?>
+                                        <td class="text-center"><?= h(sales_xml_fmt_sum($mGrand[$sc])) ?></td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php else: ?>
         <!-- Client Summary (Current / Filtered Month Sum) -->
         <div class="sales-xml-card">
             <div class="sales-xml-card-hdr">
@@ -578,6 +696,7 @@ function sales_xml_render_page(mysqli $mysqli): void {
                 </table>
             </div>
         </div>
+        <?php endif; ?>
     </div>
     <?php
 }
