@@ -336,6 +336,14 @@ $dir = ($dir=='desc')?'desc':'asc';
 $sess_user = $mysqli->real_escape_string($_SESSION["username"] ?? '');
 $sess_name = $mysqli->real_escape_string($_SESSION["ename"] ?? $sess_user);
 
+// Logins from the `users` table have no ename, but reporting_manager stores the TL's employee name
+if (empty($_SESSION["ename"])) {
+    $name_res = $mysqli->query("SELECT employee_name FROM employee_master WHERE employee_username = '$sess_user' LIMIT 1");
+    if ($name_res && ($name_row = $name_res->fetch_assoc())) {
+        $sess_name = $mysqli->real_escape_string($name_row['employee_name']);
+    }
+}
+
 $sql = "SELECT 
     e.*,
     r.role_name,

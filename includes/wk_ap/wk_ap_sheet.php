@@ -257,7 +257,7 @@ function wk_ap_sheet($code) {
 
     if (isset($_GET['export'])) {
         require_once __DIR__ . '/../master_excel_helper.php';
-        $text = fn($k, $v) => ($fields[$k][1] === 'date' && $v) ? date('d-M-y', strtotime($v)) : (string)$v;
+        $text = fn($k, $v) => $fields[$k][1] === 'date' ? wk_ap_dmy($v) : (string)$v;
         $head = array_map(fn($k) => $fields[$k][0], $shown);
         $out = [];
         if ($cfg['sno']) array_unshift($head, 'S. No');

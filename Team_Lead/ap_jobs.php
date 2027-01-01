@@ -67,11 +67,12 @@ $skillHierarchy = [
 
 // Detect UQ team for AP Sub Process workflow (TL, SubTL, Executive)
 $is_uq_team = false;
-$uid_chk = (int)($_SESSION['uid'] ?? 0);
-if ($uid_chk > 0) {
-    $tm_chk = $mysqli->prepare("SELECT tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_id = ? LIMIT 1");
+// Match by username: logins from the `users` table put users.id (not employee_id) in the session
+$uid_chk = (string)($_SESSION['username'] ?? '');
+if ($uid_chk !== '') {
+    $tm_chk = $mysqli->prepare("SELECT tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_username = ? LIMIT 1");
     if ($tm_chk) {
-        $tm_chk->bind_param("i", $uid_chk);
+        $tm_chk->bind_param("s", $uid_chk);
         $tm_chk->execute();
         $tm_row = $tm_chk->get_result()->fetch_assoc();
         if ($tm_row && stripos(trim((string)($tm_row['team_name'] ?? '')), 'UQ') !== false) {
@@ -248,18 +249,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         // Get assigned_to from session (this remains for workflow)
-        $uid = $_SESSION['uid'] ?? 0;
+        $uid = (string)($_SESSION['username'] ?? '');
         $assigned_to = '';
         
-        $sql = "SELECT employee_name, reporting_manager FROM employee_master WHERE employee_id = ?";
+        $sql = "SELECT employee_name, reporting_manager, user_role_id FROM employee_master WHERE employee_username = ?";
         $stmt = $mysqli->prepare($sql);
         if (!$stmt) die("Error preparing: " . $mysqli->error);
-        $stmt->bind_param("i", $uid);
+        $stmt->bind_param("s", $uid);
         $stmt->execute();
         $res = $stmt->get_result();
         
         if ($row = $res->fetch_assoc()) {
-            $assigned_to = !empty($row['reporting_manager']) ? $row['reporting_manager'] : $row['employee_name']; // Assign to current user / TL
+            // Team Leads (role 3) are assigned themselves; Sub TLs and executives assign to their manager
+            $assigned_to = ((int)$row['user_role_id'] !== 3 && !empty($row['reporting_manager'])) ? $row['reporting_manager'] : $row['employee_name'];
         }
         $stmt->close();
         

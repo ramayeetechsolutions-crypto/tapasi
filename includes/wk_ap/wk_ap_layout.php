@@ -242,14 +242,33 @@ function wk_ap_stage_td(array $s) {
     return "<td style=\"background-color:$bg !important;color:$fg !important;line-height:1.3;\">$html</td>";
 }
 
+/** A typed or imported date as Y-m-d; '' when it is not a real date. Day comes first unless only M/D/Y fits. */
+function wk_ap_norm_date($value) {
+    $v = trim((string)$value);
+    if ($v === '') return '';
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m)) {
+        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? $m[0] : '';
+    }
+    if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $v, $m)) {
+        [, $a, $b, $y] = array_map('intval', $m);
+        if ($b > 12) [$a, $b] = [$b, $a]; // M/D/Y, e.g. 12/30/2026
+        return checkdate($b, $a, $y) ? sprintf('%04d-%02d-%02d', $y, $b, $a) : '';
+    }
+    $t = strtotime($v);
+    return $t ? date('Y-m-d', $t) : '';
+}
+
+/** A stored date for display: dd-mm-yyyy. Text that is not a date is shown as it is. */
+function wk_ap_dmy($date) {
+    $iso = wk_ap_norm_date($date);
+    return $iso === '' ? (string)$date : date('d-m-Y', strtotime($iso));
+}
+
 /** Normalise an imported cell for its field type. */
 function wk_ap_import_value($value, $type) {
     $v = trim(str_replace("\u{FFFD}", '', (string)$value));
     if ($v === '') return '';
-    if ($type === 'date') {
-        $t = strtotime($v);
-        return $t ? date('Y-m-d', $t) : '';
-    }
+    if ($type === 'date') return wk_ap_norm_date($v);
     if (($type === 'time' || $type === 'auto') && ($t = strtotime($v))) {
         return date($type === 'time' ? 'H:i' : 'h:i:s A', $t);
     }
@@ -275,9 +294,16 @@ function wk_ap_map_header(array $header, array $labels) {
     return $map;
 }
 
+/** What makes an imported job the same as one already saved. */
+function wk_ap_dup_key($stream, array $job) {
+    $keys = $stream === 'CRX' ? ['article_id', 'received_date'] : ['pubcode', 'journal_issue', 'process', 'received_date'];
+    return strtolower(implode('|', array_map(fn($k) => trim((string)($job[$k] ?? '')), $keys)));
+}
+
 /**
  * Import one stream's rows. The AP Process block is the first header row holding this
  * stream's key column and Received Date; rows are read up to the next blank one.
+ * Returns [imported, duplicates skipped], or null when there is no header row.
  */
 function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
     $fields = wk_ap_fields($stream);
@@ -291,8 +317,14 @@ function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
     // A column only this stream has, so the other stream's header row is not taken for it.
     $marker = $stream === 'CRX' ? 'crx_by' : 'processed_by';
 
+    $seen = [];
+    foreach (wk_ap_all($db, "SELECT * FROM `wk_ap_jobs` WHERE `stream`=?", [$stream]) as $job) {
+        $seen[wk_ap_dup_key($stream, $job)] = true;
+    }
+
     $map = null;
     $count = 0;
+    $skipped = 0;
     foreach ($rows as $row) {
         if ($map === null) {
             if ($clean($row[0] ?? '') === $otherTag) continue;
@@ -317,6 +349,12 @@ function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
         }
         if (($data[$key] ?? '') === '') continue;
         if (($data['received_date'] ?? '') === '') $data['received_date'] = wk_ap_today();
+        $dupKey = wk_ap_dup_key($stream, $data);
+        if (isset($seen[$dupKey])) {
+            $skipped++;
+            continue;
+        }
+        $seen[$dupKey] = true;
         // Work on an uploaded job is finished.
         if (($data['upload_date'] ?? '') !== '' && in_array($data['status'] ?? '', ['', 'Uploaded'], true)) {
             foreach ($stages as &$s) $s['status'] = 'Completed';
@@ -333,7 +371,7 @@ function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
         wk_ap_insert($db, $data);
         $count++;
     }
-    return $map === null ? null : $count;
+    return $map === null ? null : [$count, $skipped];
 }
 
 /** Stores a query mail attachment. Returns '' when none, null when the type is not allowed. */
@@ -455,7 +493,8 @@ function wk_ap_handle_post(mysqli $db, $view, $stream, $user, $role) {
             } else {
                 $n = wk_ap_import($db, $stream, $parsed['rows'], $user);
                 $err = $n === null;
-                $msg = $err ? 'No ' . wk_ap_streams()[$stream] . ' header row found in the file.' : "Imported $n job(s).";
+                $msg = $err ? 'No ' . wk_ap_streams()[$stream] . ' header row found in the file.'
+                    : "Imported $n[0] job(s)" . ($n[1] ? ", $n[1] duplicate(s) skipped." : '.');
             }
         }
     } elseif ($act === 'move' && $row) {
@@ -528,7 +567,7 @@ function wk_ap_text($row, $k, $type) {
     if ($type === 'assign') return (string)(wk_ap_stage_data($row)[$k]['name'] ?? '');
     if ($k === 'status' && $row['bucket'] === 'upload') return 'Completed';
     $v = (string)($row[$k] ?? '');
-    if ($type === 'date' && $v !== '') return date('d-M-y', strtotime($v));
+    if ($type === 'date') return wk_ap_dmy($v);
     return $v;
 }
 

@@ -255,14 +255,16 @@ if ($fm_res) {
 
 // User Info & Team Members
 $current_user_id = $_SESSION['uid'] ?? 0;
+// Match by username: logins from the `users` table put users.id (not employee_id) in the session
+$login_username = (string)($_SESSION['username'] ?? '');
 $reporting_manager = '';
 $current_user_name = '';
 $current_team_id = 0;
 $is_uq_team = false;
-if ($current_user_id) {
-    $stmt = $mysqli->prepare("SELECT em.employee_name, em.reporting_manager, em.team_id, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_id = ?");
+if ($login_username !== '') {
+    $stmt = $mysqli->prepare("SELECT em.employee_name, em.reporting_manager, em.team_id, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_username = ?");
     if ($stmt) {
-        $stmt->bind_param("i", $current_user_id);
+        $stmt->bind_param("s", $login_username);
         $stmt->execute();
         $stmt->bind_result($current_user_name, $reporting_manager, $current_team_id, $current_team_name);
         if ($stmt->fetch()) {

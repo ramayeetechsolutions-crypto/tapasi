@@ -72,7 +72,7 @@ function wk_ap_notifications() {
             <?php foreach ($rows as $i => $n): ?>
                 <tr>
                     <td><?= $i + 1 ?></td>
-                    <td><?= wk_ap_h($n['notif_date']) ?></td>
+                    <td><?= wk_ap_h(wk_ap_dmy($n['notif_date'])) ?></td>
                     <td><?= wk_ap_h($n['category']) ?></td>
                     <td><?= wk_ap_h($n['pe_name']) ?></td>
                     <td><?= wk_ap_h($n['journal']) ?></td>

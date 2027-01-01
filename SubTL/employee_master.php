@@ -366,7 +366,19 @@ $res_name = $stmt_name->get_result()->fetch_assoc();
 $emp_fullname = $res_name['employee_name'] ?? $emp_username;
 $stmt_name->close();
 
-// TL / Sub TL can see team members reporting to their full name OR their username + UQ & CE teams
+// Show only the logged-in user's own team
+$team_res = $mysqli->query("SELECT team_id FROM employee_master WHERE employee_username = '" . $mysqli->real_escape_string($emp_username) . "' LIMIT 1");
+$my_team_id = (int)($team_res->fetch_assoc()['team_id'] ?? 0);
+
+if ($my_team_id > 0) {
+    $scope = "e.team_id = $my_team_id";
+} else {
+    // No team set on this account: show only self and direct reports
+    $safe_name = $mysqli->real_escape_string($emp_fullname);
+    $safe_user = $mysqli->real_escape_string($emp_username);
+    $scope = "(e.reporting_manager = '$safe_name' OR e.reporting_manager = '$safe_user' OR e.employee_username = '$safe_user')";
+}
+
 $sql = "SELECT 
     e.*,
     r.role_name,
@@ -381,21 +393,8 @@ LEFT JOIN
 LEFT JOIN 
     designation_master d ON e.designation_id = d.designation_id 
 WHERE 
-    (
-        e.reporting_manager = '" . $mysqli->real_escape_string($emp_fullname) . "' 
-        OR e.reporting_manager = '" . $mysqli->real_escape_string($emp_username) . "' 
-        OR e.employee_username = '" . $mysqli->real_escape_string($emp_username) . "'
-                    OR t.team_name LIKE '%UQ%'
-                    OR e.team_id LIKE '%UQ%'
-                    OR e.process LIKE '%UQ%'
-                    OR EXISTS (
-                        SELECT 1 FROM process_master pm 
-                        WHERE FIND_IN_SET(pm.process_id, e.process) 
-                        AND pm.process_name LIKE '%UQ%'
-                    )
-                )";
+    $scope";
 
-        
 $cond=[];$params=[];$types='';
 
 if ($q) { 

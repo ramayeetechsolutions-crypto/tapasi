@@ -26,10 +26,6 @@ function wk_ap_jobs(mysqli $db) {
     return wk_ap_all($db, "SELECT * FROM `wk_ap_jobs` ORDER BY `id`");
 }
 
-function wk_ap_dmy($date) {
-    return $date === '' ? '' : date('d-M-y', strtotime($date));
-}
-
 function wk_ap_date_param($key, $default = '') {
     $v = trim((string)($_GET[$key] ?? ''));
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : $default;
@@ -387,7 +383,7 @@ function wk_ap_summary() {
     foreach ($dates as $date) {
         $c = $data['CRX']['days'][$date] ?? null;
         $w = $data['CWDC']['days'][$date] ?? null;
-        $line = [$date, $c['ip'] ?? 0, $c['op'] ?? 0, $w['ip'] ?? 0, $w['op'] ?? 0];
+        $line = [wk_ap_dmy($date), $c['ip'] ?? 0, $c['op'] ?? 0, $w['ip'] ?? 0, $w['op'] ?? 0];
         foreach ([$c, $w] as $x) array_push($line, $x['hand'] ?? '', $x['q'] ?? '', $x['within'] ?? '', $x['beyond'] ?? '');
         $all[] = $line;
     }
@@ -434,8 +430,8 @@ function wk_ap_summary() {
                         <thead style="position:sticky;top:0;z-index:5;"><tr><th>Date</th><th>I/P</th><th>O/P</th><th>Queries</th><th>Articles in Hand</th></tr></thead>
                         <tbody>
                             <?php foreach ($d['days'] as $date => $x): ?>
-                                <tr <?= $click("Input & Output — $date", "Date: $date | I/P: {$x['ip']} | O/P: {$x['op']} | Queries: {$x['q']} | Articles in Hand: {$x['hand']}", array_values($x['ids'])) ?>>
-                                    <td class="fw-semibold"><?= wk_ap_h($date) ?></td>
+                                <tr <?= $click("Input & Output — " . wk_ap_dmy($date), "Date: " . wk_ap_dmy($date) . " | I/P: {$x['ip']} | O/P: {$x['op']} | Queries: {$x['q']} | Articles in Hand: {$x['hand']}", array_values($x['ids'])) ?>>
+                                    <td class="fw-semibold"><?= wk_ap_h(wk_ap_dmy($date)) ?></td>
                                     <td><?= $badge($x['ip'], 'bg-primary') ?></td>
                                     <td><?= $badge($x['op'], 'bg-success') ?></td>
                                     <td><?= $badge($x['q'], 'bg-warning text-dark') ?></td>
