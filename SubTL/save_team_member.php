@@ -5,7 +5,12 @@ require 'db.php';
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $emp_id = isset($_POST['employee_id']) ? (int)$_POST['employee_id'] : 0;
     $tl_name = trim($_POST['reporting_manager'] ?? '');
-    $process_id = trim($_POST['process_id'] ?? '');
+    if (isset($_POST['process']) && is_array($_POST['process'])) {
+        $procIds = array_values(array_filter(array_map('intval', $_POST['process']), fn($v) => $v > 0));
+        $process_id = implode(',', $procIds);
+    } else {
+        $process_id = trim($_POST['process_id'] ?? '');
+    }
 
     if ($emp_id <= 0) {
         die("Invalid Employee ID");

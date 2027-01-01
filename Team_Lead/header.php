@@ -34,6 +34,9 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 $tl = $team = false;
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_menu.php';
+$wk_ap_role = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '');
 $is_image_team = (stripos((string)($_SESSION['teamname'] ?? ''), 'image') !== false);
 require_once __DIR__ . '/../includes/wk_ts/wk_ts_access.php';
 $is_wk_ts_tl = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username'] ?? '');
@@ -875,6 +878,7 @@ if ($row = $result->fetch_assoc()) {
                 $employeePages = ['employee_master.php', 'target_assignment.php', 'teamleader_ot_approval.php'];
                 $systemPages = ['my_system_details.php', 'team_system_details.php', 'ticketmanagementexecutive.php'];
                 $reportPages = ['client_report.php', 'team_count_report.php', 'CE_report.php', 'error_entry_team.php', 'error_view_sales.php', 'error_entry_wk.php', 'error_entry_uq.php', 'summary.php', 'production.php', 'meeting.php', 'production_report.php', 'wk_client_report.php', 'wk_team_summary.php', 'wk_production_report.php', 'wk_meeting_report.php', 'wk_error_log.php', 'wk_ce_invoice.php', 'wk_ce_tat_report.php', 'wk_ts_client_report.php', 'wk_ts_team_summary.php', 'wk_ts_production_report.php', 'wk_ts_meeting_report.php', 'wk_ts_error_log.php', 'wk_ts_invoice.php', 'wk_ts_tat_report.php'];
+                $reportPages = array_merge($reportPages, array_keys(wk_ap_report_pages()));
                 $jobsPages = ['client_overview.php', 'client_data.php', 'client_information.php', 'client_status.php', 'client_priority.php', 'job_management.php', 'tm_queries.php'];
                 $xmlPages = ['template_master.php', 'specialty.php', 'xml_clients.php', 'pubcode.php', 'journal_master.php', 'xml_unique_start.php', 'unassigned_xml_jobs.php', 'alljobs_xml.php'];
                 ?>
@@ -952,7 +956,9 @@ if ($row = $result->fetch_assoc()) {
     <ul class="nav-dropdown">
     <?php
     $is_tps001 = (strtoupper(trim((string)($_SESSION['username'] ?? ''))) === 'TPS001');
-    if ($is_tps001): ?>
+    if ($wk_ap_role === 'tl'): // WK_AP sees only its own reports, as WK-CE and WK-TS do
+        wk_ap_menu_reports($currentPage);
+    elseif ($is_tps001): ?>
         <li><a href="wk_client_report.php" class="<?= $currentPage === 'wk_client_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-line"></i> Client Report</a></li>
         <li><a href="wk_team_summary.php" class="<?= $currentPage === 'wk_team_summary.php' ? 'active' : '' ?>"><i class="fas fa-users"></i> Team Summary</a></li>
         <li><a href="wk_production_report.php" class="<?= $currentPage === 'wk_production_report.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Production Report</a></li>
@@ -1012,11 +1018,13 @@ if ($row = $result->fetch_assoc()) {
         <?php if ($team == 2): ?>
         <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
         <li><a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>"><i class="fas fa-industry"></i> Production</a></li>
-        <li><a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Meeting</a></li>
+        <li><a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Meeting Report</a></li>
         <?php endif; ?>
     <?php endif; ?>
     </ul>
 </li>
+<?php if ($wk_ap_role !== '') wk_ap_menu_jobs($currentPage); ?>
+
 <?php if (!empty($is_tps001)):
     $wkCeJobPages = ['wk_ce_summary.php', 'wk_ce_process.php', 'wk_ce_status.php', 'wk_ce_queries.php', 'wk_ce_upload.php', 'wk_ce_notifications.php'];
 ?>

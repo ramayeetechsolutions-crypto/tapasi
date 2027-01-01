@@ -405,6 +405,9 @@ if (!empty($is_wk_ts_dashboard)) {
             </div>
         </div> -->
 
+    <?php if (!empty($wk_ap_role)): ?>
+    <?php require_once __DIR__ . '/../includes/wk_ap/wk_ap_reports.php'; wk_ap_dashboard_cards(); ?>
+    <?php else: ?>
     <?php if ($is_wk_ce_tl): ?>
     <!-- WK-CE ROW 1: JOURNALS -->
     <div class="row mb-3 g-3">
@@ -830,6 +833,8 @@ if (!empty($is_wk_ts_dashboard)) {
         </div> -->
         
     </div>
+
+    <?php endif; ?>
 
 </main>
 

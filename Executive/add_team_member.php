@@ -81,26 +81,65 @@ $proc_result = $mysqli->query($proc_query);
                     </select>
                 </div>
 
-                <!-- Process Selection -->
+                <!-- Process Selection (matching Profile Edit Process Assignment) -->
                 <div class="mb-4">
-                    <label class="form-label">Assign Process</label>
-                    <select name="process_id" class="form-select searchable-select" required>
-                        <option value="">-- Search process --</option>
-                        <?php 
-                        // Hardcoded list from the image
-                        $custom_processes = array(
-                            "AP", "CE", "FQA", "LE", "PAG", "QC", "REF", "TAB", 
-                            "Sub-TL", "TAB/IMG", "PRE-PAG", "QC/PAG", "AP_QC", 
-                            "AP_CRX", "AP-QC", "CE-REF", "REF/Table"
-                        );
-                        
-                        foreach($custom_processes as $p_name): 
+                    <label class="form-label d-block mb-2">Process Assignment</label>
+                    <div class="border rounded p-3 bg-light">
+                        <?php
+                        $chk_tpl = $mysqli->query("SELECT 1 FROM process_master WHERE UPPER(TRIM(process_name)) = 'TEMPLATE' LIMIT 1");
+                        if ($chk_tpl && $chk_tpl->num_rows === 0) {
+                            $mysqli->query("INSERT INTO process_master (process_name, status) VALUES ('TEMPLATE', 'Active')");
+                        }
+                        $processes = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status='Active' ORDER BY process_id");
+                        $savedIds = [];
+                        $savedNames = [];
+                        if (!empty($selected_process)) {
+                            foreach (explode(',', (string)$selected_process) as $sp) {
+                                $sp = trim($sp);
+                                if ($sp === '') continue;
+                                if (ctype_digit($sp)) {
+                                    $savedIds[] = (int)$sp;
+                                } else {
+                                    $savedNames[] = strtolower($sp);
+                                }
+                            }
+                        }
+
+                        $ce = $pag = $others = [];
+                        if ($processes) {
+                            while ($prow = $processes->fetch_assoc()) {
+                                $pname = $prow['process_name'];
+                                if ($pname === "CE" || str_ends_with($pname, "-CE") || $pname === "LE" || $pname === "Sub TL") {
+                                    $ce[] = $prow;
+                                } elseif ($pname === "PAG" || str_ends_with($pname, "-PAG") || $pname === "QC" || $pname === "TAB/IMG" || $pname === "PRE-PAG" || $pname === "AP" || $pname === "AP_CRX" || $pname === "CE-REF" || strcasecmp($pname, "TEMPLATE") === 0) {
+                                    $pag[] = $prow;
+                                } else {
+                                    $others[] = $prow;
+                                }
+                            }
+                        }
+
+                        $renderProcGroup = function ($groupName, $items) use ($savedIds, $savedNames) {
+                            echo "<div class='mb-2'><h6 class='mb-2'><b>" . htmlspecialchars($groupName) . "</b></h6><div class='row'>";
+                            foreach ($items as $prow) {
+                                $pid = (int)$prow['process_id'];
+                                $pname = (string)$prow['process_name'];
+                                $checked = (in_array($pid, $savedIds, true) || in_array(strtolower($pname), $savedNames, true)) ? 'checked' : '';
+                                echo '<div class="col-md-3 mb-2">
+                                        <div class="form-check form-switch">
+                                            <input type="checkbox" class="form-check-input" name="process[]" value="' . $pid . '" ' . $checked . ' id="tm_proc_' . $pid . '" role="switch">
+                                            <label class="form-check-label small" for="tm_proc_' . $pid . '">' . htmlspecialchars($pname) . '</label>
+                                        </div>
+                                      </div>';
+                            }
+                            echo "</div></div><hr class='my-2'>";
+                        };
+
+                        $renderProcGroup("CE Processes", $ce);
+                        $renderProcGroup("PAG Processes", $pag);
+                        $renderProcGroup("XML Processes", $others);
                         ?>
-                            <option value="<?php echo $p_name; ?>" <?php echo ($p_name == $selected_process) ? 'selected' : ''; ?>>
-                                <?php echo $p_name; ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                    </div>
                 </div>
 
                 <div class="d-flex justify-content-between mt-5">

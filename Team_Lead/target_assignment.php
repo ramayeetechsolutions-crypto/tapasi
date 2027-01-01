@@ -187,36 +187,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_revisions' && !$is_view_only) {
     $active_tab = '#revisionPane';
     $tm_ids = $_POST['tm_id_rev'] ?? [];
-    $rev_months = $_POST['rev_month'] ?? [];
     $current_targets = $_POST['current_target'] ?? [];
-    $revision_targets = $_POST['revision_target'] ?? [];
+    $slot_targets = $_POST['rev_slot_target'] ?? [];
+    $slot_months  = $_POST['rev_slot_month'] ?? [];
     $success_count = 0;
 
     for ($i = 0; $i < count($tm_ids); $i++) {
         $tm = trim((string)$tm_ids[$i]);
-        $rm = trim((string)($rev_months[$i] ?? ''));
+        if ($tm === '') continue;
         $ct = !empty($current_targets[$i]) ? (int)$current_targets[$i] : 0;
-        $rt = !empty($revision_targets[$i]) ? (int)$revision_targets[$i] : 0;
 
-        if ($tm !== '' && $rm !== '') {
-            $check = $mysqli->prepare("SELECT id FROM weekly_targets WHERE tm_id = ? AND revision_month = ? AND week_number = 0 LIMIT 1");
-            $check->bind_param("ss", $tm, $rm);
-            $check->execute();
-            $res = $check->get_result();
+        for ($slot = 1; $slot <= 5; $slot++) {
+            $rm = trim((string)($slot_months[$tm][$slot] ?? ''));
+            $rt = !empty($slot_targets[$tm][$slot]) ? (int)$slot_targets[$tm][$slot] : 0;
 
-            if ($res->num_rows > 0) {
-                $row = $res->fetch_assoc();
-                $upd = $mysqli->prepare("UPDATE weekly_targets SET target_limit = ?, revision_target = ?, assigned_by = ?, assigned_date = NOW() WHERE id = ?");
-                $upd->bind_param("iiii", $ct, $rt, $current_user_id, $row['id']);
-                if ($upd->execute()) $success_count++;
-                $upd->close();
-            } else {
-                $ins = $mysqli->prepare("INSERT INTO weekly_targets (tl_id, tm_id, revision_month, target_limit, revision_target, week_number, year, assigned_by, assigned_date, from_date, to_date, status) VALUES (0, ?, ?, ?, ?, 0, 0, ?, NOW(), CURDATE(), CURDATE(), 'Active')");
-                $ins->bind_param("ssiii", $tm, $rm, $ct, $rt, $current_user_id);
-                if ($ins->execute()) $success_count++;
-                $ins->close();
+            if ($rm !== '') {
+                $check = $mysqli->prepare("SELECT id FROM weekly_targets WHERE tm_id = ? AND revision_month = ? AND week_number = 0 LIMIT 1");
+                $check->bind_param("ss", $tm, $rm);
+                $check->execute();
+                $res = $check->get_result();
+
+                if ($res->num_rows > 0) {
+                    $row = $res->fetch_assoc();
+                    $upd = $mysqli->prepare("UPDATE weekly_targets SET target_limit = ?, revision_target = ?, assigned_by = ?, assigned_date = NOW() WHERE id = ?");
+                    $upd->bind_param("iiii", $ct, $rt, $current_user_id, $row['id']);
+                    if ($upd->execute()) $success_count++;
+                    $upd->close();
+                } else {
+                    $ins = $mysqli->prepare("INSERT INTO weekly_targets (tl_id, tm_id, revision_month, target_limit, revision_target, week_number, year, assigned_by, assigned_date, from_date, to_date, status) VALUES (0, ?, ?, ?, ?, 0, 0, ?, NOW(), CURDATE(), CURDATE(), 'Active')");
+                    $ins->bind_param("ssiii", $tm, $rm, $ct, $rt, $current_user_id);
+                    if ($ins->execute()) $success_count++;
+                    $ins->close();
+                }
+                $check->close();
             }
-            $check->close();
         }
     }
     $success_message = "$success_count Target Revisions saved successfully!";
@@ -274,13 +278,23 @@ if ($chkDept) $chkDept->free();
 $deptSelect = $hasDeptCol ? ", department" : "";
 
 $tms = [];
-$tm_res = $mysqli->query("SELECT employee_id, employee_username, employee_name, process, user_role_id{$deptSelect}
+$tm_res = $mysqli->query("SELECT employee_id, employee_username, employee_name, process, user_role_id, joining_date{$deptSelect}
                           FROM employee_master
                           WHERE status = 'Active'
                             AND (reporting_manager LIKE '%Bragadeeshwaran%' OR reporting_manager = 'T.G. Bragadeeshwaran')
                           ORDER BY employee_name ASC");
 if ($tm_res) {
     while ($r = $tm_res->fetch_assoc()) {
+        $exp_display = '—';
+        $jDate = trim((string)($r['joining_date'] ?? ''));
+        if ($jDate !== '' && $jDate !== '0000-00-00') {
+            $jTs = strtotime($jDate);
+            if ($jTs !== false) {
+                $diff = (new DateTime())->diff(new DateTime(date('Y-m-d', $jTs)));
+                $exp_display = $diff->y . ' Y ' . $diff->m . ' M';
+            }
+        }
+        $r['exp_display'] = $exp_display;
         $dept = strtoupper(trim((string)($r['department'] ?? '')));
         if ($dept === 'PAG') $dept = 'TS';
 
@@ -862,33 +876,38 @@ require 'header.php';
                     </div>
                     <form method="post">
                         <input type="hidden" name="action" value="save_revisions">
-                        <div class="card border-0 shadow-sm mx-auto" style="max-width: 980px;">
+                        <div class="card border-0 shadow-sm mx-auto" style="max-width: 100%;">
                             <div class="card-header bg-white d-flex justify-content-between align-items-center py-2 px-3">
                                 <h6 class="mb-0 fw-bold"><i class="fas fa-edit me-2 text-primary"></i>Target Revision</h6>
+                                <?php if (!$is_view_only): ?>
                                 <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold">
                                     <i class="fas fa-save me-1"></i> Save Revisions
                                 </button>
+                                <?php endif; ?>
                             </div>
                             <div class="card-body p-0">
-                                <div class="table-container" style="border: 0; border-radius: 0;">
-                                    <table class="table table-hover align-middle mb-0" style="table-layout: fixed; width: 100%;">
+                                <div class="table-responsive" style="border: 0; border-radius: 0;">
+                                    <table class="table table-hover table-bordered align-middle mb-0" style="width: 100%; font-size: 12px;">
                                         <thead>
                                             <tr>
-                                                <th style="width: 10%;">ID</th>
-                                                <th style="width: 22%;">Month with year</th>
-                                                <th style="width: 12%;">Department</th>
-                                                <th class="text-start ps-3" style="width: 28%;">Team Member</th>
-                                                <th style="width: 14%;">Current Target</th>
-                                                <th style="width: 14%;">Target Revision</th>
+                                                <th class="text-start ps-2" style="min-width: 150px;">Team Member</th>
+                                                <th style="min-width: 80px;">Department</th>
+                                                <th style="min-width: 75px;">EXP</th>
+                                                <th style="min-width: 95px;">Current Target</th>
+                                                <th style="min-width: 130px;">Revision 1</th>
+                                                <th style="min-width: 130px;">Revision 2</th>
+                                                <th style="min-width: 130px;">Revision 3</th>
+                                                <th style="min-width: 130px;">Revision 4</th>
+                                                <th style="min-width: 130px;">Revision 5</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php
                                                 $revisions = [];
-                                                $rev_res = $mysqli->query("SELECT tm_id, revision_month, target_limit, revision_target FROM weekly_targets WHERE week_number = 0 ORDER BY id ASC");
+                                                $rev_res = $mysqli->query("SELECT tm_id, revision_month, target_limit, revision_target FROM weekly_targets WHERE week_number = 0 ORDER BY revision_month ASC, id ASC");
                                                 if ($rev_res && $rev_res->num_rows > 0) {
                                                     while ($r_row = $rev_res->fetch_assoc()) {
-                                                        $revisions[$r_row['tm_id']] = $r_row;
+                                                        $revisions[$r_row['tm_id']][] = $r_row;
                                                     }
                                                 }
                                                 $rev_rows_shown = 0;
@@ -896,38 +915,52 @@ require 'header.php';
                                             <?php if (!empty($rev_display_tms)): ?>
                                                 <?php foreach ($rev_display_tms as $tm):
                                                     $tm_un = $tm['employee_username'];
-                                                    $saved_month = isset($revisions[$tm_un]) ? ($revisions[$tm_un]['revision_month'] ?? '') : '';
-                                                    if ($rev_filter_month !== '' && $saved_month !== $rev_filter_month) continue;
+                                                    $tmRevs = $revisions[$tm_un] ?? [];
+                                                    if ($rev_filter_month !== '') {
+                                                        $matchedMonth = false;
+                                                        foreach ($tmRevs as $mr) {
+                                                            if (($mr['revision_month'] ?? '') === $rev_filter_month) {
+                                                                $matchedMonth = true;
+                                                                break;
+                                                            }
+                                                        }
+                                                        if (!$matchedMonth) continue;
+                                                    }
                                                     $rev_rows_shown++;
-                                                    $saved_ct = isset($revisions[$tm_un]) ? ($revisions[$tm_un]['target_limit'] ?? '') : '';
-                                                    $saved_rt = isset($revisions[$tm_un]) ? ($revisions[$tm_un]['revision_target'] ?? '') : '';
+                                                    $latestRev = !empty($tmRevs) ? end($tmRevs) : null;
+                                                    $saved_ct  = $latestRev ? ($latestRev['target_limit'] ?? '') : '';
                                                 ?>
                                                 <tr>
-                                                    <td class="text-center fw-bold">
-                                                        <?= h($tm_un) ?>
+                                                    <td class="text-start ps-2">
+                                                        <div class="fw-semibold"><?= h($tm['employee_name']) ?></div>
+                                                        <small class="text-primary fw-semibold"><?= h($tm_un) ?></small>
                                                         <input type="hidden" name="tm_id_rev[]" value="<?= h($tm_un) ?>">
-                                                    </td>
-                                                    <td>
-                                                        <input type="month" class="form-control form-control-sm" name="rev_month[]" value="<?= h($saved_month) ?>">
                                                     </td>
                                                     <td class="text-center">
                                                         <span class="dept-badge"><?= h($tm['department_display'] ?? '-') ?></span>
                                                     </td>
-                                                    <td class="text-start ps-3">
-                                                        <div class="fw-semibold"><?= h($tm['employee_name']) ?></div>
-                                                    </td>
+                                                    <td class="text-center text-nowrap"><?= h($tm['exp_display'] ?? '—') ?></td>
                                                     <td>
-                                                        <input type="number" class="form-control form-control-sm text-center" name="current_target[]" placeholder="Enter Target" min="0" value="<?= h($saved_ct) ?>">
+                                                        <input type="number" class="form-control form-control-sm text-center" name="current_target[]" placeholder="Target" min="0" value="<?= h($saved_ct) ?>" <?= $is_view_only ? 'readonly' : '' ?>>
                                                     </td>
+                                                    <?php for ($slot = 1; $slot <= 5; $slot++):
+                                                        $sRow = $tmRevs[$slot - 1] ?? null;
+                                                        $sRt  = $sRow ? ($sRow['revision_target'] ?? '') : '';
+                                                        $sRm  = $sRow ? ($sRow['revision_month'] ?? '') : '';
+                                                    ?>
                                                     <td>
-                                                        <input type="number" class="form-control form-control-sm text-center" name="revision_target[]" placeholder="Enter Revision" min="0" value="<?= h($saved_rt) ?>">
+                                                        <div class="d-flex flex-column gap-1">
+                                                            <input type="number" class="form-control form-control-sm text-center" name="rev_slot_target[<?= h($tm_un) ?>][<?= $slot ?>]" placeholder="Target" min="0" value="<?= h($sRt) ?>" <?= $is_view_only ? 'readonly' : '' ?>>
+                                                            <input type="month" class="form-control form-control-sm" name="rev_slot_month[<?= h($tm_un) ?>][<?= $slot ?>]" value="<?= h($sRm) ?>" <?= $is_view_only ? 'readonly' : '' ?>>
+                                                        </div>
                                                     </td>
+                                                    <?php endfor; ?>
                                                 </tr>
                                                 <?php endforeach; ?>
                                             <?php endif; ?>
                                             <?php if ($rev_rows_shown === 0): ?>
                                                 <tr>
-                                                    <td colspan="6" class="text-center py-4 text-muted">No team members found</td>
+                                                    <td colspan="9" class="text-center py-4 text-muted">No team members found</td>
                                                 </tr>
                                             <?php endif; ?>
                                         </tbody>

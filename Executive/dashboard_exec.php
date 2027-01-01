@@ -246,6 +246,9 @@ if (!empty($is_wk_ts_exec)) {
         </span>
     </div>
     
+    <?php if (!empty($wk_ap_role)): ?>
+    <?php require_once __DIR__ . '/../includes/wk_ap/wk_ap_reports.php'; wk_ap_dashboard_cards(); ?>
+    <?php else: ?>
     <?php if (!empty($is_wk_ce_exec)): ?>
     <!-- WK-CE ROW 1: JOURNALS -->
     <div class="row mb-3 g-3">
@@ -561,6 +564,8 @@ if (!empty($is_wk_ts_exec)) {
             </div>
         </div>
     </div>
+
+    <?php endif; ?>
 
     <!-- Additional Info Section -->
     <div class="row mt-4">
