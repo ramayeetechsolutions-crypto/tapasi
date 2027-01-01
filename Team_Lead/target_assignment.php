@@ -318,6 +318,31 @@ if ($tm_res) {
             }
         }
         $r['department_display'] = $dept;
+        $p1_names = [];
+        $raw_p1_ids = trim((string)($r['p1_process'] ?? ''));
+        if ($raw_p1_ids !== '') {
+            foreach (explode(',', $raw_p1_ids) as $p1id) {
+                $p1int = (int)trim($p1id);
+                if ($p1int > 0 && isset($proc_id_map[$p1int])) {
+                    $pn = strtoupper(trim($proc_id_map[$p1int]));
+                    if (in_array($pn, ['CE', 'CONTENT-CE', 'FRONT MATTER-CE'], true)) $p1_names[] = 'Content-CE';
+                    elseif ($pn === 'FQA-CE') $p1_names[] = 'FQA-CE';
+                    elseif ($pn === 'REF/QC') $p1_names[] = 'REF/QC';
+                    elseif (in_array($pn, ['REFERENCE-CE', 'CE-REF'], true)) $p1_names[] = 'CE-REF';
+                    elseif (in_array($pn, ['TABLE-CE', 'EQUATION-CE', 'IMAGE-CE'], true)) $p1_names[] = 'Table-CE';
+                    elseif ($pn === 'LE') $p1_names[] = 'LE';
+                    elseif ($pn === 'LE-FQA') $p1_names[] = 'LE-FQA';
+                    elseif (in_array($pn, ['PRE-PAG', 'WORD PROCESS-TS'], true)) $p1_names[] = 'PRE-PAG';
+                    elseif ($pn === 'TEMPLATE') $p1_names[] = 'TEMPLATE';
+                    elseif (in_array($pn, ['PAG', 'TS', 'PAGINATOR-TS'], true)) $p1_names[] = 'PAG';
+                    elseif (in_array($pn, ['TAB/IMG', 'TABLE-TS', 'IMAGE-TS'], true)) $p1_names[] = 'TAB/IMG';
+                    elseif ($pn === 'QC') $p1_names[] = 'QC';
+                    elseif ($pn === 'AP') $p1_names[] = 'AP';
+                    elseif ($pn === 'AP_CRX') $p1_names[] = 'AP_CRX';
+                }
+            }
+        }
+        $r['p1_proc_names'] = array_values(array_unique($p1_names));
         $tms[] = $r;
     }
 }
@@ -376,7 +401,7 @@ $tr_display_tms = array_values(array_filter($tms, function ($t) use ($tr_filter_
 
 // UQ Processes (aligned with Meeting pages & process_master)
 $uq_process_names = [
-    'Content-CE', 'FQA-CE', 'CE-REF', 'Table-CE',
+    'Content-CE', 'FQA-CE', 'REF/QC', 'CE-REF', 'Table-CE',
     'LE', 'LE-FQA',
     'PRE-PAG', 'TEMPLATE', 'PAG', 'TAB/IMG',
     'QC',
@@ -768,7 +793,7 @@ require 'header.php';
                                         <th class="col-sno" rowspan="2">S.No</th>
                                         <th class="col-dept" rowspan="2">Department</th>
                                         <th class="col-name text-start ps-3" rowspan="2">Team Member</th>
-                                        <th colspan="4" class="grp-ce">CE</th>
+                                        <th colspan="5" class="grp-ce">CE</th>
                                         <th colspan="2" class="grp-le grp-sep-left">LE</th>
                                         <th colspan="4" class="grp-pag grp-sep-left">TS / PAG</th>
                                         <th colspan="1" class="grp-qc grp-sep-left">QC</th>
@@ -778,6 +803,7 @@ require 'header.php';
                                     <tr class="sub-head-row">
                                         <th title="Content-CE">Content-CE</th>
                                         <th title="FQA-CE">FQA-CE</th>
+                                        <th title="REF/QC">REF/QC</th>
                                         <th title="CE-REF">CE-REF</th>
                                         <th title="Table/Eq-CE">Table/Eq-CE</th>
                                         <th class="grp-sep-left" title="LE">LE</th>
@@ -808,9 +834,13 @@ require 'header.php';
                                             <?php foreach ($uq_process_names as $proc_name):
                                                 $val = $matrix_data[$u][$proc_name] ?? '';
                                                 $has_val = ($val !== '' && (int)$val > 0) ? 'has-value' : '';
+                                                $is_p1_cell = in_array($proc_name, $tm['p1_proc_names'] ?? [], true);
                                                 $sep_cls = in_array($proc_name, ['LE', 'PRE-PAG', 'QC', 'AP'], true) ? ' grp-sep-left' : '';
                                             ?>
-                                                <td class="target-cell<?= $sep_cls ?>">
+                                                <td class="target-cell<?= $sep_cls ?><?= $is_p1_cell ? ' bg-primary-subtle' : '' ?>" style="position:relative;">
+                                                    <?php if ($is_p1_cell): ?>
+                                                        <span class="badge bg-primary text-white" style="position:absolute; top:1px; right:2px; font-size:8px; padding:1px 3px; line-height:1;">P1</span>
+                                                    <?php endif; ?>
                                                     <?php if ($is_view_only): ?>
                                                         <span class="d-inline-block fw-semibold <?= $has_val ? 'text-primary' : 'text-muted' ?>">
                                                             <?= ($val !== '' && (int)$val > 0) ? (int)$val : '-' ?>
@@ -837,7 +867,7 @@ require 'header.php';
                 </div>
 
                 <div class="tab-pane fade <?= $active_tab === '#revisionPane' ? 'show active' : '' ?>" id="revisionPane" role="tabpanel">
-                    <div class="filter-panel mx-auto" style="max-width: 980px;">
+                    <div class="filter-panel" style="max-width: 100%;">
                         <form method="get" class="row g-2 align-items-end">
                             <input type="hidden" name="active_tab" value="#revisionPane">
                             <div class="col-md-4 col-sm-6">

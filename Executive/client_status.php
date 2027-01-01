@@ -20,7 +20,7 @@ function normalizeClientJobStatus($raw_status, $dispatch_date = null) {
     }
     $s = strtolower(trim((string)$raw_status));
     if ($s === '' || strpos($s, 'need') !== false || strpos($s, 'unassigned') !== false) {
-        return 'Need Assign';
+        return 'Need to Assign';
     }
     if (strpos($s, 'completed') !== false || $s === 'done' || $s === 'le & le-qc done') {
         return 'Completed';
@@ -256,8 +256,8 @@ if ($res = $mysqli->query($unstarted_sql)) {
     $res->free();
 }
 
-// Sort: Need Assign -> In progress -> Completed, then newest updated first
-$status_order = ['Need Assign' => 1, 'In progress' => 2, 'Completed' => 3];
+// Sort: Need to Assign -> In progress -> Completed, then newest updated first
+$status_order = ['Need to Assign' => 1, 'In progress' => 2, 'Completed' => 3];
 usort($all_rows, function ($a, $b) use ($status_order) {
     $sa = $status_order[$a['status']] ?? 9;
     $sb = $status_order[$b['status']] ?? 9;
@@ -279,7 +279,7 @@ natcasesort($client_options);
 
 // Apply filters and compute counts
 $rows = [];
-$counts = ['total' => 0, 'Need Assign' => 0, 'In progress' => 0, 'Completed' => 0];
+$counts = ['total' => 0, 'Need to Assign' => 0, 'In progress' => 0, 'Completed' => 0];
 foreach ($all_rows as $row) {
     if ($selected_client !== '' && strcasecmp($row['client'], $selected_client) !== 0) continue;
     if ($filter_dept !== '' && $row['department'] !== $filter_dept) continue;
@@ -332,11 +332,6 @@ foreach ($all_rows as $row) {
         <div class="d-flex gap-2 align-items-center">
             <a href="client_data.php" class="btn btn-light btn-sm"><i class="fas fa-users me-1"></i> Client Data</a>
             <a href="client_priority.php" class="btn btn-warning btn-sm"><i class="fas fa-exclamation-circle me-1"></i> Client Priority</a>
-            <?php if (count($rows) > 0): ?>
-            <button type="button" class="btn btn-success btn-sm" onclick="exportClientStatusExcel()">
-                <i class="fas fa-file-excel me-1"></i> Export Excel
-            </button>
-            <?php endif; ?>
         </div>
     </div>
 
@@ -366,7 +361,7 @@ foreach ($all_rows as $row) {
                     <label class="form-label small mb-1 fw-semibold">Status</label>
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All Status</option>
-                        <?php foreach (['Need Assign', 'In progress', 'Completed'] as $st): ?>
+                        <?php foreach (['Need to Assign', 'In progress', 'Completed'] as $st): ?>
                             <option value="<?= $st ?>" <?= $filter_status === $st ? 'selected' : '' ?>><?= $st ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -414,7 +409,7 @@ foreach ($all_rows as $row) {
                         </tr>
                         <?php else: ?>
                             <?php foreach ($rows as $idx => $row):
-                                $badgeClass = $row['status'] === 'Completed' ? 'badge-completed' : ($row['status'] === 'Need Assign' ? 'badge-need-assign' : 'badge-in-progress');
+                                $badgeClass = $row['status'] === 'Completed' ? 'badge-completed' : ($row['status'] === 'Need to Assign' ? 'badge-need-assign' : 'badge-in-progress');
                             ?>
                             <tr class="data-row">
                                 <td class="text-center text-muted"><?= $idx + 1 ?></td>

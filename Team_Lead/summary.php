@@ -675,13 +675,13 @@ for ($w = 1; $w <= 53; $w++) {
             margin-top: 2px;
         }
         .summary-mini-kpi .sm-sub {
-            font-size: 0.64rem;
-            font-weight: 600;
-            color: #475569;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #334155;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            margin-top: 1px;
+            margin-top: 2px;
         }
         #prodTabs.nav-pills {
             background: #f1f5f9;

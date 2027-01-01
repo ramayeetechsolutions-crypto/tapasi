@@ -339,6 +339,13 @@ if (!function_exists('renderUqAssignAssets')) {
                 const tmWrap = cell.querySelector('.uq-tm-wrap');
                 const compWrap = cell.querySelector('.uq-completed-badge');
                 const hasAssigned = (sel.getAttribute('data-assigned') || '').trim() !== '';
+                const uqChk = cell.querySelector('.wk-uq-chk');
+                if (!hasAssigned && uqChk && uqChk.checked) {
+                    if (ddWrap) ddWrap.style.display = 'block';
+                    sel.style.display = 'none';
+                    if (btn) btn.style.display = 'none';
+                    return;
+                }
                 if (ddWrap) ddWrap.style.display = 'none';
                 if (hasAssigned && compWrap) {
                     compWrap.style.display = 'inline-flex';
@@ -789,6 +796,9 @@ if (!function_exists('renderUqAssignCellInner')) {
         $multi_stage      = (string)($opts['stage'] ?? '');
         $multi_assign_fn  = (string)($opts['multi_assign_fn'] ?? 'assignMultiTM');
         $member_items     = is_array($opts['member_items'] ?? null) ? $opts['member_items'] : [];
+        $show_uq_checkbox = !empty($opts['show_uq_checkbox']);
+        $is_uq_checked    = !empty($opts['is_uq_checked']);
+        $uq_onchange      = (string)($opts['uq_onchange'] ?? '');
 
         $assigned_list = array_values(array_filter(array_map('trim', explode(',', $assigned_user)), fn($x) => $x !== ''));
         $is_cur_in_assigned = false;
@@ -854,11 +864,18 @@ if (!function_exists('renderUqAssignCellInner')) {
                     <?php
                 }
             } elseif ($is_tl_or_subtl || $allow_self_assign) {
+                $uq_only_mode = ($show_uq_checkbox && $is_uq_checked);
                 ?>
-                <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;" onclick="uqOpenAssignDropdown(this)"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
-                <div class="uq-assign-dropdown-wrap" style="display:none;">
+                <button type="button" class="uq-btn-assign" style="background-color:#ffffff !important;color:#0d6efd !important;<?= $uq_only_mode ? 'display:none;' : '' ?>" onclick="uqOpenAssignDropdown(this)"><span style="color:#0d6efd !important;font-weight:700;">Assign</span></button>
+                <div class="uq-assign-dropdown-wrap" style="<?= $uq_only_mode ? 'display:block;' : 'display:none;' ?>">
+                    <?php if ($show_uq_checkbox): ?>
+                        <label class="d-inline-flex align-items-center justify-content-center gap-1 <?= $uq_only_mode ? 'mb-0' : 'mb-1' ?> px-2 py-0 rounded border <?= $is_uq_checked ? 'bg-primary border-primary' : 'bg-light border-secondary-subtle' ?> wk-uq-label" style="cursor:pointer; font-size:10px; font-weight:700; width:100%; color:<?= $is_uq_checked ? '#ffffff' : '#0f172a' ?> !important;" onmousedown="event.preventDefault();">
+                            <input type="checkbox" class="wk-uq-chk m-0" style="width:11px; height:11px; accent-color:#0d6efd;" <?= $is_uq_checked ? 'checked' : '' ?> onchange="<?= $h($uq_onchange) ?>">
+                            <span style="color:<?= $is_uq_checked ? '#ffffff' : '#0f172a' ?> !important; font-weight:700;">UQ</span>
+                        </label>
+                    <?php endif; ?>
                     <select class="form-select form-select-sm <?= $h($select_class) ?>"
-                            style="background-color:#ffffff !important;color:#000000 !important;"
+                            style="background-color:#ffffff !important;color:#000000 !important;<?= $uq_only_mode ? 'display:none;' : '' ?>"
                             data-assigned=""
                             data-previous=""
                             onchange="<?= $h($assign_onchange) ?>"

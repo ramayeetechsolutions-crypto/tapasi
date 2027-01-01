@@ -1408,7 +1408,8 @@ renderUqAssignAssets();
                                                     $pag_rem_val = '';
                                                 }
                                             }
-                                            $remarks_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Chk rename', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file', 'Chk Updated Instruction'];
+                                            if ($pag_rem_val === 'Urgent') $pag_rem_val = 'High priority';
+                                            $remarks_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Chk rename', 'High priority', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file', 'Chk Updated Instruction'];
                                             if ($pag_rem_val !== '' && !in_array($pag_rem_val, $remarks_options, true)) {
                                                 $remarks_options[] = $pag_rem_val;
                                             }

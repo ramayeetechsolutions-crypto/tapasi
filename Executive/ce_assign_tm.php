@@ -53,7 +53,7 @@ if ($check_fqa_count_col && $check_fqa_count_col->num_rows == 0) {
 }
 
 // Auto-add completion date columns for independent stage points
-foreach (['ce_comp_date', 'ref_comp_date', 'fqa_comp_date', 'rework_comp_date'] as $col) {
+foreach (['ce_comp_date', 'ref_comp_date', 'fqa_comp_date', 'rework_comp_date', 'ref_qc_comp_date'] as $col) {
     $chk = $mysqli->query("SHOW COLUMNS FROM ce LIKE '$col'");
     if ($chk && $chk->num_rows == 0) {
         $mysqli->query("ALTER TABLE ce ADD COLUMN $col DATE NULL DEFAULT NULL");
@@ -69,7 +69,11 @@ $check_stage_cols = [
     'rework_status' => "VARCHAR(50) DEFAULT 'Need to Assign'",
     'rework_count' => "VARCHAR(50) NULL DEFAULT '0'",
     'rework_start_time' => "TIME NULL DEFAULT NULL",
-    'rework_end_time' => "TIME NULL DEFAULT NULL"
+    'rework_end_time' => "TIME NULL DEFAULT NULL",
+    'assigned_to_ref_qc' => "VARCHAR(100) NULL DEFAULT NULL",
+    'ref_qc_status' => "VARCHAR(50) DEFAULT 'Need to Assign'",
+    'ref_qc_start_time' => "TIME NULL DEFAULT NULL",
+    'ref_qc_end_time' => "TIME NULL DEFAULT NULL"
 ];
 foreach ($check_stage_cols as $sc => $sdef) {
     $chk_sc = $mysqli->query("SHOW COLUMNS FROM ce LIKE '$sc'");
@@ -167,6 +171,40 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'update_status') {
             echo json_encode(['success' => false, 'message' => $mysqli->error]);
         }
         $rw_upd->close();
+        exit;
+    }
+
+    if ($target_type === 'ref_qc') {
+        $rqc_chk = $mysqli->prepare("SELECT assigned_to_ref_qc FROM ce WHERE id = ?");
+        $rqc_chk->bind_param("i", $ce_id);
+        $rqc_chk->execute();
+        $rqc_row = $rqc_chk->get_result()->fetch_assoc();
+        $rqc_chk->close();
+        if ($new_status === 'Completed' && empty(trim($rqc_row['assigned_to_ref_qc'] ?? ''))) {
+            echo json_encode(['success' => false, 'message' => 'Please assign a REF/QC TM before marking REF/QC as Completed.']);
+            exit;
+        }
+        if ($new_status === 'Completed' && isStagePaused($mysqli, 'ce', $ce_id, 'ref_qc')) {
+            echo json_encode(['success' => false, 'message' => 'Please resume the task before marking it as Completed.']);
+            exit;
+        }
+        $rqc_date_sql = ($new_status === 'Completed') ? "ref_qc_comp_date = CURDATE(), " : "ref_qc_comp_date = NULL, ";
+        if ($new_status === 'In Progress') {
+            $rqc_time_sql = "ref_qc_start_time = COALESCE(NULLIF(ref_qc_start_time, '00:00:00'), CURTIME()), ref_qc_end_time = NULL, ";
+        } elseif ($new_status === 'Completed') {
+            $rqc_time_sql = "ref_qc_start_time = COALESCE(NULLIF(ref_qc_start_time, '00:00:00'), CURTIME()), ref_qc_end_time = CURTIME(), ";
+        } else {
+            $rqc_time_sql = "ref_qc_start_time = NULL, ref_qc_end_time = NULL, ";
+        }
+        $rqc_upd = $mysqli->prepare("UPDATE ce SET ref_qc_status = ?, {$rqc_date_sql} {$rqc_time_sql} last_updated = NOW() WHERE id = ?");
+        $rqc_upd->bind_param("si", $new_status, $ce_id);
+        if ($rqc_upd->execute()) {
+            syncStagePauseLifecycle($mysqli, 'ce', $ce_id, 'ref_qc', $new_status);
+            echo json_encode(['success' => true, 'new_status' => $new_status, 'type' => 'ref_qc', 'stats' => getCeStats($mysqli)]);
+        } else {
+            echo json_encode(['success' => false, 'message' => $mysqli->error]);
+        }
+        $rqc_upd->close();
         exit;
     }
 
@@ -558,14 +596,14 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
     $response = ['success' => false, 'message' => ''];
     
     try {
-        if (!in_array($type, ['content', 'images', 'fqa', 'rework'])) { throw new Exception('Invalid assignment type'); }
+        if (!in_array($type, ['content', 'images', 'fqa', 'rework', 'ref_qc'])) { throw new Exception('Invalid assignment type'); }
         if ($assigned_to === '' && !$is_tl_or_subtl) {
             echo json_encode(['success' => false, 'message' => 'Only SubTL and Team Lead have access to unassign members.']);
             exit;
         }
         
         // Fetch CE record, real job_id, and current assignments
-        $get_ce = $mysqli->prepare("SELECT ce.id, ce.job_id, ce.status, ce.assigned_to_content, ce.assigned_to_img, ce.rework_assigned_to, j.assigned_to AS fqa_tm FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
+        $get_ce = $mysqli->prepare("SELECT ce.id, ce.job_id, ce.status, ce.assigned_to_content, ce.assigned_to_img, ce.rework_assigned_to, ce.assigned_to_ref_qc, j.assigned_to AS fqa_tm FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
         $get_ce->bind_param("i", $ce_id);
         $get_ce->execute();
         $res = $get_ce->get_result();
@@ -583,6 +621,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $already_assigned = trim($ce_row['assigned_to_img'] ?? '');
         } elseif ($type === 'rework') {
             $already_assigned = trim($ce_row['rework_assigned_to'] ?? '');
+        } elseif ($type === 'ref_qc') {
+            $already_assigned = trim($ce_row['assigned_to_ref_qc'] ?? '');
         } elseif ($type === 'fqa') {
             $raw_fqa = trim($ce_row['fqa_tm'] ?? '');
             if (!in_array($raw_fqa, ['T.G. Bragadeeshwaran', 'TL- TPS004', 'TL- TPS032', 'TL- TPS002', 'TL- TPS005', 'TL'])) {
@@ -612,6 +652,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
                 $update_ce = "UPDATE ce SET assigned_to_img = NULL, ref_status = 'Need to Assign', ref_start_time = NULL, ref_end_time = NULL, ref_comp_date = NULL, last_updated = NOW() WHERE id = ?";
             } elseif ($type == 'rework') {
                 $update_ce = "UPDATE ce SET rework_assigned_to = NULL, rework_status = 'Need to Assign', rework_start_time = NULL, rework_end_time = NULL, rework_comp_date = NULL, last_updated = NOW() WHERE id = ?";
+            } elseif ($type == 'ref_qc') {
+                $update_ce = "UPDATE ce SET assigned_to_ref_qc = NULL, ref_qc_status = 'Need to Assign', ref_qc_start_time = NULL, ref_qc_end_time = NULL, ref_qc_comp_date = NULL, last_updated = NOW() WHERE id = ?";
             } else {
                 $update_ce = "UPDATE ce SET fqa_status = 'Need to Assign', fqa_start_time = NULL, fqa_end_time = NULL, fqa_comp_date = NULL, last_updated = NOW() WHERE id = ?";
             }
@@ -627,6 +669,10 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'quick_assign') {
             $stmt->bind_param("si", $assigned_to, $ce_id);
         } elseif ($type == 'rework') {
             $update_ce = "UPDATE ce SET rework_assigned_to = ?, rework_status = COALESCE(NULLIF(rework_status, ''), 'Need to Assign'), last_updated = NOW() WHERE id = ?";
+            $stmt = $mysqli->prepare($update_ce);
+            $stmt->bind_param("si", $assigned_to, $ce_id);
+        } elseif ($type == 'ref_qc') {
+            $update_ce = "UPDATE ce SET assigned_to_ref_qc = ?, ref_qc_status = COALESCE(NULLIF(ref_qc_status, ''), 'Need to Assign'), last_updated = NOW() WHERE id = ?";
             $stmt = $mysqli->prepare($update_ce);
             $stmt->bind_param("si", $assigned_to, $ce_id);
         } elseif ($type == 'fqa') {
@@ -765,6 +811,7 @@ $fetchCeProcessTms = function($process_names) use ($mysqli) {
 $ce_only_tms = $fetchCeProcessTms(['CE', 'Front Matter-CE', 'Content-CE', 'Equation-CE', 'Table-CE', 'Image-CE']);
 $ce_ref_tms  = $fetchCeProcessTms(['Reference-CE', 'CE-REF']);
 $ce_fqa_tms  = $fetchCeProcessTms(['FQA-CE']);
+$ce_ref_qc_tms = $fetchCeProcessTms(['REF/QC']);
 
 // Handle regular form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'assign_tm') {
@@ -1235,7 +1282,7 @@ require 'header.php';
             white-space: nowrap;
             text-align: center;
             vertical-align: middle;
-            box-shadow: none !important;
+            box-shadow: inset -1px 0 0 #dee2e6 !important;
         }
         .table th:first-child,
         .table thead th:first-child,
@@ -1296,7 +1343,7 @@ require 'header.php';
         .table-striped>tbody>tr:nth-of-type(odd)>*,
         .table-striped>tbody>tr:nth-of-type(even)>* {
             --bs-table-accent-bg: transparent !important;
-            box-shadow: none !important;
+            box-shadow: inset -1px 0 0 #dee2e6 !important;
         }
 
         /* Visible Zebra Striping matching xml/xml_unique_start.php (White and Light Ash) */
@@ -1781,13 +1828,14 @@ renderUqAssignAssets();
                             <th>Tables</th>
                             <th>Process</th>
                             <th>Remarks</th>
-                            <th>CE Assignment</th>
+                            <th>CE</th>
                             <th>Word Count</th>
-                            <th>REF Assignment</th>
+                            <th>REF/QC</th>
+                            <th>REF</th>
                             <th>REF Count</th>
-                            <th>FQA Assignment</th>
+                            <th>FQA</th>
                             <th>FQA Count</th>
-                            <th>Rework Assignment</th>
+                            <th>Rework</th>
                             <th>Rework Count</th>
                             <th>Priority</th>
                             <th>Due Date</th>
@@ -1890,9 +1938,10 @@ renderUqAssignAssets();
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 110px;" data-prev="<?= h($row['remarks'] ?? '') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'remarks', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'Urgent', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $remarks_options = ['N/A', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Query Sent', 'Query Received', 'Chk mail', 'High priority', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file'];
+                                            $rem_val = (isset($row['remarks']) && $row['remarks'] === 'Urgent') ? 'High priority' : ($row['remarks'] ?? '');
                                             foreach($remarks_options as $opt) {
-                                                $selected = (isset($row['remarks']) && $row['remarks'] === $opt) ? 'selected' : '';
+                                                $selected = ($rem_val === $opt) ? 'selected' : '';
                                                 echo "<option value=\"".h($opt)."\" $selected>".h($opt)."</option>";
                                             }
                                             ?>
@@ -1943,6 +1992,36 @@ renderUqAssignAssets();
                                          }
                                          ?>
                                          <input type="number" class="form-control form-control-sm p-1 text-center fw-bold text-primary" style="width: 70px; font-size:13px; border: 1px solid #667eea;" value="<?= h($word_count) ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'word_count', this.value)">
+                                    </td>
+
+                                    <!-- REF/QC Assignment -->
+                                    <?php
+                                        $assigned_ref_qc = trim($row['assigned_to_ref_qc'] ?? '');
+                                        $ref_qc_done = (($row['ref_qc_status'] ?? '') === 'Completed');
+                                        $ref_qc_inprogress = (!$ref_qc_done && (($row['ref_qc_status'] ?? '') === 'In Progress'));
+                                        $ref_qc_curr_status = $ref_qc_done ? 'Completed' : ($ref_qc_inprogress ? 'In Progress' : 'Need to Assign');
+                                        $ref_qc_state_cls = getUqAssignCellStateClass($assigned_ref_qc, $ref_qc_curr_status);
+                                        $ref_qc_comp_dm = !empty($row['ref_qc_comp_date']) ? date('d-m', strtotime($row['ref_qc_comp_date'])) : '';
+                                    ?>
+                                    <td class="assignment-cell uq-assign-cell <?= $ref_qc_state_cls ?>" style="<?= getUqAssignCellInlineStyle($assigned_ref_qc, $ref_qc_curr_status) ?>" data-stage="ref_qc" data-id="<?= $row['id'] ?>" data-job-id="<?= $row['job_id'] ?>">
+                                        <?= renderUqAssignCellInner([
+                                            'assigned_user'    => $assigned_ref_qc,
+                                            'status'           => $ref_qc_curr_status,
+                                            'is_tl_or_subtl'   => $is_tl_or_subtl,
+                                            'current_username' => $current_username,
+                                            'tms'              => $ce_ref_qc_tms,
+                                            'select_class'     => 'assign-select ref-qc-select-' . $row['id'],
+                                            'assign_onchange'  => 'quickAssign(' . $row['id'] . ', ' . $row['job_id'] . ", 'ref_qc', this)",
+                                            'ip_onchange'      => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'ref_qc', 'In Progress')",
+                                            'done_onchange'    => 'uqCeToggleStatus(this, ' . $row['id'] . ", 'ref_qc', 'Completed')",
+                                            'placeholder'      => 'Select REF/QC TM',
+                                            'completed_clean'  => true,
+                                            'completed_date'   => $ref_qc_comp_dm,
+                                            'allow_self_assign' => true,
+                                            'show_pause_btn'   => true,
+                                            'is_paused'        => !empty($ce_pause_map[(int)$row['id']]['ref_qc']),
+                                            'pause_onclick'    => 'uqCeTogglePause(this, ' . $row['id'] . ", 'ref_qc')",
+                                        ]) ?>
                                     </td>
 
                                     <!-- 11. REF Assignment (Reference/Images) -->

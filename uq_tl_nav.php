@@ -46,7 +46,7 @@ $lePages = ['alljobs.php', 'le_assign_tm.php', 'jobmgmt_le.php', 'le_meeting.php
 $tsPages = ['ts_mail_subject_master.php', 'ts_jobs.php', 'pag_assign_tm.php', 'jobmgmt_pag.php', 'ts_meeting.php'];
 $qcPages = ['qc_assign_tm.php', 'qc_crx_assign_tm.php', 'jobmgmt_qc.php', 'qc_meeting.php'];
 $apPages = ['ap_mail_subject_master.php', 'ap_jobs.php', 'ap_assign.php', 'jobmgmt_ap.php', 'ap_meeting.php'];
-$wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_report.php'];
+$wkPages = ['wk_ce_assign.php', 'wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_report.php'];
 ?>
 <style>
 .pn-nav-signal {
@@ -251,6 +251,11 @@ $wkPages = ['wk_ts_assign.php', 'wk_cs_assign.php', 'wk_le_assign.php', 'wk_repo
 <li>
     <a href="#" class="<?= (in_array($currentPage, $wkPages) || ($currentPage === 'process_notifications.php' && $currentProcessParam === 'WK')) ? 'active' : '' ?>"><i class="fas fa-book"></i> WK<?= renderPnBadge($pn_unread['WK']) ?></a>
     <ul class="nav-dropdown">
+        <li>
+            <a href="wk_ce_assign.php" class="<?= $currentPage === 'wk_ce_assign.php' ? 'active' : '' ?>">
+                <i class="fas fa-user-plus"></i> WK CE Assign
+            </a>
+        </li>
         <li>
             <a href="wk_ts_assign.php" class="<?= $currentPage === 'wk_ts_assign.php' ? 'active' : '' ?>">
                 <i class="fas fa-user-plus"></i> WK TS Assign

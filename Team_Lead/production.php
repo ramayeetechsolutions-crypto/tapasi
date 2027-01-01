@@ -40,6 +40,12 @@ if ($chk_dl_hp && $chk_dl_hp->num_rows === 0) {
     @$mysqli->query("ALTER TABLE `production_daily_leaves` ADD COLUMN `half_prod` INT NULL DEFAULT NULL AFTER `comment`");
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_cl_sl_given') {
+    define('CL_SL_AJAX_ONLY', true);
+    require __DIR__ . '/../includes/cl_sl_tab.php';
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_daily_leave') {
     header('Content-Type: application/json');
     $uname = trim((string)($_POST['username'] ?? ''));
@@ -342,6 +348,17 @@ addProd($prod_points, $mysqli,
        AND DATE(COALESCE(c.ref_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?
      GROUP BY uname, dt",
     $range_start, $range_end, $dept_points, 'CE-REF'
+);
+addProd($prod_points, $mysqli,
+    "SELECT c.assigned_to_ref_qc AS uname,
+            DATE(COALESCE(c.ref_qc_comp_date, c.ce_date, c.date)) AS dt,
+            COALESCE(SUM(CAST(COALESCE(NULLIF(c.ref,''), 0) AS UNSIGNED)), 0) AS pts
+     FROM ce c
+     WHERE COALESCE(c.assigned_to_ref_qc, '') != ''
+       AND c.ref_qc_status = 'Completed'
+       AND DATE(COALESCE(c.ref_qc_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?
+     GROUP BY uname, dt",
+    $range_start, $range_end, $dept_points, 'REF/QC'
 );
 addProd($prod_points, $mysqli,
     "SELECT COALESCE(NULLIF(c.done_by,''), j.assigned_to) AS uname,
@@ -919,6 +936,11 @@ unset($m);
             </button>
         </li>
         <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold py-1 px-3" id="tab-clsl-btn" data-bs-toggle="tab" data-bs-target="#tab-clsl" type="button" role="tab">
+                <i class="fas fa-calendar-check me-1 text-info"></i> CL/SL
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
             <button class="nav-link fw-semibold py-1 px-3" id="tab-res-btn" data-bs-toggle="tab" data-bs-target="#tab-res" type="button" role="tab">
                 <i class="fas fa-users me-1 text-warning"></i> Resources required
             </button>
@@ -1147,7 +1169,7 @@ unset($m);
         <!-- Process-Wise Employee Performance Tab -->
         <?php
         $perf_procs = [
-            'Content-CE', 'FQA-CE', 'CE-REF', 'Table-CE',
+            'Content-CE', 'FQA-CE', 'REF/QC', 'CE-REF', 'Table-CE',
             'LE', 'LE-FQA',
             'PRE-PAG', 'TEMPLATE', 'PAG', 'TAB/IMG',
             'QC',
@@ -1158,6 +1180,7 @@ unset($m);
             if ($s === '') return null;
             if ($s === 'CE' || $s === 'CONTENT-CE' || $s === 'CONTENT CE' || $s === 'CE-CONTENT') return 'Content-CE';
             if ($s === 'FQA-CE' || $s === 'CE-FQA' || $s === 'CE FQA') return 'FQA-CE';
+            if ($s === 'REF/QC' || $s === 'REF-QC') return 'REF/QC';
             if ($s === 'CE-REF' || $s === 'CE REF' || $s === 'REFERENCE-CE' || strpos($s, 'REF') !== false) return 'CE-REF';
             if ($s === 'TABLE-CE' || $s === 'EQUATION-CE' || $s === 'TAB/EQ' || $s === 'TABLE/EQ-CE') return 'Table-CE';
             if ($s === 'LE-FQA' || strpos($s, 'LE-QC') !== false) return 'LE-FQA';
@@ -1233,11 +1256,32 @@ unset($m);
         }
         $emp_chart_labels = [];
         $emp_chart_percentages = [];
+        $emp_accuracy_data = [];
+        $emp_errors_map = [];
+        $err_stmt = $mysqli->prepare("SELECT TRIM(team_error_made_by) AS emp_name,
+            SUM(CASE WHEN LOWER(COALESCE(internal_external, '')) = 'external' THEN 1 ELSE 0 END) AS ext_cnt,
+            SUM(CASE WHEN LOWER(COALESCE(internal_external, '')) != 'external' THEN 1 ELSE 0 END) AS int_cnt
+            FROM article_errors
+            WHERE DATE(date) BETWEEN ? AND ?
+            GROUP BY TRIM(team_error_made_by)");
+        if ($err_stmt) {
+            $err_stmt->bind_param("ss", $range_start, $range_end);
+            $err_stmt->execute();
+            $err_res = $err_stmt->get_result();
+            while ($er = $err_res->fetch_assoc()) {
+                $emp_errors_map[strtolower(trim((string)$er['emp_name']))] = [
+                    'int' => (int)$er['int_cnt'],
+                    'ext' => (int)$er['ext_cnt'],
+                ];
+            }
+            $err_stmt->close();
+        }
         $proc_colors = [
-            'Content-CE' => '#3b82f6',
-            'FQA-CE'     => '#10b981',
-            'CE-REF'     => '#f59e0b',
-            'Table-CE'   => '#14b8a6',
+            'Content-CE' => '#15803d',
+            'FQA-CE'     => '#16a34a',
+            'REF/QC'     => '#059669',
+            'CE-REF'     => '#22c55e',
+            'Table-CE'   => '#4ade80',
             'LE'         => '#8b5cf6',
             'LE-FQA'     => '#a855f7',
             'PRE-PAG'    => '#0ea5e9',
@@ -1245,8 +1289,8 @@ unset($m);
             'PAG'        => '#06b6d4',
             'TAB/IMG'    => '#ec4899',
             'QC'         => '#6366f1',
-            'AP'         => '#ef4444',
-            'AP_CRX'     => '#f97316',
+            'AP'         => '#ea580c',
+            'AP_CRX'     => '#fb923c',
         ];
         $emp_proc_datasets = [];
         foreach ($perf_procs as $pk) {
@@ -1257,6 +1301,7 @@ unset($m);
                 'raw_target' => [],
                 'backgroundColor' => $proc_colors[$pk] ?? '#64748b',
                 'borderRadius' => 3,
+                'stack' => 'process',
             ];
         }
         ?>
@@ -1364,7 +1409,18 @@ unset($m);
                                             <?php endif; ?>
                                         </td>
                                         <?php endforeach; ?>
-                                        <?php $emp_chart_percentages[] = round($sum_of_percentages, 1); ?>
+                                        <?php
+                                            $emp_chart_percentages[] = round($sum_of_percentages, 1);
+                                            $err_info = $emp_errors_map[strtolower(trim((string)$m['name']))] ?? ['int' => 0, 'ext' => 0];
+                                            $err_pts = ($err_info['int'] * 2) + ($err_info['ext'] * 4);
+                                            $acc_pct = 0;
+                                            if ($sum_of_percentages > 0) {
+                                                $acc_pct = round((($sum_of_percentages - $err_pts) / $sum_of_percentages) * 100, 1);
+                                                if ($acc_pct < 0) $acc_pct = 0;
+                                                if ($acc_pct > 100) $acc_pct = 100;
+                                            }
+                                            $emp_accuracy_data[] = $acc_pct;
+                                        ?>
                                         <td class="text-center" style="background: #f8fafc;">
                                             <div class="fw-bold text-dark" style="font-size: 0.95rem;"><?= round($sum_of_percentages, 1) ?>%</div>
                                             <div class="text-muted" style="font-size: 0.68rem;">Sum of Process %</div>
@@ -1390,6 +1446,15 @@ unset($m);
                 }
                 if ($has_any) $emp_proc_final_datasets[] = $ds;
             }
+            if (!empty($emp_chart_labels)) {
+                $emp_proc_final_datasets[] = [
+                    'label' => 'Accuracy (Meeting Report)',
+                    'data' => $emp_accuracy_data,
+                    'backgroundColor' => '#198754',
+                    'borderRadius' => 3,
+                    'stack' => 'accuracy',
+                ];
+            }
             $perf_period_label = date('d-M-Y', strtotime($range_start)) . ' to ' . date('d-M-Y', strtotime($range_end));
             ?>
 
@@ -1411,7 +1476,7 @@ unset($m);
                             </h6>
                             <small class="text-muted">Stacked bars representing individual process calculation: (Achieved / Target) * 100</small>
                         </div>
-                        <div class="card-body" style="position: relative; height: 330px; width: 100%; padding: 15px;">
+                        <div class="card-body" style="position: relative; height: 420px; width: 100%; padding: 15px;">
                             <?php if (empty($emp_chart_labels) || empty($emp_proc_final_datasets)): ?>
                                 <div class="d-flex justify-content-center align-items-center h-100 text-muted">
                                     <div><i class="fas fa-chart-bar fa-3x mb-3 d-block text-center"></i>No data available.</div>
@@ -1447,6 +1512,10 @@ unset($m);
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-clsl" role="tabpanel">
+            <?php require __DIR__ . '/../includes/cl_sl_tab.php'; ?>
         </div>
 
         <div class="tab-pane fade" id="tab-res" role="tabpanel">
@@ -1545,24 +1614,43 @@ function initProcessPerfCharts() {
                 const ctx = chart.ctx;
                 const metaList = chart.data.datasets.map((d, i) => chart.getDatasetMeta(i));
                 chart.data.labels.forEach((label, i) => {
-                    let topY = null;
-                    let barX = null;
-                    metaList.forEach(meta => {
-                        if (meta && meta.data && meta.data[i] && !meta.hidden) {
-                            const bar = meta.data[i];
-                            if (bar.y !== undefined && (topY === null || bar.y < topY)) {
-                                topY = bar.y;
-                                barX = bar.x;
-                            }
+                    let procTopY = null, procX = null;
+                    let accTopY = null, accX = null, accVal = 0;
+                    metaList.forEach((meta, dsIdx) => {
+                        const ds = chart.data.datasets[dsIdx];
+                        if (!meta || !meta.data || !meta.data[i] || meta.hidden) return;
+                        const bar = meta.data[i];
+                        if (bar.y === undefined) return;
+                        if (ds && ds.stack === 'accuracy') {
+                            accTopY = bar.y;
+                            accX = bar.x;
+                            accVal = parseFloat(ds.data[i] || 0);
+                        } else if (procTopY === null || bar.y < procTopY) {
+                            procTopY = bar.y;
+                            procX = bar.x;
                         }
                     });
                     const totalVal = empOverallPercentages[i];
-                    if (topY !== null && barX !== null && totalVal !== undefined && totalVal > 0) {
+                    const hasProcLbl = (procTopY !== null && procX !== null && totalVal !== undefined && totalVal > 0);
+                    const hasAccLbl = (accTopY !== null && accX !== null && accVal > 0);
+                    let accLabelY = accTopY !== null ? accTopY - 4 : 0;
+                    if (hasProcLbl && hasAccLbl && Math.abs(procTopY - accTopY) < 12 && Math.abs(procX - accX) < 34) {
+                        accLabelY = Math.min(procTopY, accTopY) - 14;
+                    }
+                    if (hasProcLbl) {
                         ctx.save();
-                        ctx.font = 'bold 11px sans-serif';
+                        ctx.font = 'bold 8.5px sans-serif';
                         ctx.fillStyle = '#1e293b';
                         ctx.textAlign = 'center';
-                        ctx.fillText(totalVal + '%', barX, topY - 5);
+                        ctx.fillText(totalVal + '%', procX, procTopY - 4);
+                        ctx.restore();
+                    }
+                    if (hasAccLbl) {
+                        ctx.save();
+                        ctx.font = 'bold 8.5px sans-serif';
+                        ctx.fillStyle = '#15803d';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(accVal + '%', accX, accLabelY);
                         ctx.restore();
                     }
                 });
@@ -1576,7 +1664,9 @@ function initProcessPerfCharts() {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                layout: { padding: { top: 20 } },
+                categoryPercentage: 0.88,
+                barPercentage: 0.9,
+                layout: { padding: { top: 24 } },
                 plugins: {
                     legend: { position: 'top' },
                     tooltip: {
@@ -1584,6 +1674,9 @@ function initProcessPerfCharts() {
                             label: function(context) {
                                 const label = context.dataset.label || '';
                                 const percent = context.raw;
+                                if (context.dataset.stack === 'accuracy') {
+                                    return percent > 0 ? `${label}: ${percent}%` : null;
+                                }
                                 const achieved = context.dataset.raw_achieved[context.dataIndex];
                                 const target = context.dataset.raw_target[context.dataIndex];
                                 if (target === 0 && achieved === 0) return null;
@@ -1591,6 +1684,9 @@ function initProcessPerfCharts() {
                             }
                         },
                         filter: function(tooltipItem) {
+                            if (tooltipItem.dataset.stack === 'accuracy') {
+                                return (tooltipItem.raw || 0) > 0;
+                            }
                             const achieved = tooltipItem.dataset.raw_achieved[tooltipItem.dataIndex];
                             const target = tooltipItem.dataset.raw_target[tooltipItem.dataIndex];
                             return (target > 0 || achieved > 0);
@@ -1683,7 +1779,9 @@ function initProcessPerfCharts() {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                layout: { padding: { top: 20 } },
+                categoryPercentage: 0.88,
+                barPercentage: 0.9,
+                layout: { padding: { top: 24 } },
                 plugins: {
                     legend: { position: 'top' },
                     tooltip: {
