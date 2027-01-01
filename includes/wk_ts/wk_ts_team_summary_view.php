@@ -124,7 +124,7 @@ foreach ($members as $m) $total_metric_cols += count($m['cols']);
                         $isSum = ($tr['type'] === 'summary');
                     ?>
                     <tr class="<?= $isSum ? 'table-secondary fw-bold' : '' ?>" data-filter-week="<?= wk_ts_h($tr['week']) ?>">
-                        <td class="text-nowrap fw-semibold"><?= wk_ts_h($tr['date']) ?></td>
+                        <td class="text-nowrap fw-semibold"><?= wk_ts_h(wk_ts_fmt_date($tr['date'])) ?></td>
                         <?php for ($i = 0; $i < $total_metric_cols; $i++): ?>
                             <td><?= $badgeVal($tr['vals'][$i] ?? '') ?></td>
                         <?php endfor; ?>

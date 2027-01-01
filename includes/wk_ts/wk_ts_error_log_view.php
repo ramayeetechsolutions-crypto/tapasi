@@ -65,7 +65,7 @@ $error_rows = [
                     <tr data-date="<?= wk_ts_h($er['date']) ?>" data-filter-intext="<?= wk_ts_h($er['int_ext']) ?>" data-filter-taken="<?= wk_ts_h($er['taken_by']) ?>">
                         <td class="fw-semibold"><?= wk_ts_h($er['sno']) ?></td>
                         <td class="text-nowrap"><?= wk_ts_h($er['week']) ?></td>
-                        <td class="text-nowrap"><?= wk_ts_h($er['date']) ?></td>
+                        <td class="text-nowrap"><?= wk_ts_h(wk_ts_fmt_date($er['date'])) ?></td>
                         <td><?= wk_ts_h($er['team']) ?></td>
                         <td><?= wk_ts_h($er['dept']) ?></td>
                         <td><?= wk_ts_h($er['taken_by']) ?></td>
