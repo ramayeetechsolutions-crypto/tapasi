@@ -76,7 +76,7 @@ $meeting_rows = [
                     <tr data-filter-process="<?= wk_ts_h($mr['process']) ?>">
                         <td class="fw-semibold text-primary"><?= wk_ts_h($mr['id']) ?></td>
                         <td class="text-start fw-semibold"><?= wk_ts_h($mr['name']) ?></td>
-                        <td class="text-nowrap"><?= wk_ts_h($mr['doj']) ?></td>
+                        <td class="text-nowrap"><?= wk_ts_h(wk_ts_fmt_date($mr['doj'])) ?></td>
                         <td><span class="badge bg-secondary"><?= wk_ts_h($mr['process']) ?></span></td>
                         <td><?= wk_ts_h($mr['target']) ?></td>
                         <td class="fw-bold"><?= wk_ts_h($mr['gross_pct']) ?></td>

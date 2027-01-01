@@ -239,7 +239,21 @@ $qc_per   = ($qc_total > 0) ? round(($qc_ip / $qc_total) * 100) : 0;
 $current_ip_count = $ce_ip;
 require_once __DIR__ . '/../includes/wk_ts/wk_ts_dashboard_widgets.php';
 if (!empty($is_wk_ts_subtl)) {
-    $current_ip_count = 0;
+    $tsDash = tapasi_fetch_wk_ts_dashboard_metrics($mysqli);
+    $total_client_count    = $tsDash['total_journals'];
+    $active_client_count   = $tsDash['active_journals'];
+    $passive_client_count  = $tsDash['passive_journals'];
+    $inactive_client_count = $tsDash['inactive_journals'];
+    $total_jobs_count      = $tsDash['total_jobs'];
+    $need_to_assign_count  = $tsDash['need_to_assign'];
+    $in_progress_count     = $tsDash['in_progress'];
+    $completed_count       = $tsDash['completed'];
+    $nta_per               = $tsDash['nta_pct'];
+    $ip_per                = $tsDash['ip_pct'];
+    $c_per                 = $tsDash['comp_pct'];
+    $today_input_count     = $tsDash['today_input'];
+    $today_output_count    = $tsDash['today_output'];
+    $current_ip_count      = $tsDash['today_in_progress'];
 }
 ?>
 
@@ -493,7 +507,7 @@ if (!empty($is_wk_ts_subtl)) {
         </div>
         <div class="card-body<?= !empty($is_wk_ts_subtl) ? ' d-flex flex-column' : '' ?>">
             <?php if (!empty($is_wk_ts_subtl)): ?>
-                <?php tapasi_render_wk_ts_distribution_table(); ?>
+                <?php tapasi_render_wk_ts_distribution_table($tsDash['stages'] ?? null); ?>
             <?php else: ?>
             <div class="progress-stats">
                 <!-- CE Progress -->

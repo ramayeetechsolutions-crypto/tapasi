@@ -1,5 +1,8 @@
 <?php
 require __DIR__ . '/wk_ts_layout.php';
+require_once __DIR__ . '/wk_ts_dashboard_widgets.php';
+
+$tsDash = tapasi_fetch_wk_ts_dashboard_metrics($mysqli ?? null);
 ?>
     <div class="wk-ts-header-bar">
         <div class="d-flex align-items-center gap-2">
@@ -22,7 +25,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-primary bg-opacity-10 text-primary"><i class="fas fa-book"></i></div>
                 <div>
                     <div class="wk-kpi-label">Total Journals</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['total_journals'] ?></div>
                 </div>
             </div>
         </div>
@@ -31,7 +34,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-success bg-opacity-10 text-success"><i class="fas fa-check-circle"></i></div>
                 <div>
                     <div class="wk-kpi-label">Active Journals</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['active_journals'] ?></div>
                 </div>
             </div>
         </div>
@@ -40,7 +43,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fas fa-pause-circle"></i></div>
                 <div>
                     <div class="wk-kpi-label">Passive Journals</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['passive_journals'] ?></div>
                 </div>
             </div>
         </div>
@@ -49,7 +52,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-danger bg-opacity-10 text-danger"><i class="fas fa-times-circle"></i></div>
                 <div>
                     <div class="wk-kpi-label">Inactive Journals</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['inactive_journals'] ?></div>
                 </div>
             </div>
         </div>
@@ -62,7 +65,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-info bg-opacity-10 text-info"><i class="fas fa-layer-group"></i></div>
                 <div>
                     <div class="wk-kpi-label">Total Jobs</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['total_jobs'] ?></div>
                 </div>
             </div>
         </div>
@@ -71,7 +74,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fas fa-hourglass-half"></i></div>
                 <div>
                     <div class="wk-kpi-label">Need to Assign</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['need_to_assign'] ?></div>
                 </div>
             </div>
         </div>
@@ -80,7 +83,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-primary bg-opacity-10 text-primary"><i class="fas fa-spinner"></i></div>
                 <div>
                     <div class="wk-kpi-label">In Progress</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['in_progress'] ?></div>
                 </div>
             </div>
         </div>
@@ -89,7 +92,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="wk-kpi-icon bg-success bg-opacity-10 text-success"><i class="fas fa-check-double"></i></div>
                 <div>
                     <div class="wk-kpi-label">Completed</div>
-                    <div class="wk-kpi-val">0</div>
+                    <div class="wk-kpi-val"><?= (int)$tsDash['completed'] ?></div>
                 </div>
             </div>
         </div>
@@ -111,9 +114,9 @@ require __DIR__ . '/wk_ts_layout.php';
                             </tr>
                         </thead>
                         <tbody>
-                            <tr><td class="text-start ps-3 fw-semibold">Input Articles</td><td><span class="badge bg-primary">0</span></td></tr>
-                            <tr><td class="text-start ps-3 fw-semibold">Output Articles</td><td><span class="badge bg-success">0</span></td></tr>
-                            <tr><td class="text-start ps-3 fw-semibold">In Progress Articles</td><td><span class="badge bg-warning text-dark">0</span></td></tr>
+                            <tr><td class="text-start ps-3 fw-semibold">Input Articles</td><td><span class="badge bg-primary"><?= (int)$tsDash['today_input'] ?></span></td></tr>
+                            <tr><td class="text-start ps-3 fw-semibold">Output Articles</td><td><span class="badge bg-success"><?= (int)$tsDash['today_output'] ?></span></td></tr>
+                            <tr><td class="text-start ps-3 fw-semibold">In Progress Articles</td><td><span class="badge bg-warning text-dark"><?= (int)$tsDash['today_in_progress'] ?></span></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -125,25 +128,7 @@ require __DIR__ . '/wk_ts_layout.php';
                 <div class="p-3 border-bottom bg-light fw-bold text-dark">
                     <i class="fas fa-chart-pie me-2 text-success"></i>Job In-Progress Distribution
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-bordered align-middle mb-0 wk-table">
-                        <thead>
-                            <tr>
-                                <th class="text-start ps-3">Process</th>
-                                <th>In-Progress</th>
-                                <th>Completed</th>
-                                <th>Pending</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr><td class="text-start ps-3 fw-semibold">Word</td><td>0</td><td>0</td><td>0</td></tr>
-                            <tr><td class="text-start ps-3 fw-semibold">Image</td><td>0</td><td>0</td><td>0</td></tr>
-                            <tr><td class="text-start ps-3 fw-semibold">Tables</td><td>0</td><td>0</td><td>0</td></tr>
-                            <tr><td class="text-start ps-3 fw-semibold">Pagination</td><td>0</td><td>0</td><td>0</td></tr>
-                            <tr><td class="text-start ps-3 fw-semibold">QC</td><td>0</td><td>0</td><td>0</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+                <?php tapasi_render_wk_ts_distribution_table($tsDash['stages']); ?>
             </div>
         </div>
     </div>
