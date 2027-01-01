@@ -45,22 +45,60 @@ function isWkStageCompleted($val) {
 }
 
 function isWkJobReadyForUpload($row) {
-    $stages = ['image_user', 'eq_permalink_user', 'reference_user', 'content_user', 'qc_user'];
-    $hasDone = false;
-    foreach ($stages as $st) {
-        $res = isWkStageCompleted($row[$st] ?? '');
-        if ($res === 'pending') return false;
-        if ($res === 'done') $hasDone = true;
+    $ssrStages = [
+        'image_user', 'xml_medium_user', 'xml_complex_user', 'xml_qc_user',
+        'ocr_user', 'ocr_qc_user', 'doaj_user', 'doaj_qc_user'
+    ];
+    $checkGroup = function($stages) use ($row) {
+        $hasDone = false;
+        foreach ($stages as $st) {
+            $res = isWkStageCompleted($row[$st] ?? '');
+            if ($res === 'pending') return false;
+            if ($res === 'done') $hasDone = true;
+        }
+        return $hasDone;
+    };
+
+    $stLow = strtolower(trim((string)($row['status'] ?? '')));
+    $isStatusCompleted = in_array($stLow, ['completed', 'uploaded', 'despatched'], true);
+
+    $ready = $checkGroup($ssrStages) || $isStatusCompleted;
+    if (!$ready) {
+        // Fallback for legacy completed SSR jobs
+        $legacyStages = ['image_user', 'eq_permalink_user', 'reference_user', 'content_user', 'qc_user'];
+        $ready = $checkGroup($legacyStages);
     }
-    if (!$hasDone) return false;
+    if (!$ready) return false;
+
     $des = trim((string)($row['des_date'] ?? ''));
-    return ($des !== '' && $des !== '0000-00-00');
+    return ($des !== '' && $des !== '0000-00-00') || $isStatusCompleted;
 }
 
 // Handle AJAX requests
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json; charset=utf-8');
     $act = trim((string)$_POST['action']);
+
+    if ($act === 'update_billed') {
+        $job_id = (int)($_POST['job_id'] ?? 0);
+        if ($job_id <= 0) {
+            echo json_encode(['success' => false, 'error' => 'Invalid job ID.']);
+            exit;
+        }
+        $billed = trim((string)($_POST['billed'] ?? 'Pending'));
+        if ($billed === '') $billed = 'Pending';
+        $st = $mysqli->prepare("UPDATE wk_jats_jobs SET billed = ? WHERE id = ? AND is_deleted = 0");
+        if (!$st) {
+            echo json_encode(['success' => false, 'error' => 'Prepare failed: ' . $mysqli->error]);
+            exit;
+        }
+        $st->bind_param("si", $billed, $job_id);
+        $ok = $st->execute();
+        $st->close();
+
+        echo json_encode($ok ? ['success' => true, 'message' => 'Billed status updated.'] : ['success' => false, 'error' => 'Failed to update billed status.']);
+        exit;
+    }
 
     if ($act === 'save_job_details') {
         $job_id = (int)($_POST['job_id'] ?? 0);
@@ -96,7 +134,7 @@ if (isset($_GET['fetch']) && $_GET['fetch'] === 'data') {
     header('Content-Type: application/json; charset=utf-8');
     $rows = [];
     if ($wk_table_exists) {
-        $res = $mysqli->query("SELECT id, rec_date, journal_name, year_volume_issue, pubcode, issn, pages, des_date, remarks, billed, process_type, image_user, eq_permalink_user, reference_user, content_user, qc_user, wk_upload_processes, wk_upload_articles FROM wk_jats_jobs WHERE is_deleted = 0 ORDER BY des_date DESC, id DESC");
+        $res = $mysqli->query("SELECT id, rec_date, journal_name, year_volume_issue, pubcode, issn, pages, des_date, remarks, billed, status, process_type, image_user, xml_medium_user, xml_complex_user, xml_qc_user, ocr_user, ocr_qc_user, doaj_user, doaj_qc_user, eq_permalink_user, reference_user, content_user, qc_user, wk_upload_processes, wk_upload_articles FROM wk_jats_jobs WHERE is_deleted = 0 ORDER BY des_date DESC, id DESC");
         if ($res) {
             while ($r = $res->fetch_assoc()) {
                 if (!isWkJobReadyForUpload($r)) continue;
@@ -490,7 +528,10 @@ function applyFiltersAndRender() {
             const matchProc = prVals.some(pr => pr === 'SSO' ? (combined.includes('SSO') || combined.includes('SSR')) : combined.includes(pr));
             if (!matchProc) return false;
         }
-        if (bVals.length && !bVals.includes(r.billed)) return false;
+        if (bVals.length) {
+            const rTokens = (r.billed || 'Pending').split(',').map(s => s.trim()).filter(Boolean);
+            if (!rTokens.some(t => bVals.includes(t))) return false;
+        }
         if (mVals.length && !mVals.includes(r.des_month)) return false;
         if (yVals.length && !yVals.includes(r.des_year)) return false;
         return true;
@@ -503,9 +544,31 @@ function applyFiltersAndRender() {
     }
 
     tbody.innerHTML = filteredRows.map(r => {
-        const billedHtml = (r.billed && r.billed !== 'Pending')
-            ? `<span class="billed-pill-done">${esc(r.billed)}</span>`
-            : `<span class="billed-pill-pending">Pending</span>`;
+        const curTokens = (r.billed || 'Pending').split(',').map(s => s.trim()).filter(Boolean);
+        const displayBilled = curTokens.length ? curTokens.join(', ') : 'Pending';
+        const opts = [...new Set([...BILLED_OPTIONS, ...curTokens])];
+        const menuItemsHtml = opts.map((opt, idx) => {
+            const chkId = `row_billed_${r.id}_${idx}`;
+            const isChk = curTokens.includes(opt) ? 'checked' : '';
+            return `<li class="px-2 py-0" style="line-height:1.4;">
+                <div class="form-check mb-0 text-start">
+                    <input class="form-check-input row-billed-chk" type="checkbox" value="${esc(opt)}" data-job-id="${r.id}" id="${chkId}" ${isChk}>
+                    <label class="form-check-label w-100 text-nowrap" for="${chkId}" style="cursor:pointer;">${esc(opt)}</label>
+                </div>
+            </li>`;
+        }).join('');
+        const billedHtml = `<div class="dropdown row-billed-wrap d-inline-block" data-job-id="${r.id}" style="position:relative;">
+            <button type="button" id="row_billed_btn_${r.id}" class="btn btn-white border form-select form-select-sm text-start text-truncate row-billed-btn" data-job-id="${r.id}" style="min-width:135px; max-width:200px; background-color:#ffffff; color:#212529; border:1px solid #cbd5e1 !important; font-size:11.5px; font-weight:500; border-radius:6px; padding:2px 24px 2px 10px;">
+                <span id="row_billed_text_${r.id}">${esc(displayBilled)}</span>
+            </button>
+            <ul class="dropdown-menu p-2 shadow row-billed-menu" id="row_billed_menu_${r.id}" data-job-id="${r.id}" style="position:fixed; min-width:185px; max-height:none; overflow-y:visible; font-size:11.5px; z-index:2000;">
+                <li class="d-flex justify-content-between align-items-center px-2 pb-1 mb-1 border-bottom">
+                    <span class="text-muted fw-bold" style="font-size:10.5px;">BILLED STATUS</span>
+                    <a href="javascript:void(0)" class="text-danger small text-decoration-none row-billed-clear" data-job-id="${r.id}" style="font-size:10.5px;">Clear</a>
+                </li>
+                ${menuItemsHtml}
+            </ul>
+        </div>`;
         return `<tr>
             <td>${esc(r.rec_date_fmt)}</td>
             <td class="text-start fw-semibold">${esc(r.journal_name || '—')}</td>
@@ -518,9 +581,6 @@ function applyFiltersAndRender() {
             <td>${billedHtml}</td>
             <td>
                 <div class="d-inline-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-sm p-0 border-0 bg-transparent text-primary fw-semibold" onclick="openWkUploadModal(${r.id})">
-                        <i class="bi bi-pencil-square"></i> Edit
-                    </button>
                     <button type="button" class="btn btn-success btn-sm px-2 py-0 fw-semibold" style="height:26px;" onclick="downloadRowExcel(${r.id})">
                         <i class="bi bi-file-earmark-excel me-1"></i>Excel
                     </button>
@@ -540,6 +600,95 @@ function loadWkUploadData() {
             applyFiltersAndRender();
         });
 }
+
+function updateInlineBilled(jobId, billedVal) {
+    const fd = new FormData();
+    fd.append('action', 'update_billed');
+    fd.append('job_id', jobId);
+    fd.append('billed', billedVal);
+    fetch('wk_upload.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.success) {
+                const row = allRows.find(r => r.id === jobId);
+                if (row) row.billed = billedVal;
+                if (typeof showNotification === 'function') showNotification(res.message, 'success');
+            } else {
+                alert((res && res.error) ? res.error : 'Failed to update billed status.');
+                loadWkUploadData();
+            }
+        })
+        .catch(() => {
+            alert('Error updating billed status.');
+        });
+}
+
+document.addEventListener('click', function(e) {
+    const rbBtn = e.target.closest('.row-billed-btn');
+    if (rbBtn) {
+        e.stopPropagation();
+        const jid = rbBtn.dataset.jobId;
+        const menu = document.getElementById('row_billed_menu_' + jid);
+        document.querySelectorAll('.wku-multi-menu').forEach(m => m.classList.remove('show'));
+        document.querySelectorAll('.row-billed-menu').forEach(m => { if (m !== menu) m.classList.remove('show'); });
+        if (menu) {
+            const willShow = !menu.classList.contains('show');
+            if (willShow) {
+                const rect = rbBtn.getBoundingClientRect();
+                menu.style.left = Math.min(rect.left, window.innerWidth - 200) + 'px';
+                menu.style.visibility = 'hidden';
+                menu.classList.add('show');
+                const menuH = menu.offsetHeight || 360;
+                menu.classList.remove('show');
+                menu.style.visibility = '';
+                const spaceBelow = window.innerHeight - rect.bottom;
+                if (spaceBelow < menuH + 10 && rect.top > menuH + 10) {
+                    menu.style.top = 'auto';
+                    menu.style.bottom = (window.innerHeight - rect.top + 2) + 'px';
+                } else {
+                    menu.style.bottom = 'auto';
+                    menu.style.top = Math.max(8, Math.min(rect.bottom + 2, window.innerHeight - menuH - 8)) + 'px';
+                }
+            }
+            menu.classList.toggle('show', willShow);
+        }
+        return;
+    }
+    if (e.target.closest('.row-billed-menu')) {
+        const clr = e.target.closest('.row-billed-clear');
+        if (clr) {
+            const jid = parseInt(clr.dataset.jobId, 10);
+            document.querySelectorAll(`.row-billed-chk[data-job-id="${jid}"]`).forEach(c => {
+                c.checked = (c.value === 'Pending');
+            });
+            const txtEl = document.getElementById('row_billed_text_' + jid);
+            if (txtEl) txtEl.textContent = 'Pending';
+            updateInlineBilled(jid, 'Pending');
+        }
+        return;
+    }
+    document.querySelectorAll('.row-billed-menu').forEach(m => m.classList.remove('show'));
+});
+
+document.addEventListener('change', function(e) {
+    if (!e.target.classList.contains('row-billed-chk')) return;
+    const jid = parseInt(e.target.dataset.jobId, 10);
+    const chks = Array.from(document.querySelectorAll(`.row-billed-chk[data-job-id="${jid}"]`));
+    if (e.target.value === 'Pending' && e.target.checked) {
+        chks.forEach(c => { if (c.value !== 'Pending') c.checked = false; });
+    } else if (e.target.value !== 'Pending' && e.target.checked) {
+        chks.forEach(c => { if (c.value === 'Pending') c.checked = false; });
+    }
+    const selected = chks.filter(c => c.checked).map(c => c.value);
+    const newVal = selected.length ? selected.join(', ') : 'Pending';
+    if (!selected.length) {
+        const pendChk = chks.find(c => c.value === 'Pending');
+        if (pendChk) pendChk.checked = true;
+    }
+    const txtEl = document.getElementById('row_billed_text_' + jid);
+    if (txtEl) txtEl.textContent = newVal;
+    updateInlineBilled(jid, newVal);
+});
 
 function openWkUploadModal(id) {
     const row = allRows.find(r => r.id === id);

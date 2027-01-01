@@ -29,6 +29,14 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `wk_pmc_jats_jobs` (
     `content_user` VARCHAR(255) DEFAULT NULL,
     `reference_user` VARCHAR(255) DEFAULT NULL,
     `qc_user` VARCHAR(255) DEFAULT NULL,
+    `table_medium_user` VARCHAR(255) DEFAULT NULL,
+    `table_complex_user` VARCHAR(255) DEFAULT NULL,
+    `table_qc_user` VARCHAR(255) DEFAULT NULL,
+    `pmc_jats_user` VARCHAR(255) DEFAULT NULL,
+    `pmc_jats_complex_user` VARCHAR(255) DEFAULT NULL,
+    `pmc_jats_qc_user` VARCHAR(255) DEFAULT NULL,
+    `des_date` DATE DEFAULT NULL,
+    `tat` VARCHAR(50) DEFAULT NULL,
     `billed` VARCHAR(100) DEFAULT NULL,
     `pubcode_id` INT(11) DEFAULT NULL,
     `is_deleted` TINYINT(1) NOT NULL DEFAULT 0,
@@ -48,6 +56,21 @@ $_chk_pc_idx = $mysqli->query("SHOW INDEX FROM `wk_pmc_jats_jobs` WHERE Key_name
 if ($_chk_pc_idx && $_chk_pc_idx->num_rows === 0) {
     @$mysqli->query("ALTER TABLE `wk_pmc_jats_jobs` ADD UNIQUE KEY `uniq_pmc_pubcode_id` (`pubcode_id`)");
 }
+foreach ([
+    'table_medium_user'     => 'VARCHAR(255) DEFAULT NULL',
+    'table_complex_user'    => 'VARCHAR(255) DEFAULT NULL',
+    'table_qc_user'         => 'VARCHAR(255) DEFAULT NULL',
+    'pmc_jats_user'         => 'VARCHAR(255) DEFAULT NULL',
+    'pmc_jats_complex_user' => 'VARCHAR(255) DEFAULT NULL',
+    'pmc_jats_qc_user'      => 'VARCHAR(255) DEFAULT NULL',
+    'des_date'              => 'DATE DEFAULT NULL',
+    'tat'                   => 'VARCHAR(50) DEFAULT NULL',
+] as $_pcol => $_pdef) {
+    $_chk_pcol = $mysqli->query("SHOW COLUMNS FROM `wk_pmc_jats_jobs` LIKE '$_pcol'");
+    if ($_chk_pcol && $_chk_pcol->num_rows === 0) {
+        @$mysqli->query("ALTER TABLE `wk_pmc_jats_jobs` ADD COLUMN `$_pcol` $_pdef");
+    }
+}
 
 // Sample Excel Download
 if (isset($_GET['sample_excel']) && $_GET['sample_excel'] === '1') {
@@ -58,14 +81,15 @@ if (isset($_GET['sample_excel']) && $_GET['sample_excel'] === '1') {
     $sampleHeaders = [
         'Rec. Date', 'Journal', 'Year_Volume_Issue', 'Pub Code', 'ISSN', 'Pages',
         'Workflow (OVID/SSR)', 'Issues sent for OVID/SSR (Date)', 'Issues sent for PMC (Date)',
-        'Status', 'Table', 'Content', 'Reference', 'QC', 'Billed (Mon & Year)'
+        'Status', 'Table Medium', 'Table Complex', 'Table QC', 'PMC JATS', 'PMC JATS Complex', 'PMC JATS QC',
+        'DES. DATE', 'TAT', 'Billed (Mon & Year)'
     ];
     foreach ($sampleHeaders as $sh) {
         echo '<th>' . h($sh) . '</th>';
     }
     echo '</tr><tr style="text-align:center;">';
     echo '<td>' . date('Y-m-d') . '</td><td>Indian Journal of Dental Research</td><td>2026_37_Suppl_01</td><td>IJDR</td><td></td><td>66</td>';
-    echo '<td>SSR</td><td>' . date('Y-m-d') . '</td><td>' . date('Y-m-d') . '</td><td>Done</td><td>no Table</td><td></td><td></td><td></td><td>Apr\'2026</td>';
+    echo '<td>SSR</td><td>' . date('Y-m-d') . '</td><td>' . date('Y-m-d') . '</td><td>Uploaded</td><td></td><td></td><td></td><td></td><td></td><td></td><td>' . date('Y-m-d') . '</td><td>1</td><td>Apr\'2026</td>';
     echo '</tr></table></body></html>';
     exit;
 }
@@ -134,6 +158,20 @@ function getStageBadgeClass($val) {
     if ($v === '' || $v === '-') return 'bg-primary text-white fw-bold';
     $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
     if (empty($tokens)) return 'bg-primary text-white fw-bold';
+    $any_started = false;
+    foreach ($tokens as $tok) {
+        if (strpos($tok, '/') !== false) {
+            $any_started = true;
+        }
+    }
+    if (!$any_started) {
+        foreach ($tokens as $tok) {
+            $low = strtolower($tok);
+            if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
+                return 'bg-cell-preassigned';
+            }
+        }
+    }
     foreach ($tokens as $tok) {
         $low = strtolower($tok);
         if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
@@ -150,8 +188,13 @@ function renderStageVal($val) {
     if (strcasecmp($v, 'no Table') === 0) return 'no Table';
     if ($v === '' || $v === '-') return 'Assign';
     $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== ''));
+    $any_started = false;
     $mapped = [];
     foreach ($tokens as $tok) {
+        $low = strtolower($tok);
+        if (strpos($tok, '/') !== false || strpos($tok, '✓') !== false || strpos($low, 'done') !== false || strpos($low, 'completed') !== false) {
+            $any_started = true;
+        }
         $parts = preg_split('/[\/\s]+/', $tok);
         $u = $parts[0] ?? '';
         if ($u !== '' && isset($emp_lookup[$u])) {
@@ -159,7 +202,73 @@ function renderStageVal($val) {
         }
         $mapped[] = h($tok);
     }
-    return implode(', ', $mapped);
+    if (!$any_started && !empty($mapped)) {
+        return 'Assigned to ' . implode(' / ', $mapped);
+    }
+    return implode(' / ', $mapped);
+}
+
+function areAllPmcStagesCompleted($row) {
+    $stageCols = [
+        'table_medium_user', 'table_complex_user', 'table_qc_user',
+        'pmc_jats_user', 'pmc_jats_complex_user', 'pmc_jats_qc_user'
+    ];
+    $hasValid = false;
+    foreach ($stageCols as $col) {
+        $v = trim((string)($row[$col] ?? ''));
+        if (strcasecmp($v, 'N/A') === 0 || strcasecmp($v, 'NA') === 0 || strcasecmp($v, 'no Table') === 0) {
+            continue;
+        }
+        if ($v === '' || $v === '-') {
+            return false;
+        }
+        $hasValid = true;
+        $tokens = array_values(array_filter(array_map('trim', explode(',', $v)), fn($t) => $t !== '' && $t !== '-'));
+        if (empty($tokens)) return false;
+        foreach ($tokens as $tok) {
+            $low = strtolower($tok);
+            if (strpos($tok, '✓') === false && strpos($low, 'done') === false && strpos($low, 'completed') === false) {
+                return false;
+            }
+        }
+    }
+    return $hasValid;
+}
+
+function calcPmcTatDays($rec_date, $des_date) {
+    $r = trim((string)$rec_date);
+    $d = trim((string)$des_date);
+    if ($r === '' || $r === '0000-00-00' || $d === '' || $d === '0000-00-00') return '—';
+    try {
+        $start_dt = new DateTime($r);
+        $end_dt   = new DateTime($d);
+    } catch (Exception $e) {
+        return '—';
+    }
+    if ($end_dt < $start_dt || $start_dt == $end_dt) return '0 days';
+
+    $annual_map = array_flip(['01-01', '01-15', '01-16', '01-26', '05-01', '08-15', '10-02']);
+    $floating_map = array_flip([
+        '2026-10-19', '2026-11-07', '2026-11-08',
+        '2027-10-09', '2027-10-29', '2027-10-30',
+        '2028-09-28', '2028-10-17',
+        '2029-10-16', '2029-11-05',
+        '2030-10-06', '2030-10-26',
+    ]);
+
+    $days = 0;
+    $cur = clone $start_dt;
+    $cur->modify('+1 day');
+    while ($cur <= $end_dt) {
+        $dow = (int)$cur->format('w');
+        $ymd = $cur->format('Y-m-d');
+        $md  = $cur->format('m-d');
+        if ($dow !== 0 && !isset($annual_map[$md]) && !isset($floating_map[$ymd])) {
+            $days++;
+        }
+        $cur->modify('+1 day');
+    }
+    return $days . ($days === 1 ? ' day' : ' days');
 }
 
 $flash_msg = trim($_GET['msg'] ?? '');
@@ -180,18 +289,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ovid_ssr_date     = parseFlexDate($_POST['ovid_ssr_date'] ?? '');
         $pmc_sent_date     = parseFlexDate($_POST['pmc_sent_date'] ?? '');
         $status            = trim($_POST['status'] ?? 'Need to Assign');
+        $des_date          = parseFlexDate($_POST['des_date'] ?? '');
+        $tat               = trim($_POST['tat'] ?? '');
         $billed            = trim($_POST['billed'] ?? '');
 
         if ($id > 0) {
-            $st = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET rec_date=?, journal_name=?, year_volume_issue=?, pubcode=?, issn=?, pages=?, workflow_type=?, ovid_ssr_date=?, pmc_sent_date=?, status=?, billed=? WHERE id=?");
-            $st->bind_param("sssssisssssi", $rec_date, $journal_name, $year_volume_issue, $pubcode, $issn, $pages, $workflow_type, $ovid_ssr_date, $pmc_sent_date, $status, $billed, $id);
+            $st = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET rec_date=?, journal_name=?, year_volume_issue=?, pubcode=?, issn=?, pages=?, workflow_type=?, ovid_ssr_date=?, pmc_sent_date=?, status=?, des_date=?, tat=?, billed=? WHERE id=?");
+            $st->bind_param("sssssisssssssi", $rec_date, $journal_name, $year_volume_issue, $pubcode, $issn, $pages, $workflow_type, $ovid_ssr_date, $pmc_sent_date, $status, $des_date, $tat, $billed, $id);
             $st->execute();
             $st->close();
             header("Location: wk_pmc_jats_process.php?msg=" . urlencode("WK PMC JATS job updated successfully.") . "&type=success");
             exit;
         } else {
-            $st = $mysqli->prepare("INSERT INTO wk_pmc_jats_jobs (rec_date, journal_name, year_volume_issue, pubcode, issn, pages, workflow_type, ovid_ssr_date, pmc_sent_date, status, billed, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $st->bind_param("sssssissssss", $rec_date, $journal_name, $year_volume_issue, $pubcode, $issn, $pages, $workflow_type, $ovid_ssr_date, $pmc_sent_date, $status, $billed, $current_user);
+            $st = $mysqli->prepare("INSERT INTO wk_pmc_jats_jobs (rec_date, journal_name, year_volume_issue, pubcode, issn, pages, workflow_type, ovid_ssr_date, pmc_sent_date, status, des_date, tat, billed, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $st->bind_param("sssssissssssss", $rec_date, $journal_name, $year_volume_issue, $pubcode, $issn, $pages, $workflow_type, $ovid_ssr_date, $pmc_sent_date, $status, $des_date, $tat, $billed, $current_user);
             $st->execute();
             $st->close();
             header("Location: wk_pmc_jats_process.php?msg=" . urlencode("New WK PMC JATS job added successfully.") . "&type=success");
@@ -215,7 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int)($_POST['id'] ?? 0);
         if ($id > 0) {
             $cur_row = [];
-            $st_cur = $mysqli->prepare("SELECT table_user, content_user, reference_user, qc_user, status FROM wk_pmc_jats_jobs WHERE id = ? LIMIT 1");
+            $st_cur = $mysqli->prepare("SELECT table_medium_user, table_complex_user, table_qc_user, pmc_jats_user, pmc_jats_complex_user, pmc_jats_qc_user, status FROM wk_pmc_jats_jobs WHERE id = ? LIMIT 1");
             if ($st_cur) {
                 $st_cur->bind_param("i", $id);
                 $st_cur->execute();
@@ -242,18 +353,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $out = [];
                 foreach ($vals as $u) {
                     $key = strtolower($u);
-                    $out[] = $existingMap[$key] ?? ($u . '/' . $today_dm);
+                    $out[] = $existingMap[$key] ?? $u;
                 }
                 return implode(', ', $out);
             };
 
-            $table_user     = $resolveField('table_user', $cur_row['table_user'] ?? '');
-            $content_user   = $resolveField('content_user', $cur_row['content_user'] ?? '');
-            $reference_user = $resolveField('reference_user', $cur_row['reference_user'] ?? '');
-            $qc_user        = $resolveField('qc_user', $cur_row['qc_user'] ?? '');
+            $table_medium_user     = $resolveField('table_medium_user', $cur_row['table_medium_user'] ?? '');
+            $table_complex_user    = $resolveField('table_complex_user', $cur_row['table_complex_user'] ?? '');
+            $table_qc_user         = $resolveField('table_qc_user', $cur_row['table_qc_user'] ?? '');
+            $pmc_jats_user         = $resolveField('pmc_jats_user', $cur_row['pmc_jats_user'] ?? '');
+            $pmc_jats_complex_user = $resolveField('pmc_jats_complex_user', $cur_row['pmc_jats_complex_user'] ?? '');
+            $pmc_jats_qc_user      = $resolveField('pmc_jats_qc_user', $cur_row['pmc_jats_qc_user'] ?? '');
 
             $hasAnyAssigned = false;
-            foreach ([$table_user, $content_user, $reference_user, $qc_user] as $sv) {
+            foreach ([$table_medium_user, $table_complex_user, $table_qc_user, $pmc_jats_user, $pmc_jats_complex_user, $pmc_jats_qc_user] as $sv) {
                 if ($sv !== '' && strcasecmp($sv, 'N/A') !== 0) {
                     $hasAnyAssigned = true;
                     break;
@@ -262,11 +375,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $curStatus = trim((string)($cur_row['status'] ?? ''));
             if ($hasAnyAssigned && ($curStatus === '' || strcasecmp($curStatus, 'Need to Assign') === 0)) {
-                $st = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET table_user=?, content_user=?, reference_user=?, qc_user=?, status='In Progress' WHERE id=?");
-                $st->bind_param("ssssi", $table_user, $content_user, $reference_user, $qc_user, $id);
+                $st = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET table_medium_user=?, table_complex_user=?, table_qc_user=?, pmc_jats_user=?, pmc_jats_complex_user=?, pmc_jats_qc_user=?, status='In Progress' WHERE id=?");
+                $st->bind_param("ssssssi", $table_medium_user, $table_complex_user, $table_qc_user, $pmc_jats_user, $pmc_jats_complex_user, $pmc_jats_qc_user, $id);
             } else {
-                $st = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET table_user=?, content_user=?, reference_user=?, qc_user=? WHERE id=?");
-                $st->bind_param("ssssi", $table_user, $content_user, $reference_user, $qc_user, $id);
+                $st = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET table_medium_user=?, table_complex_user=?, table_qc_user=?, pmc_jats_user=?, pmc_jats_complex_user=?, pmc_jats_qc_user=? WHERE id=?");
+                $st->bind_param("ssssssi", $table_medium_user, $table_complex_user, $table_qc_user, $pmc_jats_user, $pmc_jats_complex_user, $pmc_jats_qc_user, $id);
             }
             $st->execute();
             $st->close();
@@ -280,28 +393,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rows = json_decode($raw_json, true);
         $imported = 0;
         if (is_array($rows) && count($rows) > 1) {
-            $st = $mysqli->prepare("INSERT INTO wk_pmc_jats_jobs (rec_date, journal_name, year_volume_issue, pubcode, issn, pages, workflow_type, ovid_ssr_date, pmc_sent_date, status, table_user, content_user, reference_user, qc_user, billed, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $st = $mysqli->prepare("INSERT INTO wk_pmc_jats_jobs (rec_date, journal_name, year_volume_issue, pubcode, issn, pages, workflow_type, ovid_ssr_date, pmc_sent_date, status, table_medium_user, table_complex_user, table_qc_user, pmc_jats_user, pmc_jats_complex_user, pmc_jats_qc_user, des_date, tat, billed, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             foreach ($rows as $idx => $r) {
                 if ($idx === 0) continue;
                 $journal = trim((string)($r[1] ?? ''));
                 $pubcode = trim((string)($r[3] ?? ''));
                 if ($journal === '' && $pubcode === '') continue;
 
-                $rec_dt  = parseFlexDate($r[0] ?? '') ?: date('Y-m-d');
-                $yvi     = trim((string)($r[2] ?? ''));
-                $issn    = trim((string)($r[4] ?? ''));
-                $pages   = (int)($r[5] ?? 0);
-                $wf      = trim((string)($r[6] ?? '')) ?: 'SSR';
-                $ovid_dt = parseFlexDate($r[7] ?? '');
-                $pmc_dt  = parseFlexDate($r[8] ?? '');
-                $status  = trim((string)($r[9] ?? '')) ?: 'Need to Assign';
-                $tbl_u   = trim((string)($r[10] ?? ''));
-                $cnt_u   = trim((string)($r[11] ?? ''));
-                $ref_u   = trim((string)($r[12] ?? ''));
-                $qc_u    = trim((string)($r[13] ?? ''));
-                $billed  = trim((string)($r[14] ?? ''));
+                $rec_dt     = parseFlexDate($r[0] ?? '') ?: date('Y-m-d');
+                $yvi        = trim((string)($r[2] ?? ''));
+                $issn       = trim((string)($r[4] ?? ''));
+                $pages      = (int)($r[5] ?? 0);
+                $wf         = trim((string)($r[6] ?? '')) ?: 'SSR';
+                $ovid_dt    = parseFlexDate($r[7] ?? '');
+                $pmc_dt     = parseFlexDate($r[8] ?? '');
+                $status     = trim((string)($r[9] ?? '')) ?: 'Need to Assign';
+                $tbl_med_u  = trim((string)($r[10] ?? ''));
+                $tbl_cmp_u  = trim((string)($r[11] ?? ''));
+                $tbl_qc_u   = trim((string)($r[12] ?? ''));
+                $pmc_u      = trim((string)($r[13] ?? ''));
+                $pmc_cmp_u  = trim((string)($r[14] ?? ''));
+                $pmc_qc_u   = trim((string)($r[15] ?? ''));
+                $des_dt     = parseFlexDate($r[16] ?? '');
+                $tat        = trim((string)($r[17] ?? ''));
+                $billed     = trim((string)($r[18] ?? ''));
 
-                $st->bind_param("sssssissssssssss", $rec_dt, $journal, $yvi, $pubcode, $issn, $pages, $wf, $ovid_dt, $pmc_dt, $status, $tbl_u, $cnt_u, $ref_u, $qc_u, $billed, $current_user);
+                $st->bind_param("sssssissssssssssssss", $rec_dt, $journal, $yvi, $pubcode, $issn, $pages, $wf, $ovid_dt, $pmc_dt, $status, $tbl_med_u, $tbl_cmp_u, $tbl_qc_u, $pmc_u, $pmc_cmp_u, $pmc_qc_u, $des_dt, $tat, $billed, $current_user);
                 if ($st->execute()) $imported++;
             }
             $st->close();
@@ -412,11 +529,11 @@ $addTmFilter = function($selectedList, $cols) use (&$where, &$params, &$types) {
     }
     if (!empty($orParts)) $where[] = "(" . implode(" OR ", $orParts) . ")";
 };
-$addTmFilter($f_tms, ['table_user', 'content_user', 'reference_user', 'qc_user']);
-$addTmFilter($f_tbl_tms, ['table_user']);
-$addTmFilter($f_cnt_tms, ['content_user']);
-$addTmFilter($f_ref_tms, ['reference_user']);
-$addTmFilter($f_qc_tms, ['qc_user']);
+$addTmFilter($f_tms, ['table_medium_user', 'table_complex_user', 'table_qc_user', 'pmc_jats_user', 'pmc_jats_complex_user', 'pmc_jats_qc_user']);
+$addTmFilter($f_tbl_tms, ['table_medium_user', 'table_complex_user', 'table_qc_user']);
+$addTmFilter($f_cnt_tms, ['pmc_jats_user', 'pmc_jats_complex_user']);
+$addTmFilter($f_ref_tms, ['table_qc_user', 'pmc_jats_qc_user']);
+$addTmFilter($f_qc_tms, ['pmc_jats_qc_user']);
 
 $sql = "SELECT * FROM wk_pmc_jats_jobs WHERE " . implode(" AND ", $where) . " ORDER BY rec_date DESC, id DESC";
 $jobs = [];
@@ -524,6 +641,14 @@ require 'header.php';
             color: #ffffff !important;
             font-weight: bold !important;
         }
+        #wkPmcTable tbody td.bg-cell-preassigned,
+        #wkPmcTable tbody tr:hover td.bg-cell-preassigned {
+            background-color: #c27ba0 !important;
+            --bs-table-bg: #c27ba0 !important;
+            --bs-table-accent-bg: #c27ba0 !important;
+            color: #ffffff !important;
+            font-weight: bold !important;
+        }
         #wkPmcTable tbody td.bg-cell-completed,
         #wkPmcTable tbody tr:hover td.bg-cell-completed {
             background-color: #198754 !important;
@@ -534,7 +659,15 @@ require 'header.php';
         }
         .act-col { position: sticky; right: 0; z-index: 3; background: #fff; border-left: 2px solid #cbd5e1 !important; }
         #wkPmcTable thead th.act-col { z-index: 6; background: #5a6268; }
+        html.wk-pmc-embedded header { display: none !important; }
+        html.wk-pmc-embedded body { padding-top: 0 !important; margin-top: 0 !important; }
+        html.wk-pmc-embedded .main-content { margin-top: 0 !important; padding: 0 !important; }
     </style>
+    <script>
+        if (window.self !== window.top) {
+            document.documentElement.classList.add('wk-pmc-embedded');
+        }
+    </script>
 </head>
 <body>
 
@@ -544,6 +677,9 @@ require 'header.php';
             <h5 class="mb-0 fw-bold"><i class="fas fa-project-diagram me-2"></i>WK PMC JATS Process</h5>
         </div>
         <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-primary btn-sm fw-semibold" onclick="openAddModal()">
+                <i class="fas fa-plus me-1"></i> Add New Job
+            </button>
             <button type="button" class="btn btn-success btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#importModal">
                 <i class="fas fa-file-excel me-1"></i> Import Excel
             </button>
@@ -646,13 +782,13 @@ require 'header.php';
                 <?= renderPmcFilterMulti('tbl_tms', 'pf_tbl', 'Table', $tmMap, $f_tbl_tms) ?>
             </div>
             <div class="col-md-1">
-                <?= renderPmcFilterMulti('cnt_tms', 'pf_cnt', 'Content', $tmMap, $f_cnt_tms) ?>
+                <?= renderPmcFilterMulti('cnt_tms', 'pf_cnt', 'PMC JATS', $tmMap, $f_cnt_tms) ?>
             </div>
             <div class="col-md-1">
-                <?= renderPmcFilterMulti('ref_tms', 'pf_ref', 'Reference', $tmMap, $f_ref_tms, true) ?>
+                <?= renderPmcFilterMulti('ref_tms', 'pf_ref', 'Table QC', $tmMap, $f_ref_tms, true) ?>
             </div>
             <div class="col-md-1">
-                <?= renderPmcFilterMulti('qc_tms', 'pf_qc', 'QC', $tmMap, $f_qc_tms) ?>
+                <?= renderPmcFilterMulti('qc_tms', 'pf_qc', 'PMC JATS QC', $tmMap, $f_qc_tms) ?>
             </div>
             <div class="col-md-2 d-flex gap-1">
                 <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="fas fa-filter me-1"></i> Apply Filters</button>
@@ -678,10 +814,14 @@ require 'header.php';
                         <th>ISSUES SENT FOR OVID/SSR (DATE)</th>
                         <th>ISSUES SENT FOR PMC (DATE)</th>
                         <th>STATUS</th>
-                        <th>TABLE</th>
-                        <th>CONTENT</th>
-                        <th>REFERENCE</th>
-                        <th>QC</th>
+                        <th>TABLE MEDIUM</th>
+                        <th>TABLE COMPLEX</th>
+                        <th>TABLE QC</th>
+                        <th>PMC JATS</th>
+                        <th>PMC JATS COMPLEX</th>
+                        <th>PMC JATS QC</th>
+                        <th>DES. DATE</th>
+                        <th>TAT</th>
                         <th>BILLED (MON &amp; YEAR)</th>
                         <th class="act-col">ACT.</th>
                     </tr>
@@ -689,7 +829,7 @@ require 'header.php';
                 <tbody>
                     <?php if (empty($jobs)): ?>
                         <tr>
-                            <td colspan="17" class="text-center py-4 text-muted">
+                            <td colspan="21" class="text-center py-4 text-muted">
                                 <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
                                 No WK PMC JATS jobs found. Click <strong>Add New Job</strong> or <strong>Import Excel</strong> to get started.
                             </td>
@@ -725,11 +865,26 @@ require 'header.php';
                             <td><?= formatShortDate($row['ovid_ssr_date']) ?></td>
                             <td><?= formatShortDate($row['pmc_sent_date']) ?></td>
                             <td><span class="badge rounded-pill px-2 py-1" style="<?= $stStyle ?>"><?= h($row['status']) ?></span></td>
-                            <?php foreach (['table_user', 'content_user', 'reference_user', 'qc_user'] as $sCol):
+                            <?php foreach (['table_medium_user', 'table_complex_user', 'table_qc_user', 'pmc_jats_user', 'pmc_jats_complex_user', 'pmc_jats_qc_user'] as $sCol):
                                 $sVal = $row[$sCol] ?? '';
                             ?>
                                 <td class="<?= getStageBadgeClass($sVal) ?>"><?= renderStageVal($sVal) ?></td>
                             <?php endforeach; ?>
+                            <?php
+                            $allDoneRow = areAllPmcStagesCompleted($row);
+                            $tatDisplay = trim((string)($row['tat'] ?? ''));
+                            if ($tatDisplay === '' && $allDoneRow) {
+                                $tatDisplay = calcPmcTatDays($row['rec_date'], $row['des_date'] ?? '');
+                            }
+                            ?>
+                            <td><?= $allDoneRow ? formatShortDate($row['des_date'] ?? '') : '—' ?></td>
+                            <td>
+                                <?php if ($tatDisplay !== '' && $tatDisplay !== '—'): ?>
+                                    <span class="badge rounded-pill px-2 py-1" style="background-color:#fee2e2; color:#b91c1c; border:1px solid #fecaca; font-weight:700;"><?= h($tatDisplay) ?></span>
+                                <?php else: ?>
+                                    —
+                                <?php endif; ?>
+                            </td>
                             <td><?= trim((string)$row['billed']) !== '' ? h($row['billed']) : '—' ?></td>
                             <td class="act-col">
                                 <div class="d-inline-flex align-items-center gap-2">
@@ -790,7 +945,9 @@ require 'header.php';
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-6"><label class="form-label fw-semibold mb-0">Billed (Mon &amp; Year)</label><input type="text" name="billed" id="f_billed" class="form-control form-control-sm" placeholder="e.g., Apr'2026"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold mb-0">Des. Date</label><input type="date" name="des_date" id="f_des_date" class="form-control form-control-sm"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold mb-0">TAT</label><input type="text" name="tat" id="f_tat" class="form-control form-control-sm"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold mb-0">Billed (Mon &amp; Year)</label><input type="text" name="billed" id="f_billed" class="form-control form-control-sm" placeholder="e.g., Apr'2026"></div>
                 </div>
             </div>
             <div class="modal-footer py-2">
@@ -823,7 +980,7 @@ require 'header.php';
 
                 <?php
                 function renderPmcUserDropdown($name, $id, $label, $emp_list) {
-                    $html = '<div class="col-md-6 mb-3">';
+                    $html = '<div class="col-md-4 mb-3">';
                     $html .= '<label class="form-label fw-bold">' . h($label) . '</label>';
                     $html .= '<div class="dropdown w-100 assign-multi-wrap" id="' . $id . '_wrap" style="position: relative;">';
                     $html .= '<button type="button" id="' . $id . '_btn" class="btn btn-white border form-select text-start text-truncate assign-multi-btn" style="background-color: #fff; height: 31px; font-size: 12.5px; padding: 4px 24px 4px 8px;">';
@@ -855,10 +1012,12 @@ require 'header.php';
                 ?>
 
                 <div class="row g-2">
-                    <?= renderPmcUserDropdown('table_user', 'assign_table', 'Table User', $emp_list) ?>
-                    <?= renderPmcUserDropdown('content_user', 'assign_content', 'Content User', $emp_list) ?>
-                    <?= renderPmcUserDropdown('reference_user', 'assign_reference', 'Reference User', $emp_list) ?>
-                    <?= renderPmcUserDropdown('qc_user', 'assign_qc', 'QC User', $emp_list) ?>
+                    <?= renderPmcUserDropdown('table_medium_user', 'assign_table_medium', 'Table Medium', $emp_list) ?>
+                    <?= renderPmcUserDropdown('table_complex_user', 'assign_table_complex', 'Table Complex', $emp_list) ?>
+                    <?= renderPmcUserDropdown('table_qc_user', 'assign_table_qc', 'Table QC', $emp_list) ?>
+                    <?= renderPmcUserDropdown('pmc_jats_user', 'assign_pmc_jats', 'PMC JATS', $emp_list) ?>
+                    <?= renderPmcUserDropdown('pmc_jats_complex_user', 'assign_pmc_jats_complex', 'PMC JATS Complex', $emp_list) ?>
+                    <?= renderPmcUserDropdown('pmc_jats_qc_user', 'assign_pmc_jats_qc', 'PMC JATS QC', $emp_list) ?>
                 </div>
             </div>
 
@@ -1007,7 +1166,7 @@ function openAddModal() {
     document.getElementById('jobModalTitle').textContent = 'Add New WK PMC JATS Job';
     document.getElementById('job_id').value = 0;
     document.getElementById('f_rec_date').value = '<?= date('Y-m-d') ?>';
-    ['journal_name','year_volume_issue','pubcode','issn','ovid_ssr_date','pmc_sent_date','billed'].forEach(f => {
+    ['journal_name','year_volume_issue','pubcode','issn','ovid_ssr_date','pmc_sent_date','des_date','tat','billed'].forEach(f => {
         document.getElementById('f_' + f).value = '';
     });
     document.getElementById('f_pages').value = 0;
@@ -1029,6 +1188,8 @@ function openEditModal(row) {
     document.getElementById('f_ovid_ssr_date').value = (row.ovid_ssr_date && row.ovid_ssr_date !== '0000-00-00') ? row.ovid_ssr_date : '';
     document.getElementById('f_pmc_sent_date').value = (row.pmc_sent_date && row.pmc_sent_date !== '0000-00-00') ? row.pmc_sent_date : '';
     document.getElementById('f_status').value = row.status || 'Need to Assign';
+    document.getElementById('f_des_date').value = (row.des_date && row.des_date !== '0000-00-00') ? row.des_date : '';
+    document.getElementById('f_tat').value = row.tat || '';
     document.getElementById('f_billed').value = row.billed || '';
     new bootstrap.Modal(document.getElementById('jobModal')).show();
 }
@@ -1060,10 +1221,12 @@ function openAssignModal(row) {
         updateAssignMultiText(id);
     };
 
-    setDropdownVal('assign_table', row.table_user);
-    setDropdownVal('assign_content', row.content_user);
-    setDropdownVal('assign_reference', row.reference_user);
-    setDropdownVal('assign_qc', row.qc_user);
+    setDropdownVal('assign_table_medium', row.table_medium_user);
+    setDropdownVal('assign_table_complex', row.table_complex_user);
+    setDropdownVal('assign_table_qc', row.table_qc_user);
+    setDropdownVal('assign_pmc_jats', row.pmc_jats_user);
+    setDropdownVal('assign_pmc_jats_complex', row.pmc_jats_complex_user);
+    setDropdownVal('assign_pmc_jats_qc', row.pmc_jats_qc_user);
 
     new bootstrap.Modal(document.getElementById('assignModal')).show();
 }

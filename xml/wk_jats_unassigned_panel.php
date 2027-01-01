@@ -84,8 +84,8 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
     }
     #wkJatsUnassignedTable tbody td.wk-cell-preassigned,
     #wkJatsUnassignedTable tbody tr:hover td.wk-cell-preassigned {
-        background-color: #d63384 !important;
-        --bs-table-bg: #d63384 !important;
+        background-color: #c27ba0 !important;
+        --bs-table-bg: #c27ba0 !important;
         color: #ffffff !important;
         font-weight: 700 !important;
     }
@@ -218,10 +218,13 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
                     <th>PUBLISHED DATE</th>
                     <th>PROCESS</th>
                     <th>IMAGE</th>
-                    <th>EQ/PERMALINK</th>
-                    <th>REFERENCE</th>
-                    <th>CONTENT</th>
-                    <th>QC</th>
+                    <th>XML MEDIUM</th>
+                    <th>XML COMPLEX</th>
+                    <th>XML QC</th>
+                    <th>OCR</th>
+                    <th>OCR QC</th>
+                    <th>DOAJ</th>
+                    <th>DOAJ QC</th>
                     <th>DES. DATE</th>
                     <th>TAT</th>
                     <th>BILLED</th>
@@ -231,7 +234,7 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
             </thead>
             <tbody id="wkJatsUnassignedBody">
                 <tr>
-                    <td colspan="23" class="text-center text-muted py-3">Loading WK JATS jobs...</td>
+                    <td colspan="26" class="text-center text-muted py-3">Loading WK JATS jobs...</td>
                 </tr>
             </tbody>
         </table>
@@ -243,7 +246,7 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
 (function() {
     const WK_API = 'wk_jats_unassigned_api.php';
     const WK_SHOW_COMPLETED = <?= $wk_show_completed ? '1' : '0' ?>;
-    const WK_STAGES = ['image_user', 'eq_permalink_user', 'reference_user', 'content_user', 'qc_user'];
+    const WK_STAGES = ['image_user', 'xml_medium_user', 'xml_complex_user', 'xml_qc_user', 'ocr_user', 'ocr_qc_user', 'doaj_user', 'doaj_qc_user'];
     let wkFilterPopulated = false;
 
     function escHtml(str) {
@@ -407,9 +410,9 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
                 const tmName = myDisp.split('/')[0].trim();
                 return `<td class="wk-cell-preassigned">
                     <button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm"
-                        style="font-size:11px; height:24px; line-height:22px; color:#d63384 !important; background-color:#ffffff !important; font-weight:700; border:none;"
+                        style="font-size:11px; height:24px; line-height:22px; color:#c27ba0 !important; background-color:#ffffff !important; font-weight:700; border:none;"
                         onclick="wkAssignToMe(${row.id}, '${col}')">
-                        <span style="color:#d63384 !important; font-weight:700;">Assigned to ${escHtml(tmName)}</span>
+                        <span style="color:#c27ba0 !important; font-weight:700;">Assigned to ${escHtml(tmName)}</span>
                     </button>
                 </td>`;
             }
@@ -437,7 +440,7 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
             .then(res => {
                 const tbody = document.getElementById('wkJatsUnassignedBody');
                 if (!res || !res.success) {
-                    tbody.innerHTML = `<tr><td colspan="23" class="text-danger text-center py-3">Failed to load WK JATS jobs.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="26" class="text-danger text-center py-3">Failed to load WK JATS jobs.</td></tr>`;
                     return;
                 }
 
@@ -463,7 +466,7 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
                 const isTL = !!res.is_tl;
 
                 if (rows.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="23" class="text-center text-muted py-3">No WK JATS jobs found.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="26" class="text-center text-muted py-3">No WK JATS jobs found.</td></tr>`;
                     return;
                 }
 
@@ -503,7 +506,7 @@ $wk_show_completed = isset($_GET['show_completed']) && $_GET['show_completed'] =
             })
             .catch(() => {
                 document.getElementById('wkJatsUnassignedBody').innerHTML =
-                    `<tr><td colspan="23" class="text-danger text-center py-3">Error loading WK JATS jobs.</td></tr>`;
+                    `<tr><td colspan="26" class="text-danger text-center py-3">Error loading WK JATS jobs.</td></tr>`;
             });
     };
 

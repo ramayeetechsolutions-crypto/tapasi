@@ -525,7 +525,7 @@ $clients = getClients($mysqli);
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label class="form-label fw-bold">Client Name <span class="text-danger">*</span></label>
-                            <select class="form-select form-select-sm" id="client_id" name="client_id" required <?= $mode === 'edit' ? 'disabled' : '' ?>>
+                            <select class="form-select form-select-sm" id="client_id" name="client_id" required>
                                 <option value="">Select Client...</option>
                                 <?php 
                                 $displayed_clients = [];
@@ -546,9 +546,6 @@ $clients = getClients($mysqli);
                                 endforeach; 
                                 ?>
                             </select>
-                            <?php if($mode === 'edit'): ?>
-                                <input type="hidden" name="client_id" value="<?= $editEntry['client_id'] ?>">
-                            <?php endif; ?>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold">Journal Name <span class="text-danger">*</span></label>

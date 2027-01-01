@@ -33,6 +33,12 @@ function fmtVal($num) {
     return number_format($num);
 }
 
+function clientTitleAttr($clients_map) {
+    if (empty($clients_map) || !is_array($clients_map)) return '';
+    $names = array_keys($clients_map);
+    return ' data-bs-toggle="tooltip" data-bs-placement="top" data-bs-custom-class="uq-client-tooltip" title="' . htmlspecialchars(implode(', ', $names), ENT_QUOTES, 'UTF-8') . '" style="cursor: pointer;"';
+}
+
 // Pending helper: if activity happened and completed (pending == 0), show 0 instead of —
 function fmtPending($pending, $has_activity = false) {
     if ($pending == 0) {
@@ -228,17 +234,25 @@ for ($d = 1; $d <= $days_in_month; $d++) {
         'is_weekend'      => in_array(date('N', strtotime($dt_str)), [6, 7]),
         'has_activity'    => false,
         // XML (NLM, JATS, CLOCKSS, SCIELO, EBSCO)
-        'xml_in'          => 0,
-        'xml_out'         => 0,
+        'xml_in'                  => 0,
+        'xml_out'                 => 0,
+        'xml_in_clients'          => [],
+        'xml_out_clients'         => [],
         // PubMed / Biblat / DOAJ
-        'pubmed_in'       => 0,
-        'pubmed_out'      => 0,
+        'pubmed_in'               => 0,
+        'pubmed_out'              => 0,
+        'pubmed_in_clients'       => [],
+        'pubmed_out_clients'      => [],
         // HTML (HTML, New HTML)
-        'html_in'         => 0,
-        'html_out'        => 0,
+        'html_in'                 => 0,
+        'html_out'                => 0,
+        'html_in_clients'         => [],
+        'html_out_clients'        => [],
         // Direct HTML
-        'direct_html_in'  => 0,
-        'direct_html_out' => 0,
+        'direct_html_in'          => 0,
+        'direct_html_out'         => 0,
+        'direct_html_in_clients'  => [],
+        'direct_html_out_clients' => [],
         // Daily Combined
         'total_in'        => 0,
         'total_out'       => 0,
@@ -290,6 +304,10 @@ foreach ($all_jobs as $job) {
 
     $status  = strtolower(trim((string)($job['job_status'] ?? '')));
     $qc_user = trim((string)($job['QC_user'] ?? ''));
+    $client_disp = trim((string)($job['team_client_name'] ?? ''));
+    if ($client_disp === '') {
+        $client_disp = trim((string)($job['client_name'] ?? ''));
+    }
 
     // Strictly exclude Rework/Correction and Sample jobs from UQ Summary
     if ($status === 'rework/correction' || $status === 'sample' || $status === 'rework' || $status === 'correction') {
@@ -348,6 +366,9 @@ foreach ($all_jobs as $job) {
             $daily_data[$rec_day][$cat . '_in'] += $qty;
             $daily_data[$rec_day]['total_in']   += $qty;
             $daily_data[$rec_day]['has_activity'] = true;
+            if ($client_disp !== '') {
+                $daily_data[$rec_day][$cat . '_in_clients'][$client_disp] = true;
+            }
 
             $process_totals[$cat]['in'] += $qty;
             $total_input_month          += $qty;
@@ -358,6 +379,9 @@ foreach ($all_jobs as $job) {
             $daily_data[$comp_dt][$cat . '_out'] += $qty;
             $daily_data[$comp_dt]['total_out']   += $qty;
             $daily_data[$comp_dt]['has_activity'] = true;
+            if ($client_disp !== '') {
+                $daily_data[$comp_dt][$cat . '_out_clients'][$client_disp] = true;
+            }
 
             $process_totals[$cat]['out'] += $qty;
             $total_output_month          += $qty;
@@ -741,6 +765,22 @@ $monthly_achievement = $total_output_month;
         html body .sys-kpi-card.kpi-indigo { background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important; background-color: #eef2ff !important; }
         html body .sys-kpi-card.kpi-blue { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important; background-color: #eff6ff !important; }
         html body .sys-kpi-card.kpi-amber { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important; background-color: #fffbeb !important; }
+        .uq-client-tooltip.tooltip {
+            --bs-tooltip-opacity: 1;
+        }
+        .uq-client-tooltip .tooltip-inner {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important;
+            color: #1e3a8a !important;
+            border: 1px solid #93c5fd !important;
+            font-weight: 600 !important;
+            font-size: 12px !important;
+            padding: 6px 12px !important;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.15) !important;
+        }
+        .uq-client-tooltip.bs-tooltip-top .tooltip-arrow::before {
+            border-top-color: #93c5fd !important;
+        }
     </style>
 </head>
 <body>
@@ -938,6 +978,13 @@ $monthly_achievement = $total_output_month;
                                     'direct_html_in' => 0, 'direct_html_out' => 0
                                 ];
 
+                                $week_clients = [
+                                    'xml_in' => [], 'xml_out' => [],
+                                    'pubmed_in' => [], 'pubmed_out' => [],
+                                    'html_in' => [], 'html_out' => [],
+                                    'direct_html_in' => [], 'direct_html_out' => []
+                                ];
+
                                 foreach ($daily_data as $dt => $day_info):
                                     $day_idx = $day_info['day'];
                                     $is_sunday = ($day_info['day_name'] === 'Sun');
@@ -951,6 +998,12 @@ $monthly_achievement = $total_output_month;
                                     $week_totals['html_out']        += $day_info['html_out'];
                                     $week_totals['direct_html_in']  += $day_info['direct_html_in'];
                                     $week_totals['direct_html_out'] += $day_info['direct_html_out'];
+
+                                    foreach (['xml_in', 'xml_out', 'pubmed_in', 'pubmed_out', 'html_in', 'html_out', 'direct_html_in', 'direct_html_out'] as $ck) {
+                                        if (!empty($day_info[$ck . '_clients'])) {
+                                            $week_clients[$ck] += $day_info[$ck . '_clients'];
+                                        }
+                                    }
 
                                     $grand_totals['xml_in']          += $day_info['xml_in'];
                                     $grand_totals['xml_out']         += $day_info['xml_out'];
@@ -992,6 +1045,12 @@ $monthly_achievement = $total_output_month;
                                                 'html_in' => 0, 'html_out' => 0,
                                                 'direct_html_in' => 0, 'direct_html_out' => 0
                                             ];
+                                            $week_clients = [
+                                                'xml_in' => [], 'xml_out' => [],
+                                                'pubmed_in' => [], 'pubmed_out' => [],
+                                                'html_in' => [], 'html_out' => [],
+                                                'direct_html_in' => [], 'direct_html_out' => []
+                                            ];
                                         }
                                         continue;
                                     }
@@ -1004,23 +1063,23 @@ $monthly_achievement = $total_output_month;
                                         </td>
 
                                         <!-- XML -->
-                                        <td><?= fmtVal($day_info['xml_in']) ?></td>
-                                        <td><?= fmtVal($day_info['xml_out']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['xml_in_clients']) ?>><?= fmtVal($day_info['xml_in']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['xml_out_clients']) ?>><?= fmtVal($day_info['xml_out']) ?></td>
                                         <td style="border-right: 2px solid #dee2e6;"><?= fmtPending($xml_pending, $has_xml_act) ?></td>
 
                                         <!-- PubMed / DOAJ -->
-                                        <td><?= fmtVal($day_info['pubmed_in']) ?></td>
-                                        <td><?= fmtVal($day_info['pubmed_out']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['pubmed_in_clients']) ?>><?= fmtVal($day_info['pubmed_in']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['pubmed_out_clients']) ?>><?= fmtVal($day_info['pubmed_out']) ?></td>
                                         <td style="border-right: 2px solid #dee2e6;"><?= fmtPending($pubmed_pending, $has_pubmed_act) ?></td>
 
                                         <!-- HTML -->
-                                        <td><?= fmtVal($day_info['html_in']) ?></td>
-                                        <td><?= fmtVal($day_info['html_out']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['html_in_clients']) ?>><?= fmtVal($day_info['html_in']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['html_out_clients']) ?>><?= fmtVal($day_info['html_out']) ?></td>
                                         <td style="border-right: 2px solid #dee2e6;"><?= fmtPending($html_pending, $has_html_act) ?></td>
 
                                         <!-- Direct HTML -->
-                                        <td><?= fmtVal($day_info['direct_html_in']) ?></td>
-                                        <td><?= fmtVal($day_info['direct_html_out']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['direct_html_in_clients']) ?>><?= fmtVal($day_info['direct_html_in']) ?></td>
+                                        <td<?= clientTitleAttr($day_info['direct_html_out_clients']) ?>><?= fmtVal($day_info['direct_html_out']) ?></td>
                                         <td><?= fmtPending($direct_html_pending, $has_dhtml_act) ?></td>
                                     </tr>
 
@@ -1044,23 +1103,23 @@ $monthly_achievement = $total_output_month;
                                             </td>
 
                                             <!-- XML -->
-                                            <td><?= fmtVal($week_totals['xml_in']) ?></td>
-                                            <td><?= fmtVal($week_totals['xml_out']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['xml_in']) ?>><?= fmtVal($week_totals['xml_in']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['xml_out']) ?>><?= fmtVal($week_totals['xml_out']) ?></td>
                                             <td style="border-right: 2px solid #dee2e6;"><?= fmtPending($w_xml_pending, $w_has_xml) ?></td>
 
                                             <!-- PubMed -->
-                                            <td><?= fmtVal($week_totals['pubmed_in']) ?></td>
-                                            <td><?= fmtVal($week_totals['pubmed_out']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['pubmed_in']) ?>><?= fmtVal($week_totals['pubmed_in']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['pubmed_out']) ?>><?= fmtVal($week_totals['pubmed_out']) ?></td>
                                             <td style="border-right: 2px solid #dee2e6;"><?= fmtPending($w_pubmed_pending, $w_has_pubmed) ?></td>
 
                                             <!-- HTML -->
-                                            <td><?= fmtVal($week_totals['html_in']) ?></td>
-                                            <td><?= fmtVal($week_totals['html_out']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['html_in']) ?>><?= fmtVal($week_totals['html_in']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['html_out']) ?>><?= fmtVal($week_totals['html_out']) ?></td>
                                             <td style="border-right: 2px solid #dee2e6;"><?= fmtPending($w_html_pending, $w_has_html) ?></td>
 
                                             <!-- Direct HTML -->
-                                            <td><?= fmtVal($week_totals['direct_html_in']) ?></td>
-                                            <td><?= fmtVal($week_totals['direct_html_out']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['direct_html_in']) ?>><?= fmtVal($week_totals['direct_html_in']) ?></td>
+                                            <td<?= clientTitleAttr($week_clients['direct_html_out']) ?>><?= fmtVal($week_totals['direct_html_out']) ?></td>
                                             <td><?= fmtPending($w_direct_html_pending, $w_has_dhtml) ?></td>
                                         </tr>
                                     <?php
@@ -1070,6 +1129,12 @@ $monthly_achievement = $total_output_month;
                                             'pubmed_in' => 0, 'pubmed_out' => 0,
                                             'html_in' => 0, 'html_out' => 0,
                                             'direct_html_in' => 0, 'direct_html_out' => 0
+                                        ];
+                                        $week_clients = [
+                                            'xml_in' => [], 'xml_out' => [],
+                                            'pubmed_in' => [], 'pubmed_out' => [],
+                                            'html_in' => [], 'html_out' => [],
+                                            'direct_html_in' => [], 'direct_html_out' => []
                                         ];
                                     endif;
                                 endforeach;
@@ -1342,6 +1407,11 @@ $monthly_achievement = $total_output_month;
                     let tab = new bootstrap.Tab(triggerEl);
                     tab.show();
                 }
+            }
+            if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el) {
+                    new bootstrap.Tooltip(el);
+                });
             }
         });
     </script>
