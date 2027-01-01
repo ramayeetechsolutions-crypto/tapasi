@@ -759,11 +759,6 @@ if ($row = $result->fetch_assoc()) {
                                             <i class="fas fa-upload"></i> WK Upload
                                         </a>
                                     </li>
-                                    <li>
-                                        <a href="wk_pmc_jats_process.php" class="<?= $currentPage === 'wk_pmc_jats_process.php' ? 'active' : '' ?>">
-                                            <i class="fas fa-project-diagram"></i> WK PMC JATS Process
-                                        </a>
-                                    </li>
                                 </ul>
                             </li>
   <li>

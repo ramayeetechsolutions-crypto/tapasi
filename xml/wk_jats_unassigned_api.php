@@ -26,7 +26,7 @@ if ($uid > 0) {
 }
 $is_tl = ((int)$user_role_id === 3);
 
-$stage_cols = ['image_user', 'eq_permalink_user', 'reference_user', 'content_user', 'qc_user'];
+$stage_cols = ['image_user', 'xml_medium_user', 'xml_complex_user', 'xml_qc_user', 'ocr_user', 'ocr_qc_user', 'doaj_user', 'doaj_qc_user'];
 
 $chk_tbl = $mysqli->query("SHOW TABLES LIKE 'wk_jats_jobs'");
 if (!$chk_tbl || $chk_tbl->num_rows === 0) {
@@ -169,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             exit;
         }
 
-        $st_cur = $mysqli->prepare("SELECT image_user, eq_permalink_user, reference_user, content_user, qc_user, status FROM wk_jats_jobs WHERE id = ? AND is_deleted = 0 LIMIT 1");
+        $st_cur = $mysqli->prepare("SELECT image_user, xml_medium_user, xml_complex_user, xml_qc_user, ocr_user, ocr_qc_user, doaj_user, doaj_qc_user, status FROM wk_jats_jobs WHERE id = ? AND is_deleted = 0 LIMIT 1");
         $st_cur->bind_param("i", $record_id);
         $st_cur->execute();
         $row_data = $st_cur->get_result()->fetch_assoc();
@@ -361,12 +361,12 @@ $addTmFilter = function($selectedList, $cols) use (&$where, &$params, &$types) {
         $where[] = "(" . implode(" OR ", $orParts) . ")";
     }
 };
-$addTmFilter($f_tms, ['image_user', 'eq_permalink_user', 'reference_user', 'content_user', 'qc_user']);
-$addTmFilter($f_eq_tms, ['eq_permalink_user']);
-$addTmFilter($f_ref_tms, ['reference_user']);
-$addTmFilter($f_qc_tms, ['qc_user']);
+$addTmFilter($f_tms, ['image_user', 'xml_medium_user', 'xml_complex_user', 'xml_qc_user', 'ocr_user', 'ocr_qc_user', 'doaj_user', 'doaj_qc_user']);
+$addTmFilter($f_eq_tms, ['xml_medium_user', 'xml_complex_user']);
+$addTmFilter($f_ref_tms, ['ocr_user', 'doaj_user']);
+$addTmFilter($f_qc_tms, ['xml_qc_user', 'ocr_qc_user', 'doaj_qc_user']);
 
-$sql = "SELECT id, rec_date, journal_name, year_volume_issue, pubcode, issn, pages, path, pes, mail_reference, status, published_date, process_type, image_user, eq_permalink_user, reference_user, content_user, qc_user, des_date, tat, billed, remarks
+$sql = "SELECT id, rec_date, journal_name, year_volume_issue, pubcode, issn, pages, path, pes, mail_reference, status, published_date, process_type, image_user, xml_medium_user, xml_complex_user, xml_qc_user, ocr_user, ocr_qc_user, doaj_user, doaj_qc_user, des_date, tat, billed, remarks
         FROM wk_jats_jobs
         WHERE " . implode(' AND ', $where) . "
         ORDER BY rec_date DESC, id DESC";

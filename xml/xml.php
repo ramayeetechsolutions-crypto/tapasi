@@ -1152,12 +1152,17 @@ function fetchData() {
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="tab-wk-jats-btn" data-bs-toggle="pill" data-bs-target="#tab-wk-jats" type="button" role="tab">
-                        <i class="fas fa-sitemap me-1"></i> WK JATS Unassigned Jobs
+                        <i class="fas fa-sitemap me-1"></i> WK SSR Process Unassigned Jobs
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="tab-wk-aop-btn" data-bs-toggle="pill" data-bs-target="#tab-wk-aop" type="button" role="tab">
+                        <i class="fas fa-layer-group me-1"></i> WK AOP Process Unassigned Jobs
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="tab-wk-pmc-btn" data-bs-toggle="pill" data-bs-target="#tab-wk-pmc" type="button" role="tab">
-                        <i class="fas fa-project-diagram me-1"></i> WK PMC JATS Unassigned Jobs
+                        <i class="fas fa-project-diagram me-1"></i> WK PMC JATS Process Unassigned Jobs
                     </button>
                 </li>
             </ul>
@@ -1393,6 +1398,9 @@ function fetchData() {
             </div>
             <div class="tab-pane fade" id="tab-wk-jats" role="tabpanel">
                 <?php require_once __DIR__ . '/wk_jats_unassigned_panel.php'; ?>
+            </div>
+            <div class="tab-pane fade" id="tab-wk-aop" role="tabpanel">
+                <?php require_once __DIR__ . '/wk_aop_unassigned_panel.php'; ?>
             </div>
             <div class="tab-pane fade" id="tab-wk-pmc" role="tabpanel">
                 <?php require_once __DIR__ . '/wk_pmc_jats_unassigned_panel.php'; ?>

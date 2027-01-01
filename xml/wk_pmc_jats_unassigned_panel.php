@@ -84,8 +84,8 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
     }
     #wkPmcUnassignedTable tbody td.wk-cell-preassigned,
     #wkPmcUnassignedTable tbody tr:hover td.wk-cell-preassigned {
-        background-color: #d63384 !important;
-        --bs-table-bg: #d63384 !important;
+        background-color: #c27ba0 !important;
+        --bs-table-bg: #c27ba0 !important;
         color: #ffffff !important;
         font-weight: 700 !important;
     }
@@ -178,24 +178,24 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
             </div>
             <div class="col-md-1">
                 <div class="dropdown wk-pmc-filter-wrap" id="wkpmcu_cnt_wrap" style="position:relative;">
-                    <button type="button" class="btn btn-white border form-select form-select-sm text-start text-truncate wk-pmc-filter-btn" data-placeholder="Content" id="wkpmcu_cnt_btn" style="background:#fff; padding-right:24px;">
-                        <span id="wkpmcu_cnt_text">Content</span>
+                    <button type="button" class="btn btn-white border form-select form-select-sm text-start text-truncate wk-pmc-filter-btn" data-placeholder="PMC JATS" id="wkpmcu_cnt_btn" style="background:#fff; padding-right:24px;">
+                        <span id="wkpmcu_cnt_text">PMC JATS</span>
                     </button>
                     <ul class="dropdown-menu p-2 shadow-sm wk-pmc-filter-menu" id="wkpmcu_cnt_menu" style="top:100%; left:0; margin-top:2px; min-width:220px; width:max-content; max-height:none; overflow-y:visible; font-size:11.5px; z-index:1065;"></ul>
                 </div>
             </div>
             <div class="col-md-1">
                 <div class="dropdown wk-pmc-filter-wrap" id="wkpmcu_ref_wrap" style="position:relative;">
-                    <button type="button" class="btn btn-white border form-select form-select-sm text-start text-truncate wk-pmc-filter-btn" data-placeholder="Reference" id="wkpmcu_ref_btn" style="background:#fff; padding-right:24px;">
-                        <span id="wkpmcu_ref_text">Reference</span>
+                    <button type="button" class="btn btn-white border form-select form-select-sm text-start text-truncate wk-pmc-filter-btn" data-placeholder="Table QC" id="wkpmcu_ref_btn" style="background:#fff; padding-right:24px;">
+                        <span id="wkpmcu_ref_text">Table QC</span>
                     </button>
                     <ul class="dropdown-menu p-2 shadow-sm wk-pmc-filter-menu" id="wkpmcu_ref_menu" style="top:100%; right:0; left:auto; margin-top:2px; min-width:220px; width:max-content; max-height:none; overflow-y:visible; font-size:11.5px; z-index:1065;"></ul>
                 </div>
             </div>
             <div class="col-md-1">
                 <div class="dropdown wk-pmc-filter-wrap" id="wkpmcu_qc_wrap" style="position:relative;">
-                    <button type="button" class="btn btn-white border form-select form-select-sm text-start text-truncate wk-pmc-filter-btn" data-placeholder="QC" id="wkpmcu_qc_btn" style="background:#fff; padding-right:24px;">
-                        <span id="wkpmcu_qc_text">QC</span>
+                    <button type="button" class="btn btn-white border form-select form-select-sm text-start text-truncate wk-pmc-filter-btn" data-placeholder="PMC JATS QC" id="wkpmcu_qc_btn" style="background:#fff; padding-right:24px;">
+                        <span id="wkpmcu_qc_text">PMC JATS QC</span>
                     </button>
                     <ul class="dropdown-menu p-2 shadow-sm wk-pmc-filter-menu" id="wkpmcu_qc_menu" style="top:100%; left:0; margin-top:2px; min-width:220px; width:max-content; max-height:none; overflow-y:visible; font-size:11.5px; z-index:1065;"></ul>
                 </div>
@@ -223,10 +223,12 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                         <th>ISSUES SENT FOR OVID/SSR (DATE)</th>
                         <th>ISSUES SENT FOR PMC (DATE)</th>
                         <th>STATUS</th>
-                        <th>TABLE</th>
-                        <th>CONTENT</th>
-                        <th>REFERENCE</th>
-                        <th>QC</th>
+                        <th>TABLE MEDIUM</th>
+                        <th>TABLE COMPLEX</th>
+                        <th>TABLE QC</th>
+                        <th>PMC JATS</th>
+                        <th>PMC JATS COMPLEX</th>
+                        <th>PMC JATS QC</th>
                         <th>BILLED (MON &amp; YEAR)</th>
                         <th>REMARKS</th>
                         <th>ACTION</th>
@@ -234,7 +236,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                 </thead>
                 <tbody id="wkPmcUnassignedBody">
                     <tr>
-                        <td colspan="18" class="text-center text-muted py-3">Loading WK PMC JATS jobs...</td>
+                        <td colspan="20" class="text-center text-muted py-3">Loading WK PMC JATS jobs...</td>
                     </tr>
                 </tbody>
             </table>
@@ -245,7 +247,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
 <script>
 (function() {
     const WK_PMC_API = 'wk_pmc_jats_unassigned_api.php';
-    const WK_PMC_STAGES = ['table_user', 'content_user', 'reference_user', 'qc_user'];
+    const WK_PMC_STAGES = ['table_medium_user', 'table_complex_user', 'table_qc_user', 'pmc_jats_user', 'pmc_jats_complex_user', 'pmc_jats_qc_user'];
     let wkPmcFilterPopulated = false;
 
     function escHtml(str) {
@@ -407,9 +409,9 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                 const tmName = myDisp.split('/')[0].trim();
                 return `<td class="wk-cell-preassigned">
                     <button type="button" class="btn btn-sm rounded-pill px-3 py-0 shadow-sm"
-                        style="font-size:11px; height:24px; line-height:22px; color:#d63384 !important; background-color:#ffffff !important; font-weight:700; border:none;"
+                        style="font-size:11px; height:24px; line-height:22px; color:#c27ba0 !important; background-color:#ffffff !important; font-weight:700; border:none;"
                         onclick="wkPmcAssignToMe(${row.id}, '${col}')">
-                        <span style="color:#d63384 !important; font-weight:700;">Assigned to ${escHtml(tmName)}</span>
+                        <span style="color:#c27ba0 !important; font-weight:700;">Assigned to ${escHtml(tmName)}</span>
                     </button>
                 </td>`;
             }
@@ -438,7 +440,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
             .then(res => {
                 const tbody = document.getElementById('wkPmcUnassignedBody');
                 if (!res || !res.success) {
-                    tbody.innerHTML = `<tr><td colspan="18" class="text-danger text-center py-3">Failed to load WK PMC JATS jobs.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="20" class="text-danger text-center py-3">Failed to load WK PMC JATS jobs.</td></tr>`;
                     return;
                 }
 
@@ -455,9 +457,9 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                     populatePmcMultiMenu('wkpmcu_status', 'ALL STATUS', sOpts);
                     populatePmcMultiMenu('wkpmcu_wf', 'WORKFLOW', wOpts);
                     populatePmcMultiMenu('wkpmcu_tbl', 'TABLE', eOpts);
-                    populatePmcMultiMenu('wkpmcu_cnt', 'CONTENT', eOpts);
-                    populatePmcMultiMenu('wkpmcu_ref', 'REFERENCE', eOpts);
-                    populatePmcMultiMenu('wkpmcu_qc', 'QC', eOpts);
+                    populatePmcMultiMenu('wkpmcu_cnt', 'PMC JATS', eOpts);
+                    populatePmcMultiMenu('wkpmcu_ref', 'TABLE QC', eOpts);
+                    populatePmcMultiMenu('wkpmcu_qc', 'PMC JATS QC', eOpts);
                 }
 
                 const rows = res.data || [];
@@ -465,7 +467,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                 const isTL = !!res.is_tl;
 
                 if (rows.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="18" class="text-center text-muted py-3">No WK PMC JATS jobs found.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="20" class="text-center text-muted py-3">No WK PMC JATS jobs found.</td></tr>`;
                     return;
                 }
 
@@ -496,7 +498,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
             })
             .catch(() => {
                 document.getElementById('wkPmcUnassignedBody').innerHTML =
-                    `<tr><td colspan="18" class="text-danger text-center py-3">Error loading WK PMC JATS jobs.</td></tr>`;
+                    `<tr><td colspan="20" class="text-danger text-center py-3">Error loading WK PMC JATS jobs.</td></tr>`;
             });
     };
 
