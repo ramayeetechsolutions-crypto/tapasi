@@ -37,7 +37,23 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
     $tlNameEsc = $mysqli->real_escape_string($tlName);
     $tlUserEsc = $mysqli->real_escape_string($tlUser);
 
-    $emRes = @$mysqli->query("SELECT employee_username, employee_name, process FROM employee_master WHERE status = 'Active' AND (reporting_manager = '$tlNameEsc' OR reporting_manager = '$tlUserEsc' OR team_id = 6) AND employee_username != '$tlUserEsc' ORDER BY employee_username ASC");
+    $chkP1 = @$mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'p1_process'");
+    if ($chkP1 && $chkP1->num_rows === 0) {
+        @$mysqli->query("ALTER TABLE employee_master ADD COLUMN p1_process VARCHAR(255) NULL DEFAULT NULL AFTER process");
+    }
+
+    $procStageMap = [
+        'REFERENCE-CE' => 'ref_cnt', 'CE-REF' => 'ref_cnt', 'REF ASSIGNMENT' => 'ref_cnt',
+        'TABLE-CE' => 'tbl_cnt', 'EQUATION-CE' => 'tbl_cnt', 'TABLE ASSIGNMENT' => 'tbl_cnt',
+        'FRONT MATTER-CE' => 'fm_cnt', 'FM ASSIGNMENT' => 'fm_cnt',
+        'CONTENT-CE' => 'content_wc', 'CONTENT ASSIGNMENT' => 'content_wc',
+        'CE' => 'ce_wc', 'CE ASSIGNMENT' => 'ce_wc',
+        'LE' => 'le_wc', 'LE ASSIGNMENT' => 'le_wc',
+        'FQA-CE' => 'fqa_cnt', 'FQA ASSIGNMENT' => 'fqa_cnt',
+        'LE-FQA' => 'le_fqa_wc', 'LE FQA' => 'le_fqa_wc',
+    ];
+
+    $emRes = @$mysqli->query("SELECT employee_username, employee_name, process, p1_process FROM employee_master WHERE status = 'Active' AND (reporting_manager = '$tlNameEsc' OR reporting_manager = '$tlUserEsc' OR team_id = 6) AND employee_username != '$tlUserEsc' ORDER BY employee_username ASC");
     if ($emRes) {
         while ($em = $emRes->fetch_assoc()) {
             $uname = strtoupper(trim((string)($em['employee_username'] ?? '')));
@@ -52,17 +68,33 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                     }
                 }
             }
+            $p1StageKeys = [];
+            $rawP1 = trim((string)($em['p1_process'] ?? ''));
+            if ($rawP1 !== '') {
+                foreach (explode(',', $rawP1) as $p1id) {
+                    $p1Int = (int)trim($p1id);
+                    if ($p1Int > 0 && isset($procMap[$p1Int])) {
+                        $p1Upper = strtoupper(trim($procMap[$p1Int]));
+                        if (isset($procStageMap[$p1Upper])) {
+                            $p1StageKeys[] = $procStageMap[$p1Upper];
+                        }
+                    }
+                }
+            }
+            $p1StageKeys = array_values(array_unique($p1StageKeys));
             $procStr = !empty($procNames) ? implode(', ', $procNames) : '—';
             $empProfiles[$uname] = [
-                'id'      => trim((string)$em['employee_username']),
-                'name'    => trim((string)($em['employee_name'] ?: $em['employee_username'])),
-                'process' => $procStr,
+                'id'            => trim((string)$em['employee_username']),
+                'name'          => trim((string)($em['employee_name'] ?: $em['employee_username'])),
+                'process'       => $procStr,
+                'p1_stage_keys' => $p1StageKeys,
             ];
             $membersData[$uname] = [
-                'id'      => $empProfiles[$uname]['id'],
-                'name'    => $empProfiles[$uname]['name'],
-                'process' => $procStr,
-                'cl'      => 0,
+                'id'            => $empProfiles[$uname]['id'],
+                'name'          => $empProfiles[$uname]['name'],
+                'process'       => $procStr,
+                'p1_stage_keys' => $p1StageKeys,
+                'cl'            => 0,
                 'sl'      => 0,
                 'el'      => 0,
                 'l'       => 0,
@@ -145,7 +177,8 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
                     if (!isset($membersData[$uKey]['daily'][$workDate])) {
                         $membersData[$uKey]['daily'][$workDate] = ['p1' => 0, 'p2' => 0];
                     }
-                    if (in_array($sk, $stageKeysP1, true)) {
+                    $empP1Keys = !empty($membersData[$uKey]['p1_stage_keys']) ? $membersData[$uKey]['p1_stage_keys'] : $stageKeysP1;
+                    if (in_array($sk, $empP1Keys, true)) {
                         $membersData[$uKey]['daily'][$workDate]['p1'] += $val;
                         $membersData[$uKey]['tot_ce'] += $val;
                     } else {

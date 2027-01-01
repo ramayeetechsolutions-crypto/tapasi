@@ -1296,8 +1296,8 @@ renderUqAssignAssets();
                             <th>REF Status</th>
                             <th>REF Count</th>
                             <th>FQA Status</th>
-                            <th>LE Assignment</th>
-                            <th>LE-QC Assignment</th>
+                            <th>LE</th>
+                            <th>LE-QC</th>
                             <th>Due Date</th>
                             <th>Remarks</th>
                             <th>Moved</th>
@@ -1511,7 +1511,8 @@ renderUqAssignAssets();
                                         <select class="form-select form-select-sm p-1" style="font-size: 11px; width: 140px;" data-previous="<?= h($sb_val) ?>" onfocus="this.setAttribute('data-previous', this.value)" onchange="updateInlineField(<?= $row['id'] ?>, 'status_button', this.value, this)">
                                             <option value="">Select</option>
                                             <?php 
-                                            $sb_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'Urgent', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Chk mail', 'Chk rename', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file', 'Chk Updated Instruction'];
+                                            if ($sb_val === 'Urgent') $sb_val = 'High priority';
+                                            $sb_options = ['N/A', 'Yet to move', 'Hold', 'Chk Highlights', 'Doubt', 'Query', 'Query Sent', 'Query Received', 'High priority', 'Not in server', 'Not in server ref', 'Not in server content', 'Not in server input file', 'Not in drive', 'Take drive', 'Chk', 'Chk mail', 'Chk rename', 'Send Today', 'Client priority', 'AP team inform', 'PAG team inform', 'Update AOP', 'Invoice', 'Before 11 AM', 'Before 1 PM', 'Before 4 PM', 'Before 5 PM', 'Reference pending/Doubt', 'Reference reorder/Duplicate', 'Image take from source file', 'Chk Updated Instruction'];
                                             if ($sb_val !== '' && !in_array($sb_val, $sb_options, true)) {
                                                 $sb_options[] = $sb_val;
                                             }
