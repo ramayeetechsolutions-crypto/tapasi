@@ -566,10 +566,12 @@ $le_query = "SELECT le.*,
                     ce.status as ce_status_full,
                     ce.ce_status as ce_stage_status,
                     ce.ref_status as ce_ref_status,
+                    ce.ref_qc_status as ce_ref_qc_status,
                     ce.fqa_status as ce_fqa_status,
                     ce.assigned_to_content as ce_assigned_to_content,
                     ce.remarks as ce_remarks,
                     ce.assigned_to_img,
+                    ce.assigned_to_ref_qc,
                     ce.ref as ref_count,
                     ce.fqa_count as ce_fqa_count,
                     ce.eq as ce_eq,
@@ -1407,11 +1409,11 @@ renderUqAssignAssets();
                                         <input type="text" class="form-control form-control-sm p-1 text-center" style="width: 70px; font-size:12px;" value="<?= h($row['wc_exref'] ?? '') ?>" placeholder="ExRef" onchange="updateInlineField(<?= $row['id'] ?>, 'wc_exref', this.value)">
                                     </td>
 
-                                    <!-- REF Status -->
+                                    <!-- REF Status (REF/QC) -->
                                     <?php
-                                        $ref_emp_id = trim((string)($row['assigned_to_img'] ?? ''));
-                                        $ref_stage_val = strtolower(trim((string)($row['ce_ref_status'] ?? '')));
-                                        $ref_is_done = ($ref_emp_id !== '' && in_array($ref_stage_val, ['completed', 'done', 'ref done', 'ce & ref done'], true));
+                                        $ref_emp_id = trim((string)($row['assigned_to_ref_qc'] ?? ''));
+                                        $ref_stage_val = strtolower(trim((string)($row['ce_ref_qc_status'] ?? '')));
+                                        $ref_is_done = ($ref_emp_id !== '' && in_array($ref_stage_val, ['completed', 'done'], true));
                                         $ref_name = $ref_emp_id !== '' ? ($emp_map[$ref_emp_id] ?? '') : '';
                                     ?>
                                     <?= uqRenderStageStatusTd($ref_is_done ? 'Completed' : 'N/A', $ref_is_done, $ref_is_done ? $ref_emp_id : '', $ref_is_done ? $ref_name : '') ?>

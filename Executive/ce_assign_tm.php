@@ -22,8 +22,8 @@ if ($current_folder === 'Team_Lead' || $current_folder === 'SubTL') {
 // Release session lock early to allow parallel AJAX requests without blocking
 session_write_close();
 
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', (isset($_POST['ajax']) || isset($_GET['ajax'])) ? 0 : 1);
+ini_set('display_startup_errors', (isset($_POST['ajax']) || isset($_GET['ajax'])) ? 0 : 1);
 error_reporting(E_ALL);
 
 require 'db.php';
@@ -408,7 +408,15 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'inline_edit') {
             $ce_in_process = (!$ce_completed && ($ce_assigned || ($check_row['ce_status'] ?? '') === 'In Progress'));
             $ref_in_process = (!$ref_completed && ($ref_assigned || ($check_row['ref_status'] ?? '') === 'In Progress'));
 
-            if (!$fqa_ok || $ce_in_process || $ref_in_process) {
+            $is_client_crx = (strtoupper(str_replace(' ', '', $check_row['job_process_name'] ?? $check_row['process'] ?? '')) === 'CLIENT-CRX');
+    $crx_any_completed = ($ce_completed || $ref_completed || $fqa_completed || ($check_row['ref_qc_status'] ?? '') === 'Completed' || ($check_row['rework_status'] ?? '') === 'Completed');
+
+    if ($is_client_crx) {
+        if (!$crx_any_completed) {
+            echo json_encode(['success' => false, 'message' => 'Please complete at least one stage before moving Client-CRX.']);
+            exit;
+        }
+    } elseif (!$fqa_ok || $ce_in_process || $ref_in_process) {
                 echo json_encode([
                     'success' => false, 
                     'message' => 'Cannot move! FQA must be Completed, and any in-process CE or REF Assignment must be Completed before moving.'
@@ -490,8 +498,8 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
     header('Content-Type: application/json');
     $ce_id = (int)$_POST['ce_id'];
 
-    // Validation: FQA must be Completed, and either CE or REF must be Completed before moving
-    $check_stmt = $mysqli->prepare("SELECT ce.process, ce.status, ce.ce_status, ce.ref_status, ce.fqa_status, ce.assigned_to_content, ce.assigned_to_img, j.assigned_to as fqa_tm, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id WHERE ce.id = ?");
+    // Validation: FQA must be Completed, and either CE or REF must be Completed before moving (Client-CRX is independent)
+    $check_stmt = $mysqli->prepare("SELECT ce.process, jm.job_name AS job_process_name, ce.status, ce.ce_status, ce.ref_status, ce.fqa_status, ce.ref_qc_status, ce.rework_status, ce.assigned_to_content, ce.assigned_to_img, j.assigned_to as fqa_tm, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time FROM ce LEFT JOIN jobs j ON ce.job_id = j.job_id LEFT JOIN job_master jm ON j.process_id = jm.job_id WHERE ce.id = ?");
     $check_stmt->bind_param("i", $ce_id);
     $check_stmt->execute();
     $check_row = $check_stmt->get_result()->fetch_assoc();
@@ -531,7 +539,15 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
     $ce_in_process = (!$ce_completed && ($ce_assigned || ($check_row['ce_status'] ?? '') === 'In Progress'));
     $ref_in_process = (!$ref_completed && ($ref_assigned || ($check_row['ref_status'] ?? '') === 'In Progress'));
 
-    if (!$fqa_ok || $ce_in_process || $ref_in_process) {
+    $is_client_crx = (strtoupper(str_replace(' ', '', $check_row['job_process_name'] ?? $check_row['process'] ?? '')) === 'CLIENT-CRX');
+    $crx_any_completed = ($ce_completed || $ref_completed || $fqa_completed || ($check_row['ref_qc_status'] ?? '') === 'Completed' || ($check_row['rework_status'] ?? '') === 'Completed');
+
+    if ($is_client_crx) {
+        if (!$crx_any_completed) {
+            echo json_encode(['success' => false, 'message' => 'Please complete at least one stage before moving Client-CRX.']);
+            exit;
+        }
+    } elseif (!$fqa_ok || $ce_in_process || $ref_in_process) {
         echo json_encode([
             'success' => false, 
             'message' => 'Cannot move! FQA must be Completed, and any in-process CE or REF Assignment must be Completed before moving.'
@@ -2155,7 +2171,7 @@ renderUqAssignAssets();
                                         <?php $is_client_crx = (strtoupper(str_replace(' ', '', $row['process_name'] ?? $row['process'] ?? '')) === 'CLIENT-CRX'); ?>
                                         <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
                                                 style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
-                                                onclick="moveCeJob(<?= $row['id'] ?>)"
+                                                onclick="moveCeJob(<?= $row['id'] ?>, <?= $is_client_crx ? 'true' : 'false' ?>)"
                                                 title="<?= $is_client_crx ? 'Move to CE Report' : 'Move to LE Assign' ?>">
                                             <i class="fas fa-paper-plane me-1"></i> Move
                                         </button>
@@ -2545,9 +2561,18 @@ renderUqAssignAssets();
         }
 
         // Move CE Job button handler (Preserves exact CE/REF/FQA Completed validation)
-        function moveCeJob(ceId) {
+        function moveCeJob(ceId, isClientCrx = false) {
             const rowEl = document.getElementById('row-' + ceId);
-            if (rowEl) {
+            if (rowEl && isClientCrx) {
+                const anyDone = ['ce', 'ref_qc', 'ref', 'fqa', 'rework'].some(st => {
+                    const c = rowEl.querySelector(`td[data-stage="${st}"]`);
+                    return c && c.classList.contains('uq-state-completed');
+                });
+                if (!anyDone) {
+                    showNotification('danger', 'Please complete at least one stage before moving Client-CRX.');
+                    return;
+                }
+            } else if (rowEl) {
                 const ceCell = rowEl.querySelector('td[data-stage="ce"]');
                 const refCell = rowEl.querySelector('td[data-stage="ref"]');
                 const fqaCell = rowEl.querySelector('td[data-stage="fqa"]');
@@ -2646,6 +2671,7 @@ renderUqAssignAssets();
             if(type === 'images') typeLabel = 'Images';
             if(type === 'fqa') typeLabel = 'FQA';
             if(type === 'rework') typeLabel = 'Rework';
+            if(type === 'ref_qc') typeLabel = 'REF/QC';
             
             showLoading();
             selectElement.disabled = true;
@@ -2665,7 +2691,8 @@ renderUqAssignAssets();
                     }
                     showNotification('success', selectedValue ? `${typeLabel} assigned to ${tmName} successfully!` : `${typeLabel} unassigned successfully!`);
                     if (selectedValue) {
-                        document.getElementById('row-' + ceId).classList.add('assigned');
+                        const rowEl = document.getElementById('row-' + ceId);
+                        if (rowEl) rowEl.classList.add('assigned');
                     }
                     selectElement.setAttribute('data-assigned', selectedValue);
                     selectElement.setAttribute('data-previous', selectedValue);

@@ -716,21 +716,6 @@ $qc_result = $stmt->get_result();
 $qc_rows = $qc_result ? $qc_result->fetch_all(MYSQLI_ASSOC) : [];
 $stmt->close();
 
-$today_total_pages = 0;
-$today_ymd = date('Y-m-d');
-foreach ($qc_rows as $s_row) {
-    $s_pc = strtoupper(str_replace(' ', '', $s_row['process_name'] ?? ''));
-    $s_ce_ts = (strpos($s_pc, 'CE+TS') !== false || strpos($s_pc, 'CE+PAG') !== false);
-    $s_ts = (!$s_ce_ts && (strpos($s_pc, 'TS') !== false || strpos($s_pc, 'PAG') !== false));
-    $s_le_done = in_array($s_row['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
-    $s_le_dt = ($s_le_done && !empty($s_row['le_moved_date'])) ? substr($s_row['le_moved_date'], 0, 10) : '';
-    $s_rec_dt = !empty($s_row['pag_received_date']) ? substr($s_row['pag_received_date'], 0, 10) : (!empty($s_row['created_at']) ? substr($s_row['created_at'], 0, 10) : $today_ymd);
-    $s_target_dt = (!$s_ts && $s_le_dt !== '') ? $s_le_dt : $s_rec_dt;
-    if ($s_target_dt === $today_ymd) {
-        $today_total_pages += (int)($s_row['pages'] ?? 0);
-    }
-}
-
 // Get unique statuses for filter dropdown
 $status_query = "SELECT DISTINCT status FROM qc_crx WHERE status != 'Completed' AND status != 'Done' ORDER BY status";
 $status_result = $mysqli->query($status_query);
@@ -1036,9 +1021,9 @@ renderUqAssignAssets();
     <div class="container-fluid px-4">
 
         <!-- Statistics Cards -->
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
-            <div class="col">
-                <div class="stats-card card-total h-100">
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="stats-card card-total">
                     <div class="stats-icon total">
                         <i class="fas fa-clipboard-list"></i>
                     </div>
@@ -1048,8 +1033,8 @@ renderUqAssignAssets();
                     </div>
                 </div>
             </div>
-            <div class="col">
-                <div class="stats-card card-need h-100">
+            <div class="col-md-3">
+                <div class="stats-card card-need">
                     <div class="stats-icon need">
                         <i class="fas fa-hourglass-start"></i>
                     </div>
@@ -1059,8 +1044,8 @@ renderUqAssignAssets();
                     </div>
                 </div>
             </div>
-            <div class="col">
-                <div class="stats-card card-progress h-100">
+            <div class="col-md-3">
+                <div class="stats-card card-progress">
                     <div class="stats-icon progress">
                         <i class="fas fa-spinner"></i>
                     </div>
@@ -1070,25 +1055,14 @@ renderUqAssignAssets();
                     </div>
                 </div>
             </div>
-            <div class="col">
-                <div class="stats-card card-qc h-100">
+            <div class="col-md-3">
+                <div class="stats-card card-qc">
                     <div class="stats-icon qc">
                         <i class="fas fa-user-check"></i>
                     </div>
                     <div class="stats-info">
                         <h3><?= $stats['qc_assigned'] ?? 0 ?></h3>
                         <p>Currently Assigned</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="stats-card card-total h-100">
-                    <div class="stats-icon total">
-                        <i class="fas fa-file-alt"></i>
-                    </div>
-                    <div class="stats-info">
-                        <h3><?= number_format((int)$today_total_pages) ?></h3>
-                        <p>Total Pages</p>
                     </div>
                 </div>
             </div>

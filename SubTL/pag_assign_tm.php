@@ -635,6 +635,8 @@ $pag_query = "SELECT pag.*,
                     ce.remarks as ce_remarks,
                     ce.is_moved as ce_is_moved,
                     ce.assigned_to_content as ce_assigned,
+                    ce.assigned_to_ref_qc as ce_assigned_ref_qc,
+                    ce.ref_qc_status as ce_ref_qc_status,
                     le.status as le_status,
                     le.remarks as le_remarks,
                     le.status_button as le_status_button,
@@ -1276,6 +1278,7 @@ renderUqAssignAssets();
                             <th>Table_FQA</th>
                             <th>Process</th>
                             <th>Remarks</th>
+                            <th>REF Status</th>
                             <th>FQA Status</th>
                             <th>LE Status</th>
                             <th style="width: 140px; min-width: 140px;">Word process</th>
@@ -1474,6 +1477,18 @@ renderUqAssignAssets();
                                             <?php endforeach; ?>
                                         </select>
                                     </td>
+                                    <!-- REF Status (REF/QC) -->
+                                    <?php
+                                        $ref_qc_user = trim((string)($row['ce_assigned_ref_qc'] ?? ''));
+                                        $ref_qc_st = strtolower(trim((string)($row['ce_ref_qc_status'] ?? '')));
+                                        $ref_qc_done = ($ref_qc_user !== '' && in_array($ref_qc_st, ['completed', 'done'], true));
+                                        $ref_qc_name = $ref_qc_user;
+                                        if ($ref_qc_done) {
+                                            foreach ($tms as $tm) { if ($tm['employee_username'] == $ref_qc_user) { $ref_qc_name = $tm['employee_name']; break; } }
+                                        }
+                                    ?>
+                                    <?= uqRenderStageStatusTd($ref_qc_done ? 'Completed' : 'N/A', $ref_qc_done, $ref_qc_done ? $ref_qc_user : '', $ref_qc_done ? $ref_qc_name : '', 'text-center') ?>
+
                                     <!-- FQA Status -->
                                     <?php
                                         $proc_name = strtoupper(trim(str_replace(' ', '', $row['process_name'] ?? '')));
@@ -1714,7 +1729,7 @@ renderUqAssignAssets();
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="20" class="empty-state">
+                                <td colspan="21" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending TS Assignments</h6>
                                     <p class="text-muted small">All TS jobs have been assigned, completed, or are still waiting on CE to upload files.</p>

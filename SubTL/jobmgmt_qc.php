@@ -1147,7 +1147,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     if ($qc_fqa_emp !== '') {
                                         $qcf_is_done = in_array($qc_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed', 'Done']);
                                         $qcf_badge_stat = $qcf_is_done ? 'Completed' : 'In Progress';
-                                        echo '<div class="mt-1"><small class="fw-bold d-block" style="font-size:0.65rem;color:#ffffff;">QC_FQA</small>' . getStatusBadge($qcf_badge_stat, $qc_fqa_emp, $emp_map, $qc_comp_dt) . '</div>';
+                                        echo '<div class="mt-1">' . getStatusBadge($qcf_badge_stat, $qc_fqa_emp, $emp_map, $qc_comp_dt) . '</div>';
                                     }
                                 ?>
                             </td>
