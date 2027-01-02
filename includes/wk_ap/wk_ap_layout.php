@@ -19,6 +19,22 @@ function wk_ap_streams() {
 }
 
 /** Every field: key => [label, type, options]. Types: date, text, num, time, select, assign, auto, tat, sno, file. */
+/** The stream picked by the page's tabs. */
+function wk_ap_stream() {
+    $stream = strtoupper((string)($_GET['tab'] ?? $_POST['tab'] ?? 'CRX'));
+    return isset(wk_ap_streams()[$stream]) ? $stream : 'CRX';
+}
+
+/** WK_Crx / WK_CWDC tabs. $keep holds filters that carry over to the other tab. */
+function wk_ap_tabs($stream, array $keep = []) {
+    echo '<ul class="nav nav-pills wk-ap-pills gap-2 mb-2">';
+    foreach (wk_ap_streams() as $key => $name) {
+        $url = '?' . http_build_query(['tab' => $key] + array_filter($keep, fn($v) => $v !== ''));
+        echo '<li class="nav-item"><a class="nav-link fw-semibold' . ($key === $stream ? ' active' : '') . '" href="' . wk_ap_h($url) . '"><i class="fas ' . ($key === 'CRX' ? 'fa-sitemap' : 'fa-layer-group') . ' me-2"></i>' . wk_ap_h($name) . '</a></li>';
+    }
+    echo '</ul>';
+}
+
 function wk_ap_fields($stream) {
     $f = [
         'sno'           => ['S. No', 'sno'],
@@ -513,6 +529,8 @@ function wk_ap_handle_post(mysqli $db, $view, $stream, $user, $role) {
             $err = true;
             if ($file === null) {
                 $msg = 'That file type is not allowed. Attach a PDF, Office, mail, text or image file.';
+            } elseif ($file === '' && ($_FILES['mail_file']['name'] ?? '') !== '') {
+                $msg = 'The file could not be saved on the server (upload error ' . (int)$_FILES['mail_file']['error'] . '). Check that uploads/wk_ap_notes is writable and the file is within the PHP upload limit.';
             } elseif (!in_array($row['remarks'], ['Query Resolved', 'Hold Released'], true)) {
                 $msg = 'Select "Query Resolved" or "Hold Released" in Remarks before moving back to AP Process.';
             } elseif ((string)$row['mail_file'] === '') {
@@ -591,6 +609,8 @@ function wk_ap_styles() {
 <style>
 .wk-ap-header-bar { background:#6c757d; color:#fff; padding:12px 18px; border-radius:10px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 html body .wk-ap-header-bar h4, html body .wk-ap-header-bar h4 i { margin:0; font-size:1.15rem; font-weight:700; color:#fff !important; }
+html body .wk-ap-pills .nav-link { background:#fff; color:#475569; border-radius:8px; padding:8px 18px; font-size:.85rem; box-shadow:0 1px 4px rgba(15,23,42,.08); }
+html body .wk-ap-pills .nav-link.active { background:#0d6efd; color:#fff; box-shadow:0 3px 8px rgba(13,110,253,.3); }
 .wk-ap-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 2px 8px rgba(15,23,42,.04); overflow:hidden; }
 .wk-ap-card-title { padding:10px 14px; border-bottom:1px solid #e2e8f0; background:#f8f9fa; font-weight:700; }
 html body table.wk-ap-table thead th { background:#475569 !important; color:#fff !important; font-size:10.5px !important; text-transform:uppercase; white-space:nowrap; text-align:center; vertical-align:middle; padding:6px 5px !important; }
@@ -616,9 +636,11 @@ function wk_ap_require($tlOnly = false) {
     return $role;
 }
 
-function wk_ap_header($title, $icon, $actions = '') {
+function wk_ap_header($title, $icon, $actions = '', array $tabs = []) {
     wk_ap_styles();
-    echo '<div class="container-fluid pt-2 pb-4"><div class="wk-ap-header-bar"><h4><i class="fas ' . $icon . ' me-2"></i>'
+    echo '<div class="container-fluid pt-2 pb-4">';
+    if ($tabs) wk_ap_tabs(...$tabs);
+    echo '<div class="wk-ap-header-bar"><h4><i class="fas ' . $icon . ' me-2"></i>'
         . wk_ap_h($title) . '</h4><div class="d-flex gap-2">' . $actions . '</div></div>';
     if (($_GET['msg'] ?? '') !== '') {
         echo '<div class="alert alert-' . (empty($_GET['err']) ? 'success' : 'danger') . ' alert-dismissible fade show py-2 small" role="alert">'
@@ -647,7 +669,8 @@ function wk_ap_table($title, array $head, array $rows, $empty = 'No entries foun
 }
 
 function wk_ap_employees(mysqli $db) {
-    return wk_ap_all($db, "SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND TRIM(employee_username) <> '' ORDER BY employee_name");
+    return wk_ap_all($db, "SELECT em.employee_username, em.employee_name FROM employee_master em JOIN team_master tm ON em.team_id = tm.team_id
+        WHERE tm.team_name = 'WK_AP' AND em.status = 'Active' AND TRIM(em.employee_username) <> '' ORDER BY em.employee_name");
 }
 
 function wk_ap_page($view) {
@@ -662,8 +685,7 @@ function wk_ap_page($view) {
     if (!($role = wk_ap_require())) return;
     $lead = $role !== 'exec';
 
-    $stream = strtoupper((string)($_GET['tab'] ?? $_POST['tab'] ?? 'CRX'));
-    if (!isset(wk_ap_streams()[$stream])) $stream = 'CRX';
+    $stream = wk_ap_stream();
     $user = (string)($_SESSION['username'] ?? '');
 
     wk_ap_ensure_table($mysqli);
@@ -707,7 +729,7 @@ function wk_ap_page($view) {
         $actions = '<button type="button" class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#wkApImport"><i class="fas fa-file-import me-1"></i> Import Excel</button>'
             . '<button type="button" class="btn btn-success btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#wkApAdd"><i class="fas fa-plus me-1"></i> Add Job</button>';
     }
-    wk_ap_header($titles[$view][0] . ' (' . wk_ap_streams()[$stream] . ')', $titles[$view][1], $actions . wk_ap_export_button(['tab' => $stream] + $filters));
+    wk_ap_header($titles[$view][0] . ' (' . wk_ap_streams()[$stream] . ')', $titles[$view][1], $actions . wk_ap_export_button(['tab' => $stream] + $filters), [$stream, $filters]);
     ?>
     <div class="card border-0 shadow-sm mb-3"><div class="card-body py-2">
         <form method="GET" action="" class="row g-2 align-items-end">

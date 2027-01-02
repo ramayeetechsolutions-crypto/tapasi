@@ -13,6 +13,9 @@ if (!isset($_SESSION['uid'])) {
     exit;
 }
 
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
+$is_wk_ap = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '') !== '';
+
 // Ensure process_name column exists in weekly_targets
 $check_wt_proc = $mysqli->query("SHOW COLUMNS FROM weekly_targets LIKE 'process_name'");
 if ($check_wt_proc && $check_wt_proc->num_rows == 0) {
@@ -268,16 +271,19 @@ if ($pr = $mysqli->query("SELECT process_id, process_name FROM process_master"))
     $pr->free();
 }
 
-// Fetch active UQ Team Members with Department
+// Fetch active team members with Department (WK_AP logins: WK_AP only; others: UQ team)
 $hasDeptCol = ($chkDept = $mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'department'")) && $chkDept->num_rows > 0;
 if ($chkDept) $chkDept->free();
 $deptSelect = $hasDeptCol ? ", department" : "";
 
+$tm_scope = $is_wk_ap
+    ? "team_id IN (SELECT team_id FROM team_master WHERE team_name = 'WK_AP')"
+    : "(reporting_manager LIKE '%Bragadeeshwaran%' OR reporting_manager = 'T.G. Bragadeeshwaran')";
 $tms = [];
 $tm_res = $mysqli->query("SELECT employee_id, employee_username, employee_name, process, user_role_id{$deptSelect}
                           FROM employee_master
                           WHERE status = 'Active'
-                            AND (reporting_manager LIKE '%Bragadeeshwaran%' OR reporting_manager = 'T.G. Bragadeeshwaran')
+                            AND $tm_scope
                           ORDER BY employee_name ASC");
 if ($tm_res) {
     while ($r = $tm_res->fetch_assoc()) {
@@ -407,6 +413,7 @@ $wt_res = $mysqli->query($wt_sql);
 if ($wt_res) {
     while ($w = $wt_res->fetch_assoc()) {
         $u = trim((string)$w['tm_id']);
+        if ($is_wk_ap && !isset($emp_name_map[$u])) continue;
         $raw_p = trim((string)$w['process_name']);
         $p = $uq_legacy_proc_map[$raw_p] ?? $raw_p;
         $matrix_data[$u][$p] = (int)$w['target_limit'];

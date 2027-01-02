@@ -13,6 +13,12 @@ function h($s) {
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); 
 }
 
+// Cut long text to $max characters. Works without the mbstring extension.
+function shorten($s, $max) {
+    $s = (string)$s;
+    return preg_match('/^.{' . (int)$max . '}(?=.)/us', $s, $m) ? $m[0] . '...' : $s;
+}
+
 function formatDate($d) {
     if (empty($d) || $d === '0000-00-00' || $d === '0000-00-00 00:00:00') return '—';
     return date('d-m-Y', strtotime($d));
@@ -890,7 +896,7 @@ $managers = getManagers($mysqli);
                                 <tr>
                                     <td class="fw-bold"><?= (int)$row['journal_id'] ?></td>
                                     <td class="journal-name-cell" title="<?= h($row['journal_name']) ?>">
-                                        <?= h(mb_strlen($row['journal_name']) > 20 ? mb_substr($row['journal_name'], 0, 20) . '...' : $row['journal_name']) ?>
+                                        <?= h(shorten($row['journal_name'], 20)) ?>
                                     </td>
                                     <td><small><?= h($row['journal_ref']) ?></small></td>
                                     <td><span class="badge bg-secondary badge-small"><?= h($row['pubcode']) ?></span></td>
@@ -938,7 +944,7 @@ $managers = getManagers($mysqli);
                                     <td><small><?= h($row['new_pe']) ?></small></td>
                                     <td><small><?= h($row['manager_name']) ?></small></td>
                                     <td class="email-cell" title="<?= h($row['email_id']) ?>">
-                                        <?= !empty($row['email_id']) ? h(mb_strlen($row['email_id']) > 15 ? mb_substr($row['email_id'], 0, 15) . '...' : $row['email_id']) : '—' ?>
+                                        <?= !empty($row['email_id']) ? h(shorten($row['email_id'], 15)) : '—' ?>
                                     </td>
                                     <td><small><?= h($row['pe_contact_number']) ?></small></td>
                                     <td>
