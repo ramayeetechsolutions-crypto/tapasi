@@ -213,7 +213,7 @@ $np_total_seconds = 0;
 $np_sql = "SELECT id, entry_date, employee_username, process_name, start_time, end_time, remarks
            FROM ce_non_production
            WHERE $np_where_sql
-           ORDER BY entry_date ASC, id ASC";
+           ORDER BY entry_date DESC, id DESC";
 $np_stmt = $mysqli->prepare($np_sql);
 if ($np_stmt) {
     $np_stmt->bind_param($np_types, ...$np_params);

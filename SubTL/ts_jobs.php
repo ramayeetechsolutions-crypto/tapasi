@@ -541,6 +541,9 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
             die('Update failed: ' . $stmt->error);
         }
         $stmt->close();
+
+        require_once __DIR__ . '/../includes/sync_job_stages.php';
+        tapasi_sync_job_stages($mysqli, (int)$job_id, $job_date, (int)$client_id, $journal, $article, $process_id, $mail_subject, null, '', 'ts');
         
         redirect_to(['msg' => 'Job updated successfully', 'type' => 'success']);
     } 

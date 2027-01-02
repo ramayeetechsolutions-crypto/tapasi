@@ -231,8 +231,8 @@ if (!empty($allowed_process_ids)) {
     $where[] = "j.process_id IN (" . implode(',', $clean_ids) . ")";
 }
 
-// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or Client-CRX
-$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name IN ('Direct TS', 'Client-CRX'))";
+// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or moved Client-CRX
+$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name = 'Direct TS' OR (jm.job_name = 'Client-CRX' AND (ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved')))";
 
 // Search query filter
 if ($q) {
