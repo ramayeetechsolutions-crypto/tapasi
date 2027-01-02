@@ -193,6 +193,7 @@ function wk_ap_sheet_post(mysqli $db, $code, array $cfg, $user) {
             $date = wk_ap_import_value($_POST['import_date'] ?? '', 'date') ?: date('Y-m-d');
             $n = empty($parsed['ok']) ? null : wk_ap_sheet_import($db, $code, $cfg, $parsed['rows'], $user, $date);
             $err = $n === null;
+            if (!$err) wk_ap_keep_import($tmp, $_FILES['excel_file']['name'], $code);
             $msg = $err ? ($parsed['error'] ?? 'No ' . $cfg['title'] . ' header row found in the file.') : "Imported $n row(s).";
         }
     }
@@ -223,6 +224,7 @@ function wk_ap_sheet($code) {
 
     if (!wk_ap_require(true)) return;
     $cfg = wk_ap_sheet_config($code);
+    wk_ap_view_file();
     $user = (string)($_SESSION['username'] ?? '');
     wk_ap_sheet_ensure_table($mysqli, $cfg);
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -346,6 +348,7 @@ html body table.wk-ap-table td input.form-control-sm[type="number"] { min-width:
                 <input type="date" name="import_date" class="form-control form-control-sm mb-2" value="<?= date('Y-m-d') ?>">
             <?php endif; ?>
             <div class="small text-muted">The <?= wk_ap_h($cfg['title']) ?> block is found by its column names, so the full workbook can be used.</div>
+            <?php wk_ap_import_list($code); ?>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button><button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-upload me-1"></i>Import</button></div>
     </form>
