@@ -1,39 +1,61 @@
 <?php
-// Non Production tab partial for jobmgmt_ce.php (only for TPS004)
+// Non Production / Other tab partial for jobmgmt_ce.php
 if (!isset($mysqli) || !($mysqli instanceof mysqli)) {
     return;
 }
 
-$np_current_user = trim((string)($_SESSION['username'] ?? ''));
-if (strtoupper($np_current_user) !== 'TPS004') {
+$np_current_user = strtoupper(trim((string)($_SESSION['username'] ?? '')));
+if ($np_current_user === '') {
     return;
 }
 
-$np_target_emp_id = 'TPS004';
+$np_is_tps004 = ($np_current_user === 'TPS004');
+$np_is_tl_dir = (stripos(str_replace('\\', '/', $_SERVER['PHP_SELF'] ?? ''), '/Team_Lead/') !== false);
+$np_use_non_prod = ($np_is_tps004 || $np_is_tl_dir);
+$np_target_emp_id = $np_current_user;
+$np_section_title = $np_use_non_prod ? 'Non Production' : 'Other';
 
-$np_process_options = [
-    'Word count updated',
-    'File allocate',
-    'Download',
-    'Upload',
-    'Download/Upload',
-    'PDF to word converstion',
-    'Word Problem',
-    'KARE-Invoice',
-    'Monthly Invoice',
-    'Meeting report',
-    'Monthly report',
-    'Attendance Report',
-    'Equation',
-    'Preparing monthly report',
-    'Mail related',
-    'Asking for Query',
-    'SS file status',
-    'Meeting',
-    'Break',
-    'Others',
-    'Common report updated',
-];
+if ($np_use_non_prod) {
+    $np_process_options = [
+        'Word count updated',
+        'File allocate',
+        'Download',
+        'Upload',
+        'Download/Upload',
+        'PDF to word converstion',
+        'Word Problem',
+        'KARE-Invoice',
+        'Monthly Invoice',
+        'Meeting report',
+        'Monthly report',
+        'Attendance Report',
+        'Equation',
+        'Preparing monthly report',
+        'Mail related',
+        'Asking for Query',
+        'SS file status',
+        'Meeting',
+        'Break',
+        'Others',
+        'Common report updated',
+    ];
+} else {
+    $np_process_options = [
+        'Refreshment Class',
+        'Weekly Meeting',
+        'Internal Meeting',
+        'Break',
+        'Others',
+        'Training',
+        'Cross-Training',
+    ];
+    if ($np_current_user === 'TPS101') {
+        $np_process_options[] = 'Macro CE';
+        $np_process_options[] = 'Macro PAG';
+        $np_process_options[] = 'Macro XML';
+        $np_process_options[] = 'Macro UQ';
+    }
+}
 
 $mysqli->query("CREATE TABLE IF NOT EXISTS ce_non_production (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -191,7 +213,7 @@ $np_total_seconds = 0;
 $np_sql = "SELECT id, entry_date, employee_username, process_name, start_time, end_time, remarks
            FROM ce_non_production
            WHERE $np_where_sql
-           ORDER BY entry_date ASC, id ASC";
+           ORDER BY entry_date DESC, id DESC";
 $np_stmt = $mysqli->prepare($np_sql);
 if ($np_stmt) {
     $np_stmt->bind_param($np_types, ...$np_params);
@@ -303,8 +325,16 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
 <?php endif; ?>
 
 <?php if (!isset($np_render_mode) || $np_render_mode === 'body'): ?>
+<style>
+    .np-break-selected {
+        background-color: #fff3cd !important;
+        color: #856404 !important;
+        font-weight: 700 !important;
+        border-color: #ffc107 !important;
+    }
+</style>
 <div style="max-width: 1200px; margin: 0 auto 14px auto; background: #6c757d; color: #ffffff !important; padding: 12px 20px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-    <h4 style="margin: 0; font-size: 1.2rem; font-weight: 600; color: #ffffff !important;"><i class="fas fa-clock me-2" style="color: #ffffff !important;"></i>Non Production</h4>
+    <h4 style="margin: 0; font-size: 1.2rem; font-weight: 600; color: #ffffff !important;"><i class="fas fa-clock me-2" style="color: #ffffff !important;"></i><?= np_tab_h($np_section_title) ?></h4>
 </div>
 <?php if ($np_flash_msg !== ''): ?>
     <div class="alert alert-<?= np_tab_h($np_flash_type) ?> alert-dismissible fade show py-2 mb-3" role="alert">
@@ -328,20 +358,21 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
             </div>
             <div class="col-md-3 col-sm-6">
                 <label class="form-label small fw-semibold mb-1">Process *</label>
-                <select name="process_name" class="form-select form-select-sm" required>
+                <select name="process_name" class="form-select form-select-sm" required onchange="this.classList.toggle('np-break-selected', this.value.trim().toLowerCase() === 'break')">
                     <option value="">-- Select Process --</option>
                     <?php foreach ($np_process_options as $opt): ?>
-                        <option value="<?= np_tab_h($opt) ?>"><?= np_tab_h($opt) ?></option>
+                        <?php $is_break_opt = (strcasecmp($opt, 'Break') === 0); ?>
+                        <option value="<?= np_tab_h($opt) ?>" style="<?= $is_break_opt ? 'background-color: #fff3cd; color: #856404; font-weight: 700;' : 'background-color: #ffffff; color: #212529;' ?>"><?= np_tab_h($opt) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-1 col-sm-6">
                 <label class="form-label small fw-semibold mb-1">Start Time</label>
-                <input type="time" name="start_time" class="form-control form-control-sm">
+                <input type="time" name="start_time" class="form-control form-control-sm np-auto-time" title="Click to auto-fill current time">
             </div>
             <div class="col-md-1 col-sm-6">
                 <label class="form-label small fw-semibold mb-1">End Time</label>
-                <input type="time" name="end_time" class="form-control form-control-sm">
+                <input type="time" name="end_time" class="form-control form-control-sm np-auto-time" title="Click to auto-fill current time">
             </div>
             <div class="col-md-3 col-sm-6">
                 <label class="form-label small fw-semibold mb-1">Remarks</label>
@@ -375,27 +406,34 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
                 <tbody>
                     <?php if (!empty($np_paged_rows)): ?>
                         <?php foreach ($np_paged_rows as $row): ?>
-                            <tr>
+                            <?php $is_break_row = (strcasecmp(trim((string)($row['process_name'] ?? '')), 'Break') === 0); ?>
+                            <tr class="<?= $is_break_row ? 'table-warning' : '' ?>">
                                 <td class="fw-semibold text-nowrap"><?= date('d-M-Y', strtotime($row['entry_date'])) ?></td>
                                 <td><span class="badge bg-secondary"><?= np_tab_h($row['employee_username']) ?></span></td>
                                 <td>
-                                    <select class="form-select form-select-sm np-proc-select" style="min-width: 185px;"
+                                    <select class="form-select form-select-sm np-proc-select<?= $is_break_row ? ' np-break-selected' : '' ?>" style="min-width: 185px; background-color: #ffffff;"
                                             onchange="updateNonProdProcess(<?= (int)$row['id'] ?>, this)">
+                                        <?php if (!in_array($row['process_name'], $np_process_options, true) && $row['process_name'] !== ''): ?>
+                                            <option value="<?= np_tab_h($row['process_name']) ?>" style="background-color: #ffffff; color: #212529;" selected><?= np_tab_h($row['process_name']) ?></option>
+                                        <?php endif; ?>
                                         <?php foreach ($np_process_options as $opt): ?>
-                                            <option value="<?= np_tab_h($opt) ?>" <?= ($row['process_name'] === $opt) ? 'selected' : '' ?>>
+                                            <?php $is_break_opt = (strcasecmp($opt, 'Break') === 0); ?>
+                                            <option value="<?= np_tab_h($opt) ?>" <?= ($row['process_name'] === $opt) ? 'selected' : '' ?> style="<?= $is_break_opt ? 'background-color: #fff3cd; color: #856404; font-weight: 700;' : 'background-color: #ffffff; color: #212529;' ?>">
                                                 <?= np_tab_h($opt) ?>
                                             </option>
                                         <?php endforeach; ?>
                                     </select>
                                 </td>
                                 <td class="text-nowrap">
-                                    <input type="time" class="form-control form-control-sm np-start-input" style="min-width: 105px;"
+                                    <input type="time" class="form-control form-control-sm np-start-input np-auto-time" style="min-width: 105px;"
                                            value="<?= !empty($row['start_time']) ? np_tab_h(substr($row['start_time'], 0, 5)) : '' ?>"
+                                           title="Click to auto-fill current time"
                                            onchange="updateNonProdTime(<?= (int)$row['id'] ?>, 'start_time', this)">
                                 </td>
                                 <td class="text-nowrap">
-                                    <input type="time" class="form-control form-control-sm np-end-input" style="min-width: 105px;"
+                                    <input type="time" class="form-control form-control-sm np-end-input np-auto-time" style="min-width: 105px;"
                                            value="<?= !empty($row['end_time']) ? np_tab_h(substr($row['end_time'], 0, 5)) : '' ?>"
+                                           title="Click to auto-fill current time"
                                            onchange="updateNonProdTime(<?= (int)$row['id'] ?>, 'end_time', this)">
                                 </td>
                                 <td><?= $row['remarks'] !== '' && $row['remarks'] !== null ? np_tab_h($row['remarks']) : '<span class="text-muted">-</span>' ?></td>
@@ -461,6 +499,21 @@ if (isset($np_render_mode) && $np_render_mode === 'init') {
 </div>
 
 <script>
+function npGetCurrentHHMM() {
+    const now = new Date();
+    return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+document.addEventListener('click', function(e) {
+    const inp = e.target;
+    if (inp && inp.classList && inp.classList.contains('np-auto-time') && !inp.disabled && !inp.value) {
+        inp.value = npGetCurrentHHMM();
+        if (inp.classList.contains('np-start-input') || inp.classList.contains('np-end-input')) {
+            inp.dispatchEvent(new Event('change'));
+        }
+    }
+});
+
 const npOtherPagesSecs = <?= (int)$np_other_pages_seconds ?>;
 function recalcNonProdTotal() {
     let totalSecs = npOtherPagesSecs;
@@ -502,6 +555,10 @@ function updateNonProdProcess(id, selectEl) {
         if (data.status === 'success') {
             selectEl.classList.add('border-success');
             setTimeout(() => selectEl.classList.remove('border-success'), 1200);
+            const tr = selectEl.closest('tr');
+            const isBreak = selectEl.value.trim().toLowerCase() === 'break';
+            if (tr) tr.classList.toggle('table-warning', isBreak);
+            selectEl.classList.toggle('np-break-selected', isBreak);
             recalcNonProdTotal();
         } else {
             alert('Failed to update process.');

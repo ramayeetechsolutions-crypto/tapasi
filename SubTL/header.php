@@ -1335,5 +1335,6 @@ if ($result && $row = $result->fetch_assoc()) {
     <?php endif; ?>
     <?php include __DIR__ . '/../portal_popconfirm_toast.php'; ?>
     <script src="../includes/excel_activity_tracker.js" defer></script>
+    <script src="../includes/high_priority_remark.js" defer></script>
 </body>
 </html>

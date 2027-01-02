@@ -231,8 +231,8 @@ if (!empty($allowed_process_ids)) {
     $where[] = "j.process_id IN (" . implode(',', $clean_ids) . ")";
 }
 
-// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or Client-CRX
-$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name IN ('Direct TS', 'Client-CRX'))";
+// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or moved Client-CRX
+$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name = 'Direct TS' OR (jm.job_name = 'Client-CRX' AND (ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved')))";
 
 // Search query filter
 if ($q) {
@@ -305,6 +305,7 @@ $sql = "SELECT
     COALESCE(ce.ref, j.ref, 0) as ce_ref, 
     COALESCE(ce.fqa_count, 0) as fqa_count,
     ce.rework_assigned_to, ce.rework_status, COALESCE(ce.rework_count, 0) as rework_count, ce.rework_start_time, ce.rework_end_time, ce.rework_comp_date,
+    ce.assigned_to_ref_qc, ce.ref_qc_status, ce.ref_qc_comp_date,
     COALESCE(ce.images, j.images, 0) as ce_images, 
     COALESCE(ce.tables_count, j.tables, 0) as ce_tables,
     COALESCE(ce.ce_comp_date, ce.ce_date) as ce_date, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time, ce.done_by AS ce_done_by, ce.status AS ce_status,
@@ -372,6 +373,13 @@ if ($results->num_rows > 0) {
         $row['final_status'] = $final_status;
         $all_jobs[] = $row;
     }
+}
+
+// Handle Non Production / Other AJAX before header output
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['np_action'] ?? '', ['update_process', 'update_time'], true)) {
+    define('NP_AJAX_ONLY', true);
+    require __DIR__ . '/../ce_non_production_tab.php';
+    exit;
 }
 
 require 'header.php';
@@ -943,10 +951,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         </div>
     </div>
 
-    <!-- Filter Form -->
-    <div class="card mb-4">
+    <?php
+        $is_tps004_user = (strtoupper(trim((string)($_SESSION['username'] ?? ''))) === 'TPS004');
+        $show_np_tab = true;
+        $np_tab_label = $is_tps004_user ? 'Non Production' : 'Other';
+        $active_ce_tab = (($_GET['active_tab'] ?? '') === 'nonProdPane') ? 'nonProdPane' : 'ceReportPane';
+        $np_render_mode = 'init';
+        require __DIR__ . '/../ce_non_production_tab.php';
+    ?>
+    <!-- Filter Form (CE Report) -->
+    <div id="ceFilterCard" class="card mb-4" style="<?= $active_ce_tab === 'ceReportPane' ? '' : 'display:none;' ?>">
         <div class="card-body">
-            <form method="get" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
+            <form method="get" id="ceFilterForm" class="d-flex flex-wrap flex-xl-nowrap gap-2 align-items-end">
                 <div style="flex: 1.3 1 140px; min-width: 120px;">
                     <label class="form-label small mb-1">Search</label>
                     <input type="text" name="q" placeholder="Client/Issue/Article" value="<?=h($q)?>" class="form-control form-control-sm">
@@ -1029,6 +1045,58 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         </div>
     </div>
 
+    <?php if ($show_np_tab): ?>
+    <div id="npFilterCard" style="<?= $active_ce_tab === 'nonProdPane' ? '' : 'display:none;' ?>">
+        <?php
+            $np_render_mode = 'filter';
+            require __DIR__ . '/../ce_non_production_tab.php';
+        ?>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($show_np_tab): ?>
+    <style>
+        #ceReportTabs.nav-pills {
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 8px;
+            gap: 4px;
+            display: inline-flex;
+        }
+        #ceReportTabs .nav-link {
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #475569;
+            padding: 5px 14px !important;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        #ceReportTabs .nav-link.active {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
+        }
+    </style>
+    <div class="mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <ul class="nav nav-pills nav-pills-sm" id="ceReportTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $active_ce_tab === 'ceReportPane' ? 'active' : '' ?>" type="button" data-ce-tab="#ceReportPane">
+                    CE Report
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link <?= $active_ce_tab === 'nonProdPane' ? 'active' : '' ?>" type="button" data-ce-tab="#nonProdPane">
+                    <?= h($np_tab_label) ?>
+                </button>
+            </li>
+        </ul>
+    </div>
+    <?php endif; ?>
+
+    <div class="tab-content">
+    <div class="tab-pane fade <?= $active_ce_tab === 'ceReportPane' ? 'show active' : '' ?>" id="ceReportPane" role="tabpanel">
     <!-- Table -->
     <div class="card">
         <div class="card-body p-0">
@@ -1050,6 +1118,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>Remarks</th>
                             <th>CE Status</th>
                             <th class="num-col">Word Count</th>
+                            <th>REF/QC Status</th>
                             <th>REF Status</th>
                             <th class="num-col">REF Count</th>
                             <th>FQA Status</th>
@@ -1199,6 +1268,15 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <!-- 10. Word Count -->
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '—' ?></td>
 
+                            <!-- REF/QC Status -->
+                            <?php
+                                $rqc_user = trim((string)($row['assigned_to_ref_qc'] ?? ''));
+                                $rqc_raw = trim((string)($row['ref_qc_status'] ?? ''));
+                                $rqc_stat = ($rqc_user === '') ? 'Need to Assign' : (($rqc_raw === 'Completed') ? 'Completed' : (($rqc_raw === 'In Progress') ? 'In Progress' : 'Need to Assign'));
+                                $rqc_comp_dt = !empty($row['ref_qc_comp_date']) ? date('d/m', strtotime($row['ref_qc_comp_date'])) : '';
+                            ?>
+                            <td><?= getStatusBadge($rqc_stat, $rqc_user, $emp_map, $rqc_comp_dt) ?></td>
+
                             <!-- 11. REF Status (Orange: WIP / Green: Completed) -->
                             <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map, $ref_comp_dt) ?></td>
 
@@ -1295,6 +1373,18 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
             </div>
         </div>
     </div>
+    </div><!-- /#ceReportPane -->
+
+    <?php if ($show_np_tab): ?>
+    <div class="tab-pane fade <?= $active_ce_tab === 'nonProdPane' ? 'show active' : '' ?>" id="nonProdPane" role="tabpanel">
+        <?php
+            // Render Non Production / Other body (add form + table)
+            $np_render_mode = 'body';
+            require __DIR__ . '/../ce_non_production_tab.php';
+        ?>
+    </div>
+    <?php endif; ?>
+    </div><!-- /.tab-content -->
 </div>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -1302,7 +1392,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
 <script>
 $(document).ready(function() {
     $('#clientSearchDropdown').select2({ width: '100%' });
-    const filterForm = document.querySelector('form[method="get"]');
+    const filterForm = document.getElementById('ceFilterForm');
     if (filterForm) {
         $(filterForm).find('select, input[type="date"]').on('change', function() {
             filterForm.submit();
@@ -1313,6 +1403,34 @@ $(document).ready(function() {
             searchTimer = setTimeout(() => filterForm.submit(), 450);
         });
     }
+
+    document.querySelectorAll('#ceReportTabs [data-ce-tab]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const targetSel = this.getAttribute('data-ce-tab');
+            document.querySelectorAll('#ceReportTabs .nav-link').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            document.querySelectorAll('#ceReportPane, #nonProdPane').forEach(p => p.classList.remove('show', 'active'));
+            const pane = document.querySelector(targetSel);
+            if (pane) pane.classList.add('show', 'active');
+            const ceFilterCard = document.getElementById('ceFilterCard');
+            const npFilterCard = document.getElementById('npFilterCard');
+            if (ceFilterCard && npFilterCard) {
+                if (targetSel === '#nonProdPane') {
+                    ceFilterCard.style.display = 'none';
+                    npFilterCard.style.display = '';
+                } else {
+                    ceFilterCard.style.display = '';
+                    npFilterCard.style.display = 'none';
+                }
+            }
+            const url = new URL(window.location.href);
+            url.searchParams.set('active_tab', targetSel.replace('#', ''));
+            window.history.replaceState({}, '', url.toString());
+            if (targetSel === '#ceReportPane' && typeof window.fixCeStickyColumns === 'function') {
+                setTimeout(window.fixCeStickyColumns, 50);
+            }
+        });
+    });
 
     initCeReportPaginationAndSticky();
 });

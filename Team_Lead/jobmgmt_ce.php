@@ -225,8 +225,8 @@ if (!empty($allowed_process_ids)) {
     $where[] = "j.process_id IN (" . implode(',', $clean_ids) . ")";
 }
 
-// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or Client-CRX
-$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name IN ('Direct TS', 'Client-CRX'))";
+// FIX: Only show jobs that have 'CE' in their process name, Direct TS, or moved Client-CRX
+$where[] = "(jm.job_name LIKE '%CE%' OR jm.job_name = 'Direct TS' OR (jm.job_name = 'Client-CRX' AND (ce.is_moved = 1 OR TRIM(COALESCE(ce.remarks, '')) = 'Moved')))";
 
 // Search query filter
 if ($q) {
@@ -299,6 +299,7 @@ $sql = "SELECT
     COALESCE(ce.ref, j.ref, 0) as ce_ref, 
     COALESCE(ce.fqa_count, 0) as fqa_count,
     ce.rework_assigned_to, ce.rework_status, COALESCE(ce.rework_count, 0) as rework_count, ce.rework_start_time, ce.rework_end_time, ce.rework_comp_date,
+    ce.assigned_to_ref_qc, ce.ref_qc_status, ce.ref_qc_comp_date,
     COALESCE(ce.images, j.images, 0) as ce_images, 
     COALESCE(ce.tables_count, j.tables, 0) as ce_tables,
     COALESCE(ce.ce_comp_date, ce.ce_date) as ce_date, ce.ce_start_time, ce.ce_end_time, ce.ref_start_time, ce.ref_end_time, ce.fqa_start_time, ce.fqa_end_time, ce.done_by AS ce_done_by, ce.status AS ce_status,
@@ -945,12 +946,10 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     </div>
 
     <?php
-        $is_tps004_user = (strtoupper(trim((string)($current_user ?? ''))) === 'TPS004');
-        $active_ce_tab = ($is_tps004_user && ($_GET['active_tab'] ?? '') === 'nonProdPane') ? 'nonProdPane' : 'ceReportPane';
-        if ($is_tps004_user) {
-            $np_render_mode = 'init';
-            require __DIR__ . '/../ce_non_production_tab.php';
-        }
+        $show_np_tab = true;
+        $active_ce_tab = (($_GET['active_tab'] ?? '') === 'nonProdPane') ? 'nonProdPane' : 'ceReportPane';
+        $np_render_mode = 'init';
+        require __DIR__ . '/../ce_non_production_tab.php';
     ?>
     <!-- Filter Form (CE Report) -->
     <div id="ceFilterCard" class="card mb-3" style="<?= $active_ce_tab === 'ceReportPane' ? '' : 'display:none;' ?>">
@@ -1038,7 +1037,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
         </div>
     </div>
 
-    <?php if ($is_tps004_user): ?>
+    <?php if ($show_np_tab): ?>
     <div id="npFilterCard" style="<?= $active_ce_tab === 'nonProdPane' ? '' : 'display:none;' ?>">
         <?php
             $np_render_mode = 'filter';
@@ -1047,7 +1046,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     </div>
     <?php endif; ?>
 
-    <?php if ($is_tps004_user): ?>
+    <?php if ($show_np_tab): ?>
     <style>
         #ceReportTabs.nav-pills {
             background: #f1f5f9;
@@ -1111,6 +1110,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <th>Remarks</th>
                             <th>CE Status</th>
                             <th class="num-col">Word Count</th>
+                            <th>REF/QC Status</th>
                             <th>REF Status</th>
                             <th class="num-col">REF Count</th>
                             <th>FQA Status</th>
@@ -1260,6 +1260,15 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                             <!-- 10. Word Count -->
                             <td><?= !empty($row['word_count']) ? number_format((int)$row['word_count']) : '—' ?></td>
 
+                            <!-- REF/QC Status -->
+                            <?php
+                                $rqc_user = trim((string)($row['assigned_to_ref_qc'] ?? ''));
+                                $rqc_raw = trim((string)($row['ref_qc_status'] ?? ''));
+                                $rqc_stat = ($rqc_user === '') ? 'Need to Assign' : (($rqc_raw === 'Completed') ? 'Completed' : (($rqc_raw === 'In Progress') ? 'In Progress' : 'Need to Assign'));
+                                $rqc_comp_dt = !empty($row['ref_qc_comp_date']) ? date('d/m', strtotime($row['ref_qc_comp_date'])) : '';
+                            ?>
+                            <td><?= getStatusBadge($rqc_stat, $rqc_user, $emp_map, $rqc_comp_dt) ?></td>
+
                             <!-- 11. REF Status (Orange: WIP / Green: Completed) -->
                             <td><?= getStatusBadge($ref_stat, $row['assigned_to_img'] ?? '', $emp_map, $ref_comp_dt) ?></td>
 
@@ -1354,7 +1363,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
     </div>
     </div><!-- /#ceReportPane -->
 
-    <?php if ($is_tps004_user): ?>
+    <?php if ($show_np_tab): ?>
     <div class="tab-pane fade <?= $active_ce_tab === 'nonProdPane' ? 'show active' : '' ?>" id="nonProdPane" role="tabpanel">
         <?php
             $np_render_mode = 'body';

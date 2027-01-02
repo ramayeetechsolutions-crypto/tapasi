@@ -161,6 +161,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $selected_processes = "";
         }
+        $p1_arr = (isset($_POST['p1_process']) && is_array($_POST['p1_process'])) ? array_map('intval', $_POST['p1_process']) : [];
+        $proc_arr = (isset($_POST['process']) && is_array($_POST['process'])) ? array_map('intval', $_POST['process']) : [];
+        $p1_valid = array_values(array_intersect($p1_arr, $proc_arr));
+        $selected_p1 = !empty($p1_valid) ? (string)$p1_valid[0] : '';
+        $chk_p1_col = @$mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'p1_process'");
+        if ($chk_p1_col && $chk_p1_col->num_rows === 0) {
+            @$mysqli->query("ALTER TABLE employee_master ADD COLUMN p1_process VARCHAR(255) NULL DEFAULT NULL AFTER process");
+        }
         
         // Handle image uploads
         $aadhar_image_path = '';
@@ -213,6 +221,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         $update_fields[] = "process = ?";
         $update_params[] = $selected_processes;
+        $update_types .= "s";
+
+        $update_fields[] = "p1_process = ?";
+        $update_params[] = $selected_p1;
         $update_types .= "s";
         
         $update_fields[] = "pan_no = ?";
@@ -656,13 +668,24 @@ require 'header.php';
                 
                <!-- Processes Section -->
                 <div class="col-12">
-                    <div class="section-title">Process Assignment</div>
+                    <div class="section-title d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span>Process Assignment</span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-normal" style="font-size: 11px;">
+                            <strong>Primary Priority (P1) Process:</strong> Click pill next to an enabled process to set <strong>P1</strong>; other enabled processes count as <strong>P2</strong>
+                        </span>
+                    </div>
                     <div class="row">
                         <?php
-                        // Ensure TEMPLATE process exists in process_master
-                        $chk_tpl = $mysqli->query("SELECT 1 FROM process_master WHERE UPPER(TRIM(process_name)) = 'TEMPLATE' LIMIT 1");
-                        if ($chk_tpl && $chk_tpl->num_rows === 0) {
-                            $mysqli->query("INSERT INTO process_master (process_name, status) VALUES ('TEMPLATE', 'Active')");
+                        $chk_p1_col2 = @$mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'p1_process'");
+                        if ($chk_p1_col2 && $chk_p1_col2->num_rows === 0) {
+                            @$mysqli->query("ALTER TABLE employee_master ADD COLUMN p1_process VARCHAR(255) NULL DEFAULT NULL AFTER process");
+                        }
+                        foreach (['TEMPLATE', 'REF/QC', 'REF Assignment', 'Table Assignment', 'FM Assignment', 'Content Assignment', 'CE Assignment', 'FQA Assignment', 'LE Assignment', 'LE FQA'] as $ensure_proc) {
+                            $esc_ep = $mysqli->real_escape_string($ensure_proc);
+                            $chk_ep = $mysqli->query("SELECT 1 FROM process_master WHERE UPPER(TRIM(process_name)) = UPPER('$esc_ep') LIMIT 1");
+                            if ($chk_ep && $chk_ep->num_rows === 0) {
+                                $mysqli->query("INSERT INTO process_master (process_name, status) VALUES ('$esc_ep', 'Active')");
+                            }
                         }
                         // Fetch all processes
                         $processes = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status='Active' ORDER BY process_id");
@@ -670,12 +693,19 @@ require 'header.php';
                         if (!empty($editRow['process'])) {
                             $saved = array_map('intval', explode(",", $editRow['process'])); 
                         }
+                        $saved_p1 = [];
+                        if (!empty($editRow['p1_process'])) {
+                            $saved_p1 = array_map('intval', explode(",", $editRow['p1_process']));
+                        }
 
                         // Buckets
-                        $ce = $pag = $others = [];
+                        $ce = $wk_ce = $pag = $others = [];
+                        $wk_ce_names = ['REF Assignment', 'Table Assignment', 'FM Assignment', 'Content Assignment', 'CE Assignment', 'FQA Assignment', 'LE Assignment', 'LE FQA'];
                         while ($row = $processes->fetch_assoc()) {
                             $name = $row['process_name'];
-                            if ($name === "CE" || str_ends_with($name, "-CE") || $name === "LE" || $name === "Sub TL") {
+                            if (in_array(trim($name), $wk_ce_names, true)) {
+                                $wk_ce[] = $row;
+                            } elseif ($name === "CE" || str_ends_with($name, "-CE") || $name === "LE" || $name === "Sub TL" || strtoupper(trim($name)) === "REF/QC") {
                                 $ce[] = $row;
                             } elseif ($name === "PAG" || str_ends_with($name, "-PAG") || $name === "QC" || $name === "TAB/IMG" || $name === "PRE-PAG" || $name === "AP" || $name === "AP_CRX" || $name === "CE-REF" || strcasecmp($name, "TEMPLATE") === 0) {
                                 $pag[] = $row;
@@ -685,23 +715,34 @@ require 'header.php';
                         }
 
                         // Helper to render group
-                        function renderGroup($groupName, $items, $saved) {
+                        function renderGroup($groupName, $items, $saved, $saved_p1 = []) {
                             echo "<div class='mb-2'><h6 class='mb-1'><b>$groupName</b></h6>";
                             echo "<div class='row'>";
                             foreach ($items as $index => $row) {
                                 $process_id = (int)$row['process_id'];
-                                $checked = in_array($process_id, $saved, true) ? 'checked' : '';
-                                echo '<div class="col-md-3 mb-2">
-                                        <div class="form-check form-switch">
+                                $is_on = in_array($process_id, $saved, true);
+                                $is_p1 = $is_on && in_array($process_id, $saved_p1, true);
+                                $checked = $is_on ? 'checked' : '';
+                                $p1_checked = $is_p1 ? 'checked' : '';
+                                $pill_cls = $is_p1 ? 'bg-primary text-white border-primary' : 'bg-danger text-white border-danger';
+                                $pill_txt = $is_p1 ? 'P1' : 'P2';
+                                $pill_vis = $is_on ? '' : 'd-none';
+                                echo '<div class="col-md-3 mb-2 d-flex align-items-center justify-content-between gap-1">
+                                        <div class="form-check form-switch mb-0">
                                             <input type="checkbox" class="form-check-input" 
                                                    name="process[]" 
                                                    value="'.$row['process_id'].'" '.$checked.' 
                                                    id="process_'.$row['process_id'].'"
-                                                   role="switch">
+                                                   role="switch"
+                                                   onchange="toggleP1PillVisibility(this, '.$row['process_id'].')">
                                             <label class="form-check-label" for="process_'.$row['process_id'].'">
                                                 '.htmlspecialchars($row['process_name']).'
                                             </label>
                                         </div>
+                                        <label class="mb-0 '.$pill_vis.'" id="p1_wrap_'.$row['process_id'].'" style="cursor:pointer;" title="Click to toggle P1 / P2 priority">
+                                            <input type="checkbox" class="d-none p1-chk-input" name="p1_process[]" value="'.$row['process_id'].'" id="p1_chk_'.$row['process_id'].'" '.$p1_checked.' onchange="syncP1PillStyle('.$row['process_id'].')">
+                                            <span class="badge border '.$pill_cls.'" id="p1_badge_'.$row['process_id'].'" style="font-size:10px; min-width:26px;">'.$pill_txt.'</span>
+                                        </label>
                                       </div>';
                                 if (($index + 1) % 4 == 0 && $index + 1 < count($items)) {
                                     echo '</div><div class="row">';
@@ -710,10 +751,51 @@ require 'header.php';
                             echo "</div></div><hr class='my-1'>";
                         }
 
-                        renderGroup("CE Processes", $ce, $saved);
-                        renderGroup("PAG Processes", $pag, $saved);
-                        renderGroup("XML Processes", $others, $saved);
+                        renderGroup("CE Processes", $ce, $saved, $saved_p1);
+                        if (!empty($wk_ce)) {
+                            renderGroup("WK-CE Processes", $wk_ce, $saved, $saved_p1);
+                        }
+                        renderGroup("PAG Processes", $pag, $saved, $saved_p1);
+                        renderGroup("XML Processes", $others, $saved, $saved_p1);
                         ?>
+                        <script>
+                        function toggleP1PillVisibility(sw, pid) {
+                            var wrap = document.getElementById('p1_wrap_' + pid);
+                            var p1Chk = document.getElementById('p1_chk_' + pid);
+                            if (!wrap) return;
+                            if (sw.checked) {
+                                wrap.classList.remove('d-none');
+                            } else {
+                                wrap.classList.add('d-none');
+                                if (p1Chk) {
+                                    p1Chk.checked = false;
+                                    syncP1PillStyle(pid);
+                                }
+                            }
+                        }
+                        function syncP1PillStyle(pid) {
+                            var p1Chk = document.getElementById('p1_chk_' + pid);
+                            var badge = document.getElementById('p1_badge_' + pid);
+                            if (!p1Chk || !badge) return;
+                            if (p1Chk.checked) {
+                                document.querySelectorAll('.p1-chk-input').forEach(function(other) {
+                                    if (other.id !== 'p1_chk_' + pid && other.checked) {
+                                        other.checked = false;
+                                        var ob = document.getElementById('p1_badge_' + other.value);
+                                        if (ob) {
+                                            ob.textContent = 'P2';
+                                            ob.className = 'badge border bg-danger text-white border-danger';
+                                        }
+                                    }
+                                });
+                                badge.textContent = 'P1';
+                                badge.className = 'badge border bg-primary text-white border-primary';
+                            } else {
+                                badge.textContent = 'P2';
+                                badge.className = 'badge border bg-danger text-white border-danger';
+                            }
+                        }
+                        </script>
                     </div>
                 </div>
 

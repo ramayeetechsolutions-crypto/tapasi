@@ -232,6 +232,18 @@ if (!function_exists('getMeetingProcessProduction')) {
             );
         }
 
+        // 11b. REF/QC
+        if (in_array($proc, ['REF/QC', 'REF-QC'], true)) {
+            return $runSum(
+                "SELECT COALESCE(SUM(CAST(COALESCE(NULLIF(c.ref,''), 0) AS UNSIGNED)), 0) AS total_prod
+                 FROM ce c
+                 WHERE c.assigned_to_ref_qc = ?
+                   AND c.ref_qc_status = 'Completed'
+                   AND DATE(COALESCE(c.ref_qc_comp_date, c.ce_date, c.date)) BETWEEN ? AND ?",
+                "sss", $emp, $from, $to
+            );
+        }
+
         // 12. FQA-CE
         if ($proc === 'FQA-CE') {
             return $runSum(

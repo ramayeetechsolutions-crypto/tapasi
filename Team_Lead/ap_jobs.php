@@ -538,24 +538,10 @@ $mysqli->query("CREATE TABLE IF NOT EXISTS `qc_crx` (
             }
         }
 
-        // Sync updated job details (including sub_process) to ap_assign
-        $edit_client_name = '';
-        $res_ec = $mysqli->query("SELECT client_name FROM client_master WHERE client_id = " . (int)$client_id . " LIMIT 1");
-        if ($res_ec && $row_ec = $res_ec->fetch_assoc()) {
-            $edit_client_name = $row_ec['client_name'];
-        }
-        $edit_process_name = '';
-        $res_ep = $mysqli->query("SELECT job_name FROM job_master WHERE job_id = " . (int)$process_id . " LIMIT 1");
-        if ($res_ep && $row_ep = $res_ep->fetch_assoc()) {
-            $edit_process_name = $row_ep['job_name'];
-        }
-        $ap_assign_process = ($is_uq_team && $sub_process !== '') ? $sub_process : $edit_process_name;
-        $stmt_ap_upd = $mysqli->prepare("UPDATE ap_assign SET date = ?, client = ?, mail_subject = ?, process = ?, articles = ?, last_updated = NOW() WHERE job_id = ?");
-        if ($stmt_ap_upd) {
-            $stmt_ap_upd->bind_param("sssssi", $job_date, $edit_client_name, $mail_subject, $ap_assign_process, $article, $job_id);
-            $stmt_ap_upd->execute();
-            $stmt_ap_upd->close();
-        }
+        // Sync updated job details (including sub_process) to stage tables
+        $ap_assign_process = ($is_uq_team && $sub_process !== '') ? $sub_process : '';
+        require_once __DIR__ . '/../includes/sync_job_stages.php';
+        tapasi_sync_job_stages($mysqli, (int)$job_id, $job_date, (int)$client_id, $journal, $article, $process_id, $mail_subject, $word_count, $ap_assign_process, 'ap');
         
         redirect_to(['msg' => 'Job updated successfully', 'type' => 'success']);
     } 

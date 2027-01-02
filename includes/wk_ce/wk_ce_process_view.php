@@ -4,11 +4,40 @@ require_once __DIR__ . '/../../uq_assign_cell_helper.php';
 renderUqAssignAssets();
 
 $wk_tms = [];
-foreach ($wk_employees as $emp) {
-    $wk_tms[] = [
-        'employee_username' => $emp['username'],
-        'employee_name'     => $emp['name'],
-    ];
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $tlName = 'R. Shanthi';
+    $tlUser = 'TPS001';
+    $tlRes = @$mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE employee_username = 'TPS001' LIMIT 1");
+    if ($tlRes && ($tlRow = $tlRes->fetch_assoc())) {
+        $tlUser = trim((string)$tlRow['employee_username']);
+        $tlName = trim((string)$tlRow['employee_name']);
+        $tlRes->free();
+    }
+    $tlNameEsc = $mysqli->real_escape_string($tlName);
+    $tlUserEsc = $mysqli->real_escape_string($tlUser);
+    $wkRes = @$mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND (reporting_manager = '$tlNameEsc' OR reporting_manager = '$tlUserEsc') AND UPPER(TRIM(employee_username)) != 'TPS001' ORDER BY employee_name ASC");
+    if ($wkRes) {
+        while ($wr = $wkRes->fetch_assoc()) {
+            $wk_tms[] = [
+                'employee_username' => trim((string)$wr['employee_username']),
+                'employee_name'     => trim((string)$wr['employee_name']),
+            ];
+        }
+        $wkRes->free();
+    }
+}
+$uq_tms = [];
+if (isset($mysqli) && $mysqli instanceof mysqli) {
+    $uqRes = @$mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND (team_id IS NULL OR team_id != 6) AND UPPER(TRIM(employee_username)) != 'TPS001' ORDER BY employee_name ASC");
+    if ($uqRes) {
+        while ($ur = $uqRes->fetch_assoc()) {
+            $uq_tms[] = [
+                'employee_username' => trim((string)$ur['employee_username']),
+                'employee_name'     => trim((string)$ur['employee_name']),
+            ];
+        }
+        $uqRes->free();
+    }
 }
 $wk_current_username = $_SESSION['username'] ?? '';
 $wk_is_tl_or_subtl   = !empty($wk_ce_is_tl);
@@ -480,6 +509,7 @@ $stage_cols = [
                                 $sPausedSec   = 0;
                                 $sPauseStart  = '';
                                 $sIsPaused    = false;
+                                $sIsUq        = false;
                                 if (!empty($rowStageMap[$stageKey]) && is_array($rowStageMap[$stageKey])) {
                                     $assignedUser = trim((string)($rowStageMap[$stageKey]['user'] ?? ''));
                                     $assignedName = trim((string)($rowStageMap[$stageKey]['name'] ?? ''));
@@ -489,6 +519,7 @@ $stage_cols = [
                                     $sPausedSec   = (int)($rowStageMap[$stageKey]['paused_sec'] ?? 0);
                                     $sPauseStart  = (string)($rowStageMap[$stageKey]['pause_start_ts'] ?? '');
                                     $sIsPaused    = !empty($rowStageMap[$stageKey]['is_paused']);
+                                    $sIsUq        = !empty($rowStageMap[$stageKey]['is_uq']);
                                 } else {
                                     $rawEmp = trim((string)($row['emp'] ?? ''));
                                     if ($rawEmp !== '') {
@@ -529,6 +560,9 @@ $stage_cols = [
                                         'is_paused'                  => $sIsPaused,
                                         'current_username'           => $wk_current_username,
                                         'tms'                        => $wk_tms,
+                                        'show_uq_checkbox'           => true,
+                                        'is_uq_checked'              => $sIsUq,
+                                        'uq_onchange'                => 'wkToggleUqFlag(this)',
                                         'select_class'               => 'wk-assign-select',
                                         'assign_onchange'            => "wkAssignMember(this, '{$stageKey}')",
                                         'ip_onchange'                => "wkToggleStageStatus(this, 'In Progress')",
@@ -657,6 +691,30 @@ $stage_cols = [
 <script>
 var wkIsTlOrSubtl = <?= $wk_is_tl_or_subtl ? 'true' : 'false' ?>;
 var wkCurrentUser = <?= json_encode($wk_current_username) ?>;
+function wkToggleUqFlag(chk) {
+    var cell = chk.closest('td.uq-assign-cell');
+    if (!cell) return;
+    var lbl = chk.closest('.wk-uq-label');
+    var ddWrap = cell.querySelector('.uq-assign-dropdown-wrap');
+    var btn = cell.querySelector('.uq-btn-assign');
+    var sel = cell.querySelector('select.wk-assign-select');
+    if (lbl) {
+        lbl.className = 'd-inline-flex align-items-center justify-content-center gap-1 ' + (chk.checked ? 'mb-0' : 'mb-1') + ' px-2 py-0 rounded border wk-uq-label ' + (chk.checked ? 'bg-primary border-primary' : 'bg-light border-secondary-subtle');
+        lbl.style.setProperty('color', chk.checked ? '#ffffff' : '#0f172a', 'important');
+        var sp = lbl.querySelector('span');
+        if (sp) sp.style.setProperty('color', chk.checked ? '#ffffff' : '#0f172a', 'important');
+    }
+    if (chk.checked) {
+        if (btn) btn.style.display = 'none';
+        if (ddWrap) ddWrap.style.display = 'block';
+        if (sel) sel.style.display = 'none';
+    } else {
+        if (sel) sel.style.display = '';
+        if (ddWrap) ddWrap.style.display = 'none';
+        if (btn) btn.style.display = 'inline-flex';
+    }
+    wkSaveRow(cell.closest('tr'));
+}
 
 function wkCanUpdateCell(cell) {
     if (wkIsTlOrSubtl) return true;
@@ -678,6 +736,8 @@ function wkCollectStageData(tr) {
         else if (td.classList.contains('uq-state-inprogress')) st = 'In Progress';
         var pBtn = td.querySelector('.uq-btn-pause');
         var isPaused = pBtn ? pBtn.classList.contains('is-paused') : false;
+        var uqChk = td.querySelector('.wk-uq-chk');
+        var isUq = uqChk ? !!uqChk.checked : false;
         map[sk] = {
             user: user,
             name: name,
@@ -686,7 +746,8 @@ function wkCollectStageData(tr) {
             end_ts: td.getAttribute('data-end-ts') || '',
             paused_sec: parseInt(td.getAttribute('data-paused-sec') || '0', 10) || 0,
             pause_start_ts: td.getAttribute('data-pause-start-ts') || '',
-            is_paused: isPaused
+            is_paused: isPaused,
+            is_uq: isUq
         };
     });
     return JSON.stringify(map);
