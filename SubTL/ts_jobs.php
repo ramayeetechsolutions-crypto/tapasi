@@ -171,7 +171,7 @@ if ($chk_sample && $chk_sample->num_rows === 0) {
 }
 
 // Get UQ, Common & UQ & XML clients
-$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY client_name");
+$clients_res = $mysqli->query("SELECT client_id, client_name, team_client_name FROM client_master WHERE status IN ('Active', 'Passive') AND COALESCE(NULLIF(client_team, ''), 'Common') IN ('UQ', 'Common', 'UQ & XML') ORDER BY COALESCE(NULLIF(TRIM(team_client_name), ''), client_name) ASC");
 if (!$clients_res) die('Error fetching clients: ' . $mysqli->error);
 
 // Load all active employees

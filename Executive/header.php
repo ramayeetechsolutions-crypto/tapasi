@@ -53,6 +53,7 @@ $result = $stmt->get_result();
 
 $show_ce = $show_le = $show_pag = $show_qc = $show_faq = false;
 $user_team_id = 0;
+$is_uq_team = false;
 $is_wk_ce_exec = (strtoupper(trim((string)($_SESSION['username'] ?? ''))) === 'TPS001');
 require_once __DIR__ . '/../includes/wk_ts/wk_ts_access.php';
 $is_wk_ts_exec = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username'] ?? '');
@@ -63,6 +64,8 @@ $wk_ap_role = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '');
 
 if ($row = $result->fetch_assoc()) {
     $user_team_id = (int)($row['team_id'] ?? 0);
+    $team_name_upper = strtoupper(trim((string)($row['team_name'] ?? '')));
+    $is_uq_team = ($user_team_id === 2) || in_array($team_name_upper, ['UQ', 'UQ_CE', 'UQ_LE', 'UQ_TS', 'UQ_AP', 'UQ_QC'], true);
     if ($user_team_id === 6 || !empty($row['is_rm_wk_ce']) || (stripos((string)($row['team_name'] ?? ''), 'wk') !== false && stripos((string)($row['team_name'] ?? ''), 'ce') !== false)) {
         $is_wk_ce_exec = true;
     }
@@ -679,7 +682,7 @@ if ($result && $row = $result->fetch_assoc()) {
                                 </a>
                             </li>
                             <?php endif; ?>
-                            <?php if (($user_team_id ?? 0) == 2): ?>
+                            <?php if (!empty($is_uq_team)): ?>
                             <li>
                                 <a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>">
                                     <i class="fas fa-chart-bar"></i> Summary
@@ -804,7 +807,7 @@ if ($result && $row = $result->fetch_assoc()) {
                     </li>
                     <?php endif; ?>
                     <!-- Jobs Dropdown (UQ Team Only - other teams show till Reports) -->
-                    <?php if (($user_team_id ?? 0) == 2): ?>
+                    <?php if (!empty($is_uq_team)): ?>
                     <li>
                         <a href="#" class="<?= in_array($currentPage, $jobsPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Jobs</a>
                         <ul class="nav-dropdown">
