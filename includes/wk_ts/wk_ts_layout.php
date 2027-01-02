@@ -18,19 +18,79 @@ $wk_ts_can_delete = ($wk_ts_role === 'tl');
 $wk_ts_can_invoice = ($wk_ts_role === 'tl');
 $wk_ts_show_subnav = $wk_ts_show_subnav ?? false;
 
-// Load active employees from employee_master for dropdowns
+// Load active employees from employee_master:
+// - $wk_ts_emp_map holds all active employees for resolving historical/cross-team usernames
+// - $wk_ts_employees is scoped to TPS021 / WK-TS reporting hierarchy (with safe fallback)
 $wk_ts_employees = [];
 $wk_ts_emp_map = [];
 if (isset($mysqli) && $mysqli instanceof mysqli) {
-    $emp_res = @$mysqli->query("SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' ORDER BY employee_name ASC");
+    $emp_res = @$mysqli->query("SELECT em.employee_username, em.employee_name, em.reporting_manager, COALESCE(tm.team_name, '') AS team_name
+                                FROM employee_master em
+                                LEFT JOIN team_master tm ON em.team_id = tm.team_id
+                                WHERE em.status = 'Active'
+                                ORDER BY em.employee_name ASC");
+    $all_emp_rows = [];
+    $tl_name = '';
     if ($emp_res) {
         while ($er = $emp_res->fetch_assoc()) {
             $u = trim((string)($er['employee_username'] ?? ''));
             $n = trim((string)($er['employee_name'] ?? ''));
-            if ($u !== '') {
-                $wk_ts_employees[] = ['username' => $u, 'name' => $n ?: $u];
-                $wk_ts_emp_map[$u] = $n ?: $u;
+            if ($u === '') continue;
+            $wk_ts_emp_map[$u] = $n ?: $u;
+            $all_emp_rows[] = $er;
+            if (strcasecmp($u, 'TPS021') === 0) {
+                $tl_name = $n;
             }
+        }
+        $emp_res->free();
+    }
+
+    $normStr = static function ($v): string {
+        return preg_replace('/\s+/', '', strtolower(trim((string)$v)));
+    };
+    $isDirectWkTs = [];
+    $nameToUser = [];
+    foreach ($all_emp_rows as $er) {
+        $u = strtoupper(trim((string)($er['employee_username'] ?? '')));
+        $nNorm = $normStr($er['employee_name'] ?? '');
+        if ($nNorm !== '') $nameToUser[$nNorm] = $u;
+        $tname = strtolower((string)($er['team_name'] ?? ''));
+        if ($u === 'TPS021' || (strpos($tname, 'wk') !== false && strpos($tname, 'ts') !== false)) {
+            $isDirectWkTs[$u] = true;
+        }
+    }
+    $tlNameNorm = $normStr($tl_name);
+    foreach ($all_emp_rows as $er) {
+        $u = strtoupper(trim((string)($er['employee_username'] ?? '')));
+        $rmRaw = trim((string)($er['reporting_manager'] ?? ''));
+        $rmNorm = $normStr($rmRaw);
+        $rmUser = strtoupper($rmRaw);
+        $rmResolved = $nameToUser[$rmNorm] ?? $rmUser;
+        if (!empty($isDirectWkTs[$rmResolved]) || $rmUser === 'TPS021' || ($tlNameNorm !== '' && $rmNorm === $tlNameNorm)) {
+            $isDirectWkTs[$u] = true;
+        }
+    }
+    // 2nd hop for Sub-TL -> Executive
+    foreach ($all_emp_rows as $er) {
+        $u = strtoupper(trim((string)($er['employee_username'] ?? '')));
+        if (!empty($isDirectWkTs[$u])) continue;
+        $rmRaw = trim((string)($er['reporting_manager'] ?? ''));
+        $rmResolved = $nameToUser[$normStr($rmRaw)] ?? strtoupper($rmRaw);
+        if (!empty($isDirectWkTs[$rmResolved])) {
+            $isDirectWkTs[$u] = true;
+        }
+    }
+
+    foreach ($all_emp_rows as $er) {
+        $u = trim((string)($er['employee_username'] ?? ''));
+        $n = trim((string)($er['employee_name'] ?? ''));
+        if (!empty($isDirectWkTs[strtoupper($u)])) {
+            $wk_ts_employees[] = ['username' => $u, 'name' => $n ?: $u];
+        }
+    }
+    if (empty($wk_ts_employees)) {
+        foreach ($wk_ts_emp_map as $u => $n) {
+            $wk_ts_employees[] = ['username' => $u, 'name' => $n];
         }
     }
 }
@@ -368,6 +428,12 @@ if (!function_exists('wk_ts_render_stage_badge_cell')) {
             if ($startTs > 0 && $endTs > 0) {
                 $workedSec = max(0, $endTs - $startTs - $pausedSec);
                 echo '<div style="font-size: 10.5px;">Total: ' . wk_ts_h(wk_ts_fmt_duration_hrs($workedSec)) . '</div>';
+            } elseif ($stageKey === 'word_process' && !empty($row['time_info']) && preg_match('/St:\s*([0-9:]+\s*[AP]M)\s*En:\s*([0-9:]+\s*[AP]M)/i', $row['time_info'], $tm)) {
+                $sParsed = strtotime($tm[1]);
+                $eParsed = strtotime($tm[2]);
+                if ($sParsed && $eParsed && $eParsed >= $sParsed) {
+                    echo '<div style="font-size: 10.5px;">Total: ' . wk_ts_h(wk_ts_fmt_duration_hrs($eParsed - $sParsed)) . '</div>';
+                }
             }
         } elseif ($isIp) {
             $ipDate = ($startTs > 0) ? date('d-m-Y', $startTs) : $fallbackDate;

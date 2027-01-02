@@ -14,9 +14,15 @@ $selfPage = basename($_SERVER['PHP_SELF'] ?? 'wk_ts_status.php');
         <h4><i class="fas fa-palette me-2"></i>TS Job Status</h4>
         <span class="badge <?= $wk_ts_role_badge_cls ?>"><?= wk_ts_h($wk_ts_role_badge) ?> View</span>
     </div>
-    <button type="button" class="btn btn-light btn-sm fw-semibold" onclick="wkTsExportCsv('tsStatusTable', 'ts_job_status.csv')">
-        <i class="fas fa-file-excel me-1 text-success"></i> Export Excel
-    </button>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge bg-warning text-dark">In Progress</span>
+        <span class="badge bg-success">Completed</span>
+        <span class="badge bg-primary">Need to Assign</span>
+        <span class="badge bg-light text-dark">Jobs: <?= count($rows) ?></span>
+        <button type="button" class="btn btn-light btn-sm fw-semibold ms-1" onclick="wkTsExportCsv('tsStatusTable', 'ts_job_status.csv')">
+            <i class="fas fa-file-excel me-1 text-success"></i> Export Excel
+        </button>
+    </div>
 </div>
 
 <!-- Server-Side GET Filter Bar -->
@@ -95,15 +101,27 @@ $selfPage = basename($_SERVER['PHP_SELF'] ?? 'wk_ts_status.php');
                         <th><?= wk_ts_h($sc['label']) ?></th>
                         <th>Count</th>
                     <?php endforeach; ?>
+                    <th>Status</th>
+                    <th>Uploaded By</th>
+                    <th>Uploaded Date</th>
+                    <th>TAT</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($rows)): ?>
-                    <tr><td colspan="30" class="text-center text-muted py-4">No active jobs match your filter.</td></tr>
+                    <tr><td colspan="34" class="text-center text-muted py-4">No active jobs match your filter.</td></tr>
                 <?php endif; ?>
                 <?php foreach ($rows as $idx => $row):
                     $tatVal = wk_ts_calc_tat_days($todayIso, (string)$row['rec_date'], (string)$row['rev_date']);
                     $tatCls = ($tatVal !== '' && (int)$tatVal > 7) ? 'bg-danger text-white' : 'bg-info text-dark';
+                    $endTat = wk_ts_calc_tat_days((string)($row['uploaded_dt'] ?? ''), (string)$row['rec_date'], (string)$row['rev_date']);
+                    $dispJournal = trim((string)($row['journal'] ?? '')) !== '' ? (string)$row['journal'] : wk_ts_extract_journal_from_article($row['article_id'] ?? '');
+                    $remTxt = trim((string)($row['remarks'] ?? ''));
+                    $remBadgeCls = (strcasecmp($remTxt, 'High priority') === 0) ? 'bg-danger' : 'bg-secondary';
+                    $upByRaw = trim((string)($row['uploaded_by'] ?? ''));
+                    $upByDisp = $upByRaw !== '' ? ($wk_ts_emp_map[$upByRaw] ?? $upByRaw) : '—';
+                    $upDtDisp = wk_ts_fmt_date($row['uploaded_dt'] ?? '');
+                    $rowSt = trim((string)($row['status'] ?? ''));
                 ?>
                     <tr>
                         <td class="fw-semibold"><?= wk_ts_h($row['wk_label']) ?></td>
@@ -111,10 +129,10 @@ $selfPage = basename($_SERVER['PHP_SELF'] ?? 'wk_ts_status.php');
                         <td class="text-nowrap"><?= wk_ts_h(wk_ts_fmt_date($row['rec_date'])) ?></td>
                         <td class="text-nowrap"><?= wk_ts_h(wk_ts_fmt_date($row['rev_date']) ?: '—') ?></td>
                         <td><span class="badge <?= $tatCls ?>"><?= $tatVal !== '' ? wk_ts_h($tatVal) : '—' ?></span></td>
-                        <td class="fw-semibold"><?= wk_ts_h($row['journal']) ?></td>
+                        <td class="fw-semibold text-primary"><?= wk_ts_h($dispJournal) ?></td>
                         <td class="fw-bold"><?= wk_ts_h($row['article_id']) ?></td>
                         <td><?= wk_ts_h($row['wk_pe'] ?: '—') ?></td>
-                        <td><?= $row['remarks'] !== '' ? '<span class="badge bg-secondary">' . wk_ts_h($row['remarks']) . '</span>' : '<span class="text-muted">—</span>' ?></td>
+                        <td><?= $remTxt !== '' ? '<span class="badge ' . $remBadgeCls . '">' . wk_ts_h($remTxt) . '</span>' : '<span class="text-muted">—</span>' ?></td>
                         <td class="text-start" style="min-width:140px;white-space:normal;">
                             <?= wk_ts_h($row['notes'] ?: '—') ?>
                             <?php if (!empty($row['notes_file'])): ?>
@@ -130,6 +148,10 @@ $selfPage = basename($_SERVER['PHP_SELF'] ?? 'wk_ts_status.php');
                         ?>
                             <td class="fw-semibold"><?= (int)($row[$cCol] ?? 0) ?></td>
                         <?php endforeach; ?>
+                        <td><?= $rowSt !== '' ? '<span class="badge bg-success">' . wk_ts_h($rowSt) . '</span>' : '<span class="text-muted">—</span>' ?></td>
+                        <td class="text-nowrap"><?= wk_ts_h($upByDisp) ?></td>
+                        <td class="text-nowrap"><?= wk_ts_h($upDtDisp ?: '—') ?></td>
+                        <td><?= $endTat !== '' ? (int)$endTat : '<span class="text-muted">—</span>' ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

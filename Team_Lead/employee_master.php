@@ -162,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $p1_arr = (isset($_POST['p1_process']) && is_array($_POST['p1_process'])) ? array_map('intval', $_POST['p1_process']) : [];
         $proc_arr = (isset($_POST['process']) && is_array($_POST['process'])) ? array_map('intval', $_POST['process']) : [];
         $p1_valid = array_values(array_intersect($p1_arr, $proc_arr));
-        $selected_p1 = !empty($p1_valid) ? (string)$p1_valid[0] : '';
+        $selected_p1 = !empty($p1_valid) ? implode(',', array_map('strval', $p1_valid)) : '';
         $chk_p1_col = @$mysqli->query("SHOW COLUMNS FROM employee_master LIKE 'p1_process'");
         if ($chk_p1_col && $chk_p1_col->num_rows === 0) {
             @$mysqli->query("ALTER TABLE employee_master ADD COLUMN p1_process VARCHAR(255) NULL DEFAULT NULL AFTER process");
@@ -661,7 +661,7 @@ require 'header.php';
                         if ($chk_p1_col2 && $chk_p1_col2->num_rows === 0) {
                             @$mysqli->query("ALTER TABLE employee_master ADD COLUMN p1_process VARCHAR(255) NULL DEFAULT NULL AFTER process");
                         }
-                        foreach (['TEMPLATE', 'REF/QC', 'REF Assignment', 'Table Assignment', 'FM Assignment', 'Content Assignment', 'CE Assignment', 'FQA Assignment', 'LE Assignment', 'LE FQA'] as $ensure_proc) {
+                        foreach (['TEMPLATE', 'REF/QC', 'REF Assignment', 'Table Assignment', 'FM Assignment', 'Content Assignment', 'CE Assignment', 'FQA Assignment', 'LE Assignment', 'LE FQA', 'Download', 'Word Process', 'Images Process', 'Table Process', 'IDML', 'Paginator', 'TS QC', 'Internal Crx. 1', 'QC Crx. Chk', 'Internal Crx. 2'] as $ensure_proc) {
                             $esc_ep = $mysqli->real_escape_string($ensure_proc);
                             $chk_ep = $mysqli->query("SELECT 1 FROM process_master WHERE UPPER(TRIM(process_name)) = UPPER('$esc_ep') LIMIT 1");
                             if ($chk_ep && $chk_ep->num_rows === 0) {
@@ -680,12 +680,15 @@ require 'header.php';
                         }
 
                         // Buckets
-                        $ce = $wk_ce = $pag = $others = [];
+                        $ce = $wk_ce = $wk_ts = $pag = $others = [];
                         $wk_ce_names = ['REF Assignment', 'Table Assignment', 'FM Assignment', 'Content Assignment', 'CE Assignment', 'FQA Assignment', 'LE Assignment', 'LE FQA'];
+                        $wk_ts_names = ['Download', 'Word Process', 'Images Process', 'Table Process', 'IDML', 'Paginator', 'TS QC', 'Internal Crx. 1', 'QC Crx. Chk', 'Internal Crx. 2'];
                         while ($row = $processes->fetch_assoc()) {
                             $name = $row['process_name'];
                             if (in_array(trim($name), $wk_ce_names, true)) {
                                 $wk_ce[] = $row;
+                            } elseif (in_array(trim($name), $wk_ts_names, true)) {
+                                $wk_ts[] = $row;
                             } elseif ($name === "CE" || str_ends_with($name, "-CE") || $name === "LE" || $name === "Sub TL" || strtoupper(trim($name)) === "REF/QC") {
                                 $ce[] = $row;
                             } elseif ($name === "PAG" || str_ends_with($name, "-PAG") || $name === "QC" || strcasecmp($name, "TEMPLATE") === 0) {
@@ -735,6 +738,9 @@ require 'header.php';
                         renderGroup("CE Processes", $ce, $saved, $saved_p1);
                         if (!empty($wk_ce)) {
                             renderGroup("WK-CE Processes", $wk_ce, $saved, $saved_p1);
+                        }
+                        if (!empty($wk_ts)) {
+                            renderGroup("WK-TS Processes", $wk_ts, $saved, $saved_p1);
                         }
                         renderGroup("PAG Processes", $pag, $saved, $saved_p1);
                         renderGroup("XML Processes", $others, $saved, $saved_p1);
