@@ -422,18 +422,19 @@ $user_employee_name = '';
 $logged_in_name = '';
 $user_reporting_manager = '';
 $is_uq_team = false;
-$user_sql = "SELECT em.employee_name, em.reporting_manager, tm.team_name FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_username = ?";
+$user_sql = "SELECT em.employee_name, em.reporting_manager, tm.team_name, em.user_role_id FROM employee_master em LEFT JOIN team_master tm ON em.team_id = tm.team_id WHERE em.employee_username = ?";
 $stmt_user = $mysqli->prepare($user_sql);
 if ($stmt_user) {
     $stmt_user->bind_param("s", $current_user);
     $stmt_user->execute();
-    $stmt_user->bind_result($logged_in_name, $user_reporting_manager, $user_team_name);
+    $stmt_user->bind_result($logged_in_name, $user_reporting_manager, $user_team_name, $user_role_id);
     if ($stmt_user->fetch()) {
         $is_uq_team = (stripos(trim((string)$user_team_name), 'UQ') !== false);
     }
     $stmt_user->close();
 }
-$user_employee_name = !empty($user_reporting_manager) ? $user_reporting_manager : $logged_in_name;
+// Team Leads (role 3) see their own team; Sub TLs and executives see their manager's
+$user_employee_name = ((int)($user_role_id ?? 0) !== 3 && !empty($user_reporting_manager)) ? $user_reporting_manager : $logged_in_name;
 
 // Target Query
 $target_sql = "SELECT SUM(target_limit) as total_target, SUM(leave_count) as total_leave FROM weekly_targets WHERE tm_id = ? AND week_number = ? AND year = ?";

@@ -28,10 +28,15 @@ if (!in_array($current_user_role, $allowed_roles)) {
     echo "<p>Only users with the <strong>TL</strong> or <strong>Sub TL</strong> role can access this page.</p>";
     exit;
 }
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
+// A WK_AP login sees only WK_AP people and the WK_AP team
+$is_wk_ap = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '') !== '';
+$ap_team_ids = "SELECT team_id FROM team_master WHERE team_name = 'WK_AP'";
+
 // --- AJAX handlers ---
 if (isset($_GET['ajax'])) {
     if ($_GET['ajax'] === 'team_leaves') {
-        $res = $mysqli->query("SELECT employee_name FROM employee_master WHERE user_role_id=3 AND status='Active' ORDER BY employee_name");
+        $res = $mysqli->query("SELECT employee_name FROM employee_master WHERE user_role_id=3 AND status='Active'" . ($is_wk_ap ? " AND team_id IN ($ap_team_ids)" : '') . " ORDER BY employee_name");
         $names = [];
         while ($r = $res->fetch_assoc()) {
             $names[] = $r['employee_name'];
@@ -343,6 +348,14 @@ $dir = ($dir=='desc')?'desc':'asc';
 $sess_user = $mysqli->real_escape_string($_SESSION["username"] ?? '');
 $sess_name = $mysqli->real_escape_string($_SESSION["ename"] ?? $sess_user);
 
+// Logins from the `users` table have no ename, but reporting_manager stores the TL's employee name
+if (empty($_SESSION["ename"])) {
+    $name_res = $mysqli->query("SELECT employee_name FROM employee_master WHERE employee_username = '$sess_user' LIMIT 1");
+    if ($name_res && ($name_row = $name_res->fetch_assoc())) {
+        $sess_name = $mysqli->real_escape_string($name_row['employee_name']);
+    }
+}
+
 $sql = "SELECT 
     e.*,
     r.role_name,
@@ -362,6 +375,9 @@ WHERE
         OR e.reporting_manager = '$sess_user'
     )
     AND e.employee_username != '$sess_user'";
+if ($is_wk_ap) {
+    $sql .= " AND e.team_id IN ($ap_team_ids)";
+}
         
 $cond=[];$params=[];$types='';
 
@@ -394,7 +410,7 @@ if ($types) {
 }
 
 // Get all data for dropdowns
-$teams = $mysqli->query("SELECT team_id, team_name FROM team_master WHERE status='Active' ORDER BY team_name");
+$teams = $mysqli->query("SELECT team_id, team_name FROM team_master WHERE status='Active'" . ($is_wk_ap ? " AND team_name = 'WK_AP'" : '') . " ORDER BY team_name");
 $designations = $mysqli->query("SELECT designation_id, designation_name FROM designation_master WHERE status='Active' ORDER BY designation_name");
 $processes = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status='Active' ORDER BY process_id");
 $processes1 = $mysqli->query("SELECT process_id, process_name FROM process_master WHERE status='Active' ORDER BY process_id");

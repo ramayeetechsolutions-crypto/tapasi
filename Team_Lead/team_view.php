@@ -3,6 +3,12 @@
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 require 'db.php';
 require 'header.php';
+require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
+
+// A WK_AP login sees only the WK_AP Team Lead's team
+$ap_only = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '') !== ''
+    ? "AND tl.team_id IN (SELECT team_id FROM team_master WHERE team_name = 'WK_AP')"
+    : '';
 
 $ename = $mysqli->real_escape_string($_SESSION["ename"] ?? ($_SESSION["username"] ?? ''));
 $sess_user = $mysqli->real_escape_string($_SESSION["username"] ?? '');
@@ -74,6 +80,7 @@ $sql = "
         OR me.employee_username = '$sess_user' 
         OR ('$ename' != '' AND CAST(me.employee_name AS CHAR) COLLATE utf8mb4_unicode_ci LIKE '%$ename%')
     )
+    $ap_only
     GROUP BY tl.employee_username, tl.employee_name
     ORDER BY tl.employee_name;
 ";

@@ -26,10 +26,6 @@ function wk_ap_jobs(mysqli $db) {
     return wk_ap_all($db, "SELECT * FROM `wk_ap_jobs` ORDER BY `id`");
 }
 
-function wk_ap_dmy($date) {
-    return $date === '' ? '' : date('d-M-y', strtotime($date));
-}
-
 function wk_ap_date_param($key, $default = '') {
     $v = trim((string)($_GET[$key] ?? ''));
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : $default;
@@ -40,8 +36,12 @@ function wk_ap_export($name, array $head, array $rows) {
     tapasi_output_excel_xls('wk_ap_' . $name . '_' . date('Ymd') . '.xls', $head, $rows);
 }
 
-function wk_ap_range_form($from, $to, $extra = '') {
+function wk_ap_range_form($from, $to, $extra = '', $tab = '') {
     $self = basename($_SERVER['PHP_SELF']);
+    if ($tab !== '') {
+        $extra = '<input type="hidden" name="tab" value="' . wk_ap_h($tab) . '">' . $extra;
+        $self .= '?tab=' . $tab;
+    }
     echo '<div class="card border-0 shadow-sm mb-3"><div class="card-body py-2"><form method="GET" action="" class="row g-2 align-items-end">' . $extra
         . '<div class="col-md-2"><label class="form-label small fw-semibold mb-1">From Date</label><input type="date" name="from" class="form-control form-control-sm" value="' . wk_ap_h($from) . '"></div>'
         . '<div class="col-md-2"><label class="form-label small fw-semibold mb-1">To Date</label><input type="date" name="to" class="form-control form-control-sm" value="' . wk_ap_h($to) . '"></div>'
@@ -372,26 +372,17 @@ function wk_ap_summary() {
     foreach (array_keys(wk_ap_streams()) as $s) {
         $data[$s] = wk_ap_stream_summary($jobs, $s, (int)$opening[$s]['articles'], $opening[$s]['as_of'], $active);
     }
-    $stream = strtoupper((string)($_GET['tab'] ?? 'CRX'));
-    if (!isset(wk_ap_streams()[$stream])) $stream = 'CRX';
+    $stream = wk_ap_stream();
     $d = $data[$stream];
 
-    // Both streams by date, as in the workbook's AP Summary block.
-    $dates = array_values(array_unique($active));
-    rsort($dates);
-    $head = ['Date', 'Crx Input', 'Crx Output', 'CWDC Input', 'CWDC Output'];
-    foreach (wk_ap_streams() as $name) {
-        array_push($head, "$name Articles in Hand", "$name Queries", "$name Within TAT", "$name Beyond TAT");
-    }
+    // The selected stream by date, as in the workbook's AP Summary block.
+    $label = $stream === 'CRX' ? 'Crx' : 'CWDC';
+    $head = ['Date', 'Input', 'Output', 'Articles in Hand', 'Queries', 'Within TAT', 'Beyond TAT'];
     $all = [];
-    foreach ($dates as $date) {
-        $c = $data['CRX']['days'][$date] ?? null;
-        $w = $data['CWDC']['days'][$date] ?? null;
-        $line = [$date, $c['ip'] ?? 0, $c['op'] ?? 0, $w['ip'] ?? 0, $w['op'] ?? 0];
-        foreach ([$c, $w] as $x) array_push($line, $x['hand'] ?? '', $x['q'] ?? '', $x['within'] ?? '', $x['beyond'] ?? '');
-        $all[] = $line;
+    foreach ($d['days'] as $date => $x) {
+        $all[] = [wk_ap_dmy($date), $x['ip'], $x['op'], $x['hand'], $x['q'], $x['within'], $x['beyond']];
     }
-    if (isset($_GET['export'])) wk_ap_export('summary', $head, $all);
+    if (isset($_GET['export'])) wk_ap_export('summary_' . strtolower($stream), $head, $all);
 
     // Job details for the drilldown popup.
     $list = [];
@@ -412,7 +403,7 @@ function wk_ap_summary() {
         . '" data-ids="' . wk_ap_h(implode(',', $ids)) . '"';
 
     wk_ap_header('AP Summary (' . wk_ap_streams()[$stream] . ')', 'fa-chart-bar',
-        '<span class="small opacity-75 align-self-center">Click any count or row to view detailed breakdown modal</span>' . wk_ap_export_button(['tab' => $stream]));
+        '<span class="small opacity-75 align-self-center">Click any count or row to view detailed breakdown modal</span>' . wk_ap_export_button(['tab' => $stream]), [$stream]);
     ?>
     <div class="row g-3 mb-3">
         <div class="col-lg-7">
@@ -434,8 +425,8 @@ function wk_ap_summary() {
                         <thead style="position:sticky;top:0;z-index:5;"><tr><th>Date</th><th>I/P</th><th>O/P</th><th>Queries</th><th>Articles in Hand</th></tr></thead>
                         <tbody>
                             <?php foreach ($d['days'] as $date => $x): ?>
-                                <tr <?= $click("Input & Output — $date", "Date: $date | I/P: {$x['ip']} | O/P: {$x['op']} | Queries: {$x['q']} | Articles in Hand: {$x['hand']}", array_values($x['ids'])) ?>>
-                                    <td class="fw-semibold"><?= wk_ap_h($date) ?></td>
+                                <tr <?= $click("Input & Output — " . wk_ap_dmy($date), "Date: " . wk_ap_dmy($date) . " | I/P: {$x['ip']} | O/P: {$x['op']} | Queries: {$x['q']} | Articles in Hand: {$x['hand']}", array_values($x['ids'])) ?>>
+                                    <td class="fw-semibold"><?= wk_ap_h(wk_ap_dmy($date)) ?></td>
                                     <td><?= $badge($x['ip'], 'bg-primary') ?></td>
                                     <td><?= $badge($x['op'], 'bg-success') ?></td>
                                     <td><?= $badge($x['q'], 'bg-warning text-dark') ?></td>
@@ -484,7 +475,7 @@ function wk_ap_summary() {
             </div>
         </div>
     </div>
-    <?php wk_ap_table('AP Summary (Crx and CWDC)', $head, $all, 'No jobs yet.'); ?>
+    <?php wk_ap_table("AP Summary ($label)", $head, $all, 'No jobs yet.'); ?>
     <div class="small text-muted">Within TAT: <?= WK_AP_TAT_LIMIT ?> working day or less. Resolved queries are added back to Articles in Hand on the resolved date.</div>
 </div>
 
@@ -553,9 +544,11 @@ function wk_ap_team_summary() {
 
     $from = wk_ap_date_param('from');
     $to = wk_ap_date_param('to');
+    $stream = wk_ap_stream();
     $people = array_map(fn($m) => $m[1], wk_ap_team($mysqli));
     $grid = [];
     foreach (wk_ap_jobs($mysqli) as $job) {
+        if ($job['stream'] !== $stream) continue;
         foreach (wk_ap_done_stages($job) as [$user, $name, $date]) {
             if (($from !== '' && $date < $from) || ($to !== '' && $date > $to)) continue;
             $key = strtolower($user);
@@ -571,8 +564,8 @@ function wk_ap_team_summary() {
     }
     if (isset($_GET['export'])) wk_ap_export('team_summary', $head, $rows);
 
-    wk_ap_header('AP Team Summary', 'fa-users', wk_ap_export_button(['from' => $from, 'to' => $to]));
-    wk_ap_range_form($from, $to);
+    wk_ap_header('AP Team Summary', 'fa-users', wk_ap_export_button(['tab' => $stream, 'from' => $from, 'to' => $to]), [$stream, ['from' => $from, 'to' => $to]]);
+    wk_ap_range_form($from, $to, '', $stream);
     wk_ap_table('Articles completed per day', $head, $rows, 'No completed work yet.');
     echo '</div>';
 }
@@ -591,6 +584,7 @@ function wk_ap_production() {
         PRIMARY KEY (`work_date`, `username`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+    $stream = wk_ap_stream();
     $today = wk_ap_today();
     $from = wk_ap_date_param('from', $today);
     $to = wk_ap_date_param('to', $from);
@@ -600,9 +594,9 @@ function wk_ap_production() {
         if ($user !== '' && $from === $to) {
             wk_ap_run($mysqli, "REPLACE INTO `wk_ap_production_note` (`work_date`, `username`, `other_minutes`, `remarks`) VALUES (?, ?, ?, ?)",
                 [$from, $user, (int)($_POST['other_minutes'] ?? 0), trim((string)($_POST['remarks'] ?? ''))])->close();
-            wk_ap_redirect(['from' => $from, 'to' => $to, 'msg' => 'Saved.']);
+            wk_ap_redirect(['tab' => $stream, 'from' => $from, 'to' => $to, 'msg' => 'Saved.']);
         }
-        wk_ap_redirect(['from' => $from, 'to' => $to, 'msg' => 'Pick a single date to enter remarks.', 'err' => 1]);
+        wk_ap_redirect(['tab' => $stream, 'from' => $from, 'to' => $to, 'msg' => 'Pick a single date to enter remarks.', 'err' => 1]);
     }
 
     $types = ['Simple', 'Medium', 'Complex', 'DOI', 'W+HTC', 'CTP', 'Web', 'Combined'];
@@ -616,6 +610,7 @@ function wk_ap_production() {
     foreach (wk_ap_team($mysqli) as $key => $m) $people[$key] = $blank($m[1], $m[0]);
 
     foreach (wk_ap_jobs($mysqli) as $job) {
+        if ($job['stream'] !== $stream) continue;
         foreach (wk_ap_done_stages($job) as $stage => [$user, $name, $date]) {
             if ($date < $from || $date > $to) continue;
             $key = strtolower($user);
@@ -660,8 +655,8 @@ function wk_ap_production() {
     }
     if (isset($_GET['export'])) wk_ap_export('production', $head, $rows);
 
-    wk_ap_header('AP Production Report', 'fa-industry', wk_ap_export_button(['from' => $from, 'to' => $to]));
-    wk_ap_range_form($from, $to);
+    wk_ap_header('AP Production Report', 'fa-industry', wk_ap_export_button(['tab' => $stream, 'from' => $from, 'to' => $to]), [$stream, ['from' => $from, 'to' => $to]]);
+    wk_ap_range_form($from, $to, '', $stream);
     wk_ap_table(wk_ap_dmy($from) . ($to !== $from ? ' to ' . wk_ap_dmy($to) : ''), $head, $rows, 'No completed work in this period.');
 
     if ($from === $to && $people) {
@@ -701,10 +696,12 @@ function wk_ap_tat_report() {
     $to = wk_ap_date_param('to');
     $search = trim((string)($_GET['search'] ?? ''));
     $status = trim((string)($_GET['status'] ?? ''));
+    $stream = wk_ap_stream();
 
     $head = ['S.no', 'Journal', 'Pubcode', 'Article ID', 'Status', 'Received', 'Due', 'Delivered', 'TAT', 'Comment'];
     $rows = [];
     foreach (wk_ap_jobs($mysqli) as $job) {
+        if ($job['stream'] !== $stream) continue;
         $state = wk_ap_done($job) ? 'Uploaded' : ($job['bucket'] === 'query' ? 'In Query' : 'Pending');
         $text = implode(' ', [$job['journal_issue'], $job['pubcode'], $job['article_id']]);
         if (($search !== '' && stripos($text, $search) === false) || ($status !== '' && $status !== $state)) continue;
@@ -718,14 +715,14 @@ function wk_ap_tat_report() {
     }
     if (isset($_GET['export'])) wk_ap_export('tat_report', $head, $rows);
 
-    wk_ap_header('AP TAT Report', 'fa-clock', wk_ap_export_button(['from' => $from, 'to' => $to, 'search' => $search, 'status' => $status]));
+    wk_ap_header('AP TAT Report', 'fa-clock', wk_ap_export_button(['tab' => $stream, 'from' => $from, 'to' => $to, 'search' => $search, 'status' => $status]), [$stream, ['from' => $from, 'to' => $to, 'search' => $search, 'status' => $status]]);
     $options = '';
     foreach (['' => 'All', 'Uploaded' => 'Uploaded', 'In Query' => 'In Query', 'Pending' => 'Pending'] as $v => $label) {
         $options .= '<option value="' . $v . '"' . ($status === $v ? ' selected' : '') . '>' . $label . '</option>';
     }
     wk_ap_range_form($from, $to,
         '<div class="col-md-3"><label class="form-label small fw-semibold mb-1">Search</label><input type="text" name="search" class="form-control form-control-sm" value="' . wk_ap_h($search) . '" placeholder="Journal, Pubcode, Article ID..."></div>'
-        . '<div class="col-md-2"><label class="form-label small fw-semibold mb-1">Status</label><select name="status" class="form-select form-select-sm">' . $options . '</select></div>');
+        . '<div class="col-md-2"><label class="form-label small fw-semibold mb-1">Status</label><select name="status" class="form-select form-select-sm">' . $options . '</select></div>', $stream);
     wk_ap_table('', $head, $rows);
     echo '</div>';
 }

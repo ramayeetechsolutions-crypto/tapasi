@@ -19,6 +19,22 @@ function wk_ap_streams() {
 }
 
 /** Every field: key => [label, type, options]. Types: date, text, num, time, select, assign, auto, tat, sno, file. */
+/** The stream picked by the page's tabs. */
+function wk_ap_stream() {
+    $stream = strtoupper((string)($_GET['tab'] ?? $_POST['tab'] ?? 'CRX'));
+    return isset(wk_ap_streams()[$stream]) ? $stream : 'CRX';
+}
+
+/** WK_Crx / WK_CWDC tabs. $keep holds filters that carry over to the other tab. */
+function wk_ap_tabs($stream, array $keep = []) {
+    echo '<ul class="nav nav-pills wk-ap-pills gap-2 mb-2">';
+    foreach (wk_ap_streams() as $key => $name) {
+        $url = '?' . http_build_query(['tab' => $key] + array_filter($keep, fn($v) => $v !== ''));
+        echo '<li class="nav-item"><a class="nav-link fw-semibold' . ($key === $stream ? ' active' : '') . '" href="' . wk_ap_h($url) . '"><i class="fas ' . ($key === 'CRX' ? 'fa-sitemap' : 'fa-layer-group') . ' me-2"></i>' . wk_ap_h($name) . '</a></li>';
+    }
+    echo '</ul>';
+}
+
 function wk_ap_fields($stream) {
     $f = [
         'sno'           => ['S. No', 'sno'],
@@ -242,14 +258,33 @@ function wk_ap_stage_td(array $s) {
     return "<td style=\"background-color:$bg !important;color:$fg !important;line-height:1.3;\">$html</td>";
 }
 
+/** A typed or imported date as Y-m-d; '' when it is not a real date. Day comes first unless only M/D/Y fits. */
+function wk_ap_norm_date($value) {
+    $v = trim((string)$value);
+    if ($v === '') return '';
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m)) {
+        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? $m[0] : '';
+    }
+    if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $v, $m)) {
+        [, $a, $b, $y] = array_map('intval', $m);
+        if ($b > 12) [$a, $b] = [$b, $a]; // M/D/Y, e.g. 12/30/2026
+        return checkdate($b, $a, $y) ? sprintf('%04d-%02d-%02d', $y, $b, $a) : '';
+    }
+    $t = strtotime($v);
+    return $t ? date('Y-m-d', $t) : '';
+}
+
+/** A stored date for display: dd-mm-yyyy. Text that is not a date is shown as it is. */
+function wk_ap_dmy($date) {
+    $iso = wk_ap_norm_date($date);
+    return $iso === '' ? (string)$date : date('d-m-Y', strtotime($iso));
+}
+
 /** Normalise an imported cell for its field type. */
 function wk_ap_import_value($value, $type) {
     $v = trim(str_replace("\u{FFFD}", '', (string)$value));
     if ($v === '') return '';
-    if ($type === 'date') {
-        $t = strtotime($v);
-        return $t ? date('Y-m-d', $t) : '';
-    }
+    if ($type === 'date') return wk_ap_norm_date($v);
     if (($type === 'time' || $type === 'auto') && ($t = strtotime($v))) {
         return date($type === 'time' ? 'H:i' : 'h:i:s A', $t);
     }
@@ -275,9 +310,16 @@ function wk_ap_map_header(array $header, array $labels) {
     return $map;
 }
 
+/** What makes an imported job the same as one already saved. */
+function wk_ap_dup_key($stream, array $job) {
+    $keys = $stream === 'CRX' ? ['article_id', 'received_date'] : ['pubcode', 'journal_issue', 'process', 'received_date'];
+    return strtolower(implode('|', array_map(fn($k) => trim((string)($job[$k] ?? '')), $keys)));
+}
+
 /**
  * Import one stream's rows. The AP Process block is the first header row holding this
  * stream's key column and Received Date; rows are read up to the next blank one.
+ * Returns [imported, duplicates skipped], or null when there is no header row.
  */
 function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
     $fields = wk_ap_fields($stream);
@@ -291,8 +333,14 @@ function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
     // A column only this stream has, so the other stream's header row is not taken for it.
     $marker = $stream === 'CRX' ? 'crx_by' : 'processed_by';
 
+    $seen = [];
+    foreach (wk_ap_all($db, "SELECT * FROM `wk_ap_jobs` WHERE `stream`=?", [$stream]) as $job) {
+        $seen[wk_ap_dup_key($stream, $job)] = true;
+    }
+
     $map = null;
     $count = 0;
+    $skipped = 0;
     foreach ($rows as $row) {
         if ($map === null) {
             if ($clean($row[0] ?? '') === $otherTag) continue;
@@ -317,6 +365,12 @@ function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
         }
         if (($data[$key] ?? '') === '') continue;
         if (($data['received_date'] ?? '') === '') $data['received_date'] = wk_ap_today();
+        $dupKey = wk_ap_dup_key($stream, $data);
+        if (isset($seen[$dupKey])) {
+            $skipped++;
+            continue;
+        }
+        $seen[$dupKey] = true;
         // Work on an uploaded job is finished.
         if (($data['upload_date'] ?? '') !== '' && in_array($data['status'] ?? '', ['', 'Uploaded'], true)) {
             foreach ($stages as &$s) $s['status'] = 'Completed';
@@ -333,7 +387,7 @@ function wk_ap_import(mysqli $db, $stream, array $rows, $user) {
         wk_ap_insert($db, $data);
         $count++;
     }
-    return $map === null ? null : $count;
+    return $map === null ? null : [$count, $skipped];
 }
 
 /** Stores a query mail attachment. Returns '' when none, null when the type is not allowed. */
@@ -455,7 +509,8 @@ function wk_ap_handle_post(mysqli $db, $view, $stream, $user, $role) {
             } else {
                 $n = wk_ap_import($db, $stream, $parsed['rows'], $user);
                 $err = $n === null;
-                $msg = $err ? 'No ' . wk_ap_streams()[$stream] . ' header row found in the file.' : "Imported $n job(s).";
+                $msg = $err ? 'No ' . wk_ap_streams()[$stream] . ' header row found in the file.'
+                    : "Imported $n[0] job(s)" . ($n[1] ? ", $n[1] duplicate(s) skipped." : '.');
             }
         }
     } elseif ($act === 'move' && $row) {
@@ -474,6 +529,8 @@ function wk_ap_handle_post(mysqli $db, $view, $stream, $user, $role) {
             $err = true;
             if ($file === null) {
                 $msg = 'That file type is not allowed. Attach a PDF, Office, mail, text or image file.';
+            } elseif ($file === '' && ($_FILES['mail_file']['name'] ?? '') !== '') {
+                $msg = 'The file could not be saved on the server (upload error ' . (int)$_FILES['mail_file']['error'] . '). Check that uploads/wk_ap_notes is writable and the file is within the PHP upload limit.';
             } elseif (!in_array($row['remarks'], ['Query Resolved', 'Hold Released'], true)) {
                 $msg = 'Select "Query Resolved" or "Hold Released" in Remarks before moving back to AP Process.';
             } elseif ((string)$row['mail_file'] === '') {
@@ -528,7 +585,7 @@ function wk_ap_text($row, $k, $type) {
     if ($type === 'assign') return (string)(wk_ap_stage_data($row)[$k]['name'] ?? '');
     if ($k === 'status' && $row['bucket'] === 'upload') return 'Completed';
     $v = (string)($row[$k] ?? '');
-    if ($type === 'date' && $v !== '') return date('d-M-y', strtotime($v));
+    if ($type === 'date') return wk_ap_dmy($v);
     return $v;
 }
 
@@ -552,6 +609,8 @@ function wk_ap_styles() {
 <style>
 .wk-ap-header-bar { background:#6c757d; color:#fff; padding:12px 18px; border-radius:10px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 html body .wk-ap-header-bar h4, html body .wk-ap-header-bar h4 i { margin:0; font-size:1.15rem; font-weight:700; color:#fff !important; }
+html body .wk-ap-pills .nav-link { background:#fff; color:#475569; border-radius:8px; padding:8px 18px; font-size:.85rem; box-shadow:0 1px 4px rgba(15,23,42,.08); }
+html body .wk-ap-pills .nav-link.active { background:#0d6efd; color:#fff; box-shadow:0 3px 8px rgba(13,110,253,.3); }
 .wk-ap-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 2px 8px rgba(15,23,42,.04); overflow:hidden; }
 .wk-ap-card-title { padding:10px 14px; border-bottom:1px solid #e2e8f0; background:#f8f9fa; font-weight:700; }
 html body table.wk-ap-table thead th { background:#475569 !important; color:#fff !important; font-size:10.5px !important; text-transform:uppercase; white-space:nowrap; text-align:center; vertical-align:middle; padding:6px 5px !important; }
@@ -577,9 +636,11 @@ function wk_ap_require($tlOnly = false) {
     return $role;
 }
 
-function wk_ap_header($title, $icon, $actions = '') {
+function wk_ap_header($title, $icon, $actions = '', array $tabs = []) {
     wk_ap_styles();
-    echo '<div class="container-fluid pt-2 pb-4"><div class="wk-ap-header-bar"><h4><i class="fas ' . $icon . ' me-2"></i>'
+    echo '<div class="container-fluid pt-2 pb-4">';
+    if ($tabs) wk_ap_tabs(...$tabs);
+    echo '<div class="wk-ap-header-bar"><h4><i class="fas ' . $icon . ' me-2"></i>'
         . wk_ap_h($title) . '</h4><div class="d-flex gap-2">' . $actions . '</div></div>';
     if (($_GET['msg'] ?? '') !== '') {
         echo '<div class="alert alert-' . (empty($_GET['err']) ? 'success' : 'danger') . ' alert-dismissible fade show py-2 small" role="alert">'
@@ -608,7 +669,8 @@ function wk_ap_table($title, array $head, array $rows, $empty = 'No entries foun
 }
 
 function wk_ap_employees(mysqli $db) {
-    return wk_ap_all($db, "SELECT employee_username, employee_name FROM employee_master WHERE status = 'Active' AND TRIM(employee_username) <> '' ORDER BY employee_name");
+    return wk_ap_all($db, "SELECT em.employee_username, em.employee_name FROM employee_master em JOIN team_master tm ON em.team_id = tm.team_id
+        WHERE tm.team_name = 'WK_AP' AND em.status = 'Active' AND TRIM(em.employee_username) <> '' ORDER BY em.employee_name");
 }
 
 function wk_ap_page($view) {
@@ -623,8 +685,7 @@ function wk_ap_page($view) {
     if (!($role = wk_ap_require())) return;
     $lead = $role !== 'exec';
 
-    $stream = strtoupper((string)($_GET['tab'] ?? $_POST['tab'] ?? 'CRX'));
-    if (!isset(wk_ap_streams()[$stream])) $stream = 'CRX';
+    $stream = wk_ap_stream();
     $user = (string)($_SESSION['username'] ?? '');
 
     wk_ap_ensure_table($mysqli);
@@ -668,7 +729,7 @@ function wk_ap_page($view) {
         $actions = '<button type="button" class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#wkApImport"><i class="fas fa-file-import me-1"></i> Import Excel</button>'
             . '<button type="button" class="btn btn-success btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#wkApAdd"><i class="fas fa-plus me-1"></i> Add Job</button>';
     }
-    wk_ap_header($titles[$view][0] . ' (' . wk_ap_streams()[$stream] . ')', $titles[$view][1], $actions . wk_ap_export_button(['tab' => $stream] + $filters));
+    wk_ap_header($titles[$view][0] . ' (' . wk_ap_streams()[$stream] . ')', $titles[$view][1], $actions . wk_ap_export_button(['tab' => $stream] + $filters), [$stream, $filters]);
     ?>
     <div class="card border-0 shadow-sm mb-3"><div class="card-body py-2">
         <form method="GET" action="" class="row g-2 align-items-end">

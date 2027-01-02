@@ -3,30 +3,19 @@
  * WK_AP menu items for the Team Lead, Sub TL and Executive headers.
  */
 
-/** The WK_AP menu: job pages, laid out like CE Jobs, with WK_Crx / WK_CWDC side menus. */
+/** The WK_AP menu: job pages. WK_Crx / WK_CWDC are tabs inside each page. */
 function wk_ap_menu_jobs($currentPage) {
     $items = [
-        'wk_ap_summary.php'      => ['AP Summary', 'fa-chart-pie', true],
-        'wk_ap_process.php'      => ['AP Process', 'fa-tasks', true],
-        'wk_ap_status.php'       => ['AP Job Status', 'fa-palette', true],
-        'wk_ap_queries.php'      => ['AP Queries', 'fa-question-circle', true],
-        'wk_ap_upload.php'       => ['AP Upload', 'fa-cloud-upload-alt', true],
-        'wk_ap_notification.php' => ['AP Notification', 'fa-bell', false],
+        'wk_ap_summary.php'      => ['AP Summary', 'fa-chart-pie'],
+        'wk_ap_process.php'      => ['AP Process', 'fa-tasks'],
+        'wk_ap_status.php'       => ['AP Job Status', 'fa-palette'],
+        'wk_ap_queries.php'      => ['AP Queries', 'fa-question-circle'],
+        'wk_ap_upload.php'       => ['AP Upload', 'fa-cloud-upload-alt'],
+        'wk_ap_notification.php' => ['AP Notification', 'fa-bell'],
     ];
-    $tab = strtoupper((string)($_GET['tab'] ?? 'CRX'));
     echo '<li><a href="wk_ap_summary.php" class="' . (isset($items[$currentPage]) ? 'active' : '') . '"><i class="fas fa-briefcase"></i> AP Jobs</a><ul class="nav-dropdown">';
-    foreach ($items as $page => [$label, $icon, $split]) {
-        $on = $currentPage === $page ? 'active' : '';
-        if (!$split) {
-            echo "<li><a href=\"$page\" class=\"$on\"><i class=\"fas $icon\"></i> $label</a></li>";
-            continue;
-        }
-        echo "<li><a href=\"$page\" class=\"$on\" style=\"display:flex; justify-content:space-between; align-items:center;\">"
-            . "<span><i class=\"fas $icon\"></i> $label</span><i class=\"fas fa-chevron-right\" style=\"font-size:10px; margin:0;\"></i></a><ul class=\"nav-subdropdown\">";
-        foreach (['CRX' => 'WK_Crx', 'CWDC' => 'WK_CWDC'] as $key => $name) {
-            echo "<li><a href=\"$page?tab=$key\" class=\"" . ($on !== '' && $tab === $key ? 'active' : '') . "\"><i class=\"fas fa-file-alt\"></i> $name</a></li>";
-        }
-        echo '</ul></li>';
+    foreach ($items as $page => [$label, $icon]) {
+        echo "<li><a href=\"$page\" class=\"" . ($currentPage === $page ? 'active' : '') . "\"><i class=\"fas $icon\"></i> $label</a></li>";
     }
     echo '</ul></li>';
 }
