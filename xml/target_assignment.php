@@ -280,7 +280,7 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 
-// Define Processes (25 columns in exact requested order)
+// Define Processes (26 columns in exact requested order)
 $processes = [
     ['process_id' => 14, 'process_name' => 'NLM'],
     ['process_id' => 6,  'process_name' => 'JATS'],
@@ -295,6 +295,7 @@ $processes = [
     ['process_id' => 22, 'process_name' => 'Biblat'],
     ['process_id' => 23, 'process_name' => 'DOAJ'],
     ['process_id' => 24, 'process_name' => 'OCR'],
+    ['process_id' => 31, 'process_name' => 'OCR QC'],
     ['process_id' => 5,  'process_name' => 'DOAJ/Pubmed/Biblat/AOP QC'],
     ['process_id' => 13, 'process_name' => 'HTML'],
     ['process_id' => 25, 'process_name' => 'New HTML'],

@@ -34,10 +34,18 @@ if (!$chk_tbl || $chk_tbl->num_rows === 0) {
     exit;
 }
 
-// Ensure remarks column exists on wk_pmc_jats_jobs
+// Ensure remarks & ssr_job_id columns exist on wk_pmc_jats_jobs
 $chk_rem = $mysqli->query("SHOW COLUMNS FROM `wk_pmc_jats_jobs` LIKE 'remarks'");
 if ($chk_rem && $chk_rem->num_rows === 0) {
     @$mysqli->query("ALTER TABLE `wk_pmc_jats_jobs` ADD COLUMN `remarks` TEXT DEFAULT NULL");
+}
+$chk_ssr_col = $mysqli->query("SHOW COLUMNS FROM `wk_pmc_jats_jobs` LIKE 'ssr_job_id'");
+if ($chk_ssr_col && $chk_ssr_col->num_rows === 0) {
+    @$mysqli->query("ALTER TABLE `wk_pmc_jats_jobs` ADD COLUMN `ssr_job_id` INT(11) DEFAULT NULL");
+}
+$chk_ssr_idx = $mysqli->query("SHOW INDEX FROM `wk_pmc_jats_jobs` WHERE Key_name = 'uniq_ssr_job_id'");
+if ($chk_ssr_idx && $chk_ssr_idx->num_rows === 0) {
+    @$mysqli->query("ALTER TABLE `wk_pmc_jats_jobs` ADD UNIQUE KEY `uniq_ssr_job_id` (`ssr_job_id`)");
 }
 
 function wkPmcUnIsMultiTmCompleted($val) {
@@ -183,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         if ($all_done && $has_valid_task) {
-            $st_done = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET status = 'Completed' WHERE id = ?");
+            $st_done = $mysqli->prepare("UPDATE wk_pmc_jats_jobs SET status = 'Completed', pmc_sent_date = COALESCE(pmc_sent_date, CURDATE()) WHERE id = ?");
             $st_done->bind_param("i", $record_id);
             $st_done->execute();
             $st_done->close();
@@ -195,6 +203,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     echo json_encode(['success' => false, 'error' => 'Unknown action.']);
     exit;
+}
+
+// Auto-sync SSR entries from SSR Process (wk_jats_jobs where process_type = 'SSR') into wk_pmc_jats_jobs
+$chk_ssr_tbl = $mysqli->query("SHOW TABLES LIKE 'wk_jats_jobs'");
+if ($chk_ssr_tbl && $chk_ssr_tbl->num_rows > 0) {
+    $mysqli->query("UPDATE IGNORE wk_pmc_jats_jobs p
+                    INNER JOIN wk_jats_jobs j ON p.pubcode_id = j.pubcode_id
+                    SET p.ssr_job_id = j.id
+                    WHERE p.ssr_job_id IS NULL
+                      AND j.pubcode_id IS NOT NULL
+                      AND j.is_deleted = 0
+                      AND UPPER(TRIM(COALESCE(j.process_type, ''))) = 'SSR'");
+
+    $sync_ssr_ins = "INSERT IGNORE INTO wk_pmc_jats_jobs
+                        (ssr_job_id, rec_date, journal_name, year_volume_issue, pubcode, issn, pages, workflow_type, ovid_ssr_date, status, created_by)
+                     SELECT j.id, j.des_date, j.journal_name, j.year_volume_issue, j.pubcode, j.issn, COALESCE(j.pages, 0), 'SSR', j.des_date, 'Need to Assign', ?
+                     FROM wk_jats_jobs j
+                     WHERE j.is_deleted = 0
+                       AND UPPER(TRIM(COALESCE(j.process_type, ''))) = 'SSR'";
+    $st_ssr_ins = $mysqli->prepare($sync_ssr_ins);
+    if ($st_ssr_ins) {
+        $st_ssr_ins->bind_param("s", $username);
+        $st_ssr_ins->execute();
+        $st_ssr_ins->close();
+    }
+
+    $mysqli->query("UPDATE wk_pmc_jats_jobs p
+                    INNER JOIN wk_jats_jobs j ON p.ssr_job_id = j.id
+                    SET p.rec_date = j.des_date,
+                        p.journal_name = j.journal_name,
+                        p.year_volume_issue = j.year_volume_issue,
+                        p.pubcode = j.pubcode,
+                        p.issn = j.issn,
+                        p.pages = COALESCE(j.pages, 0),
+                        p.ovid_ssr_date = j.des_date
+                    WHERE j.is_deleted = 0
+                      AND UPPER(TRIM(COALESCE(j.process_type, ''))) = 'SSR'");
 }
 
 // GET fetch
@@ -328,16 +373,23 @@ $res = $st->get_result();
 
 $rows = [];
 while ($r = $res->fetch_assoc()) {
+    $all_done = true;
+    $has_valid = false;
     foreach ($stage_cols as $sc) {
         $raw = trim((string)($r[$sc] ?? ''));
         $r[$sc . '_raw'] = $raw;
         if ($raw === '' || $raw === '-') {
             $r[$sc . '_display'] = 'Assign';
+            $all_done = false;
         } elseif (strcasecmp($raw, 'N/A') === 0 || strcasecmp($raw, 'NA') === 0) {
             $r[$sc . '_display'] = 'N/A';
         } elseif (strcasecmp($raw, 'no Table') === 0) {
             $r[$sc . '_display'] = 'no Table';
         } else {
+            $has_valid = true;
+            if (!wkPmcUnIsMultiTmCompleted($raw)) {
+                $all_done = false;
+            }
             $tokens = array_values(array_filter(array_map('trim', explode(',', $raw)), fn($t) => $t !== ''));
             $mapped = [];
             foreach ($tokens as $tok) {
@@ -350,6 +402,9 @@ while ($r = $res->fetch_assoc()) {
             }
             $r[$sc . '_display'] = implode(', ', $mapped);
         }
+    }
+    if (!$show_completed && empty($f_statuses) && ($all_done && $has_valid)) {
+        continue;
     }
     $rows[] = $r;
 }

@@ -409,6 +409,9 @@ while ($r = $res->fetch_assoc()) {
         }
     }
     $r['all_stages_completed'] = ($all_done && $has_valid);
+    if (!$show_completed && empty($f_statuses) && $r['all_stages_completed']) {
+        continue;
+    }
     $manualTat = trim((string)($r['tat'] ?? ''));
     if ($manualTat !== '') {
         $r['tat_display'] = $manualTat;
