@@ -1106,7 +1106,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                         $tf_is_done = in_array($table_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed', 'Done']);
                                         $tf_badge_stat = $tf_is_done ? 'Completed' : (in_array($table_fqa_stat, ['FQA in progress', 'FQA In Progress', 'In Progress']) ? 'In Progress' : 'In Progress');
                                         $tbl_fqa_dt = !empty($row['pag_date']) ? $row['pag_date'] : ($row['created_at'] ?? '');
-                                        echo '<div class="mt-1"><small class="fw-bold d-block" style="font-size:0.65rem;color:#475569;">Table FQA</small>' . getStatusBadge($tf_badge_stat, $table_fqa_emp, $emp_map, $tbl_fqa_dt) . '</div>';
+                                        echo '<div class="mt-1">' . getStatusBadge($tf_badge_stat, $table_fqa_emp, $emp_map, $tbl_fqa_dt) . '</div>';
                                     }
                                 ?>
                             </td>
@@ -1190,7 +1190,7 @@ function getStatusBadge($status, $username = '', $emp_map = [], $comp_date = '')
                                     if ($ts_fqa_emp !== '') {
                                         $tsf_is_done = in_array($ts_fqa_stat, ['FQA completed', 'FQA Completed', 'Completed', 'Done']);
                                         $tsf_badge_stat = $tsf_is_done ? 'Completed' : (in_array($ts_fqa_stat, ['FQA in progress', 'FQA In Progress', 'In Progress']) ? 'In Progress' : 'In Progress');
-                                        echo '<div class="mt-1"><small class="fw-bold d-block" style="font-size:0.65rem;color:#475569;">TS_FQA</small>' . getStatusBadge($tsf_badge_stat, $ts_fqa_emp, $emp_map, $pag_comp_dt) . '</div>';
+                                        echo '<div class="mt-1">' . getStatusBadge($tsf_badge_stat, $ts_fqa_emp, $emp_map, $pag_comp_dt) . '</div>';
                                     }
                                 ?>
                             </td>

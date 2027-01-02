@@ -550,14 +550,10 @@ $stmt->close();
 $today_total_pages = 0;
 $today_ymd = date('Y-m-d');
 foreach ($qc_rows as $s_row) {
-    $s_pc = strtoupper(str_replace(' ', '', $s_row['process_name'] ?? ''));
-    $s_ce_ts = (strpos($s_pc, 'CE+TS') !== false || strpos($s_pc, 'CE+PAG') !== false);
-    $s_ts = (!$s_ce_ts && (strpos($s_pc, 'TS') !== false || strpos($s_pc, 'PAG') !== false));
-    $s_le_done = in_array($s_row['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
-    $s_le_dt = ($s_le_done && !empty($s_row['le_moved_date'])) ? substr($s_row['le_moved_date'], 0, 10) : '';
-    $s_rec_dt = !empty($s_row['pag_received_date']) ? substr($s_row['pag_received_date'], 0, 10) : (!empty($s_row['created_at']) ? substr($s_row['created_at'], 0, 10) : $today_ymd);
-    $s_target_dt = (!$s_ts && $s_le_dt !== '') ? $s_le_dt : $s_rec_dt;
-    if ($s_target_dt === $today_ymd) {
+    $s_pag_move_raw = (!empty($s_row['pag_moved_date']) && $s_row['pag_moved_date'] != '0000-00-00' && $s_row['pag_moved_date'] != '0000-00-00 00:00:00')
+        ? $s_row['pag_moved_date']
+        : ((!empty($s_row['pag_last_updated']) && $s_row['pag_last_updated'] != '0000-00-00 00:00:00') ? $s_row['pag_last_updated'] : '');
+    if ($s_pag_move_raw !== '' && substr($s_pag_move_raw, 0, 10) === $today_ymd) {
         $today_total_pages += (int)($s_row['pages'] ?? 0);
     }
 }
