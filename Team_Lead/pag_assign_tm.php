@@ -597,16 +597,22 @@ if (!empty($employee_filter)) {
     $types .= 'sssss';
 }
 
-if (!empty($from_date)) {
-    $where_conditions[] = "DATE(COALESCE(j.job_date, pag.created_at)) >= ?";
-    $params[] = $from_date;
-    $types .= 's';
-}
-
-if (!empty($to_date)) {
-    $where_conditions[] = "DATE(COALESCE(j.job_date, pag.created_at)) <= ?";
-    $params[] = $to_date;
-    $types .= 's';
+if (!empty($from_date) || !empty($to_date)) {
+    $rec_conds = [];
+    $le_conds = ["le.status IN ('Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done')"];
+    if (!empty($from_date)) {
+        $rec_conds[] = "DATE(pag.created_at) >= ?";
+        $le_conds[] = "DATE(le.last_updated) >= ?";
+    }
+    if (!empty($to_date)) {
+        $rec_conds[] = "DATE(pag.created_at) <= ?";
+        $le_conds[] = "DATE(le.last_updated) <= ?";
+    }
+    $where_conditions[] = "((" . implode(' AND ', $rec_conds) . ") OR (" . implode(' AND ', $le_conds) . "))";
+    if (!empty($from_date)) { $params[] = $from_date; $types .= 's'; }
+    if (!empty($to_date)) { $params[] = $to_date; $types .= 's'; }
+    if (!empty($from_date)) { $params[] = $from_date; $types .= 's'; }
+    if (!empty($to_date)) { $params[] = $to_date; $types .= 's'; }
 }
 
 $where_sql = implode(' AND ', $where_conditions);
@@ -647,7 +653,9 @@ $pag_query = "SELECT pag.*,
              LEFT JOIN le ON j.job_id = le.job_id
              LEFT JOIN qc ON j.job_id = qc.job_id
              WHERE $where_sql
-             ORDER BY $sort $dir";
+             ORDER BY " . (($sort === 'pag.created_at')
+                 ? "DATE(COALESCE(CASE WHEN le.status IN ('Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done') THEN le.last_updated END, pag.created_at)) $dir, pag.created_at $dir"
+                 : "$sort $dir");
 
 $stmt = $mysqli->prepare($pag_query);
 if (!empty($params)) {
@@ -668,7 +676,9 @@ $stats = [
     'in_progress' => 0,
     'pag_assigned' => 0,
     'images_assigned' => 0,
+    'today_pages' => 0,
 ];
+$today_ymd = date('Y-m-d');
 foreach ($pag_rows as $s_row) {
     $st_main = $s_row['status'] ?? '';
     $st_pag  = $s_row['pag_status_col'] ?? '';
@@ -676,6 +686,17 @@ foreach ($pag_rows as $s_row) {
     $as_pag  = $s_row['assigned_to_pag'] ?? '';
     $as_img  = $s_row['assigned_to_img'] ?? '';
     $as_tbl  = $s_row['assigned_to_table'] ?? '';
+
+    $s_pc = strtoupper(str_replace(' ', '', $s_row['process_name'] ?? ''));
+    $s_ce_ts = (strpos($s_pc, 'CE+TS') !== false || strpos($s_pc, 'CE+PAG') !== false);
+    $s_ts = (!$s_ce_ts && (strpos($s_pc, 'TS') !== false || strpos($s_pc, 'PAG') !== false));
+    $s_le_done = in_array($s_row['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
+    $s_le_dt = ($s_le_done && !empty($s_row['le_moved_date'])) ? substr($s_row['le_moved_date'], 0, 10) : '';
+    $s_rec_dt = !empty($s_row['created_at']) ? substr($s_row['created_at'], 0, 10) : ($s_row['job_date_received'] ?? $today_ymd);
+    $s_target_dt = (!$s_ts && $s_le_dt !== '') ? $s_le_dt : $s_rec_dt;
+    if ($s_target_dt === $today_ymd) {
+        $stats['today_pages'] += (int)($s_row['pages'] ?? 0);
+    }
 
     if ($st_main === 'Need to Assign' || $st_pag === 'Need to Assign' || $st_tbl === 'Need to Assign' || $as_pag === '' || $as_pag === null) {
         $stats['need_assign']++;
@@ -938,6 +959,10 @@ require 'header.php';
         .table tbody tr:hover td.cell-dark-purple {
             background-color: #c49bfb !important;
         }
+        .table-sticky-assign tbody tr.day-sep-row td,
+        .table tbody tr.day-sep-row td {
+            border-bottom: 10px solid #3b82f6 !important;
+        }
 
         .status-badge { display: inline-block; padding: 0.2rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 500; }
         .status-pending { background: #fef3c7; color: #92400e; }
@@ -1058,7 +1083,7 @@ renderUqAssignAssets();
     <div class="container-fluid px-4">
 
         <!-- Statistics Cards -->
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-6 g-3 mb-4">
             <div class="col">
                 <div class="stats-card card-total h-100">
                     <div class="stats-icon total">
@@ -1111,6 +1136,17 @@ renderUqAssignAssets();
                     <div class="stats-info">
                         <h3><?= $stats['images_assigned'] ?? 0 ?></h3>
                         <p>Images Assigned</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="stats-card card-total h-100">
+                    <div class="stats-icon total">
+                        <i class="fas fa-file-alt"></i>
+                    </div>
+                    <div class="stats-info">
+                        <h3 id="totalPagesCardValue"><?= number_format((int)($stats['today_pages'] ?? 0)) ?></h3>
+                        <p>Total Pages</p>
                     </div>
                 </div>
             </div>
@@ -1188,7 +1224,7 @@ renderUqAssignAssets();
                     <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label small mb-1">Sort By</label>
                     <div class="d-flex gap-1">
                         <select name="sort" class="form-select form-select-sm">
@@ -1203,7 +1239,7 @@ renderUqAssignAssets();
                         </select>
                     </div>
                 </div>
-                <div class="col-md-4 d-flex gap-1 uq-filter-actions">
+                <div class="col-md-auto d-flex gap-1 uq-filter-actions">
                     <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
@@ -1226,6 +1262,7 @@ renderUqAssignAssets();
                 <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1800px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
+                            <th style="width: 45px; min-width: 45px;">S.No</th>
                             <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">LE Moved Dt</th>
                             <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">CE Moved Dt</th>
                             <th style="width: 58px; min-width: 58px; max-width: 58px; white-space: normal; line-height: 1.15;">Rec. Date</th>
@@ -1257,7 +1294,20 @@ renderUqAssignAssets();
                     </thead>
                     <tbody>
                         <?php if (!empty($pag_rows)): ?>
-                            <?php foreach ($pag_rows as $row): 
+                            <?php
+                            $pag_day_group = function($r) {
+                                $pc = strtoupper(str_replace(' ', '', $r['process_name'] ?? ''));
+                                $ce_ts = (strpos($pc, 'CE+TS') !== false || strpos($pc, 'CE+PAG') !== false);
+                                $ts_only = (!$ce_ts && (strpos($pc, 'TS') !== false || strpos($pc, 'PAG') !== false));
+                                $le_done = in_array($r['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
+                                $le_d = ($le_done && !empty($r['le_moved_date'])) ? substr($r['le_moved_date'], 0, 10) : '';
+                                $rec_d = !empty($r['created_at']) ? substr($r['created_at'], 0, 10) : ($r['job_date_received'] ?? date('Y-m-d'));
+                                return (!$ts_only && $le_d !== '') ? $le_d : $rec_d;
+                            };
+                            foreach ($pag_rows as $pag_idx => $row):
+                                $cur_day_grp = $pag_day_group($row);
+                                $next_day_grp = isset($pag_rows[$pag_idx + 1]) ? $pag_day_group($pag_rows[$pag_idx + 1]) : $cur_day_grp;
+                                $day_sep_cls = ($sort === 'pag.created_at' && $next_day_grp !== $cur_day_grp) ? ' day-sep-row' : ''; 
                                 $has_pag = !empty($row['assigned_to_pag']);
                                 $has_word = !empty($row['assigned_to_img']);
                                 $row_class = ($has_pag || $has_word) ? 'assigned' : '';
@@ -1275,11 +1325,12 @@ renderUqAssignAssets();
                                 $current_time = date('H:i:s');
 
                                 // Only TS: after 2 PM -> REC. DATE cell purple; CE+TS: after 4 PM -> LE MOVED DT cell purple
+                                $le_move_entry_date = !empty($row['le_moved_date']) ? substr($row['le_moved_date'], 0, 10) : '';
                                 $rec_date_cell_class = '';
                                 $le_moved_cell_class = '';
                                 if ($is_ts && ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '14:00:00'))) {
                                     $rec_date_cell_class = 'cell-light-purple';
-                                } elseif ($is_ce_ts && ($job_entry_date < $current_date || ($job_entry_date == $current_date && $current_time >= '16:00:00'))) {
+                                } elseif ($is_ce_ts && $le_move_entry_date !== '' && ($le_move_entry_date < $current_date || ($le_move_entry_date == $current_date && $current_time >= '16:00:00'))) {
                                     $le_moved_cell_class = 'cell-dark-purple';
                                 }
 
@@ -1296,9 +1347,10 @@ renderUqAssignAssets();
                                     $due_class = 'normal';
                                 }
                             ?>
-                                <tr class="<?= trim($row_class) ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
+                                <tr class="<?= trim($row_class) . $day_sep_cls ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>" data-le-date="<?= h($le_move_entry_date) ?>">
+                                    <td><?= $pag_idx + 1 ?></td>
                                     <!-- LE Moved Date -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : ($is_ts ? formatDate($job_entry_date, 'd M') : '&mdash;') ?></td>
                                     <!-- CE Moved Date -->
                                     <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
                                     <!-- Received Date (Using PAG Creation Date) -->
@@ -1312,7 +1364,10 @@ renderUqAssignAssets();
                                     
                                     <!-- EQN, Pages, Images (Inline Editable) -->
                                     <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['eq'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'eq', this.value)"></td>
-                                    <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['pages'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pages', this.value)"></td>
+                                    <?php
+                                        $is_today_pages_row = ((!$is_ts && $le_move_entry_date !== '') ? $le_move_entry_date : $job_entry_date) === $current_date;
+                                    ?>
+                                    <td><input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" data-pages-input="1" data-today-pages="<?= $is_today_pages_row ? '1' : '0' ?>" value="<?= h($row['pages'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'pages', this.value)"></td>
                                     <td class="text-center">
                                         <div class="d-flex flex-column align-items-center gap-1">
                                             <input type="number" class="form-control form-control-sm p-1 text-center" style="width: 50px;" value="<?= h($row['images'] ?? '0') ?>" onchange="updateInlineField(<?= $row['id'] ?>, 'images', this.value)">
@@ -1659,7 +1714,7 @@ renderUqAssignAssets();
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="19" class="empty-state">
+                                <td colspan="20" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending TS Assignments</h6>
                                     <p class="text-muted small">All TS jobs have been assigned, completed, or are still waiting on CE to upload files.</p>
@@ -2077,7 +2132,17 @@ renderUqAssignAssets();
             .then(data => {
                 hideLoading();
                 if (data.success) { 
-                    showNotification('success', 'Updated successfully!'); 
+                    showNotification('success', 'Updated successfully!');
+                    if (field === 'pages') {
+                        const totalEl = document.getElementById('totalPagesCardValue');
+                        if (totalEl) {
+                            let sumPages = 0;
+                            document.querySelectorAll('input[data-pages-input="1"][data-today-pages="1"]').forEach(inp => {
+                                sumPages += Math.max(0, parseInt(inp.value, 10) || 0);
+                            });
+                            totalEl.textContent = sumPages.toLocaleString();
+                        }
+                    } 
                     if ((field === 'assigned_to_table' || field === 'assigned_to_table_fqa') && element) {
                         element.setAttribute('data-assigned', value);
                         element.setAttribute('data-previous', value);
@@ -2228,10 +2293,11 @@ renderUqAssignAssets();
         const curHours = now.getHours();
         const curMinutes = now.getMinutes();
         const curTime = (curHours < 10 ? '0' : '') + curHours + ':' + (curMinutes < 10 ? '0' : '') + curMinutes;
-        const curDate = now.toISOString().slice(0, 10);
+        const curDate = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
         
         document.querySelectorAll('tbody tr[data-date]').forEach(function(row) {
             const jobDate = row.getAttribute('data-date') || curDate;
+            const leDate = row.getAttribute('data-le-date') || '';
             const procClean = (row.getAttribute('data-process') || '').toUpperCase().replace(/\s+/g, '');
             const isCeTs = procClean.includes('CE+TS') || procClean.includes('CE+PAG');
             const isTs = !isCeTs && (procClean.includes('TS') || procClean.includes('PAG'));
@@ -2249,7 +2315,8 @@ renderUqAssignAssets();
             }
             if (leCell) {
                 leCell.classList.remove('cell-light-purple', 'cell-dark-purple');
-                if (isCeTs && (jobDate < curDate || (jobDate === curDate && curTime >= '16:00'))) {
+                leCell.style.removeProperty('background-color');
+                if (isCeTs && leDate !== '' && (leDate < curDate || (leDate === curDate && curTime >= '16:00'))) {
                     leCell.classList.add('cell-dark-purple');
                     leCell.style.setProperty('background-color', '#d8b4fe', 'important');
                 }

@@ -467,16 +467,22 @@ if (!empty($employee_filter)) {
     $types .= 'sssss';
 }
 
-if (!empty($from_date)) {
-    $where_conditions[] = "DATE(COALESCE(j.job_date, qc.created_at)) >= ?";
-    $params[] = $from_date;
-    $types .= 's';
-}
-
-if (!empty($to_date)) {
-    $where_conditions[] = "DATE(COALESCE(j.job_date, qc.created_at)) <= ?";
-    $params[] = $to_date;
-    $types .= 's';
+if (!empty($from_date) || !empty($to_date)) {
+    $rec_conds = [];
+    $le_conds = ["le.status IN ('Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done')"];
+    if (!empty($from_date)) {
+        $rec_conds[] = "DATE(COALESCE(pag.created_at, qc.created_at)) >= ?";
+        $le_conds[] = "DATE(le.last_updated) >= ?";
+    }
+    if (!empty($to_date)) {
+        $rec_conds[] = "DATE(COALESCE(pag.created_at, qc.created_at)) <= ?";
+        $le_conds[] = "DATE(le.last_updated) <= ?";
+    }
+    $where_conditions[] = "((" . implode(' AND ', $rec_conds) . ") OR (" . implode(' AND ', $le_conds) . "))";
+    if (!empty($from_date)) { $params[] = $from_date; $types .= 's'; }
+    if (!empty($to_date)) { $params[] = $to_date; $types .= 's'; }
+    if (!empty($from_date)) { $params[] = $from_date; $types .= 's'; }
+    if (!empty($to_date)) { $params[] = $to_date; $types .= 's'; }
 }
 
 $where_sql = implode(' AND ', $where_conditions);
@@ -525,7 +531,9 @@ $qc_query = "SELECT qc.*,
              LEFT JOIN le ON j.job_id = le.job_id
              LEFT JOIN pag ON j.job_id = pag.job_id
              WHERE $where_sql
-             ORDER BY $sort $dir";
+             ORDER BY " . (($sort === 'qc.created_at')
+                 ? "DATE(COALESCE(CASE WHEN le.status IN ('Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done') THEN le.last_updated END, pag.created_at, qc.created_at)) $dir, qc.created_at $dir"
+                 : "$sort $dir");
 
 $stmt = $mysqli->prepare($qc_query);
 if (!empty($params)) {
@@ -536,7 +544,23 @@ if (!$stmt) {
 }
 $stmt->execute();
 $qc_result = $stmt->get_result();
+$qc_rows = $qc_result ? $qc_result->fetch_all(MYSQLI_ASSOC) : [];
 $stmt->close();
+
+$today_total_pages = 0;
+$today_ymd = date('Y-m-d');
+foreach ($qc_rows as $s_row) {
+    $s_pc = strtoupper(str_replace(' ', '', $s_row['process_name'] ?? ''));
+    $s_ce_ts = (strpos($s_pc, 'CE+TS') !== false || strpos($s_pc, 'CE+PAG') !== false);
+    $s_ts = (!$s_ce_ts && (strpos($s_pc, 'TS') !== false || strpos($s_pc, 'PAG') !== false));
+    $s_le_done = in_array($s_row['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
+    $s_le_dt = ($s_le_done && !empty($s_row['le_moved_date'])) ? substr($s_row['le_moved_date'], 0, 10) : '';
+    $s_rec_dt = !empty($s_row['pag_received_date']) ? substr($s_row['pag_received_date'], 0, 10) : (!empty($s_row['created_at']) ? substr($s_row['created_at'], 0, 10) : $today_ymd);
+    $s_target_dt = (!$s_ts && $s_le_dt !== '') ? $s_le_dt : $s_rec_dt;
+    if ($s_target_dt === $today_ymd) {
+        $today_total_pages += (int)($s_row['pages'] ?? 0);
+    }
+}
 
 // Get unique statuses for filter dropdown
 $status_query = "SELECT DISTINCT status FROM qc WHERE COALESCE(is_moved, 0) = 0 AND status != 'Done' ORDER BY status";
@@ -777,6 +801,10 @@ require 'header.php';
         .table tbody tr:hover td.cell-dark-purple {
             background-color: #c49bfb !important;
         }
+        .table-sticky-assign tbody tr.day-sep-row td,
+        .table tbody tr.day-sep-row td {
+            border-bottom: 10px solid #3b82f6 !important;
+        }
         html.tl-portal body .stats-card.card-total,
         html body .stats-card.card-total {
             background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%) !important;
@@ -845,9 +873,9 @@ renderUqAssignAssets();
     <div class="container-fluid px-4">
 
         <!-- Statistics Cards -->
-        <div class="row g-3 mb-4">
-            <div class="col-md-3">
-                <div class="stats-card card-total">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-5 g-3 mb-4">
+            <div class="col">
+                <div class="stats-card card-total h-100">
                     <div class="stats-icon total">
                         <i class="fas fa-clipboard-list"></i>
                     </div>
@@ -857,8 +885,8 @@ renderUqAssignAssets();
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-need">
+            <div class="col">
+                <div class="stats-card card-need h-100">
                     <div class="stats-icon need">
                         <i class="fas fa-hourglass-start"></i>
                     </div>
@@ -868,8 +896,8 @@ renderUqAssignAssets();
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-progress">
+            <div class="col">
+                <div class="stats-card card-progress h-100">
                     <div class="stats-icon progress">
                         <i class="fas fa-spinner"></i>
                     </div>
@@ -879,14 +907,25 @@ renderUqAssignAssets();
                     </div>
                 </div>
             </div>
-            <div class="col-md-3">
-                <div class="stats-card card-qc">
+            <div class="col">
+                <div class="stats-card card-qc h-100">
                     <div class="stats-icon qc">
                         <i class="fas fa-user-check"></i>
                     </div>
                     <div class="stats-info">
                         <h3><?= $stats['qc_assigned'] ?? 0 ?></h3>
                         <p>Currently Assigned</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="stats-card card-total h-100">
+                    <div class="stats-icon total">
+                        <i class="fas fa-file-alt"></i>
+                    </div>
+                    <div class="stats-info">
+                        <h3><?= number_format((int)$today_total_pages) ?></h3>
+                        <p>Total Pages</p>
                     </div>
                 </div>
             </div>
@@ -958,7 +997,7 @@ renderUqAssignAssets();
                     <label class="form-label small mb-1">To Date</label>
                     <input type="date" name="to_date" value="<?= h($to_date) ?>" class="form-control form-control-sm">
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label small mb-1">Sort By</label>
                     <div class="d-flex gap-1">
                         <select name="sort" class="form-select form-select-sm">
@@ -973,7 +1012,7 @@ renderUqAssignAssets();
                         </select>
                     </div>
                 </div>
-                <div class="col-md-4 d-flex gap-1 uq-filter-actions">
+                <div class="col-md-auto d-flex gap-1 uq-filter-actions">
                     <button type="submit" class="btn btn-primary btn-sm text-nowrap">
                         <i class="fas fa-filter me-1"></i> Apply Filters
                     </button>
@@ -996,6 +1035,7 @@ renderUqAssignAssets();
                 <table class="table table-hover table-striped table-bordered align-middle table-sticky-assign" style="min-width: 1200px; border-collapse: separate; border-spacing: 0;">
                     <thead>
                         <tr>
+                            <th style="width: 45px; min-width: 45px;">S.No</th>
                             <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">LE Moved Dt</th>
                             <th style="width: 62px; min-width: 62px; max-width: 62px; white-space: normal; line-height: 1.15;">CE Moved Dt</th>
                             <th style="width: 58px; min-width: 58px; max-width: 58px; white-space: normal; line-height: 1.15;">Rec. Date</th>
@@ -1022,8 +1062,21 @@ renderUqAssignAssets();
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if ($qc_result && $qc_result->num_rows > 0): ?>
-                            <?php while ($row = $qc_result->fetch_assoc()): 
+                        <?php if (!empty($qc_rows)): ?>
+                            <?php
+                            $qc_day_group = function($r) {
+                                $pc = strtoupper(str_replace(' ', '', $r['process_name'] ?? ''));
+                                $ce_ts = (strpos($pc, 'CE+TS') !== false || strpos($pc, 'CE+PAG') !== false);
+                                $ts_only = (!$ce_ts && (strpos($pc, 'TS') !== false || strpos($pc, 'PAG') !== false));
+                                $le_done = in_array($r['le_status'] ?? '', ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']);
+                                $le_d = ($le_done && !empty($r['le_moved_date'])) ? substr($r['le_moved_date'], 0, 10) : '';
+                                $rec_d = !empty($r['pag_received_date']) ? substr($r['pag_received_date'], 0, 10) : (!empty($r['created_at']) ? substr($r['created_at'], 0, 10) : date('Y-m-d'));
+                                return (!$ts_only && $le_d !== '') ? $le_d : $rec_d;
+                            };
+                            foreach ($qc_rows as $qc_idx => $row):
+                                $cur_day_grp = $qc_day_group($row);
+                                $next_day_grp = isset($qc_rows[$qc_idx + 1]) ? $qc_day_group($qc_rows[$qc_idx + 1]) : $cur_day_grp;
+                                $day_sep_cls = ($sort === 'qc.created_at' && $next_day_grp !== $cur_day_grp) ? ' day-sep-row' : ''; 
                                 $has_qc = !empty($row['assigned_to_qc']);
                                 $row_class = $has_qc ? 'assigned' : '';
                                 $qc_stat = $row['status'] ?? 'Need to Assign';
@@ -1056,9 +1109,10 @@ renderUqAssignAssets();
                                     $due_class = 'normal';
                                 }
                             ?>
-                                <tr class="<?= $row_class ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
+                                <tr class="<?= $row_class . $day_sep_cls ?>" id="row-<?= $row['id'] ?>" data-process="<?= h($proc_clean) ?>" data-date="<?= h($job_entry_date) ?>">
+                                    <td><?= $qc_idx + 1 ?></td>
                                     <!-- Date Fields -->
-                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
+                                    <td class="col-le-moved <?= $le_moved_cell_class ?>" style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= (in_array($row['le_status'], ['Completed', 'Done', 'LE & LE-QC Done', 'LE-QC Done', 'LE Done']) && !empty($row['le_moved_date'])) ? formatDate(substr($row['le_moved_date'], 0, 10), 'd M') : ($is_ts ? formatDate($job_entry_date, 'd M') : '&mdash;') ?></td>
                                     <td style="width: 62px; min-width: 62px; max-width: 62px; white-space: nowrap;"><?= !empty($row['ce_moved_date']) ? formatDate(substr($row['ce_moved_date'], 0, 10), 'd M') : '&mdash;' ?></td>
                                     <td class="col-rec-date <?= $rec_date_cell_class ?>" style="width: 58px; min-width: 58px; max-width: 58px; white-space: nowrap;"><?= formatDate(substr($row['pag_received_date'] ?? '', 0, 10), 'd M') ?></td>
                                     
@@ -1259,10 +1313,10 @@ renderUqAssignAssets();
                                         <?php endif; ?>
                                     </td>
                                 </tr>
-                            <?php endwhile; ?>
+                            <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="24" class="empty-state">
+                                <td colspan="25" class="empty-state">
                                     <i class="fas fa-check-circle"></i>
                                     <h6>No Pending QC Assignments</h6>
                                     <p class="text-muted small">All jobs have been assigned, or there are no jobs that have completed the PAG phase yet.</p>

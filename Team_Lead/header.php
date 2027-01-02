@@ -34,6 +34,7 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 $tl = $team = false;
+$is_uq_team = false;
 require_once __DIR__ . '/../includes/wk_ap/wk_ap_access.php';
 require_once __DIR__ . '/../includes/wk_ap/wk_ap_menu.php';
 $wk_ap_role = wk_ap_member_role($mysqli, $_SESSION['username'] ?? '');
@@ -44,6 +45,8 @@ $is_wk_ts_tl = tapasi_is_wk_ts_member($mysqli, $employee_id, $_SESSION['username
 if ($row = $result->fetch_assoc()) {
     $tl=$row['user_role_id'];
     $team=$row['team_id'];
+    $team_name_upper = strtoupper(trim((string)($row['team_name'] ?? '')));
+    $is_uq_team = ((int)$team === 2) || in_array($team_name_upper, ['UQ', 'UQ_CE', 'UQ_LE', 'UQ_TS', 'UQ_AP', 'UQ_QC'], true);
     if (stripos((string)($row['team_name'] ?? ''), 'image') !== false) {
         $is_image_team = true;
     }
@@ -1015,7 +1018,7 @@ if ($row = $result->fetch_assoc()) {
             </a>
         </li>
         <?php endif; ?>
-        <?php if ($team == 2): ?>
+        <?php if (!empty($is_uq_team)): ?>
         <li><a href="summary.php" class="<?= $currentPage === 'summary.php' ? 'active' : '' ?>"><i class="fas fa-chart-bar"></i> Summary</a></li>
         <li><a href="production.php" class="<?= $currentPage === 'production.php' ? 'active' : '' ?>"><i class="fas fa-industry"></i> Production</a></li>
         <li><a href="meeting.php" class="<?= $currentPage === 'meeting.php' ? 'active' : '' ?>"><i class="fas fa-handshake"></i> Meeting Report</a></li>
@@ -1132,7 +1135,7 @@ if ($row = $result->fetch_assoc()) {
 <?php endif; ?>
 
 <!-- Job Management (UQ Team Only - other teams show till Reports) -->
-<?php if ($team == 2): ?>
+<?php if (!empty($is_uq_team)): ?>
 <li>
     <a href="#" class="<?= in_array($currentPage, $jobsPages) ? 'active' : '' ?>"><i class="fas fa-briefcase"></i> Jobs</a>
     <ul class="nav-dropdown">

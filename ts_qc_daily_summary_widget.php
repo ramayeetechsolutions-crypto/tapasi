@@ -66,10 +66,11 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
         $ts_cols = array_values(array_intersect(['assigned_to_pag', 'assigned_to_img', 'assigned_to_template', 'assigned_to_table', 'assigned_to_ts_fqa', 'assigned_to_table_fqa'], $avail));
         $unions = [];
         foreach ($ts_cols as $col) {
-            $unions[] = "SELECT id, TRIM($col) AS uname, COALESCE(CAST(NULLIF(pages, '') AS UNSIGNED), 0) AS page_cnt
-                         FROM pag
-                         WHERE $col IS NOT NULL AND TRIM($col) != ''
-                           AND (DATE(pag_date) = CURDATE() OR DATE(last_updated) = CURDATE())";
+            $unions[] = "SELECT p.id, TRIM(p.$col) AS uname, COALESCE(CAST(NULLIF(p.pages, '') AS UNSIGNED), 0) AS page_cnt
+                         FROM pag p
+                         LEFT JOIN jobs j ON p.job_id = j.job_id
+                         WHERE p.$col IS NOT NULL AND TRIM(p.$col) != ''
+                           AND DATE(COALESCE(j.job_date, p.date, p.created_at)) = CURDATE()";
         }
         if (!empty($unions)) {
             $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
@@ -83,9 +84,10 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
         foreach ($qc_crx_cols as $col) {
             $unions[] = "SELECT q.id, TRIM(q.$col) AS uname, COALESCE(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), '0'), '') AS UNSIGNED), 0) AS page_cnt
                          FROM qc_crx q
+                         LEFT JOIN jobs j ON q.job_id = j.job_id
                          LEFT JOIN pag ON q.job_id = pag.job_id
                          WHERE q.$col IS NOT NULL AND TRIM(q.$col) != ''
-                           AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())";
+                           AND DATE(COALESCE(j.job_date, q.date, q.created_at)) = CURDATE()";
         }
         if (!empty($unions)) {
             $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
@@ -99,9 +101,10 @@ if (isset($mysqli) && $mysqli instanceof mysqli) {
         foreach ($qc_cols as $col) {
             $unions[] = "SELECT q.id, TRIM(q.$col) AS uname, COALESCE(CAST(NULLIF(COALESCE(NULLIF(pag.pages, ''), q.pages), '') AS UNSIGNED), 0) AS page_cnt
                          FROM qc q
+                         LEFT JOIN jobs j ON q.job_id = j.job_id
                          LEFT JOIN pag ON q.job_id = pag.job_id
                          WHERE q.$col IS NOT NULL AND TRIM(q.$col) != ''
-                           AND (DATE(q.qc_date) = CURDATE() OR DATE(q.last_updated) = CURDATE())";
+                           AND DATE(COALESCE(j.job_date, q.date, q.created_at)) = CURDATE()";
         }
         if (!empty($unions)) {
             $dq_sql = "SELECT t.uname, COUNT(*) AS total_articles, COALESCE(SUM(t.page_cnt), 0) AS total_pages
