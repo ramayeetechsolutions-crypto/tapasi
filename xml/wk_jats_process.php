@@ -491,8 +491,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            $allDoneSsrAssign = areAllWkStagesCompleted([
+                'image_user'       => $image_user,
+                'xml_medium_user'  => $xml_medium_user,
+                'xml_complex_user' => $xml_complex_user,
+                'xml_qc_user'      => $xml_qc_user,
+                'ocr_user'         => $ocr_user,
+                'ocr_qc_user'      => $ocr_qc_user,
+                'doaj_user'        => $doaj_user,
+                'doaj_qc_user'     => $doaj_qc_user,
+            ]);
+
             $curStatus = trim((string)($cur_row['status'] ?? ''));
-            if ($hasAnyAssigned && ($curStatus === '' || strcasecmp($curStatus, 'Need to Assign') === 0)) {
+            if ($allDoneSsrAssign) {
+                $st = $mysqli->prepare("UPDATE wk_jats_jobs SET image_user=?, xml_medium_user=?, xml_complex_user=?, xml_qc_user=?, ocr_user=?, ocr_qc_user=?, doaj_user=?, doaj_qc_user=?, status='Completed', des_date=COALESCE(des_date, CURDATE()) WHERE id=?");
+                $st->bind_param("ssssssssi", $image_user, $xml_medium_user, $xml_complex_user, $xml_qc_user, $ocr_user, $ocr_qc_user, $doaj_user, $doaj_qc_user, $id);
+            } elseif ($hasAnyAssigned && ($curStatus === '' || strcasecmp($curStatus, 'Need to Assign') === 0)) {
                 $st = $mysqli->prepare("UPDATE wk_jats_jobs SET image_user=?, xml_medium_user=?, xml_complex_user=?, xml_qc_user=?, ocr_user=?, ocr_qc_user=?, doaj_user=?, doaj_qc_user=?, status='In Progress' WHERE id=?");
                 $st->bind_param("ssssssssi", $image_user, $xml_medium_user, $xml_complex_user, $xml_qc_user, $ocr_user, $ocr_qc_user, $doaj_user, $doaj_qc_user, $id);
             } else {
@@ -653,8 +667,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            $allDoneAopAssign = areAllAopStagesCompleted([
+                'image_user'  => $image_user,
+                'aop_user'    => $aop_user,
+                'aop_qc_user' => $aop_qc_user,
+            ]);
+
             $curStatus = trim((string)($cur_row['status'] ?? ''));
-            if ($hasAnyAssigned && ($curStatus === '' || strcasecmp($curStatus, 'Need to Assign') === 0)) {
+            if ($allDoneAopAssign) {
+                $st = $mysqli->prepare("UPDATE wk_aop_jobs SET image_user=?, aop_user=?, aop_qc_user=?, status='Completed', des_date=COALESCE(des_date, CURDATE()) WHERE id=?");
+                $st->bind_param("sssi", $image_user, $aop_user, $aop_qc_user, $id);
+            } elseif ($hasAnyAssigned && ($curStatus === '' || strcasecmp($curStatus, 'Need to Assign') === 0)) {
                 $st = $mysqli->prepare("UPDATE wk_aop_jobs SET image_user=?, aop_user=?, aop_qc_user=?, status='In Progress' WHERE id=?");
                 $st->bind_param("sssi", $image_user, $aop_user, $aop_qc_user, $id);
             } else {
@@ -846,6 +869,18 @@ if ($st_list) {
     $st_list->close();
 }
 
+// Keep incomplete jobs at the top and move completed jobs to the bottom
+$_ssr_pending = [];
+$_ssr_done    = [];
+foreach ($jobs as $_jb) {
+    if (areAllWkStagesCompleted($_jb)) {
+        $_ssr_done[] = $_jb;
+    } else {
+        $_ssr_pending[] = $_jb;
+    }
+}
+$jobs = array_merge($_ssr_pending, $_ssr_done);
+
 // KPI Counters
 $kpi_total     = count($jobs);
 $kpi_assign    = 0;
@@ -980,6 +1015,18 @@ if ($st_aop_list) {
     $aop_jobs = $st_aop_list->get_result()->fetch_all(MYSQLI_ASSOC);
     $st_aop_list->close();
 }
+
+// Keep incomplete AOP jobs at the top and move completed AOP jobs to the bottom
+$_aop_pending = [];
+$_aop_done    = [];
+foreach ($aop_jobs as $_ajb) {
+    if (areAllAopStagesCompleted($_ajb)) {
+        $_aop_done[] = $_ajb;
+    } else {
+        $_aop_pending[] = $_ajb;
+    }
+}
+$aop_jobs = array_merge($_aop_pending, $_aop_done);
 
 $aop_kpi_total     = count($aop_jobs);
 $aop_kpi_assign    = 0;

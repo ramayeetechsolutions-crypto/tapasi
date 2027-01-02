@@ -472,6 +472,16 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                 }
 
                 tbody.innerHTML = rows.map((row, idx) => {
+                    const allDone = WK_PMC_STAGES.some(col => {
+                        const v = String(row[col] || '').trim();
+                        return v !== '' && v !== '-' && v.toLowerCase() !== 'n/a' && v.toLowerCase() !== 'na' && v.toLowerCase() !== 'no table';
+                    }) && WK_PMC_STAGES.every(col => {
+                        const v = String(row[col] || '').trim();
+                        if (v.toLowerCase() === 'n/a' || v.toLowerCase() === 'na' || v.toLowerCase() === 'no table') return true;
+                        if (v === '' || v === '-') return false;
+                        const toks = v.split(',').map(t => t.trim()).filter(t => t !== '' && t !== '-');
+                        return toks.length > 0 && toks.every(isTokenCompleted);
+                    });
                     const stageCells = WK_PMC_STAGES.map(col => renderStageCell(row, col, curUser, isTL)).join('');
                     return `<tr>
                         <td class="fw-bold">${idx + 1}</td>
@@ -483,7 +493,7 @@ $wk_pmc_show_completed = isset($_GET['show_completed']) && $_GET['show_completed
                         <td class="fw-bold">${parseInt(row.pages || 0, 10)}</td>
                         <td><span class="badge bg-info text-dark">${escHtml(row.workflow_type || '—')}</span></td>
                         <td>${fmtDate(row.ovid_ssr_date)}</td>
-                        <td>${fmtDate(row.pmc_sent_date)}</td>
+                        <td>${allDone ? fmtDate(row.pmc_sent_date) : '—'}</td>
                         <td>${statusBadgeHtml(row.status)}</td>
                         ${stageCells}
                         <td>${row.billed ? escHtml(row.billed) : '—'}</td>

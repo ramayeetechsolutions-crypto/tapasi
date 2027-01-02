@@ -750,6 +750,11 @@ if ($row = $result->fetch_assoc()) {
                                 </a>
                                 <ul class="nav-sub-dropdown">
                                     <li>
+                                        <a href="wk_summary.php" class="<?= $currentPage === 'wk_summary.php' ? 'active' : '' ?>">
+                                            <i class="fas fa-chart-line"></i> WK Summary
+                                        </a>
+                                    </li>
+                                    <li>
                                         <a href="wk_jats_process.php" class="<?= $currentPage === 'wk_jats_process.php' ? 'active' : '' ?>">
                                             <i class="fas fa-sitemap"></i> WK JATS Process
                                         </a>
