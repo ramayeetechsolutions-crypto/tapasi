@@ -502,11 +502,6 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 'move_ce') {
         exit;
     }
 
-    if (strtoupper(str_replace(' ', '', $check_row['process'] ?? '')) === 'CLIENT-CRX') {
-        echo json_encode(['success' => false, 'message' => 'Move is disabled for Client-CRX process.']);
-        exit;
-    }
-
     $fqa_user = trim($check_row['fqa_tm'] ?? '');
     $fqa_assigned = false;
     if (!empty($fqa_user) && !in_array($fqa_user, ['T.G. Bragadeeshwaran', 'TL- TPS004', 'TL- TPS032', 'TL- TPS002', 'TL- TPS005', 'TL'])) {
@@ -1012,6 +1007,7 @@ $ce_query = "SELECT ce.*,
                     j.journal_issue, 
                     j.article,
                     j.process_id,
+                    jm.job_name AS process_name,
                     j.assigned_to,
                     j.due_date,
                     j.job_date,
@@ -1025,6 +1021,7 @@ $ce_query = "SELECT ce.*,
                     DATEDIFF(CURDATE(), DATE(j.job_date)) as tat_days
              FROM ce 
              LEFT JOIN jobs j ON ce.job_id = j.job_id
+             LEFT JOIN job_master jm ON j.process_id = jm.job_id
              LEFT JOIN client_master c ON j.client_id = c.client_id
              WHERE $where_sql
              ORDER BY $sort $dir";
@@ -1908,8 +1905,9 @@ renderUqAssignAssets();
 
                                     <!-- 3. Articles -->
                                     <td style="min-width: 270px !important; white-space: normal !important; word-break: break-word !important; overflow-wrap: anywhere !important;">
-                                        <span title="<?= h($row['articles'] ?? '') ?>">
-                                            <?= h($row['articles'] ?? 'N/A') ?>
+                                        <?php $display_article = !empty($row['article']) ? $row['article'] : ($row['articles'] ?? 'N/A'); ?>
+                                        <span title="<?= h($display_article === 'N/A' ? '' : $display_article) ?>">
+                                            <?= h($display_article) ?>
                                         </span>
                                     </td>
 
@@ -1930,7 +1928,7 @@ renderUqAssignAssets();
 
                                     <!-- 7. Process -->
                                     <td>
-                                        <span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;"><?= h($row['process'] ?? 'N/A') ?></span>
+                                        <span class="badge bg-secondary" style="background-color: #6c757d !important; color: #ffffff !important; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;"><?= h(!empty($row['process_name']) ? $row['process_name'] : ($row['process'] ?? 'N/A')) ?></span>
                                     </td>
 
                                     <!-- Remarks Dropdown -->
@@ -2155,20 +2153,12 @@ renderUqAssignAssets();
                                     <!-- Status Column with Move Button -->
                                     <td style="text-align: center; vertical-align: middle;">
                                         <?php $is_client_crx = (strtoupper(str_replace(' ', '', $row['process_name'] ?? $row['process'] ?? '')) === 'CLIENT-CRX'); ?>
-                                        <?php if ($is_client_crx): ?>
-                                            <button type="button" class="btn btn-sm btn-secondary" disabled
-                                                    style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px; opacity: 0.65; cursor: not-allowed;"
-                                                    title="Move disabled for Client-CRX">
-                                                <i class="fas fa-ban me-1"></i> Move
-                                            </button>
-                                        <?php else: ?>
-                                            <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
-                                                    style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
-                                                    onclick="moveCeJob(<?= $row['id'] ?>)"
-                                                    title="Move to LE Assign">
-                                                <i class="fas fa-paper-plane me-1"></i> Move
-                                            </button>
-                                        <?php endif; ?>
+                                        <button type="button" class="btn btn-sm btn-success move-btn-<?= $row['id'] ?>"
+                                                style="font-size: 11px; padding: 3px 10px; font-weight: 600; border-radius: 4px;"
+                                                onclick="moveCeJob(<?= $row['id'] ?>)"
+                                                title="<?= $is_client_crx ? 'Move to CE Report' : 'Move to LE Assign' ?>">
+                                            <i class="fas fa-paper-plane me-1"></i> Move
+                                        </button>
                                     </td>
 
                                     <!-- TAT -->
@@ -2686,7 +2676,8 @@ renderUqAssignAssets();
                         if (!selectedValue) {
                             uqResetCellToUnassigned(cell);
                         } else {
-                            const stageName = (type === 'content') ? 'ce' : ((type === 'images') ? 'ref' : ((type === 'rework') ? 'rework' : 'fqa'));
+                            const stageMap = { content: 'ce', images: 'ref', ref_qc: 'ref_qc', rework: 'rework', fqa: 'fqa' };
+                            const stageName = stageMap[type] || 'fqa';
                             const currSt = uqGetCellPrevState(cell);
                             const nextSt = (currSt === 'Need to Assign') ? 'Assigned' : currSt;
                             uqOnMemberAssigned(

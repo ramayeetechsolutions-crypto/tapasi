@@ -1610,10 +1610,10 @@ require 'header.php';
                             <tr>
                                 <th>S.No</th>
                                 <th>Date</th>
-                                <th class="col-client">Client</th>
-                                <th class="col-journal">Journal/Issue</th>
-                                <th class="col-article">Article</th>
-                                <th>Process</th>
+                                <th class="col-client" style="text-align: left;">Client</th>
+                                <th class="col-journal" style="text-align: left;">Journal/Issue</th>
+                                <th class="col-article" style="text-align: left;">Article</th>
+                                <th style="text-align: left;">Process</th>
                                 <th>Job Assign</th>
                                 <th>Status</th>
                                 <th style="min-width: 190px;">Notes</th>
@@ -1632,10 +1632,10 @@ require 'header.php';
                                 <tr>
                                     <td><?= $i; ?></td>
                                     <td><?= formatDate($job['job_date']) ?></td>
-                                    <td class="client-name-cell"><?= h($job['team_client_name'] ?: $job['client_name']) ?></td>
-                                    <td class="journal-cell"><?= h(!empty($job['journal_issue']) ? $job['journal_issue'] : trim(($job['journal'] ?? '') . ' ' . ($job['issue'] ?? ''))) ?></td>
-                                    <td class="article-cell"><?= h($job['article']) ?></td>
-                                    <td><?= h($job['job_name']) ?></td>
+                                    <td class="client-name-cell" style="text-align: left;"><?= h($job['team_client_name'] ?: $job['client_name']) ?></td>
+                                    <td class="journal-cell" style="text-align: left;"><?= h(!empty($job['journal_issue']) ? $job['journal_issue'] : trim(($job['journal'] ?? '') . ' ' . ($job['issue'] ?? ''))) ?></td>
+                                    <td class="article-cell" style="text-align: left;"><?= h($job['article']) ?></td>
+                                    <td style="text-align: left;"><?= h($job['job_name']) ?></td>
                                     
                                     <td>
                                         <?php
